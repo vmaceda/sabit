@@ -1,0 +1,43 @@
+{
+ "fov_x_deg": 60,
+ "overscan": 1.25,
+ "width": 1920,
+ "height": 1080,
+ "layers": [
+  {
+   "name": "01 Foreground",
+   "file": "01_foreground.png",
+   "near_m": 0.05,
+   "far_m": 17,
+   "distance_m": 9
+  },
+  {
+   "name": "02 Street",
+   "file": "02_street.png",
+   "near_m": 17,
+   "far_m": 42,
+   "distance_m": 28
+  },
+  {
+   "name": "03 Junction",
+   "file": "03_junction.png",
+   "near_m": 42,
+   "far_m": 82,
+   "distance_m": 60
+  },
+  {
+   "name": "04 Skyline",
+   "file": "04_skyline.png",
+   "near_m": 82,
+   "far_m": 3000,
+   "distance_m": 150
+  },
+  {
+   "name": "05 Sky",
+   "file": "05_sky.png",
+   "near_m": 2990,
+   "far_m": 3000,
+   "distance_m": 600
+  }
+ ]
+}
