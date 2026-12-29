@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Group, HalfFloatType, HemisphereLight, type Mesh, PerspectiveCamera, PointLight, type ShaderMaterial, Vector2, Vector3,
+  DirectionalLight, Group, HalfFloatType, HemisphereLight, Matrix4, type Mesh, PerspectiveCamera, PointLight, Quaternion, type ShaderMaterial, Vector2, Vector3,
   WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import type { Engine } from '../core/Engine';
@@ -10,6 +10,8 @@ import type { Effects } from '../fx/Effects';
 import type { InputManager } from '../input/InputManager';
 import type { PlayerController } from '../player/PlayerController';
 import type { Projectiles } from './Projectiles';
+import { ReloadAnimator } from './ReloadAnimator';
+import { RELOADS, type ReloadClip, type ReloadCue } from './ReloadClips';
 import { type FireMode, WEAPONS, WEAPON_ORDER, type WeaponDef, type WeaponId } from './WeaponDefs';
 import { type WeaponModel, WeaponModelFactory } from './WeaponModelFactory';
 
@@ -18,6 +20,8 @@ interface Slot {
   ammo: number;
   reserve: number;
   mode: number;
+  /** Clip and time to pick up from when a reload was broken off after the magazine left the gun. */
+  pending: { empty: boolean; from: number } | null;
 }
 
 const SCOPE_FOV = 11;
@@ -28,7 +32,7 @@ export class WeaponSystem {
   /** 0 = hip, 1 = sights. */
   ads = 0;
   onDryFire: (() => void) | null = null;
-  onReload: ((stage: 'out' | 'in' | 'rack', id: WeaponId) => void) | null = null;
+  onReload: ((cue: ReloadCue, id: WeaponId) => void) | null = null;
   onSwap: (() => void) | null = null;
   onMelee: (() => void) | null = null;
 
@@ -41,8 +45,12 @@ export class WeaponSystem {
   private bloom = 0;
   private burstLeft = 0;
   private triggerQueued = 0;
+  /** Seconds left; the clip runs from 0 to 1 over its length. */
   private reloading = 0;
-  private reloadStage = 0;
+  private reloadEmpty = false;
+  private reloadCue = 0;
+  private committed = false;
+  private readonly hands = new ReloadAnimator();
   private swapTo: WeaponId | null = null;
   private swapT = 0;
   private kickZ = 0;
@@ -86,7 +94,13 @@ export class WeaponSystem {
   get def(): WeaponDef { return this.slot.def; }
   get fireMode(): FireMode { return this.def.modes[this.slot.mode] as FireMode; }
   get isReloading(): boolean { return this.reloading > 0; }
-  get reloadProgress(): number { return this.reloading > 0 ? 1 - this.reloading / this.def.reloadTime : 0; }
+  get reloadProgress(): number { return this.reloading > 0 ? clamp(1 - this.reloading / this.reloadLength, 0, 1) : 0; }
+  private get reloadLength(): number { return this.reloadEmpty ? this.def.reloadEmpty : this.def.reloadTime; }
+  private get clip(): ReloadClip { return RELOADS[this.current][this.reloadEmpty ? 'empty' : 'tactical']; }
+  /** 0..1 while the player is busy with the gun: softens the background. */
+  get attention(): number { return this.hands.attention * (1 - this.ads * 0.35); }
+  /** Camera follow-through in radians. It never moves the aim. */
+  get cameraSway(): Vector3 { return this.hands.camera; }
   get model(): WeaponModel { return this.factory.get(this.current); }
   /** Current cone half-angle, for the crosshair. */
   get spread(): number {
@@ -101,7 +115,7 @@ export class WeaponSystem {
   resetAmmo(): void {
     for (const id of WEAPON_ORDER) {
       const def = WEAPONS[id];
-      this.slots.set(id, { def, ammo: def.magazine, reserve: def.reserve, mode: 0 });
+      this.slots.set(id, { def, ammo: def.magazine, reserve: def.reserve, mode: 0, pending: null });
     }
     this.reloading = 0;
     this.swapTo = null;
@@ -134,10 +148,10 @@ export class WeaponSystem {
         this.melee = 0.34;
         this.meleeCooldown = 0.7;
         this.meleeHit = false;
-        this.reloading = 0;
+        this.breakOffReload();
       }
     }
-    const wantAds = player.alive && input.held('ads') && !this.swapTo && this.reloading <= 0 && this.melee <= 0;
+    const wantAds = player.alive && input.held('ads') && !this.swapTo && !(this.reloading > 0 && this.model.lens) && this.melee <= 0;
     this.ads = clamp(this.ads + ((wantAds ? 1 : -1) * dt) / this.def.adsTime, 0, 1);
     player.aiming = this.ads > 0.4;
     player.mobility = this.def.mobility;
@@ -164,19 +178,20 @@ export class WeaponSystem {
         this.current = this.swapTo;
         this.show(this.current);
       }
-      if (this.swapT >= 1) this.swapTo = null;
+      if (this.swapT >= 1) {
+        this.swapTo = null;
+        if (this.slot.pending) this.startReload();
+      }
       return;
     }
     if (this.reloading > 0) {
-      const d = this.def;
       this.reloading -= dt;
-      const p = 1 - this.reloading / d.reloadTime;
-      if (this.reloadStage === 0 && p > 0.16) { this.reloadStage = 1; this.onReload?.('out', this.current); }
-      if (this.reloadStage === 1 && p > 0.62) { this.reloadStage = 2; this.onReload?.('in', this.current); this.finishReload(); }
-      if (this.reloadStage === 2 && p > 0.85) { this.reloadStage = 3; this.cycle = 1; this.onReload?.('rack', this.current); }
+      this.runCues();
       return;
     }
     if (!this.player.alive || this.melee > 0.05) return;
+    // A melee broke the reload off with the gun open: finish it before anything else.
+    if (this.slot.pending) { this.startReload(); return; }
     const mode = this.fireMode;
     const held = this.input.held('fire');
     const pull = this.triggerQueued > 0;
@@ -206,8 +221,12 @@ export class WeaponSystem {
 
   private viewToWorld(p: Vector3): Vector3 {
     // The two cameras differ in FOV; scale laterally so the point lands on the same pixel.
-    const k = Math.tan((this.engine.camera.fov * Math.PI) / 360) / Math.tan((this.engine.viewCamera.fov * Math.PI) / 360);
+    const k = this.fovRatio;
     return p.set(p.x * k, p.y * k, p.z).applyMatrix4(this.engine.camera.matrixWorld);
+  }
+
+  private get fovRatio(): number {
+    return Math.tan((this.engine.camera.fov * Math.PI) / 360) / Math.tan((this.engine.viewCamera.fov * Math.PI) / 360);
   }
 
   private shoot(): void {
@@ -243,10 +262,75 @@ export class WeaponSystem {
 
   private startReload(): void {
     const s = this.slot;
-    if (this.reloading > 0 || this.swapTo || s.ammo >= s.def.magazine || s.reserve <= 0) return;
-    this.reloading = s.def.reloadTime;
-    this.reloadStage = 0;
+    if (this.reloading > 0 || this.swapTo) return;
+    if (!s.pending && (s.ammo >= s.def.magazine || s.reserve <= 0)) return;
+    this.reloadEmpty = s.pending ? s.pending.empty : s.ammo === 0;
+    const from = s.pending?.from ?? 0;
+    this.reloading = this.reloadLength * (1 - from);
+    this.committed = from >= this.clip.commit;
+    this.reloadCue = this.clip.cues.findIndex(([t]) => t >= from);
+    s.pending = null;
     this.burstLeft = 0;
+  }
+
+  /** Stops a reload. Work already done is kept, so the next one resumes from the last sensible point. */
+  private breakOffReload(): void {
+    if (this.reloading <= 0) return;
+    const { clip } = this;
+    const q = this.reloadProgress;
+    const closed = clip.cues.find(([, c]) => c === 'boltHome')?.[0] ?? 0;
+    if (this.committed) {
+      // Loaded, but an empty gun still has to be charged.
+      if (q < closed) this.slot.pending = { empty: this.reloadEmpty, from: clip.commit };
+    } else if (q >= clip.noMag[0]) {
+      this.slot.pending = { empty: this.reloadEmpty, from: clip.resume };
+    }
+    this.reloading = 0;
+  }
+
+  private runCues(): void {
+    const { clip } = this;
+    const q = this.reloading > 0 ? this.reloadProgress : 1;
+    while (this.reloadCue >= 0 && this.reloadCue < clip.cues.length && q >= clip.cues[this.reloadCue]![0]) {
+      this.reloadEffect(clip.cues[this.reloadCue++]![1]);
+    }
+    if (!this.committed && q >= clip.commit) { this.committed = true; this.finishReload(); }
+  }
+
+  /** Everything a cue sets off: sound, jolt, rumble, smoke, dust and the thrown magazine. */
+  private reloadEffect(cue: ReloadCue): void {
+    const { player, fx } = this;
+    const id = this.current;
+    const m = this.model;
+    this.onReload?.(cue, id);
+    this.hands.jolt(cue, id);
+    const world = (p: Vector3): Vector3 => this.viewToWorld(m.root.localToWorld(p.clone()));
+    const cam = this.engine.camera.matrixWorld;
+    const right = new Vector3(1, 0, 0).transformDirection(cam);
+    const up = new Vector3(0, 1, 0).transformDirection(cam);
+    const big = id === 'summit' ? 1.5 : id === 'kestrel' ? 0.7 : 1;
+    if (cue === 'magDrop' && m.parts.mag) {
+      const spin = new Vector3(rand(-5, -2), rand(-2, 2), rand(3, 7)).applyMatrix4(new Matrix4().extractRotation(cam));
+      const vel = player.velocity.clone().addScaledVector(up, rand(-0.1, 0.15)).addScaledVector(right, rand(-1.15, -0.8));
+      m.root.updateMatrixWorld(true);
+      const view = m.parts.mag.getWorldQuaternion(new Quaternion());
+      fx.dropMagazine(id, this.viewToWorld(m.parts.mag.localToWorld(RELOADS[id].grip.clone())), this.engine.camera.quaternion.clone().multiply(view), vel, spin, this.fovRatio);
+      fx.chamberSmoke(world(m.eject), right, up, player.velocity, big);
+    } else if (cue === 'magOut') {
+      fx.gunDust(world(RELOADS[id].grip), up.clone().negate(), player.velocity, 3);
+    } else if (cue === 'magIn') {
+      fx.gunDust(world(RELOADS[id].grip.clone().setY(-0.02)), up.clone().negate(), player.velocity, 7);
+      this.input.rumble(0.3 * big, 0.45, 55);
+    } else if (cue === 'boltBack') {
+      fx.chamberSmoke(world(m.eject), right, up, player.velocity, big * 0.7);
+      this.input.rumble(0.1, 0.35, 40);
+    } else if (cue === 'boltHome') {
+      fx.actionGlint(world(m.eject), right, up, player.velocity);
+      fx.gunDust(world(m.eject), right, player.velocity, 5);
+      this.input.rumble(0.55 * big, 0.6, 70);
+    } else if (cue === 'tap') {
+      this.input.rumble(0.12, 0.25, 35);
+    }
   }
 
   private finishReload(): void {
@@ -264,8 +348,8 @@ export class WeaponSystem {
   private swap(id: WeaponId): void {
     if (id === (this.swapTo ?? this.current)) return;
     if (this.swapTo && this.swapT >= 0.5) { this.swapT = 1 - this.swapT; } else if (!this.swapTo) this.swapT = 0;
+    this.breakOffReload();
     this.swapTo = id;
-    this.reloading = 0;
     this.burstLeft = 0;
     this.onSwap?.();
   }
@@ -274,6 +358,7 @@ export class WeaponSystem {
     this.holder.clear();
     const m = this.factory.get(id);
     this.holder.add(m.root);
+    if (m.parts.mag) this.fx.prepareMagazine(id, m.parts.mag, m.rounds, RELOADS[id].grip);
     this.flash.group.position.copy(m.muzzle);
     m.root.add(this.flash.group);
   }
@@ -319,39 +404,23 @@ export class WeaponSystem {
       rx -= k * 0.9;
     }
 
-    const mag = m.parts.mag;
-    const left = m.parts.leftHand;
-    let magDrop = 0;
-    let tilt = 0;
-    let rack = 0;
-    if (this.reloading > 0) {
-      const q = 1 - this.reloading / d.reloadTime;
-      tilt = smoothstep(0, 0.14, q) * (1 - smoothstep(0.84, 1, q));
-      magDrop = smoothstep(0.16, 0.34, q) * (1 - smoothstep(0.42, 0.62, q));
-      rack = smoothstep(0.7, 0.8, q) * (1 - smoothstep(0.86, 0.95, q));
-      p.x -= 0.022 * tilt;
-      p.y += 0.018 * tilt;
-      rx += 0.2 * tilt;
-      rz += 0.42 * tilt - 0.1 * rack;
-      ry += 0.14 * tilt;
-      p.y += smoothstep(0.59, 0.63, q) * (1 - smoothstep(0.63, 0.72, q)) * 0.016;
-    }
-    if (mag) {
-      mag.position.set(0, -magDrop * 0.3, magDrop * 0.05);
-      mag.rotation.x = magDrop * 0.35;
-      mag.visible = magDrop < 0.97;
-    }
-    if (left) {
-      const reach = Math.max(magDrop, tilt * 0.35);
-      left.position.set(-0.012 * reach, -reach * 0.16 - 0.02 * rack, reach * 0.1 + rack * 0.05);
-      left.rotation.x = reach * 0.3;
-    }
+    // The reload clip poses the hands, the magazine and the gun. Aiming keeps the sights closer to the eye.
+    const h = this.hands;
+    const q0 = this.reloading > 0 ? this.reloadProgress : this.slot.pending ? this.slot.pending.from : -1;
+    if (this.reloading <= 0 && this.slot.pending) this.reloadEmpty = this.slot.pending.empty;
+    h.update(this.current, m, q0 >= 0 ? this.clip : null, q0, simDt);
+    const near = lerp(1, 0.42, a);
+    p.addScaledVector(h.position, near);
+    rx += h.rotation.x * near;
+    ry += h.rotation.y * near;
+    rz += h.rotation.z * lerp(1, 0.7, a);
     const moving = m.parts.slide ?? m.parts.bolt;
     if (moving) {
-      const locked = this.slot.ammo === 0 && this.reloading <= 0 && !!m.parts.slide;
+      const locked = this.slot.ammo === 0 && (!!m.parts.slide || d.id === 'ar15');
       const c = d.id === 'summit' ? Math.sin(clamp((0.72 - this.cycle) / 0.62, 0, 1) * Math.PI) * (this.cycle > 0 ? 1 : 0) : this.cycle;
-      moving.position.z = Math.max(c, locked ? 0.9 : 0, rack) * m.cycle;
-      if (d.id === 'summit') moving.rotation.z = c > 0.02 ? 0.5 * Math.min(1, c * 3) : 0;
+      const open = h.action ?? Math.max(c, locked ? 1 : 0);
+      moving.position.z = open * m.cycle;
+      if (d.id === 'summit') moving.rotation.z = open > 0.02 ? 0.5 * Math.min(1, open * 3) : 0;
     }
     if (m.parts.trigger) m.parts.trigger.position.z = input.held('fire') && player.alive ? 0.003 : 0;
 

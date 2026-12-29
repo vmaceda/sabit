@@ -85,6 +85,7 @@ export class Game {
     this.destruction = new DestructionSystem(physics, this.events);
     this.district = new ManilaDistrictBuilder(physics, this.destruction, mats).build();
     this.fx = new Effects(physics);
+    this.fx.registerMaterial = (m) => this.engine.registerMaterial(m);
     this.projectiles = new Projectiles(physics, this.destruction, this.fx);
     this.zip = new ZipLineSystem(physics, this.events, this.input);
     this.player = new PlayerController(physics, this.events, this.input, this.zip);
@@ -268,6 +269,10 @@ export class Game {
       if (playing) focus.update(dt, player.speed, this.zip.attached > 0, player.airborne);
       const zoom = this.weapons.zoom;
       engine.setFov(damp(engine.camera.fov, player.applyCamera(engine.camera, this.state === 'paused' ? 1 : alpha, this.settings.values.fov, zoom), 16, dt));
+      const sway = this.weapons.cameraSway;
+      engine.camera.rotation.x += sway.x;
+      engine.camera.rotation.y += sway.y;
+      engine.camera.rotation.z += sway.z;
       engine.camera.updateMatrixWorld();
       if (playing) this.zip.update(dt, player, engine.camera);
       if (this.state !== 'paused') {
@@ -293,6 +298,7 @@ export class Game {
     const live = this.state === 'playing' || this.state === 'paused';
     engine.fx.focus = live ? focus.depth : 0;
     engine.fx.damage = live ? (player.alive ? this.hurtFx : 0.8) : 0;
+    engine.fx.soften = live && player.alive ? this.weapons.attention : 0;
     engine.fx.danger = live && player.alive ? clamp((32 - player.health) / 32, 0, 1) : 0;
     engine.fx.speed = damp(engine.fx.speed, live ? clamp((player.speed - 17) / 26, 0, 1) : 0, 6, dt);
 
@@ -581,7 +587,8 @@ export class Game {
     player.onLand = (s) => { audio.land(s); if (s > 13) { player.addShake(clamp(s / 90, 0, 0.4)); input.rumble(clamp(s / 40, 0, 0.8), 0.2, 90); } };
     fx.onCasingBounce = (at) => audio.casing(at);
     this.weapons.onDryFire = () => audio.dryFire();
-    this.weapons.onReload = (stage) => audio.reload(stage);
+    this.weapons.onReload = (cue, id) => audio.reload(cue, id);
+    fx.onMagazineHit = (at, speed, id) => audio.magazineHit(at, speed, id);
     this.weapons.onSwap = () => audio.swap();
     this.weapons.onMelee = () => this.melee();
 

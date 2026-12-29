@@ -3,6 +3,7 @@ import type { SurfaceKind } from '../core/EventBus';
 import type { SettingsManager } from '../core/SettingsManager';
 import { clamp, lerp, rand } from '../core/math';
 import type { WeaponId } from '../weapons/WeaponDefs';
+import type { ReloadCue } from '../weapons/ReloadClips';
 
 interface GunVoice {
   crack: number;
@@ -18,6 +19,11 @@ const GUNS: Record<WeaponId, GunVoice> = {
   ar15: { crack: 1, body: 0.11, bodyFreq: 1500, thump: [180, 48, 0.1, 1], tail: 0.5, gain: 0.6 },
   volk: { crack: 0.75, body: 0.06, bodyFreq: 2500, thump: [230, 85, 0.06, 0.55], tail: 0.22, gain: 0.42 },
   summit: { crack: 1.2, body: 0.26, bodyFreq: 850, thump: [140, 28, 0.28, 1.6], tail: 1.5, gain: 0.95 },
+};
+
+/** Pitch and weight of each gun's working parts. */
+const RELOAD_VOICE: Record<WeaponId, { f: number; w: number }> = {
+  kestrel: { f: 1.22, w: 0.75 }, ar15: { f: 1, w: 1 }, volk: { f: 1.1, w: 0.95 }, summit: { f: 0.8, w: 1.35 },
 };
 
 type NoteOpts = { type?: OscillatorType; to?: number; attack?: number; gain?: number; delay?: number; out?: AudioNode };
@@ -280,21 +286,52 @@ export class ProceduralAudio {
     if (out) this.burst(out, 'bandpass', 3200, 6, 0.025, 0.5);
   }
 
-  reload(stage: 'out' | 'in' | 'rack'): void {
+  /** Reload foley. Each gun has its own pitch and weight; polymer, steel and cloth are layered per action. */
+  reload(cue: ReloadCue, id: WeaponId): void {
     const out = this.spot(null);
     if (!out) return;
-    if (stage === 'out') {
-      this.burst(out, 'bandpass', 2300, 4, 0.03, 0.5);
-      this.burst(out, 'bandpass', 900, 1.2, 0.13, 0.28, { delay: 0.03, to: 500 });
-    } else if (stage === 'in') {
-      this.burst(out, 'bandpass', 700, 1.5, 0.06, 0.5);
-      this.burst(out, 'bandpass', 2600, 5, 0.03, 0.8, { delay: 0.07 });
-      this.tone(190, 0.05, { to: 90, gain: 0.35, delay: 0.07, out });
-    } else {
-      this.burst(out, 'bandpass', 1800, 3, 0.05, 0.6);
-      this.burst(out, 'bandpass', 3100, 4, 0.03, 0.8, { delay: 0.11 });
-      this.tone(240, 0.04, { to: 120, gain: 0.3, delay: 0.11, out });
+    const { f, w } = RELOAD_VOICE[id];
+    const steel = (at: number, gain: number, k = 1): void => {
+      this.burst(out, 'bandpass', 3300 * f * k, 7, 0.022, gain, { delay: at });
+      this.tone(1850 * f * k, 0.07, { to: 1700 * f * k, gain: gain * 0.07, delay: at, out });
+      this.tone(2930 * f * k, 0.045, { gain: gain * 0.045, delay: at, out });
+    };
+    const thud = (at: number, gain: number): void => {
+      this.tone(170 * f, 0.07 * w, { to: 70 * f, gain: gain * 0.55 * w, delay: at, out });
+      this.burst(out, 'bandpass', 620 * f, 1.2, 0.05 * w, gain * 0.75, { delay: at });
+    };
+    const cloth = (at: number, gain: number, len: number): void => this.burst(out, 'bandpass', 1500, 0.7, len, gain, { delay: at, to: 700, attack: len * 0.35 });
+    switch (cue) {
+      case 'cloth': cloth(0, 0.16, 0.2); break;
+      case 'release': steel(0, 0.42, 1.15); break;
+      case 'magOut': // Polymer scraping down the well.
+        this.burst(out, 'bandpass', 1050 * f, 1.6, 0.11, 0.36, { to: 560 * f, attack: 0.012 });
+        steel(0.012, 0.25, 0.8);
+        break;
+      case 'magDrop': this.burst(out, 'bandpass', 1300 * f, 1.4, 0.09, 0.32, { to: 600 * f, attack: 0.008 }); break;
+      case 'pouch': cloth(0, 0.24, 0.16); this.burst(out, 'bandpass', 900 * f, 3, 0.03, 0.22, { delay: 0.09 }); break;
+      case 'align': this.burst(out, 'bandpass', 1500 * f, 3, 0.028, 0.34); this.burst(out, 'bandpass', 900 * f, 1.4, 0.07, 0.2, { delay: 0.02, to: 1300 * f }); break;
+      case 'magIn': thud(0, 1); steel(0.008, 0.85); steel(0.045, 0.22, 1.3); break;
+      case 'tap': thud(0, 0.4); this.burst(out, 'bandpass', 1200 * f, 2, 0.03, 0.25); break;
+      case 'boltBack': this.burst(out, 'bandpass', 1900 * f, 2.4, 0.09, 0.42, { to: 2700 * f, attack: 0.02 }); steel(0.075, 0.5, 0.9); break;
+      case 'boltHome': // Spring first, then steel on steel.
+        this.burst(out, 'bandpass', 2700 * f, 2, 0.035, 0.4, { to: 1500 * f });
+        thud(0.02, 1); steel(0.02, 1, 0.92); steel(0.062, 0.2, 1.2);
+        break;
+      case 'settle': cloth(0, 0.12, 0.14); this.burst(out, 'bandpass', 780, 1.5, 0.04, 0.14, { delay: 0.05 }); break;
     }
+  }
+
+  /** An empty magazine hitting the ground. */
+  magazineHit(at: Vector3, speed: number, id: WeaponId): void {
+    const out = this.spot(at, 26);
+    if (!out) return;
+    const g = clamp(speed / 5, 0.15, 1);
+    const { f } = RELOAD_VOICE[id];
+    this.burst(out, 'bandpass', 780 * f, 1.4, 0.05, 0.9 * g);
+    this.burst(out, 'bandpass', 2300 * f, 5, 0.03, 0.5 * g, { delay: 0.004 });
+    this.tone(410 * f, 0.07, { to: 330 * f, gain: 0.16 * g, out });
+    this.burst(out, 'bandpass', 1500 * f, 3, 0.03, 0.25 * g, { delay: rand(0.07, 0.12) });
   }
 
   swap(): void {
@@ -439,7 +476,7 @@ export class ProceduralAudio {
   }
 
   ammo(): void {
-    this.reload('in');
+    this.reload('magIn', 'ar15');
     this.tone(660, 0.1, { type: 'triangle', gain: 0.12, delay: 0.05 });
   }
 

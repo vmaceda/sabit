@@ -1,18 +1,22 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
-  AddEquation, CanvasTexture, Color, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4,
-  MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, ShaderMaterial, Mesh, Vector3,
+  AddEquation, Box3, type BufferGeometry, CanvasTexture, Color, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, type Material, Matrix4,
+  MeshStandardMaterial, type Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, ShaderMaterial, Mesh, Vector3,
 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, groups } from '../core/Physics';
-import { clamp, mulberry32, rand } from '../core/math';
+import { clamp, lerp, mulberry32, rand } from '../core/math';
 import type { AtmospherePass } from '../world/AtmospherePass';
+import type { WeaponId } from '../weapons/WeaponDefs';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 
 const MAX_PARTICLES = 1600;
 const MAX_DECALS = 160;
 const MAX_CASINGS = 28;
+const MAX_MAGAZINES = 5;
 const FORWARD = new Vector3(0, 0, 1);
+const UP = new Vector3(0, 1, 0);
+const ZERO = new Vector3();
 
 interface ParticleSpec {
   pos: Vector3;
@@ -154,6 +158,17 @@ interface Casing {
   bounced: boolean;
 }
 
+interface DroppedMagazine {
+  group: Group;
+  body: RAPIER.RigidBody;
+  life: number;
+  age: number;
+  /** Size on the first frame. The gun is drawn with a longer lens than the world, so the magazine starts larger and settles. */
+  from: number;
+  fall: number;
+  hits: number;
+}
+
 interface Flash {
   light: PointLight;
   life: number;
@@ -178,6 +193,11 @@ export class Effects {
   private casingNext = 0;
   private readonly flashes: Flash[] = [];
   onCasingBounce: ((at: Vector3) => void) | null = null;
+  onMagazineHit: ((at: Vector3, speed: number, id: WeaponId) => void) | null = null;
+  /** World materials have to be registered with the shadow cascades. */
+  registerMaterial: ((m: Material) => void) | null = null;
+  private readonly magazineModels = new Map<WeaponId, { group: Group; half: Vector3 }>();
+  private readonly magazines: (DroppedMagazine & { id: WeaponId })[] = [];
 
   constructor(private readonly physics: Physics) {
     this.group.add(this.particles.mesh);
@@ -319,8 +339,102 @@ export class Effects {
     c.bounced = false;
   }
 
+  /** Copies a gun's magazine for use in the world, without its cartridges and centred on the hand's grip. */
+  prepareMagazine(id: WeaponId, source: Group, rounds: Object3D | null, grip: Vector3): void {
+    if (this.magazineModels.has(id)) return;
+    const group = new Group();
+    for (const c of source.children) {
+      if (c === rounds || !(c instanceof Mesh)) continue;
+      const mat = (c.material as Material).clone();
+      this.registerMaterial?.(mat);
+      const mesh = new Mesh(c.geometry as BufferGeometry, mat);
+      mesh.position.copy(grip).negate();
+      mesh.castShadow = true;
+      group.add(mesh);
+    }
+    const half = new Box3().setFromObject(group).getSize(new Vector3()).multiplyScalar(0.5);
+    this.magazineModels.set(id, { group, half });
+  }
+
+  dropMagazine(id: WeaponId, at: Vector3, rotation: Quaternion, velocity: Vector3, spin: Vector3, from: number): void {
+    const model = this.magazineModels.get(id);
+    if (!model) return;
+    if (this.magazines.length >= MAX_MAGAZINES) this.removeMagazine(0);
+    const { world } = this.physics;
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(rotation).setLinvel(velocity.x, velocity.y, velocity.z).setAngvel(spin)
+        .setAngularDamping(0.6).setCcdEnabled(true),
+    );
+    const h = model.half;
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(h.x, h.y * 0.92, h.z * 0.8).setRestitution(0.28).setFriction(0.75).setMass(0.12).setCollisionGroups(groups(Layer.DEBRIS, Layer.STATIC | Layer.PROP)), body,
+    );
+    const group = model.group.clone();
+    group.position.copy(at);
+    group.quaternion.copy(rotation);
+    group.scale.setScalar(from);
+    this.group.add(group);
+    this.magazines.push({ id, group, body, life: 14, age: 0, from, fall: 0, hits: 0 });
+  }
+
+  private removeMagazine(i: number): void {
+    const [m] = this.magazines.splice(i, 1);
+    if (!m) return;
+    this.physics.world.removeRigidBody(m.body);
+    this.group.remove(m.group);
+  }
+
+  private updateMagazines(dt: number): void {
+    for (let i = this.magazines.length - 1; i >= 0; i--) {
+      const m = this.magazines[i]!;
+      m.life -= dt;
+      m.age += dt;
+      const t = m.body.translation();
+      if (m.life <= 0 || t.y < -5) { this.removeMagazine(i); continue; }
+      m.group.position.set(t.x, t.y, t.z);
+      m.group.quaternion.copy(m.body.rotation());
+      m.group.scale.setScalar(lerp(m.from, 1, clamp(m.age / 0.4, 0, 1)) * Math.min(1, m.life * 2));
+      const v = m.body.linvel();
+      // A sudden loss of falling speed is an impact.
+      if (m.fall < -1 && v.y > m.fall * 0.5 && m.hits < 3) {
+        m.hits++;
+        this.onMagazineHit?.(m.group.position, -m.fall, m.id);
+        if (m.hits === 1) this.gunDust(m.group.position, UP, ZERO, 6, 2.2);
+      }
+      m.fall = v.y;
+    }
+  }
+
+  /** Thin powder smoke curling out of an open action. */
+  chamberSmoke(at: Vector3, right: Vector3, up: Vector3, inherit: Vector3, amount: number): void {
+    for (let i = 0; i < 7; i++) {
+      const v = inherit.clone().multiplyScalar(0.9).addScaledVector(right, rand(0.05, 0.4)).addScaledVector(up, rand(0.2, 0.65));
+      this.particles.add({
+        pos: at.clone().addScaledVector(up, rand(0, 0.02)), vel: v, color: C.steam, size: rand(0.02, 0.04) * amount, grow: rand(0.12, 0.24), life: rand(0.45, 1.1), gravity: -0.25, drag: 1.6,
+        alpha: rand(0.07, 0.15),
+      });
+    }
+  }
+
+  /** Grit knocked loose when metal seats against metal. */
+  gunDust(at: Vector3, dir: Vector3, inherit: Vector3, n: number, spread = 1): void {
+    for (let i = 0; i < n; i++) {
+      const v = inherit.clone().addScaledVector(dir, rand(0.15, 0.6)).add(new Vector3(rand(-0.35, 0.35), rand(-0.1, 0.3), rand(-0.35, 0.35)).multiplyScalar(spread));
+      this.particles.add({ pos: at.clone(), vel: v, color: C.dust, size: rand(0.008, 0.02) * spread, grow: 0.1 * spread, life: rand(0.2, 0.5), drag: 3, gravity: 0.6, alpha: 0.22 });
+    }
+  }
+
+  /** A few short glints as the bolt slams home. */
+  actionGlint(at: Vector3, right: Vector3, up: Vector3, inherit: Vector3): void {
+    for (let i = 0; i < 4; i++) {
+      const v = inherit.clone().addScaledVector(right, rand(0.6, 1.8)).addScaledVector(up, rand(0.2, 1.3));
+      this.particles.add({ pos: at.clone(), vel: v, color: C.spark, size: 0.006, life: rand(0.08, 0.18), gravity: 7, glow: 1, stretch: 0.018 });
+    }
+  }
+
   update(dt: number, atmosphere: AtmospherePass): void {
     this.particles.update(dt);
+    this.updateMagazines(dt);
     this.flashes.forEach((f, i) => {
       f.life = Math.max(0, f.life - dt);
       const k = f.life / f.max;
@@ -358,6 +472,7 @@ export class Effects {
 
   clear(): void {
     this.particles.clear();
+    while (this.magazines.length) this.removeMagazine(0);
     const hidden = new Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < MAX_DECALS; i++) this.decals.setMatrixAt(i, hidden);
     this.decals.instanceMatrix.needsUpdate = true;

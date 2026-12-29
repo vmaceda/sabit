@@ -23,11 +23,13 @@ const SUN_COLOR = new Color('#ffb877');
 const FINISH_SHADER = {
   uniforms: {
     tDiffuse: { value: null }, focus: { value: 0 }, damage: { value: 0 }, danger: { value: 0 }, speed: { value: 0 }, time: { value: 0 }, aspect: { value: 1 },
+    soften: { value: 0 }, tView: { value: null },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
-    uniform sampler2D tDiffuse;
+    uniform sampler2D tDiffuse, tView;
+    uniform float soften;
     uniform float focus, damage, danger, speed, time, aspect;
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -39,6 +41,21 @@ const FINISH_SHADER = {
       col.r = texture2D(tDiffuse, vUv - c * ca * 1.6).r;
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv + c * ca * 1.6).b;
+      if (soften > 0.02) {
+        // Busy hands: the world behind the gun goes slightly out of focus, least of all around the crosshair.
+        float gun = texture2D(tView, vUv).a;
+        float amount = soften * (0.25 + 0.75 * smoothstep(0.01, 0.3, r2)) * (1.0 - gun);
+        vec3 soft = col;
+        float w = 1.0;
+        for (int i = 0; i < 12; i++) {
+          float a = float(i) * 2.39996;
+          vec2 p = vUv + vec2(cos(a) / aspect, sin(a)) * sqrt((float(i) + 0.5) / 12.0) * 0.0075 * amount;
+          float k = 1.0 - clamp(texture2D(tView, p).a, 0.0, 1.0);
+          soft += texture2D(tDiffuse, p).rgb * k;
+          w += k;
+        }
+        col = mix(col, soft / w, clamp(amount * 3.0, 0.0, 1.0));
+      }
       if (focus + speed > 0.02) {
         vec3 blur = vec3(0.0);
         float len = (focus * 0.03 + speed * 0.035) * r2;
@@ -91,7 +108,7 @@ export class Engine {
   timeScale = 1;
   fps = 60;
   /** Post-process drivers, 0..1. */
-  readonly fx = { focus: 0, damage: 0, danger: 0, speed: 0 };
+  readonly fx = { focus: 0, damage: 0, danger: 0, speed: 0, soften: 0 };
   onFixed: ((dt: number) => void) | null = null;
   onFrame: ((dt: number, alpha: number) => void) | null = null;
   /** Runs right before the main render, for secondary cameras such as the scope. */
@@ -279,6 +296,8 @@ export class Engine {
     u.damage!.value = this.fx.damage;
     u.danger!.value = this.fx.danger;
     u.speed!.value = this.fx.speed;
+    u.soften!.value = this.fx.soften;
+    (this.finish.uniforms.tView as { value: unknown }).value = this.viewTarget.texture;
     u.time!.value = performance.now() / 1000;
     this.renderer.info.reset();
     this.onPreRender?.(this.renderer);

@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BoxGeometry, type BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide,
-  ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Euler,
+  ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, Path, PlaneGeometry, Quaternion, Euler,
   ShaderMaterial, Shape, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -9,10 +9,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { normalizeGeometry } from '../world/Batcher';
 import { TileNoise, bakePBR } from '../world/Textures';
 import { lerp, smoothstep } from '../core/math';
+import { RELOADS } from './ReloadClips';
 import type { WeaponId } from './WeaponDefs';
 
 /** Moving groups. Everything else is baked into the static body. */
-export type PartName = 'body' | 'slide' | 'bolt' | 'mag' | 'trigger' | 'leftHand' | 'rightHand';
+export type PartName = 'body' | 'slide' | 'bolt' | 'mag' | 'trigger' | 'leftHand' | 'rightHand' | 'gripHand' | 'flatHand';
 
 export interface WeaponModel {
   root: Group;
@@ -26,6 +27,8 @@ export interface WeaponModel {
   /** Travel of the slide or bolt, metres. */
   cycle: number;
   lens: ShaderMaterial | null;
+  /** Visible cartridges at the top of the magazine; hidden once it is empty. */
+  rounds: Object3D | null;
   triangles: number;
 }
 
@@ -420,6 +423,32 @@ export class WeaponModelFactory {
     this.forearm(k, new Vector3(-0.022, u - 0.024, -f + 0.05), elbow);
   }
 
+  /** The support hand's two working poses, each modelled around its own palm: closed on a magazine, and open for a slap or a pull. */
+  private workingHands(k: Kit, id: WeaponId): void {
+    const [w, l] = RELOADS[id].half;
+    k.part = 'gripHand';
+    // Palm on the left of the magazine, fingers round the front, thumb along the back.
+    k.block('glove', -w - 0.017, -0.006, -0.002, 0.024, 0.086, Math.min(0.07, l * 2 + 0.014), 0.011);
+    for (let i = 0; i < 4; i++) {
+      const u = 0.028 - i * 0.0205;
+      const r = 0.0102 - (i === 3 ? 0.0012 : 0);
+      k.tube('glove', [[-w - 0.018, u, l * 0.55], [-w - 0.008, u + 0.001, l + 0.008], [0, u + 0.002, l + 0.0125], [w + 0.007, u + 0.002, l + 0.004], [w + 0.0095, u + 0.001, l * 0.35]], r);
+      k.block('polymer', -w - 0.004, u + 0.001, l + 0.0145, 0.018, 0.013, 0.007, 0.003, new Euler(0, 0.55, 0));
+    }
+    k.tube('glove', [[-w - 0.018, -0.012, -l * 0.6], [-w - 0.012, 0.016, -l - 0.007], [-w * 0.3, 0.036, -l - 0.0105]], 0.0115);
+    this.forearm(k, new Vector3(-w - 0.024, -0.05, 0.026), new Vector3(-w - 0.15, -0.26, 0.25));
+    k.part = 'flatHand';
+    k.block('glove', -0.013, 0, 0, 0.024, 0.08, 0.076, 0.011);
+    for (let i = 0; i < 4; i++) {
+      const u = 0.029 - i * 0.0195;
+      const reach = [0.082, 0.092, 0.086, 0.07][i] as number;
+      k.tube('glove', [[-0.013, u, 0.03], [-0.014, u * 1.06, 0.058], [-0.006, u * 1.08, reach]], 0.0098 - (i === 3 ? 0.0012 : 0));
+      k.block('polymer', -0.0255, u, 0.03, 0.007, 0.014, 0.02, 0.003);
+    }
+    k.tube('glove', [[-0.012, 0.03, -0.02], [-0.008, 0.052, 0.008], [-0.002, 0.058, 0.034]], 0.0112);
+    this.forearm(k, new Vector3(-0.02, -0.022, 0.05), new Vector3(-0.15, -0.2, 0.29));
+  }
+
   private pistolGrip(k: Kit, mat: MatName, f = 0, w = 0.03): void {
     k.plate(mat, [[f + 0.026, 0.004], [f + 0.022, -0.02], [f + 0.012, -0.034], [f + 0.014, -0.05], [f + 0.002, -0.066], [f + 0.003, -0.082], [f - 0.008, -0.104], [f - 0.046, -0.1], [f - 0.034, -0.06], [f - 0.03, -0.02], [f - 0.036, 0.004]], w, { bevel: 0.007 });
     k.block('black', 0, -0.103, f - 0.027, w * 0.9, 0.006, 0.04, 0.002);
@@ -466,10 +495,11 @@ export class WeaponModelFactory {
     };
   }
 
-  private finish(k: Kit, info: Omit<WeaponModel, 'root' | 'parts' | 'triangles' | 'lens'> & { lens?: ShaderMaterial }, extra?: (root: Group) => void): WeaponModel {
+  private finish(k: Kit, info: Omit<WeaponModel, 'root' | 'parts' | 'triangles' | 'lens' | 'rounds'> & { lens?: ShaderMaterial }, extra?: (root: Group) => void): WeaponModel {
     const b = k.build(this.mats);
     extra?.(b.root);
-    return { ...info, ...b, lens: info.lens ?? null };
+    const rounds = b.parts.mag?.children.find((o) => (o as Mesh).material === this.mats.brass) ?? null;
+    return { ...info, ...b, lens: info.lens ?? null, rounds };
   }
 
   // ------------------------------------------------------------------ the arsenal
@@ -548,6 +578,7 @@ export class WeaponModelFactory {
     k.add('brass', new CapsuleGeometry(0.0046, 0.03, 6, 14), 0.002, -0.008, 0.09, new Euler(Math.PI / 2, 0, 0));
     this.rightHand(k, 0.016, [0.028, -0.014]);
     this.leftHand(k, 0.265, 0.008, 0.024);
+    this.workingHands(k, 'ar15');
     return this.finish(k, {
       muzzle: new Vector3(0, bore, -0.49), eject: new Vector3(0.024, bore, -0.05), sight: new Vector3(0, holo.center, 0.0), eyeRelief: 0.17,
       hip: new Vector3(0.092, -0.142, -0.255), cycle: 0.03,
@@ -595,6 +626,7 @@ export class WeaponModelFactory {
     }
     k.tube('glove', [[-0.03, -0.024, -0.018], [-0.026, -0.006, 0.014], [-0.021, 0.0, 0.05]], 0.0108);
     this.forearm(k, new Vector3(-0.036, -0.075, 0.03), new Vector3(-0.19, -0.24, 0.32));
+    this.workingHands(k, 'kestrel');
     return this.finish(k, {
       muzzle: new Vector3(0, bore, -0.145), eject: new Vector3(0.014, 0.042, -0.03), sight: new Vector3(0, 0.0532, 0.046), eyeRelief: 0.3,
       hip: new Vector3(0.088, -0.118, -0.33), cycle: 0.034,
@@ -656,6 +688,7 @@ export class WeaponModelFactory {
     k.block('accent', 0, -0.114, 0.086, 0.03, 0.002, 0.014, 0.0008);
     this.rightHand(k, 0.0165, [0.034, -0.014]);
     this.leftHand(k, 0.15, 0.002, 0.021, new Vector3(-0.18, -0.26, 0.24));
+    this.workingHands(k, 'volk');
     return this.finish(k, {
       muzzle: new Vector3(0, bore, -0.285), eject: new Vector3(0.026, bore + 0.004, -0.05), sight: new Vector3(0, c, 0), eyeRelief: 0.2,
       hip: new Vector3(0.094, -0.142, -0.3), cycle: 0.024,
@@ -720,6 +753,7 @@ export class WeaponModelFactory {
     k.block('black', 0, -0.08, 0.089, 0.034, 0.009, 0.084, 0.003, new Euler(-0.07, 0, 0));
     this.rightHand(k, 0.0175, [0.012, -0.014]);
     this.leftHand(k, 0.27, 0.0, 0.022);
+    this.workingHands(k, 'summit');
     const lens = lensMaterial();
     return this.finish(k, {
       muzzle: new Vector3(0, bore, -0.74), eject: new Vector3(0.022, bore + 0.004, -0.03), sight: new Vector3(0, so, 0.07), eyeRelief: 0.066,
