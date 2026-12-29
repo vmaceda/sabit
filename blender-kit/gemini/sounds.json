@@ -1,0 +1,1139 @@
+{
+ "style": "Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.",
+ "sounds": [
+  {
+   "section": "Weapons: shots",
+   "file": "gun_kestrel_close.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Sharp, snappy 9mm pistol shot. A hard high crack, a tight punch in the low mids around 200 Hz falling fast to 60 Hz, then the slide clattering back and forward 35 and 58 ms after the shot. Short concrete slapback, gone in a third of a second. Quick and light, never boomy."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_kestrel_far.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Single 9mm pistol shot 60 m away between concrete buildings. The crack is dulled, the body is a flat pop, and three separate echoes come back off facades within 0.3 s."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_ar15_close.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Tight 5.56mm rifle shot from the shoulder. A supersonic crack up front, a solid chest thump sweeping 180 down to 48 Hz in a tenth of a second, a metallic buffer spring twang underneath and the bolt cycling. Half a second of urban tail. It must stay clean when repeated 12 to 13 times a second."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_ar15_far.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Single 5.56mm rifle shot 80 m away in a concrete street. The crack arrives first, a softer thump follows, then echoes roll down the avenue."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_volk_close.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Fast, thin 5.7mm submachine gun shot. A bright spitting snap centred near 2.5 kHz, very little bass, a light rattle from the drum magazine, almost no tail. Built to be fired 18 times a second, so it has to end within 0.2 s without smearing."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_volk_far.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Submachine gun shot 50 m away, a dry papery snap with one quick echo from a wall."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_summit_close.wav",
+   "seconds": 2.2,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Enormous .338 sniper rifle shot. A violent crack, a deep pressure wave dropping from 140 to 28 Hz over 0.3 s that you feel in the chest, dust and loose objects rattling, then a long rolling thunder tail between tall concrete buildings for a second and a half."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_summit_far.wav",
+   "seconds": 2.8000000000000003,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": ".338 sniper shot 150 m away. A supersonic crack overhead, a gap of 0.2 s, then a deep boom that rolls through the whole city district for two seconds."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_dry_fire.wav",
+   "seconds": 0.15,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Trigger pulled on an empty gun. One small dry steel click around 3.2 kHz, no ring, no room."
+  },
+  {
+   "section": "Weapons: shots",
+   "file": "gun_burst_ar15.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 2,
+   "in_game": false,
+   "prompt": "Three-round burst from a 5.56mm rifle at 760 rounds a minute, shots 79 ms apart. Same character as the single shot, with the buffer spring audible between shots and one shared echo at the end."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "gun_swap.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Swapping weapons: a quick rustle of nylon sling and jacket sleeve rising in pitch, then a firm click at 0.12 s as the new gun is gripped."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "gun_aim_in.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": false,
+   "prompt": "Raising a rifle to the eye: very soft cloth movement and one tiny polymer tick. Barely audible."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "casing_brass.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 5,
+   "in_game": true,
+   "prompt": "Empty brass cartridge bouncing on concrete. A bright ting between 3.6 and 5.2 kHz, then a second smaller bounce a tenth of a second later."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "casing_338.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "in_game": false,
+   "prompt": "Large .338 brass case hitting concrete: lower, longer bell-like ring, two bounces, then a short roll."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "magazine_ground_polymer.wav",
+   "seconds": 0.45,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Empty polymer rifle magazine dropped from chest height onto a concrete train platform. Hollow plastic clack, a corner bounce 0.1 s later, short skid."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "magazine_ground_steel.wav",
+   "seconds": 0.45,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Empty steel magazine dropped on concrete. Hard metallic clank with a hollow ring near 400 Hz, one bounce and a scrape."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "magazine_ground_drum.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Empty drum magazine dropped on concrete. Hollow plastic thud, spring rattle inside, wobbling to rest."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "bullet_whiz.wav",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 5,
+   "in_game": true,
+   "prompt": "Bullet passing close to the ear. A thin tearing whistle sweeping from 4.2 kHz down to 1.3 kHz in 0.16 s, left to right."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "melee_swing.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Rifle butt swung hard through the air: a short whoosh rising from 500 Hz to 1.9 kHz with cloth snap."
+  },
+  {
+   "section": "Weapons: handling",
+   "file": "melee_hit.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Rifle butt striking armour and body. Deep thud falling from 130 to 36 Hz, a plastic plate crack on top, no gore."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_hand_leaves.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Nylon jacket sleeve and glove leaving the gun, soft and close, 0.2 s."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_mag_release.wav",
+   "seconds": 0.12,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Magazine release pressed: one crisp click, light steel and polymer, higher pitched and quick."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_mag_drop.wav",
+   "seconds": 0.16,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Slim steel pistol magazine released and sliding free of the polymer grip under its own weight, helped by a flick of the wrist. Quick hollow scrape falling in pitch, nothing at the end."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_mag_out.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Slim steel pistol magazine pulled by hand from the polymer grip: a short scrape falling in pitch, then a faint click as it clears."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_pouch.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Gloved hand at a nylon pouch: the empty goes in or a fresh slim steel pistol magazine comes out, a rustle of webbing and a small knock at 0.09 s."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_mag_align.wav",
+   "seconds": 0.13,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Lip of a full slim steel pistol magazine finding the polymer grip: a small tick, then a scrape rising in pitch. You can hear that it is heavy with rounds."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_mag_in.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Full slim steel pistol magazine driven home into the polymer grip. The biggest hit of the reload: a palm thud with weight behind it, the latch snapping shut 8 ms later and a small rattle after it. Light steel and polymer, higher pitched and quick."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_action_home.wav",
+   "seconds": 0.22,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Kestrel pistol slide released with the thumb and slamming forward: 0.02 s of spring, then a hard bright steel clack."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_settle.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Both hands settling back on the Kestrel 9: soft cloth, one low knock of the stock against the shoulder."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_full_tactical.wav",
+   "seconds": 1.3,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Complete Kestrel 9 reload in one take, 1.3 s long, rounds left, old magazine kept. Light steel and polymer, higher pitched and quick. Close, dry, first-person. Hits at exactly: 0.03 s hand leaves the gun, 0.21 s release click, 0.25 s magazine pulled out, 0.48 s hand at the pouch, 0.73 s new magazine meets the well, 0.82 s MAGAZINE SEATED (loudest), 1.17 s hands settle. Quiet breathing room between hits, no music, no gunshots."
+  },
+  {
+   "section": "Reload: Kestrel 9",
+   "file": "reload_kestrel_full_empty.wav",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Complete Kestrel 9 reload in one take, 1.6 s long, gun empty, magazine thrown away. Light steel and polymer, higher pitched and quick. Close, dry, first-person. Hits at exactly: 0.03 s hand leaves the gun, 0.10 s release click, 0.21 s magazine thrown clear, 0.32 s hand at the pouch, 0.70 s new magazine meets the well, 0.81 s MAGAZINE SEATED (loudest), 1.11 s ACTION CLOSES (second loudest), 1.44 s hands settle. Quiet breathing room between hits, no music, no gunshots."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_hand_leaves.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Nylon jacket sleeve and glove leaving the gun, soft and close, 0.2 s."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_mag_release.wav",
+   "seconds": 0.12,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Magazine release pressed: one crisp click, aluminium receiver and steel bolt, medium pitch, solid."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_mag_drop.wav",
+   "seconds": 0.16,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Ribbed polymer rifle magazine released and sliding free of the aluminium magazine well under its own weight, helped by a flick of the wrist. Quick hollow scrape falling in pitch, nothing at the end."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_mag_out.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Ribbed polymer rifle magazine pulled by hand from the aluminium magazine well: a short scrape falling in pitch, then a faint click as it clears."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_pouch.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Gloved hand at a nylon pouch: the empty goes in or a fresh ribbed polymer rifle magazine comes out, a rustle of webbing and a small knock at 0.09 s."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_mag_align.wav",
+   "seconds": 0.13,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Lip of a full ribbed polymer rifle magazine finding the aluminium magazine well: a small tick, then a scrape rising in pitch. You can hear that it is heavy with rounds."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_mag_in.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Full ribbed polymer rifle magazine driven home into the aluminium magazine well. The biggest hit of the reload: a palm thud with weight behind it, the latch snapping shut 8 ms later and a small rattle after it. Aluminium receiver and steel bolt, medium pitch, solid."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_mag_tap.wav",
+   "seconds": 0.12,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Gloved palm tapping the base of a seated ribbed polymer rifle magazine to be sure: muted, rounded, half as loud as the insertion."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_action_home.wav",
+   "seconds": 0.22,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Palm slapping an AR-15 bolt release, the bolt flying forward: a flat slap, a buffer spring twang, then a heavy steel clack as it locks."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_settle.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Both hands settling back on the AR-15: soft cloth, one low knock of the stock against the shoulder."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_full_tactical.wav",
+   "seconds": 1.85,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Complete AR-15 reload in one take, 1.85 s long, rounds left, old magazine kept. Aluminium receiver and steel bolt, medium pitch, solid. Close, dry, first-person. Hits at exactly: 0.06 s hand leaves the gun, 0.37 s release click, 0.43 s magazine pulled out, 0.72 s hand at the pouch, 1.08 s new magazine meets the well, 1.16 s MAGAZINE SEATED (loudest), 1.29 s palm tap, 1.67 s hands settle. Quiet breathing room between hits, no music, no gunshots."
+  },
+  {
+   "section": "Reload: AR-15",
+   "file": "reload_ar15_full_empty.wav",
+   "seconds": 2.35,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Complete AR-15 reload in one take, 2.35 s long, gun empty, magazine thrown away. Aluminium receiver and steel bolt, medium pitch, solid. Close, dry, first-person. Hits at exactly: 0.05 s hand leaves the gun, 0.21 s release click, 0.31 s magazine thrown clear, 0.47 s hand at the pouch, 0.99 s new magazine meets the well, 1.09 s MAGAZINE SEATED (loudest), 1.54 s ACTION CLOSES (second loudest), 2.16 s hands settle. Quiet breathing room between hits, no music, no gunshots."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_hand_leaves.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Nylon jacket sleeve and glove leaving the gun, soft and close, 0.2 s."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_mag_release.wav",
+   "seconds": 0.12,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Magazine release pressed: one crisp click, hollow polymer shell with light steel inside, slightly hollow and rattly."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_mag_drop.wav",
+   "seconds": 0.16,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "50-round drum magazine full of loose-sounding cartridges released and sliding free of the polymer shell under its own weight, helped by a flick of the wrist. Quick hollow scrape falling in pitch, nothing at the end."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_mag_out.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "50-round drum magazine full of loose-sounding cartridges pulled by hand from the polymer shell: a short scrape falling in pitch, then a faint click as it clears."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_pouch.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Gloved hand at a nylon pouch: the empty goes in or a fresh 50-round drum magazine full of loose-sounding cartridges comes out, a rustle of webbing and a small knock at 0.09 s."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_mag_align.wav",
+   "seconds": 0.13,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Lip of a full 50-round drum magazine full of loose-sounding cartridges finding the polymer shell: a small tick, then a scrape rising in pitch. You can hear that it is heavy with rounds."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_mag_in.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Full 50-round drum magazine full of loose-sounding cartridges driven home into the polymer shell. The biggest hit of the reload: a palm thud with weight behind it, the latch snapping shut 8 ms later and a small rattle after it. Hollow polymer shell with light steel inside, slightly hollow and rattly."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_mag_tap.wav",
+   "seconds": 0.12,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Gloved palm tapping the base of a seated 50-round drum magazine full of loose-sounding cartridges to be sure: muted, rounded, half as loud as the insertion."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_action_back.wav",
+   "seconds": 0.22,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Volk charging handle hooked by the fingers and racked back: ratcheting steel slide rising in pitch, ending in a click."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_action_home.wav",
+   "seconds": 0.22,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Volk charging handle let go: the spring snaps it forward into a light, hollow steel clack."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_settle.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Both hands settling back on the Volk: soft cloth, one low knock of the stock against the shoulder."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_full_tactical.wav",
+   "seconds": 1.75,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Complete Volk reload in one take, 1.75 s long, rounds left, old magazine kept. Hollow polymer shell with light steel inside, slightly hollow and rattly. Close, dry, first-person. Hits at exactly: 0.05 s hand leaves the gun, 0.35 s release click, 0.42 s magazine pulled out, 0.68 s hand at the pouch, 1.01 s new magazine meets the well, 1.09 s MAGAZINE SEATED (loudest), 1.19 s palm tap, 1.57 s hands settle. Quiet breathing room between hits, no music, no gunshots."
+  },
+  {
+   "section": "Reload: Volk",
+   "file": "reload_volk_full_empty.wav",
+   "seconds": 2.3,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Complete Volk reload in one take, 2.3 s long, gun empty, magazine thrown away. Hollow polymer shell with light steel inside, slightly hollow and rattly. Close, dry, first-person. Hits at exactly: 0.05 s hand leaves the gun, 0.23 s release click, 0.32 s magazine thrown clear, 0.46 s hand at the pouch, 0.97 s new magazine meets the well, 1.06 s MAGAZINE SEATED (loudest), 1.53 s action pulled back, 1.67 s ACTION CLOSES (second loudest), 2.12 s hands settle. Quiet breathing room between hits, no music, no gunshots."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_hand_leaves.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Nylon jacket sleeve and glove leaving the gun, soft and close, 0.2 s."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_mag_release.wav",
+   "seconds": 0.12,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Magazine release pressed: one crisp click, heavy machined steel, low pitched, weighty and precise."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_mag_drop.wav",
+   "seconds": 0.16,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Short heavy steel box magazine released and sliding free of the steel magazine well under its own weight, helped by a flick of the wrist. Quick hollow scrape falling in pitch, nothing at the end."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_mag_out.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Short heavy steel box magazine pulled by hand from the steel magazine well: a short scrape falling in pitch, then a faint click as it clears."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_pouch.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Gloved hand at a nylon pouch: the empty goes in or a fresh short heavy steel box magazine comes out, a rustle of webbing and a small knock at 0.09 s."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_mag_align.wav",
+   "seconds": 0.13,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Lip of a full short heavy steel box magazine finding the steel magazine well: a small tick, then a scrape rising in pitch. You can hear that it is heavy with rounds."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_mag_in.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Full short heavy steel box magazine driven home into the steel magazine well. The biggest hit of the reload: a palm thud with weight behind it, the latch snapping shut 8 ms later and a small rattle after it. Heavy machined steel, low pitched, weighty and precise."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_mag_tap.wav",
+   "seconds": 0.12,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Gloved palm tapping the base of a seated short heavy steel box magazine to be sure: muted, rounded, half as loud as the insertion."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_action_back.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Summit bolt handle lifted and drawn back: a greased steel clunk as it unlocks, a long smooth slide rising in pitch, then a firm stop."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_action_home.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Summit bolt pushed forward and turned down: a smooth heavy slide, a round being chambered, then a deep precise lock like a safe door closing."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_settle.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Both hands settling back on the Summit: soft cloth, one low knock of the stock against the shoulder."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_full_tactical.wav",
+   "seconds": 2.3,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Complete Summit reload in one take, 2.3 s long, rounds left, old magazine kept. Heavy machined steel, low pitched, weighty and precise. Close, dry, first-person. Hits at exactly: 0.07 s hand leaves the gun, 0.46 s release click, 0.55 s magazine pulled out, 0.92 s hand at the pouch, 1.36 s new magazine meets the well, 1.47 s MAGAZINE SEATED (loudest), 1.59 s palm tap, 2.07 s hands settle. Quiet breathing room between hits, no music, no gunshots."
+  },
+  {
+   "section": "Reload: Summit",
+   "file": "reload_summit_full_empty.wav",
+   "seconds": 3.1,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Complete Summit reload in one take, 3.1 s long, gun empty, magazine thrown away. Heavy machined steel, low pitched, weighty and precise. Close, dry, first-person. Hits at exactly: 0.06 s hand leaves the gun, 0.31 s release click, 0.43 s magazine thrown clear, 0.68 s hand at the pouch, 1.35 s new magazine meets the well, 1.48 s MAGAZINE SEATED (loudest), 1.98 s action pulled back, 2.37 s ACTION CLOSES (second loudest), 2.88 s hands settle. Quiet breathing room between hits, no music, no gunshots."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_fire_left.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Left hip launcher firing a grappling hook. A compressed-gas pop, a pitch dropping from 320 to 90 Hz, steel cable whipping out with a rising zing from 1.3 to 3.6 kHz, and a thin hiss trailing off."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_fire_right.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Right hip launcher firing a grappling hook. Same as the left but slightly higher and tighter, the pitch dropping from 360 to 90 Hz."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_latch_concrete.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Steel hook biting into concrete at a distance. A sharp crunch, a low knock from 210 to 80 Hz, grit falling, and the cable ringing at 1.2 kHz as it goes tight."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_latch_metal.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 3,
+   "in_game": false,
+   "prompt": "Steel hook clamping onto a steel girder. Bright clang with a 1.2 kHz ring for a quarter of a second, cable humming as it goes tight."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_release.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Hook letting go and the cable snapping back: a quick metallic flick falling from 3 to 1.5 kHz."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_reel_slow.wav",
+   "seconds": 3,
+   "loop": true,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Cable reel pulling a person at low speed. Two meshed gears humming at 95 and 143 Hz under a light mechanical whirr near 1 kHz. Even and seamless."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_reel_fast.wav",
+   "seconds": 3,
+   "loop": true,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Cable reel at full speed. The gear hum climbs to about 400 and 600 Hz, a bright turbine-like whirr on top near 2.5 kHz, slight cable vibration. Even and seamless."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_cable_strain.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "in_game": false,
+   "prompt": "Steel cable under heavy load through a hard swing: a low creak and a rising metallic groan, then relief."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_gas_burst.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Short burst of compressed gas kicking the body forward. A deep whump below 420 Hz, then a bright jet rushing from 2.2 up to 5.2 kHz and dying in half a second. Powerful, clean, no fire."
+  },
+  {
+   "section": "Harness gear",
+   "file": "harness_gas_low.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 2,
+   "in_game": false,
+   "prompt": "The same gas burst with a nearly empty tank: sputtering, thinner, coughing out."
+  },
+  {
+   "section": "Harness gear",
+   "file": "enemy_jetpack.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Enemy twin-turbine jump pack lighting up nearby: a breathy roar sweeping from 800 Hz to 2.4 kHz over 0.6 s."
+  },
+  {
+   "section": "Wind and speed",
+   "file": "wind_light.wav",
+   "seconds": 6,
+   "loop": true,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Air moving past the ears at jogging-to-cycling speed. Soft, low, around 350 Hz, slow natural variation, no gusts. Seamless loop."
+  },
+  {
+   "section": "Wind and speed",
+   "file": "wind_medium.wav",
+   "seconds": 6,
+   "loop": true,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Air rushing past at motorcycle speed. Fuller, centred near 1 kHz, light buffeting in both ears. Seamless loop."
+  },
+  {
+   "section": "Wind and speed",
+   "file": "wind_heavy.wav",
+   "seconds": 6,
+   "loop": true,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Skydiving-level wind roar centred near 1.9 kHz, with jacket fabric flapping hard and low buffeting. Intense but not harsh. Seamless loop."
+  },
+  {
+   "section": "Wind and speed",
+   "file": "wind_passby.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 4,
+   "in_game": false,
+   "prompt": "Whoosh of a concrete pillar passing very close at high speed, left to right, deep and quick."
+  },
+  {
+   "section": "Movement",
+   "file": "step_concrete.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 6,
+   "in_game": true,
+   "prompt": "Combat boot footstep running on dusty concrete. Low thump near 500 Hz with a little grit."
+  },
+  {
+   "section": "Movement",
+   "file": "step_metal.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 6,
+   "in_game": false,
+   "prompt": "Combat boot running on steel train-station grating. Short hollow ring."
+  },
+  {
+   "section": "Movement",
+   "file": "step_wet.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 6,
+   "in_game": false,
+   "prompt": "Combat boot running through a shallow puddle on asphalt."
+  },
+  {
+   "section": "Movement",
+   "file": "jump.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Push-off jump: boot scuff and jacket cloth, pitch rising slightly."
+  },
+  {
+   "section": "Movement",
+   "file": "land_soft.wav",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Boots landing from a small drop on concrete, knees absorbing it, gear rattling lightly."
+  },
+  {
+   "section": "Movement",
+   "file": "land_hard.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Heavy landing from height. Deep thud from 110 to 40 Hz, concrete dust, harness buckles and magazines clattering."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "amb_city.wav",
+   "seconds": 30,
+   "loop": true,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Metro Manila at golden hour heard from an elevated train platform. Constant distant traffic below 200 Hz, faint jeepney engines and horns, light drizzle, a far-off tricycle. No clear voices, no music, no birds close by. Seamless loop."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "amb_drizzle.wav",
+   "seconds": 15,
+   "loop": true,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Very light drizzle on concrete and corrugated steel roofing, thin and high, above 5 kHz. Seamless loop."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "horn_jeepney.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Classic jeepney horn at the start of a match: two cheerful brassy double-toots, G4 and B4 together, 0.22 s apart."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "amb_street.wav",
+   "seconds": 30,
+   "loop": true,
+   "takes": 1,
+   "in_game": false,
+   "prompt": "Busy Manila side street at ground level: idling diesel jeepneys, a tricycle passing, sari-sari store chatter with no understandable words, a sizzling food stall, a dog barking far away. Seamless loop."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "amb_under_viaduct.wav",
+   "seconds": 20,
+   "loop": true,
+   "takes": 1,
+   "in_game": false,
+   "prompt": "Under a concrete railway viaduct: boomy echo, water dripping into puddles, traffic hum bouncing off pillars. Seamless loop."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "amb_rooftop.wav",
+   "seconds": 20,
+   "loop": true,
+   "takes": 1,
+   "in_game": false,
+   "prompt": "High rooftop above the city: open wind, humming air-conditioning units, laundry flapping, the city far below. Seamless loop."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "train_pass.wav",
+   "seconds": 8,
+   "loop": false,
+   "takes": 1,
+   "in_game": false,
+   "prompt": "Elevated light-rail train passing overhead: rails singing first, then heavy rhythmic wheel clatter through concrete, brakes squealing faintly as it leaves."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "jeepney_pass.wav",
+   "seconds": 4,
+   "loop": false,
+   "takes": 1,
+   "in_game": false,
+   "prompt": "Old diesel jeepney driving past: clattering engine, loose steel body panels, chrome rattling, a puff of exhaust."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "tricycle_pass.wav",
+   "seconds": 4,
+   "loop": false,
+   "takes": 1,
+   "in_game": false,
+   "prompt": "Philippine tricycle passing: small two-stroke motorcycle engine buzzing, sidecar frame rattling."
+  },
+  {
+   "section": "Environment: Metro Manila",
+   "file": "neon_buzz.wav",
+   "seconds": 5,
+   "loop": true,
+   "takes": 1,
+   "in_game": false,
+   "prompt": "Neon shop sign with a failing transformer: 60 Hz hum with small irregular crackles. Seamless loop."
+  },
+  {
+   "section": "Destruction and explosions",
+   "file": "break_concrete.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Concrete wall chunk blown apart by bullets. Low thump from 95 to 32 Hz, a crumbling burst, then five or six pebbles falling over half a second."
+  },
+  {
+   "section": "Destruction and explosions",
+   "file": "break_glass.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Shop window shattering: a bright burst above 3.8 kHz, then shards tinkling between 2.4 and 7.6 kHz on concrete."
+  },
+  {
+   "section": "Destruction and explosions",
+   "file": "break_wood.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Wooden crate splintering: four fast dry cracks between 500 Hz and 1.5 kHz."
+  },
+  {
+   "section": "Destruction and explosions",
+   "file": "break_metal.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Corrugated steel sheet punched and torn: a dull bang and an inharmonic ring at 410, 670 and 1130 Hz dying over half a second."
+  },
+  {
+   "section": "Destruction and explosions",
+   "file": "impact_concrete.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 5,
+   "in_game": false,
+   "prompt": "Single bullet hitting concrete: a hard spat with a puff of grit."
+  },
+  {
+   "section": "Destruction and explosions",
+   "file": "impact_metal.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 5,
+   "in_game": false,
+   "prompt": "Single bullet striking thick steel: sharp ping with a short ricochet whine."
+  },
+  {
+   "section": "Destruction and explosions",
+   "file": "explosion.wav",
+   "seconds": 2.5,
+   "loop": false,
+   "takes": 3,
+   "in_game": true,
+   "prompt": "Fuel drum explosion in a concrete street. Instant sharp crack, a massive low drop from 120 to 22 Hz lasting 0.9 s, a roaring fireball fading over 1.3 s, debris raining down and echoes off buildings."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "hit_body.wav",
+   "seconds": 0.1,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Hit marker: a tiny soft triangle-wave tick at 1.5 kHz, 50 ms."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "hit_head.wav",
+   "seconds": 0.15,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Headshot marker: a brighter double tick at 2.1 and 3.15 kHz, crisp and satisfying."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "kill_bell.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Signature kill sound: a clean two-note glass bell, E6 then B6 about 75 ms later, warm and short-tailed."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "kill_bell_head.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Headshot kill: the same two-note bell a minor third higher, G6 then D7, with extra sparkle."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "enemy_sniper_lock.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Enemy sniper laser locking on: three urgent electronic beeps at 1.9 kHz, 75 ms apart."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "hurt.wav",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 4,
+   "in_game": true,
+   "prompt": "Player hit by a bullet on armour: a dull thud from 170 to 60 Hz with a short gritty slap. No voice."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "heartbeat.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Low-health heartbeat: one muffled lub-dub, two beats near 60 and 55 Hz, 0.17 s apart. Loops every 0.55 to 0.95 s."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "focus_in.wav",
+   "seconds": 1.1,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Time slowing down: a tone sliding from 880 to 70 Hz over 0.8 s into a deep 52 Hz drone, as if going underwater."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "focus_out.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Time snapping back to normal: a tone rising from 90 to 700 Hz, opening up at the end."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "pickup_health.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Health pickup: three soft bells rising, C5 E5 G5, over a gentle upward shimmer."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "pickup_mega.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Large health pickup: five bells rising, G4 C5 E5 G5 C6, bigger shimmer."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "pickup_ammo.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Ammunition pickup: a loaded magazine clacking into a pouch with one small tone at 660 Hz."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "medal.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Medal earned: four quick rising bells, G5 B5 D6 G6, 60 ms apart, proud but short."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "ui_move.wav",
+   "seconds": 0.08,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Menu move: tiny soft tick at 520 Hz."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "ui_accept.wav",
+   "seconds": 0.08,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Menu confirm: small clean tick at 720 Hz."
+  },
+  {
+   "section": "Player, enemies and feedback",
+   "file": "ui_back.wav",
+   "seconds": 0.08,
+   "loop": false,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Menu back: small low tick at 360 Hz."
+  },
+  {
+   "section": "Radio",
+   "file": "radio_open.wav",
+   "seconds": 0.1,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Handheld radio keyed on: a short squelch burst with a 1.25 kHz blip."
+  },
+  {
+   "section": "Radio",
+   "file": "radio_close.wav",
+   "seconds": 0.18,
+   "loop": false,
+   "takes": 2,
+   "in_game": true,
+   "prompt": "Handheld radio released: a longer squelch tail falling in pitch."
+  },
+  {
+   "section": "Radio",
+   "file": "radio_bed.wav",
+   "seconds": 5,
+   "loop": true,
+   "takes": 1,
+   "in_game": true,
+   "prompt": "Quiet radio carrier hiss that sits under a voice, narrow band, with the odd crackle. Seamless loop."
+  }
+ ]
+}

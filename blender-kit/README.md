@@ -2,13 +2,13 @@
 
 Character sheets, PBR textures, depth maps, parallax plates and a Blender script for the look of SABIT. The images were rendered in Blender Cycles from geometry and noise. No AI image model or stock photo was used.
 
-Start with `gemini/GEMINI_PROMPTS.md`.
+Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` for sound effects.
 
 | Folder | What is in it |
 | --- | --- |
 | `characters/` | A 4K sheet per fighter, clean transparent views (front, three-quarter, side, back) and the three fighters in the street |
 | `textures/` | Twelve seamless 2K sets, plus a labelled board for each. Eight street and armour sets repeat every 2 m; the four `weapon_` sets repeat every 6 or 12 cm |
-| `weapons/` | A 4K sheet per gun (Kestrel 9, AR-15, Volk, Summit), clean transparent views, all four in one scene, and a `.glb` model of each |
+| `weapons/` | A 4K sheet per gun (Kestrel 9, AR-15, Volk, Summit), clean transparent views, all four in one scene, and a `.glb` model of each. `hands_left.glb` and `hands_right.glb` are the gloved hands, with a bone for every finger joint |
 | `depth/` | Depth for each turnaround and gun, the street and the group shots (16-bit PNG and 8-bit JPG; white is near), plus turnaround normals |
 | `parallax/` | Five layers with alpha, `plates.json` with their distances, the flat composite and a moving preview |
 | `sky/` | A 4K panorama as HDR and JPG |

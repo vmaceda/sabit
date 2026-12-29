@@ -101,6 +101,8 @@ Replace `/PATH/TO/sabit/blender-kit` in every prompt. On Windows write it with f
 ### B8. Reload animation
 > With the gun from B7 upright at chest height, run `cam = sw.first_person_camera(gun)` and then `end = sw.reload(gun, empty=True)`. That keyframes the whole reload at the scene's frame rate: both hands, the magazine, the slide or bolt, powder smoke, sparks and the empty magazine falling. Do not move the gun afterwards. Turn on motion blur, set the end frame to `end + 10` and play it once.
 >
+> Each hand is an armature with a bone per finger joint, so you can adjust a pose afterwards. `sw.add_hands(gun)` on its own adds the hands holding the gun, for a still.
+>
 > Use `empty=False` for the quicker version that keeps the magazine. Pass `floor=0.0` if the ground is at Z = 0.
 
 ### B9. Weapon finish on my own model

@@ -13,7 +13,7 @@ import os
 import random
 
 import bpy
-from mathutils import Euler, Quaternion, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 from sabit_kit import ROOT, Graph, _material, erosion_group, lin
 
 NAMES = {'kestrel': 'Kestrel 9', 'ar15': 'AR-15', 'volk': 'Volk', 'summit': 'Summit'}
@@ -132,46 +132,77 @@ def _quat(q):
     return Quaternion((q[3], q[0], -q[2], q[1]))
 
 
-def _glove(name):
-    mat, g, b, _ = _material(f'SABIT hand {name}')
-    p = g.node('ShaderNodeTexCoord').outputs['Object']
-    base = {'glove': '#2f2e2c', 'sleeve': '#4c5a3c', 'polymer': '#1b1d1f', 'accent': '#ff7a12'}.get(name, '#2f2e2c')
-    weave = g.node('ShaderNodeTexVoronoi', Vector=p, Scale=900.0, Randomness=0.2).outputs['Distance']
-    g.feed(b, 'Base Color', g.mix(lin(base), (0.3, 0.27, 0.22, 1), g.m('MULTIPLY', g.smooth(g.noise(p, 30.0, 6.0), 0.5, 0.8), 0.25)))
-    g.feed(b, 'Roughness', 0.5 if name == 'polymer' else 0.85)
-    if name in ('glove', 'sleeve'):
-        g.feed(b, 'Sheen Weight', 0.25)
-        g.feed(b, 'Normal', g.node('ShaderNodeBump', Height=weave, Distance=0.0003, Strength=0.6).outputs[0])
-    return mat
+SWAP = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))      # game axes to Blender axes
+_RIG = {}
+
+
+def _joint(v):
+    return Matrix.Translation(v[:3]) @ Quaternion((v[6], v[3], v[4], v[5])).to_matrix().to_4x4()
+
+
+class Hand:
+    """A skinned, gloved hand with its sleeve. Every finger joint is a bone, so poses can be changed by hand afterwards."""
+
+    def __init__(self, root, side):
+        if not _RIG:
+            _RIG.update(json.load(open(os.path.join(ROOT, 'weapons', 'hands.json'))))
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'weapons', f'hands_{side}.glb'))
+        new = [o for o in bpy.data.objects if o not in before]
+        self.rig = next(o for o in new if o.type == 'ARMATURE')
+        self.rig.name = f'SABIT {side} hand'
+        self.meshes = [o for o in new if o.type == 'MESH' and o.find_armature() is self.rig]
+        for o in new:
+            if o is not self.rig and o not in self.meshes:
+                bpy.data.objects.remove(o)                    # the importer's bone display shape
+        self.rig.parent = root
+        self.rig.matrix_parent_inverse.identity()
+        self.rig.matrix_basis.identity()
+        self.names = list(_RIG[side])
+        self.parent = {n: v[0] for n, v in _RIG[side].items()}
+        self.rest = {n: _joint(v[1:]) for n, v in _RIG[side].items()}
+        self.bind = {}
+        for n in self.names:
+            self.bind[n] = self.bind[self.parent[n]] @ self.rest[n] if self.parent[n] else self.rest[n]
+            bone = self.rig.pose.bones[n]
+            bone.rotation_mode = 'QUATERNION'
+            bone.custom_shape = None
+        self.last = {}
+
+    def pose(self, values, joints, frame=None):
+        """values: wrist position and rotation, forearm rotation, then one rotation per joint, all in game axes."""
+        local = dict(self.rest)
+        local['wrist'] = _joint(values[:7])
+        for i, n in enumerate(['forearm', *joints]):
+            q = values[7 + i * 4:11 + i * 4]
+            local[n] = Matrix.Translation(self.rest[n].translation) @ Quaternion((q[3], q[0], q[1], q[2])).to_matrix().to_4x4()
+        world, posed = {}, {}
+        for n in self.names:
+            up = self.parent[n]
+            world[n] = world[up] @ local[n] if up else local[n]
+            bone = self.rig.data.bones[n]
+            # The movement away from the bind pose, whatever way round the importer laid the bone.
+            posed[n] = SWAP @ world[n] @ self.bind[n].inverted() @ SWAP.inverted() @ bone.matrix_local
+            base = posed[up] @ self.rig.data.bones[up].matrix_local.inverted() @ bone.matrix_local if up else bone.matrix_local
+            loc, rot, _ = (base.inverted() @ posed[n]).decompose()
+            if n in self.last and self.last[n].dot(rot) < 0:
+                rot = -rot
+            self.last[n] = rot
+            pb = self.rig.pose.bones[n]
+            pb.location, pb.rotation_quaternion = loc, rot
+            if frame is not None:
+                pb.keyframe_insert('rotation_quaternion', frame=frame)
+                if not up:
+                    pb.keyframe_insert('location', frame=frame)
 
 
 def add_hands(root):
-    """Both arms for a loaded gun: resting left hand, right hand, and the left hand's two working poses."""
-    name = root['sabit_gun']
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'weapons', f'{name}_hands.glb'))
-    new = [o for o in bpy.data.objects if o not in before]
-    hands = {}
-    mats = {}
-    for o in new:
-        for s in getattr(o, 'material_slots', ()):
-            if s.material:
-                k = s.material.name.split('.')[0]
-                mats[k] = mats.get(k) or _glove(k)
-                s.material = mats[k]
-        if o.type == 'EMPTY':
-            for key in ('leftHand', 'rightHand', 'gripHand', 'flatHand'):
-                if o.name.split('.')[0] == key:
-                    hands[key] = o
-    for o in hands.values():
-        o.parent = root
-        o.matrix_parent_inverse.identity()
-        o.rotation_mode = 'QUATERNION'
-    for o in new:
-        if o.type == 'EMPTY' and o not in hands.values():
-            bpy.data.objects.remove(o)
-    for key in ('gripHand', 'flatHand'):
-        _show(hands[key], False)
+    """Both gloved hands, holding the gun the way the game does. Returns {'left': Hand, 'right': Hand}."""
+    data = json.load(open(os.path.join(ROOT, 'weapons', f"{root['sabit_gun']}_reload.json")))
+    first = data['clips']['tactical']['frames'][0]
+    hands = {side: Hand(root, side) for side in ('left', 'right')}
+    for side, hand in hands.items():
+        hand.pose(first[side], data['bones'])
     return hands
 
 
@@ -323,7 +354,7 @@ def reload(root, empty=True, start=1, hands=True, effects=True, floor=None):
     arms = add_hands(root) if hands else {}
     action = p.get('slide') or p.get('bolt')
     n = len(clip['frames'])
-    shown = None
+    shown, fresh = None, False
     for i, f in enumerate(clip['frames']):
         # On slower timelines, skip baked frames that fall between two of ours.
         frame = start + i * step
@@ -335,14 +366,16 @@ def reload(root, empty=True, start=1, hands=True, effects=True, floor=None):
         a = f['action']
         lift = Quaternion((0, 1, 0), -0.5 * min(1.0, a * 3)) if name == 'summit' else Quaternion()
         _key(action, Vector((0, -a * data['cycle'], 0)), lift, frame)
-        for key, part in (('leftHand', 'left'), ('rightHand', 'right'), ('gripHand', 'grip'), ('flatHand', 'flat')):
-            if key in arms:
-                _key(arms[key], _vec(f[part][:3]), _quat(f[part][3:]), frame)
+        for side, hand in arms.items():
+            hand.pose(f[side], data['bones'], frame)
         if f['show'] != shown:
             shown = f['show']
-            for o, on in zip((p['mag'], arms.get('leftHand'), arms.get('gripHand'), arms.get('flatHand')), f['show']):
-                if o:
-                    _show(o, bool(on), frame)
+            _show(p['mag'], bool(shown[0]), frame)
+            if empty and not fresh:                          # no cartridges until the new magazine comes up
+                for o in p['mag'].children_recursive:
+                    if 'brass' in o.name:
+                        _show(o, False, frame)
+            fresh = not shown[0]
     end = round(start + (n - 1) * step)
     if effects:
         big = {'summit': 1.4, 'kestrel': 0.7}.get(name, 1.0)
