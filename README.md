@@ -1,0 +1,95 @@
+# SABIT
+
+*Kapit lang.* A first-person shooter for the browser: twin zip-line hooks, bullet time, and a destructible Metro Manila block built around an LRT viaduct. Everything you see and hear is generated in code, so there are no model, texture or audio files to download.
+
+## Run it
+
+Needs Node 20.19+ or 22.12+ and a browser with WebGL 2.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open the address Vite prints. For a static build, `npm run build` type-checks the project and writes it to `dist/`; `npm run preview` serves that folder.
+
+## Put it online
+
+`.github/workflows/pages.yml` builds the game and serves it on GitHub Pages after every push to `main`. Turn it on once under **Settings > Pages > Source: GitHub Actions**.
+
+## Modes
+
+- **Wave Survival**: endless waves, one life.
+- **Score Attack**: five minutes, unlimited respawns.
+
+## Controls
+
+| Action | Keyboard and mouse | Xbox gamepad | Touch |
+| --- | --- | --- | --- |
+| Move / look | WASD / mouse | Left stick / right stick | Left thumb / drag on the right |
+| Sprint | Shift | L3, or push the stick fully | Push the thumb fully |
+| Fire / aim | Left click / right click | RT / LT | Fire / Aim (toggle) |
+| Left hook / right hook | Q / E | LB / RB | Left hook / Right hook |
+| Jump, or gas burst in the air | Space | A | Jump gas |
+| Slide, or cut both lines | C or Ctrl | B | Slide cut |
+| Bullet Time | F | D-pad up or View | Focus |
+| Tactical strike | V or middle click | R3 | Strike |
+| Reload | R | X | Reload |
+| Swap weapon | X, wheel, or 1 to 4 | Y (next), D-pad right (previous) | Swap |
+| Fire mode | B | D-pad left | Not mapped |
+| Taunt | T | D-pad down | Taunt |
+| Pause | Esc or P | Start | Pause icon |
+| Frame rate counter | F3 | | |
+
+Movement tips:
+
+- **Hold** a hook button to release when you let go. **Tap** it to stay latched until the next tap.
+- Fire both hooks to surge between them. Pull back on the move control to stop reeling and swing.
+- Strikes hit harder the faster you are moving.
+- Kills in the air, headshots and airborne taunts refill the Focus meter.
+
+## Use your own weapon models
+
+1. Put the file in `public/models/`, for example `public/models/ar15.glb`.
+2. List it in `CUSTOM_WEAPONS` at the top of `src/main.ts`:
+
+   ```ts
+   const CUSTOM_WEAPONS: Partial<Record<WeaponId, string>> = { ar15: 'models/ar15.glb' };
+   ```
+
+Weapon IDs are `kestrel`, `ar15`, `volk` and `summit`.
+
+If a model needs adjusting, or you want to try one from the browser console, call the hook directly:
+
+```js
+sabit.weapons.factory.registerCustomGLB('ar15', 'models/ar15.glb', { scale: 0.01 });
+```
+
+It also accepts `position` (a `Vector3`) and `rotation` (an `Euler`).
+
+Model conventions:
+
+- Units are metres, the muzzle points towards **-Z**, and the origin sits at the top of the pistol grip.
+- These node names are picked up if present: `muzzle`, `eject`, `sight` (the eye line when aiming), and `slide`, `bolt`, `mag` (animated parts).
+- The procedural hands stay in place. A custom Summit loses the magnified scope picture, because the lens belongs to the built-in model.
+- Draco and Meshopt compression are not set up, so export uncompressed geometry.
+
+## Where things live
+
+| Folder | Contents |
+| --- | --- |
+| `src/core` | Renderer and post-processing, physics, settings, events |
+| `src/input` | Keyboard, mouse, gamepad, touch and rumble |
+| `src/world` | District builder, procedural materials, destruction, atmosphere, navigation |
+| `src/player` | Movement, zip lines, bullet time |
+| `src/weapons` | Weapon stats, procedural models, projectiles, handling |
+| `src/ai` | Enemy behaviour, bodies and ragdolls |
+| `src/audio` | Synthesised sound, commentator and taunts |
+| `src/game` | Game modes, scoring, medals, pickups |
+| `src/ui` | HUD, menus, touch controls |
+
+Jeepneys (colours, routes, names, seats, hood horses) are the `fleet` list in `src/world/ManilaDistrictBuilder.ts`; the tricycles (colours, association, unit number, name) are just below it.
+
+Quality presets (shadows, fog, reflections, debris limits) are in `src/core/SettingsManager.ts`, and weapon balance is in `src/weapons/WeaponDefs.ts`. If the frame rate drops, the game lowers its render resolution before anything else; switching Graphics quality to Medium is the next step.
+
+Voices use the browser's speech engine, so they vary by device. Subtitles always show.

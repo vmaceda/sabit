@@ -1,0 +1,652 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { AdditiveBlending, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import type { EventBus, KillInfo } from '../core/EventBus';
+import { CharacterBody, Layer, type Physics, SOLID, groups } from '../core/Physics';
+import { angleDelta, clamp, damp, jitterDirection, lerp, pick, rand, smoothstep } from '../core/math';
+import type { Effects } from '../fx/Effects';
+import type { PlayerController } from '../player/PlayerController';
+import { Cable } from '../player/ZipLineSystem';
+import type { Projectiles } from '../weapons/Projectiles';
+import type { WeaponId } from '../weapons/WeaponDefs';
+import type { Prop } from '../world/DestructionSystem';
+import type { District } from '../world/ManilaDistrictBuilder';
+import { BotModel, RagdollPool } from './BotModel';
+
+export type BotKind = 'enforcer' | 'marksman' | 'raider';
+
+export const BOT_NAMES: Record<BotKind, string> = { enforcer: 'Street Enforcer', marksman: 'Rooftop Marksman', raider: 'Sky-Raider' };
+
+const HEALTH: Record<BotKind, number> = { enforcer: 100, marksman: 75, raider: 85 };
+const HEIGHT = 1.8;
+const RADIUS = 0.36;
+const CROUCH_HALF = 0.2;
+const STAND_HALF = HEIGHT / 2 - RADIUS;
+
+interface Bot {
+  id: number;
+  kind: BotKind;
+  hp: number;
+  maxHp: number;
+  pos: Vector3;
+  prev: Vector3;
+  vel: Vector3;
+  yaw: number;
+  body: CharacterBody;
+  head: RAPIER.Collider;
+  model: BotModel;
+  crouched: boolean;
+  /** Line of sight to the player, refreshed on `think`. */
+  sees: boolean;
+  seenFor: number;
+  unseenFor: number;
+  lastSeen: Vector3;
+  think: number;
+  spotted: boolean;
+  weapon: WeaponId;
+  burst: number;
+  burstGap: number;
+  shotTimer: number;
+  firing: number;
+  // Enforcer
+  state: 'move' | 'cover' | 'peek' | 'engage';
+  timer: number;
+  path: Vector3[];
+  repath: number;
+  coverProp: Prop | null;
+  stuck: number;
+  // Marksman
+  charge: number;
+  aim: Vector3;
+  locked: boolean;
+  shots: number;
+  perch: number;
+  hop: { from: Vector3; to: Vector3; t: number; time: number } | null;
+  laser: Mesh | null;
+  // Raider
+  orbit: number;
+  orbitDir: number;
+  dash: number;
+  dashAt: number;
+  anchor: Vector3 | null;
+  cable: Cable | null;
+}
+
+export interface Threat {
+  position: Vector3;
+  /** 0..1, how urgent the marker should look. */
+  level: number;
+  sniper: boolean;
+}
+
+export class BotManager {
+  readonly group = new Group();
+  readonly ragdolls: RagdollPool;
+  /** 0 = first wave, grows with progression. */
+  difficulty = 0;
+  onShot: ((weapon: WeaponId, at: Vector3) => void) | null = null;
+  onLock: ((at: Vector3) => void) | null = null;
+  onJet: ((at: Vector3) => void) | null = null;
+  private bots: Bot[] = [];
+  private nextId = 1;
+  private readonly claimed = new Set<number>();
+  private readonly laserMat = new MeshBasicMaterial({ color: new Color(5, 0.25, 0.15), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false });
+  private readonly laserGeo: CylinderGeometry;
+
+  constructor(
+    private readonly physics: Physics,
+    private readonly events: EventBus,
+    private readonly district: District,
+    private readonly player: PlayerController,
+    private readonly projectiles: Projectiles,
+    private readonly fx: Effects,
+  ) {
+    this.ragdolls = new RagdollPool(physics);
+    this.group.add(this.ragdolls.group);
+    this.laserGeo = new CylinderGeometry(1, 1, 1, 6, 1, true);
+    this.laserGeo.translate(0, 0.5, 0);
+    this.laserGeo.rotateX(Math.PI / 2);
+  }
+
+  get count(): number { return this.bots.length; }
+
+  countOf(kind: BotKind): number {
+    return this.bots.reduce((n, b) => n + (b.kind === kind ? 1 : 0), 0);
+  }
+
+  spawn(kind: BotKind): void {
+    let at: Vector3 | null = null;
+    let perch = -1;
+    if (kind === 'marksman') {
+      perch = this.choosePerch(this.player.position, null);
+      if (perch < 0) return;
+      at = (this.district.perches[perch] as Vector3).clone();
+    } else if (kind === 'enforcer') {
+      at = this.chooseSpawn(this.district.streetSpawns, 24);
+      const open = this.district.nav.nearest(at.x, at.z);
+      if (open) at.set(open.x, 0.3, open.z);
+    } else {
+      at = this.chooseSpawn(this.district.skySpawns, 30);
+    }
+    const id = this.nextId++;
+    const body = new CharacterBody(this.physics, RADIUS, HEIGHT, Layer.BOT, SOLID | Layer.BOUNDS);
+    body.teleport(at);
+    this.physics.tags.set(body.collider.handle, { type: 'bot', botId: id, head: false });
+    const head = this.physics.world.createCollider(
+      RAPIER.ColliderDesc.ball(0.17).setTranslation(0, 1.66 - HEIGHT / 2, 0).setCollisionGroups(groups(Layer.BOT, 0xffff)),
+      body.body,
+    );
+    this.physics.tags.set(head.handle, { type: 'bot', botId: id, head: true });
+    const model = new BotModel(kind);
+    model.root.position.copy(at);
+    this.group.add(model.root);
+    let laser: Mesh | null = null;
+    if (kind === 'marksman') {
+      laser = new Mesh(this.laserGeo, this.laserMat.clone());
+      laser.visible = false;
+      laser.frustumCulled = false;
+      this.group.add(laser);
+      this.claimed.add(perch);
+    }
+    let cable: Cable | null = null;
+    if (kind !== 'enforcer') {
+      cable = new Cable();
+      this.group.add(cable.mesh);
+    }
+    const hp = HEALTH[kind] * (1 + this.difficulty * 0.05);
+    this.bots.push({
+      id, kind, hp, maxHp: hp, pos: at.clone(), prev: at.clone(), vel: new Vector3(), yaw: rand(-3, 3), body, head, model, crouched: false, sees: false,
+      seenFor: 0, unseenFor: 0, lastSeen: this.player.position.clone(), think: rand(0, 0.2), spotted: false,
+      weapon: kind === 'marksman' ? 'summit' : kind === 'raider' ? 'volk' : Math.random() < 0.5 ? 'ar15' : 'volk',
+      burst: 0, burstGap: rand(0.6, 1.4), shotTimer: 0, firing: 0, state: 'move', timer: 0, path: [], repath: 0, coverProp: null, stuck: 0, charge: -rand(0.4, 1.4), aim: at.clone(),
+      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(2, 5), anchor: null, cable,
+    });
+  }
+
+  clear(): void {
+    for (const b of [...this.bots]) this.dispose(b);
+    this.bots = [];
+    this.claimed.clear();
+    this.ragdolls.clear();
+  }
+
+  // ------------------------------------------------------------------ simulation
+
+  fixedUpdate(dt: number): void {
+    if (dt <= 0) return;
+    for (const b of this.bots) {
+      b.prev.copy(b.pos);
+      b.think -= dt;
+      if (b.think <= 0) {
+        b.think = rand(0.12, 0.2);
+        this.look(b);
+      }
+      if (b.sees) { b.seenFor += dt; b.unseenFor = 0; } else { b.unseenFor += dt; b.seenFor = 0; }
+      b.firing = Math.max(0, b.firing - dt * 9);
+      if (b.kind === 'enforcer') this.enforcer(b, dt);
+      else if (b.kind === 'marksman') this.marksman(b, dt);
+      else this.raider(b, dt);
+    }
+  }
+
+  render(dt: number, alpha: number): void {
+    const p = new Vector3();
+    for (const b of this.bots) {
+      p.lerpVectors(b.prev, b.pos, alpha);
+      b.model.root.position.copy(p);
+      b.model.root.rotation.y = b.yaw;
+      const s = Math.sin(b.yaw);
+      const c = Math.cos(b.yaw);
+      const target = b.kind === 'marksman' ? b.aim : b.lastSeen;
+      const eyeY = p.y + 1.5;
+      const flat = Math.hypot(target.x - p.x, target.z - p.z);
+      b.model.animate(dt, {
+        speed: Math.hypot(b.vel.x, b.vel.z), strafe: b.vel.x * c - b.vel.z * s, forward: -(b.vel.x * s + b.vel.z * c), crouch: b.crouched ? 1 : 0,
+        pitch: clamp(Math.atan2(target.y + 1.1 - eyeY, Math.max(flat, 1)), -1, 1), airborne: b.kind === 'raider' || b.hop !== null, firing: b.firing,
+      });
+      if (b.laser) this.drawLaser(b);
+      if (b.cable) {
+        const end = b.hop ? b.hop.to : b.anchor;
+        b.cable.mesh.visible = end !== null;
+        if (end) b.cable.update(p.clone().setY(p.y + 1.1), end.clone().setY(end.y + (b.hop ? 1 : 0)), this.player.eyePosition, 0.1, 0.02, performance.now() / 1000);
+      }
+      if (b.kind === 'raider') {
+        b.model.root.updateMatrixWorld();
+        for (const x of [-0.15, 0.15]) this.fx.jet(b.model.nodes.torso.localToWorld(new Vector3(x, 0.02, 0.23)), new Vector3(-b.vel.x * 0.05, -1, -b.vel.z * 0.05));
+      }
+    }
+    this.ragdolls.update(dt);
+  }
+
+  // ------------------------------------------------------------------ damage
+
+  damage(id: number, amount: number, opts: { headshot: boolean; at: Vector3; dir: Vector3; weapon: KillInfo['weapon']; throughCover: boolean; force: number }): boolean {
+    const b = this.bots.find((x) => x.id === id);
+    if (!b) return false;
+    b.hp -= amount;
+    b.model.hit();
+    const killed = b.hp <= 0;
+    this.events.emit('botDamaged', { position: opts.at.clone(), amount, headshot: opts.headshot, killed });
+    if (!killed) {
+      // Being shot gives the shooter away and shakes a charging marksman.
+      b.lastSeen.copy(this.player.position);
+      if (b.kind === 'marksman' && !b.locked) b.charge = Math.max(-0.3, b.charge - 0.35);
+      if (b.kind === 'enforcer' && b.state === 'peek' && amount > 30) { b.state = 'cover'; b.timer = rand(0.6, 1.2); }
+      return false;
+    }
+    const heavy = opts.weapon === 'explosion' || opts.weapon === 'melee' || (opts.weapon === 'summit' && opts.headshot);
+    this.ragdolls.spawn(b.model, b.vel.clone(), opts.dir.clone().multiplyScalar(opts.force), opts.headshot ? 'head' : 'torso', heavy);
+    this.events.emit('botKilled', { kind: b.kind, position: b.pos.clone().setY(b.pos.y + 1), headshot: opts.headshot, weapon: opts.weapon, throughCover: opts.throughCover });
+    this.dispose(b);
+    this.bots = this.bots.filter((x) => x !== b);
+    return true;
+  }
+
+  /** `byPlayer` explosions credit the player; the score code decides what that is worth. */
+  blast(at: Vector3, radius: number, damage: number): void {
+    for (const b of [...this.bots]) {
+      const c = new Vector3(b.pos.x, b.pos.y + 1, b.pos.z);
+      const dist = c.distanceTo(at);
+      if (dist > radius) continue;
+      const dir = c.clone().sub(at).normalize();
+      dir.y += 0.5;
+      const k = 1 - dist / radius;
+      this.damage(b.id, damage * (0.35 + 0.65 * k), { headshot: false, at: c, dir, weapon: 'explosion', throughCover: true, force: 6 + 12 * k });
+    }
+  }
+
+  /** Closest bot inside a forward cone, for melee. */
+  inCone(from: Vector3, dir: Vector3, range: number, minDot: number): { id: number; position: Vector3 } | null {
+    let best: { id: number; position: Vector3 } | null = null;
+    let bestD = range;
+    for (const b of this.bots) {
+      const c = new Vector3(b.pos.x, b.pos.y + 1.1, b.pos.z);
+      const to = c.clone().sub(from);
+      const d = to.length();
+      if (d < bestD && (d < 1.3 || to.divideScalar(d).dot(dir) > minDot)) { bestD = d; best = { id: b.id, position: c }; }
+    }
+    return best;
+  }
+
+  /** 0..1 closeness of the crosshair to an enemy, used for controller and touch aim friction. */
+  aimProximity(from: Vector3, dir: Vector3): number {
+    let best = 0;
+    for (const b of this.bots) {
+      const to = new Vector3(b.pos.x, b.pos.y + 1.2, b.pos.z).sub(from);
+      const d = to.length();
+      if (d > 90) continue;
+      const off = Math.acos(clamp(to.divideScalar(d).dot(dir), -1, 1));
+      const size = 0.75 / d + 0.02;
+      if (off < size * 1.6) best = Math.max(best, 1 - off / (size * 1.6));
+    }
+    return best;
+  }
+
+  threats(): Threat[] {
+    return this.bots
+      .filter((b) => b.sees && (b.firing > 0 || b.burst > 0 || (b.kind === 'marksman' && b.charge > 0.2)))
+      .map((b) => ({ position: b.pos.clone(), level: b.kind === 'marksman' ? clamp(b.charge / this.chargeTime, 0.3, 1) : 0.55, sniper: b.kind === 'marksman' }));
+  }
+
+  // ------------------------------------------------------------------ perception and shooting
+
+  private eye(b: Bot): Vector3 {
+    return new Vector3(b.pos.x, b.pos.y + (b.crouched ? 0.95 : 1.6), b.pos.z);
+  }
+
+  private look(b: Bot): void {
+    const p = this.player;
+    b.sees = p.alive && this.eye(b).distanceTo(p.chest) < 130 && this.physics.lineOfSight(new Vector3(b.pos.x, b.pos.y + 1.6, b.pos.z), p.chest);
+    if (!b.sees) return;
+    b.lastSeen.copy(p.position);
+    if (!b.spotted) {
+      b.spotted = true;
+      this.events.emit('botAlert', { reason: 'spot', kind: b.kind, position: b.pos.clone() });
+    }
+  }
+
+  private shoot(b: Bot, dmg: number, speed: number, spread: number, target: Vector3): void {
+    b.model.root.updateMatrixWorld();
+    const muzzle = b.model.muzzle();
+    const from = this.eye(b);
+    // Never let a barrel that pokes through a wall shoot from the far side of it.
+    const origin = this.physics.lineOfSight(from, muzzle) ? muzzle : from;
+    const dir = jitterDirection(target.clone().sub(origin).normalize(), spread);
+    this.projectiles.fire({
+      origin, direction: dir, speed, damage: dmg, owner: b.id, weapon: b.weapon, headMultiplier: 1, falloffStart: 60, falloffPerMetre: 0.05,
+      impulse: b.kind === 'marksman' ? 16 : 6, propDamage: b.kind === 'marksman' ? 90 : 12, penetration: 0,
+      color: b.kind === 'marksman' ? '#ff4030' : b.kind === 'raider' ? '#5fe6ff' : '#ff9d3c', width: b.kind === 'marksman' ? 0.05 : 0.026,
+    });
+    this.fx.muzzle(origin, dir, b.kind === 'marksman' ? 1.8 : 0.8);
+    b.firing = 1;
+    this.onShot?.(b.weapon, origin);
+  }
+
+  /** Shared burst logic for the automatic weapons. */
+  private tryBurst(b: Bot, dt: number, accuracy: number, damage: number): void {
+    const p = this.player;
+    b.shotTimer -= dt;
+    if (b.burst > 0) {
+      if (b.shotTimer > 0) return;
+      b.shotTimer = b.weapon === 'volk' ? 0.085 : 0.115;
+      b.burst--;
+      if (b.burst === 0) b.burstGap = rand(0.9, 1.9) / (1 + this.difficulty * 0.06);
+      const target = b.sees ? p.chest : b.lastSeen.clone().setY(b.lastSeen.y + 1.1);
+      const dist = target.distanceTo(b.pos);
+      // Partial lead: enough to punish running in a straight line, not enough to track a swing.
+      if (b.sees) target.addScaledVector(p.velocity, (dist / 105) * 0.55);
+      const dodge = clamp(p.speed / 30, 0, 1) * 0.055;
+      this.shoot(b, damage, 105, accuracy + dodge + clamp(0.03 - b.seenFor * 0.02, 0, 0.03), target);
+      return;
+    }
+    b.burstGap -= dt;
+    if (b.burstGap > 0 || !p.alive) return;
+    const suppress = !b.sees && b.unseenFor < 2.2 && b.kind === 'enforcer' && Math.random() < 0.5;
+    if ((b.sees && b.seenFor > 0.4) || suppress) {
+      b.burst = Math.round(rand(3, b.weapon === 'volk' ? 8 : 5));
+      b.shotTimer = 0;
+      if (suppress) this.events.emit('botAlert', { reason: 'suppress', kind: b.kind, position: b.pos.clone() });
+    }
+  }
+
+  private face(b: Bot, x: number, z: number, dt: number, rate = 9): void {
+    const want = Math.atan2(-(x - b.pos.x), -(z - b.pos.z));
+    b.yaw += angleDelta(b.yaw, want) * (1 - Math.exp(-rate * dt));
+  }
+
+  private setCrouch(b: Bot, on: boolean): void {
+    if (b.crouched === on) return;
+    b.crouched = on;
+    const half = on ? CROUCH_HALF : STAND_HALF;
+    b.body.collider.setHalfHeight(half);
+    b.body.collider.setTranslationWrtParent({ x: 0, y: on ? half + RADIUS - HEIGHT / 2 : 0, z: 0 });
+    b.head.setTranslationWrtParent({ x: 0, y: (on ? 1.0 : 1.66) - HEIGHT / 2, z: 0 });
+  }
+
+  // ------------------------------------------------------------------ Street Enforcer
+
+  private enforcer(b: Bot, dt: number): void {
+    const p = this.player;
+    const accuracy = Math.max(0.014, 0.034 - this.difficulty * 0.0018);
+    const damage = (b.weapon === 'volk' ? 5 : 7) + this.difficulty * 0.35;
+    b.timer -= dt;
+    b.repath -= dt;
+    const goalGone = b.coverProp !== null && !b.coverProp.alive;
+    let wishX = 0;
+    let wishZ = 0;
+
+    if (b.state === 'move') {
+      if (b.path.length === 0 || goalGone || (b.repath <= 0 && b.lastSeen.distanceTo(p.position) > 9)) this.planMove(b);
+      const next = b.path[0];
+      if (next) {
+        const dx = next.x - b.pos.x;
+        const dz = next.z - b.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.8) {
+          b.path.shift();
+          if (b.path.length === 0) {
+            b.state = b.coverProp?.alive ? 'cover' : 'engage';
+            b.timer = b.state === 'cover' ? rand(0.7, 1.5) : rand(1.8, 3.4);
+          }
+        } else {
+          wishX = dx / d;
+          wishZ = dz / d;
+        }
+      } else if (b.timer <= 0) {
+        b.state = 'engage';
+        b.timer = 1.5;
+      }
+      this.tryBurst(b, dt, accuracy + 0.03, damage);
+    } else if (b.state === 'cover') {
+      if (goalGone) b.state = 'move';
+      else if (b.timer <= 0) { b.state = 'peek'; b.timer = rand(1.6, 2.8); b.burstGap = Math.min(b.burstGap, 0.25); }
+    } else if (b.state === 'peek') {
+      this.tryBurst(b, dt, accuracy, damage);
+      if (goalGone || (b.unseenFor > 3 && b.timer <= 0)) { b.state = 'move'; b.path = []; }
+      else if (b.timer <= 0) { b.state = Math.random() < 0.28 ? 'move' : 'cover'; b.timer = rand(0.8, 1.7); if (b.state === 'move') b.path = []; }
+    } else {
+      // Caught in the open: strafe and shoot, then look for something to hide behind.
+      const to = new Vector3(p.position.x - b.pos.x, 0, p.position.z - b.pos.z).normalize();
+      const s = Math.sin(b.id * 1.7 + b.timer * 2) > 0 ? 1 : -1;
+      if (this.district.nav.walkable(b.pos.x - to.z * s * 1.4, b.pos.z + to.x * s * 1.4)) { wishX = -to.z * s * 0.55; wishZ = to.x * s * 0.55; }
+      this.tryBurst(b, dt, accuracy + 0.008, damage);
+      if (b.timer <= 0) { b.state = 'move'; b.path = []; }
+    }
+
+    this.setCrouch(b, b.state === 'cover');
+    // Keep squads from stacking on one spot.
+    for (const o of this.bots) {
+      if (o === b || o.kind !== 'enforcer') continue;
+      const dx = b.pos.x - o.pos.x;
+      const dz = b.pos.z - o.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1.5 && d > 0.01) { wishX += (dx / d) * 0.6; wishZ += (dz / d) * 0.6; }
+    }
+    const speed = 5.4 + this.difficulty * 0.12;
+    b.vel.x = damp(b.vel.x, wishX * speed, 9, dt);
+    b.vel.z = damp(b.vel.z, wishZ * speed, 9, dt);
+    b.vel.y = b.body.grounded ? -2 : b.vel.y - 20 * dt;
+    if (!b.crouched) {
+      const before = b.pos.clone();
+      b.body.move(b.pos, b.vel, dt);
+      const wanted = Math.hypot(wishX, wishZ) > 0.3;
+      b.stuck = wanted && before.distanceTo(b.pos) < speed * dt * 0.25 ? b.stuck + dt : 0;
+      if (b.stuck > 0.8) {
+        b.stuck = 0;
+        b.path = [];
+        const open = this.district.nav.nearest(b.pos.x + rand(-3, 3), b.pos.z + rand(-3, 3));
+        if (open) b.path = [open];
+      }
+    } else {
+      b.vel.set(0, 0, 0);
+    }
+    if (b.sees || b.state !== 'move' || b.unseenFor < 2) this.face(b, b.lastSeen.x, b.lastSeen.z, dt);
+    else this.face(b, b.pos.x + b.vel.x, b.pos.z + b.vel.z, dt);
+  }
+
+  /** Pick destructible cover facing the player, or a flanking position with a clear shot. */
+  private planMove(b: Bot): void {
+    const p = this.player.position;
+    b.repath = rand(1.5, 3);
+    b.timer = 2;
+    b.lastSeen.copy(p);
+    b.coverProp = null;
+    const nav = this.district.nav;
+    let goal: Vector3 | null = null;
+    if (p.y < 8 && Math.random() < 0.72) {
+      let bestScore = Infinity;
+      for (const c of this.district.coverProps) {
+        if (!c.alive || this.bots.some((o) => o !== b && o.coverProp === c)) continue;
+        const range = Math.hypot(c.position.x - p.x, c.position.z - p.z);
+        if (range < 7 || range > 42) continue;
+        const away = new Vector3(c.position.x - p.x, 0, c.position.z - p.z).normalize();
+        const spot = new Vector3(c.position.x + away.x * 1.5, 0, c.position.z + away.z * 1.5);
+        if (!nav.walkable(spot.x, spot.z)) continue;
+        const score = spot.distanceTo(b.pos) * 0.7 + Math.abs(range - 17) + rand(0, 9);
+        if (score < bestScore) { bestScore = score; goal = spot; b.coverProp = c; }
+      }
+    }
+    if (!goal) {
+      // Flank: sample a ring around the player and keep the first spot that can actually see them.
+      const base = Math.atan2(b.pos.z - p.z, b.pos.x - p.x);
+      const chest = this.player.chest;
+      for (let i = 0; i < 9; i++) {
+        const a = base + rand(-1.5, 1.5);
+        const r = rand(9, 26) + Math.min(14, p.y * 0.8);
+        const c = nav.nearest(clamp(p.x + Math.cos(a) * r, -76, 76), clamp(p.z + Math.sin(a) * r, -76, 76));
+        if (!c) continue;
+        goal ??= c;
+        if (this.physics.lineOfSight(new Vector3(c.x, 1.7, c.z), chest)) { goal = c; break; }
+      }
+    }
+    if (goal) {
+      b.path = nav.path(b.pos, goal);
+      if (b.coverProp && b.path.length) b.path.push(goal);
+    }
+  }
+
+  // ------------------------------------------------------------------ Rooftop Marksman
+
+  private get chargeTime(): number {
+    return Math.max(1.05, 1.9 - this.difficulty * 0.07);
+  }
+
+  private marksman(b: Bot, dt: number): void {
+    const p = this.player;
+    if (b.hop) {
+      const h = b.hop;
+      h.t += dt / h.time;
+      const t = Math.min(1, h.t);
+      const old = b.pos.clone();
+      b.pos.lerpVectors(h.from, h.to, t);
+      b.pos.y += Math.sin(t * Math.PI) * (5 + Math.abs(h.to.y - h.from.y) * 0.15);
+      b.vel.subVectors(b.pos, old).divideScalar(dt);
+      b.body.body.setNextKinematicTranslation({ x: b.pos.x, y: b.pos.y + HEIGHT / 2, z: b.pos.z });
+      this.face(b, h.to.x, h.to.z, dt);
+      if (h.t >= 1) { b.hop = null; b.charge = -rand(0.5, 1); b.shots = 0; b.vel.set(0, 0, 0); }
+      return;
+    }
+    // Stand on whatever is under the perch.
+    b.vel.set(0, b.vel.y - 20 * dt, 0);
+    b.body.move(b.pos, b.vel, dt);
+    if (b.body.grounded) b.vel.y = 0;
+
+    if (!b.locked) {
+      const k = b.charge > 0 ? 4.2 + this.difficulty * 0.25 : 7;
+      const c = p.chest;
+      b.aim.set(damp(b.aim.x, c.x, k, dt), damp(b.aim.y, c.y, k, dt), damp(b.aim.z, c.z, k, dt));
+    }
+    this.face(b, b.aim.x, b.aim.z, dt, 12);
+    if (b.sees || b.locked) b.charge += dt;
+    else b.charge = Math.max(-0.4, b.charge - dt * 1.4);
+    if (!b.locked && b.charge > this.chargeTime - 0.3) {
+      // The beam freezes and flares: this is the player's cue to break the line.
+      b.locked = true;
+      this.onLock?.(b.pos.clone());
+    }
+    if (b.charge >= this.chargeTime) {
+      this.shoot(b, 38 + this.difficulty * 1.5, 230, 0.0015, b.aim);
+      b.charge = -rand(0.7, 1.3);
+      b.locked = false;
+      b.shots++;
+    }
+    const near = b.pos.distanceTo(p.position) < 10;
+    if (!b.locked && ((near && b.seenFor > 0.7) || b.shots >= 3 || b.unseenFor > 9)) {
+      const next = this.choosePerch(p.position, b);
+      if (next >= 0) {
+        this.claimed.delete(b.perch);
+        this.claimed.add(next);
+        b.perch = next;
+        const to = (this.district.perches[next] as Vector3).clone();
+        b.hop = { from: b.pos.clone(), to, t: 0, time: clamp(b.pos.distanceTo(to) / 24, 0.7, 2.6) };
+        b.unseenFor = 0;
+        b.charge = -1;
+      }
+    }
+  }
+
+  private drawLaser(b: Bot): void {
+    const l = b.laser as Mesh;
+    const on = b.charge > 0 && !b.hop && (b.sees || b.locked);
+    l.visible = on;
+    if (!on) return;
+    b.model.root.updateMatrixWorld();
+    const from = b.model.muzzle();
+    const dir = b.aim.clone().sub(from).normalize();
+    const hit = this.physics.raycast(from, dir, 160, SOLID | Layer.PLAYER);
+    const len = hit ? hit.distance : 160;
+    const k = clamp(b.charge / this.chargeTime, 0, 1);
+    const w = b.locked ? 0.03 : lerp(0.006, 0.014, k);
+    l.position.copy(from);
+    l.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), dir);
+    l.scale.set(w, w, len);
+    (l.material as MeshBasicMaterial).opacity = b.locked ? 1 : lerp(0.22, 0.65, smoothstep(0, 1, k));
+  }
+
+  private choosePerch(near: Vector3, b: Bot | null): number {
+    const options = this.district.perches
+      .map((at, i) => ({ i, d: at.distanceTo(near), hop: b ? at.distanceTo(b.pos) : 0 }))
+      .filter((o) => !this.claimed.has(o.i) && o.d > 20 && o.d < 95 && o.hop < 75);
+    return options.length ? pick(options).i : -1;
+  }
+
+  // ------------------------------------------------------------------ Sky-Raider
+
+  private raider(b: Bot, dt: number): void {
+    const p = this.player;
+    b.orbit += b.orbitDir * dt * 0.55;
+    if (Math.random() < dt * 0.15) b.orbitDir *= -1;
+    // Lose sight and it climbs to find you again; that is what makes hiding on a roof temporary.
+    const lift = 3.5 + Math.sin(b.orbit * 2.3 + b.id) * 2.5 + clamp(b.unseenFor - 1, 0, 6) * 3;
+    const r = b.unseenFor > 2 ? 7 : 14;
+    const goal = new Vector3(
+      clamp(p.position.x + Math.cos(b.orbit) * r, -74, 74), clamp(p.position.y + lift, 2, 66), clamp(p.position.z + Math.sin(b.orbit) * r, -74, 74),
+    );
+    const to = goal.sub(b.pos);
+    const dist = to.length();
+    const max = dist > 30 ? 22 : 13 + this.difficulty * 0.3;
+    to.multiplyScalar(Math.min(max, dist * 1.6) / Math.max(dist, 0.01));
+    if (b.dash > 0) {
+      b.dash -= dt;
+      if (b.anchor) to.copy(b.anchor).sub(b.pos).setLength(30);
+      if (b.dash <= 0 || (b.anchor && b.anchor.distanceTo(b.pos) < 4)) { b.anchor = null; b.dash = 0; }
+    } else {
+      b.dashAt -= dt;
+      if (b.dashAt <= 0) this.raiderDash(b);
+    }
+    // Look ahead along the flight path and bank around whatever is in the way.
+    const heading = b.vel.lengthSq() > 1 ? b.vel.clone().normalize() : to.clone().normalize();
+    const chest = new Vector3(b.pos.x, b.pos.y + 1, b.pos.z);
+    const hit = this.physics.raycast(chest, heading, 7, SOLID | Layer.BOUNDS);
+    if (hit && b.dash <= 0) {
+      const k = 1 - hit.distance / 7;
+      to.addScaledVector(hit.normal, 22 * k);
+      to.y += 15 * k;
+    }
+    for (const o of this.bots) {
+      if (o === b || o.kind !== 'raider') continue;
+      const d = b.pos.distanceTo(o.pos);
+      if (d < 4 && d > 0.01) to.add(b.pos.clone().sub(o.pos).multiplyScalar(6 / d));
+    }
+    b.vel.lerp(to, 1 - Math.exp(-(b.dash > 0 ? 5 : 2.6) * dt));
+    b.body.setSnap(false);
+    b.body.move(b.pos, b.vel, dt);
+    this.face(b, p.position.x, p.position.z, dt, 7);
+    this.tryBurst(b, dt, Math.max(0.018, 0.042 - this.difficulty * 0.002), 5 + this.difficulty * 0.3);
+  }
+
+  private raiderDash(b: Bot): void {
+    b.dashAt = rand(3, 6);
+    const chest = new Vector3(b.pos.x, b.pos.y + 1, b.pos.z);
+    for (let i = 0; i < 6; i++) {
+      const dir = this.player.chest.sub(chest).normalize().add(new Vector3(rand(-1, 1), rand(-0.1, 0.8), rand(-1, 1))).normalize();
+      const hit = this.physics.raycast(chest, dir, 50, SOLID);
+      if (!hit || hit.distance < 12) continue;
+      b.anchor = hit.point;
+      b.dash = clamp(hit.distance / 32, 0.4, 1.1);
+      this.onJet?.(b.pos.clone());
+      return;
+    }
+  }
+
+  // ------------------------------------------------------------------ bookkeeping
+
+  private chooseSpawn(points: Vector3[], min: number): Vector3 {
+    const eye = this.player.eyePosition;
+    const scored = points.map((at) => {
+      const d = at.distanceTo(eye);
+      const visible = this.physics.lineOfSight(new Vector3(at.x, at.y + 1.5, at.z), eye);
+      return { at, score: Math.abs(d - 45) + (d < min ? 200 : 0) + (visible ? 40 : 0) + rand(0, 25) };
+    });
+    scored.sort((a, b) => a.score - b.score);
+    return (scored[0] as { at: Vector3 }).at.clone();
+  }
+
+  private dispose(b: Bot): void {
+    this.physics.tags.delete(b.head.handle);
+    b.body.dispose();
+    b.model.root.removeFromParent();
+    if (b.laser) { b.laser.removeFromParent(); (b.laser.material as MeshBasicMaterial).dispose(); }
+    b.cable?.mesh.removeFromParent();
+    if (b.perch >= 0) this.claimed.delete(b.perch);
+  }
+}

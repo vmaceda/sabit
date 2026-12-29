@@ -1,0 +1,204 @@
+import {
+  AdditiveBlending, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3,
+} from 'three';
+import { Layer, type Physics, type RayHit, SOLID } from '../core/Physics';
+import type { DestructionSystem } from '../world/DestructionSystem';
+import type { Effects } from '../fx/Effects';
+import type { WeaponId } from './WeaponDefs';
+
+const MAX = 160;
+
+export interface ShotSpec {
+  origin: Vector3;
+  direction: Vector3;
+  speed: number;
+  damage: number;
+  /** -1 for the player, otherwise the firing bot's id. */
+  owner: number;
+  weapon: WeaponId;
+  headMultiplier: number;
+  falloffStart: number;
+  falloffPerMetre: number;
+  impulse: number;
+  propDamage: number;
+  penetration: number;
+  color: string;
+  width: number;
+  /** Where the tracer should appear to start (the muzzle), if not the true origin. */
+  visualFrom?: Vector3;
+}
+
+interface Shot extends ShotSpec {
+  pos: Vector3;
+  vel: Vector3;
+  travelled: number;
+  ignore: Set<number>;
+  throughCover: boolean;
+  offset: Vector3;
+  whizzed: boolean;
+  rgb: Color;
+}
+
+export interface ShotHit {
+  shot: Readonly<ShotSpec>;
+  hit: RayHit;
+  damage: number;
+  throughCover: boolean;
+}
+
+/**
+ * Bullets are simulated points swept by a ray every physics step. They live on world time, so Bullet Time
+ * makes every round and its tracer visibly crawl through the air.
+ */
+export class Projectiles {
+  readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  onBotHit: ((h: ShotHit, botId: number, head: boolean) => void) | null = null;
+  onPlayerHit: ((h: ShotHit) => void) | null = null;
+  onWhiz: ((at: Vector3) => void) | null = null;
+  onSurface: ((h: ShotHit) => void) | null = null;
+  readonly listener = new Vector3();
+  private shots: Shot[] = [];
+  private readonly a = new Float32Array(MAX * 3);
+  private readonly b = new Float32Array(MAX * 3);
+  private readonly c = new Float32Array(MAX * 4);
+  private readonly attrs: InstancedBufferAttribute[];
+
+  constructor(private readonly physics: Physics, private readonly destruction: DestructionSystem, private readonly fx: Effects) {
+    const g = new InstancedBufferGeometry();
+    const quad = new PlaneGeometry(1, 1);
+    g.index = quad.index;
+    g.setAttribute('position', quad.getAttribute('position'));
+    g.setAttribute('uv', quad.getAttribute('uv'));
+    const attr = (n: string, d: Float32Array, s: number): InstancedBufferAttribute => {
+      const at = new InstancedBufferAttribute(d, s);
+      at.setUsage(DynamicDrawUsage);
+      g.setAttribute(n, at);
+      return at;
+    };
+    this.attrs = [attr('iA', this.a, 3), attr('iB', this.b, 3), attr('iC', this.c, 4)];
+    this.mesh = new Mesh(g, new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute vec3 iA; attribute vec3 iB; attribute vec4 iC; varying vec2 vUv; varying vec3 vCol;
+        void main() {
+          vUv = uv; vCol = iC.rgb;
+          vec4 a = viewMatrix * vec4(iA, 1.0); vec4 b = viewMatrix * vec4(iB, 1.0);
+          vec4 p = mix(a, b, uv.x);
+          vec2 d = b.xy / max(0.05, -b.z) - a.xy / max(0.05, -a.z);
+          vec2 s = length(d) > 1e-5 ? normalize(vec2(-d.y, d.x)) : vec2(0.0, 1.0);
+          // Keep distant tracers at least about a pixel wide.
+          p.xy += s * position.y * max(iC.w, -p.z * 0.0016) * 2.0;
+          p.xy += (length(d) > 1e-5 ? normalize(d) : vec2(1.0, 0.0)) * position.x * iC.w * 2.0;
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv; varying vec3 vCol;
+        void main() {
+          float side = 1.0 - abs(vUv.y - 0.5) * 2.0;
+          float head = smoothstep(0.0, 0.92, vUv.x) * smoothstep(1.0, 0.95, vUv.x);
+          float core = pow(side, 4.0);
+          gl_FragColor = vec4((vCol * side + vec3(1.0) * core) * head * 4.0, 1.0);
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 21;
+  }
+
+  fire(s: ShotSpec): void {
+    if (this.shots.length >= MAX) this.shots.shift();
+    this.shots.push({
+      ...s, pos: s.origin.clone(), vel: s.direction.clone().multiplyScalar(s.speed), travelled: 0, ignore: new Set(), throughCover: false,
+      offset: s.visualFrom ? s.visualFrom.clone().sub(s.origin) : new Vector3(), whizzed: false, rgb: new Color(s.color),
+    });
+  }
+
+  clear(): void {
+    this.shots = [];
+  }
+
+  fixedUpdate(dt: number): void {
+    const dir = new Vector3();
+    this.shots = this.shots.filter((s) => {
+      s.vel.y -= 3.5 * dt;
+      let remaining = s.vel.length() * dt;
+      dir.copy(s.vel).normalize();
+      const mask = s.owner < 0 ? SOLID | Layer.BOT : SOLID | Layer.PLAYER;
+      if (s.owner >= 0 && !s.whizzed) {
+        const rel = this.listener.clone().sub(s.pos);
+        const along = rel.dot(dir);
+        if (along > 0 && along < remaining && rel.addScaledVector(dir, -along).length() < 2.2) {
+          s.whizzed = true;
+          this.onWhiz?.(s.pos.clone().addScaledVector(dir, along));
+        }
+      }
+      for (let guard = 0; guard < 6 && remaining > 0; guard++) {
+        const hit = this.physics.raycast(s.pos, dir, remaining, mask, s.ignore);
+        if (!hit) {
+          s.pos.addScaledVector(dir, remaining);
+          s.travelled += remaining;
+          break;
+        }
+        s.travelled += hit.distance;
+        remaining -= hit.distance;
+        s.pos.copy(hit.point);
+        if (!this.resolve(s, hit, dir)) return false;
+        s.ignore.add(hit.handle);
+      }
+      return s.travelled < 320;
+    });
+  }
+
+  render(dt: number): void {
+    const tail = new Vector3();
+    this.shots.forEach((s, i) => {
+      s.offset.multiplyScalar(Math.exp(-dt * 26));
+      const speed = s.vel.length();
+      const len = Math.min(s.travelled + 0.4, speed * 0.011 + 1.4);
+      tail.copy(s.vel).multiplyScalar(-len / speed).add(s.pos).add(s.offset);
+      tail.toArray(this.a, i * 3);
+      this.b[i * 3] = s.pos.x + s.offset.x;
+      this.b[i * 3 + 1] = s.pos.y + s.offset.y;
+      this.b[i * 3 + 2] = s.pos.z + s.offset.z;
+      this.c.set([s.rgb.r, s.rgb.g, s.rgb.b, s.width], i * 4);
+    });
+    this.mesh.geometry.instanceCount = this.shots.length;
+    for (const a of this.attrs) a.needsUpdate = true;
+  }
+
+  /** Returns true if the round carries on. */
+  private resolve(s: Shot, hit: RayHit, dir: Vector3): boolean {
+    const drop = Math.max(0, s.travelled - s.falloffStart) * s.falloffPerMetre;
+    const damage = Math.max(s.damage * 0.35, s.damage - drop);
+    const info: ShotHit = { shot: s, hit, damage, throughCover: s.throughCover };
+    switch (hit.tag.type) {
+      case 'bot':
+        this.onBotHit?.({ ...info, damage: hit.tag.head ? damage * s.headMultiplier : damage }, hit.tag.botId, hit.tag.head);
+        if (s.penetration <= 0) return false;
+        s.penetration--;
+        // Skip the rest of this body: its head and torso are separate colliders.
+        for (const [h, t] of this.physics.tags) if (t.type === 'bot' && t.botId === hit.tag.botId) s.ignore.add(h);
+        return true;
+      case 'player':
+        this.onPlayerHit?.(info);
+        return false;
+      case 'prop': {
+        const broke = this.destruction.damage(hit.tag.propId, s.propDamage, dir.clone().multiplyScalar(s.impulse), hit.point);
+        this.fx.impact(hit.point, hit.normal, hit.tag.surface, broke ? 1.4 : 1);
+        this.onSurface?.(info);
+        // Glass never stops a round; anything else needs penetration to spare.
+        if (hit.tag.surface === 'glass' && broke) { s.throughCover = true; return true; }
+        if (s.penetration > 0) {
+          s.penetration--;
+          s.damage *= 0.93;
+          s.throughCover = true;
+          return true;
+        }
+        return false;
+      }
+      default:
+        this.fx.impact(hit.point, hit.normal, hit.tag.surface, s.weapon === 'summit' ? 2 : 1);
+        this.onSurface?.(info);
+        return false;
+    }
+  }
+}

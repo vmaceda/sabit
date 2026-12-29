@@ -1,0 +1,193 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Vector3 } from 'three';
+import type { SurfaceKind } from './EventBus';
+
+/** Collision memberships. */
+export const Layer = {
+  STATIC: 1,
+  PROP: 2,
+  PLAYER: 4,
+  BOT: 8,
+  DEBRIS: 16,
+  /** Invisible district limits: they stop characters but not bullets or hooks. */
+  BOUNDS: 32,
+} as const;
+
+export const groups = (member: number, filter: number): number => ((member << 16) | filter) >>> 0;
+
+export const SOLID = Layer.STATIC | Layer.PROP;
+
+export type ColliderTag =
+  | { type: 'static'; surface: SurfaceKind }
+  | { type: 'prop'; surface: SurfaceKind; propId: number }
+  | { type: 'bot'; botId: number; head: boolean }
+  | { type: 'player' };
+
+export interface RayHit {
+  point: Vector3;
+  normal: Vector3;
+  distance: number;
+  handle: number;
+  tag: ColliderTag;
+}
+
+const DEFAULT_TAG: ColliderTag = { type: 'static', surface: 'concrete' };
+
+export class Physics {
+  readonly world: RAPIER.World;
+  readonly tags = new Map<number, ColliderTag>();
+  private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+
+  private constructor() {
+    this.world = new RAPIER.World({ x: 0, y: -18, z: 0 });
+  }
+
+  static async create(): Promise<Physics> {
+    await RAPIER.init();
+    return new Physics();
+  }
+
+  /** Advance the simulation. `dt` is already scaled by Bullet Time, so motion stays smooth at any time scale. */
+  step(dt: number): void {
+    this.world.timestep = Math.max(dt, 1e-5);
+    this.world.step();
+  }
+
+  addStaticBox(
+    center: { x: number; y: number; z: number },
+    half: { x: number; y: number; z: number },
+    surface: SurfaceKind = 'concrete',
+    rotation?: { x: number; y: number; z: number; w: number },
+    member: number = Layer.STATIC,
+  ): RAPIER.Collider {
+    const desc = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
+      .setTranslation(center.x, center.y, center.z)
+      .setFriction(0.9)
+      .setCollisionGroups(groups(member, 0xffff));
+    if (rotation) desc.setRotation(rotation);
+    const c = this.world.createCollider(desc);
+    this.tags.set(c.handle, { type: 'static', surface });
+    return c;
+  }
+
+  addStaticCylinder(x: number, y: number, z: number, radius: number, height: number, surface: SurfaceKind): void {
+    const c = this.world.createCollider(
+      RAPIER.ColliderDesc.cylinder(height / 2, radius).setTranslation(x, y, z).setCollisionGroups(groups(Layer.STATIC, 0xffff)),
+    );
+    this.tags.set(c.handle, { type: 'static', surface });
+  }
+
+  removeCollider(c: RAPIER.Collider): void {
+    this.tags.delete(c.handle);
+    this.world.removeCollider(c, false);
+  }
+
+  raycast(origin: Vector3, dir: Vector3, maxDistance: number, mask: number, excludeHandles?: ReadonlySet<number>): RayHit | null {
+    const r = this.ray;
+    r.origin.x = origin.x; r.origin.y = origin.y; r.origin.z = origin.z;
+    r.dir.x = dir.x; r.dir.y = dir.y; r.dir.z = dir.z;
+    const predicate = excludeHandles && excludeHandles.size > 0
+      ? (c: RAPIER.Collider): boolean => !excludeHandles.has(c.handle)
+      : undefined;
+    const hit = this.world.castRayAndGetNormal(
+      r, maxDistance, true, undefined, groups(0xffff, mask), undefined, undefined, predicate,
+    );
+    if (!hit) return null;
+    const d = hit.timeOfImpact;
+    return {
+      point: new Vector3(origin.x + dir.x * d, origin.y + dir.y * d, origin.z + dir.z * d),
+      normal: new Vector3(hit.normal.x, hit.normal.y, hit.normal.z),
+      distance: d,
+      handle: hit.collider.handle,
+      tag: this.tags.get(hit.collider.handle) ?? DEFAULT_TAG,
+    };
+  }
+
+  /** True when nothing solid lies between the two points. */
+  lineOfSight(a: Vector3, b: Vector3, mask: number = SOLID): boolean {
+    const dir = new Vector3().subVectors(b, a);
+    const len = dir.length();
+    if (len < 0.01) return true;
+    dir.divideScalar(len);
+    const r = this.ray;
+    r.origin.x = a.x; r.origin.y = a.y; r.origin.z = a.z;
+    r.dir.x = dir.x; r.dir.y = dir.y; r.dir.z = dir.z;
+    return this.world.castRay(r, len - 0.05, true, undefined, groups(0xffff, mask)) === null;
+  }
+}
+
+/** Capsule character driven by Rapier's kinematic controller: we own the velocity, Rapier resolves contact. */
+export class CharacterBody {
+  readonly body: RAPIER.RigidBody;
+  readonly collider: RAPIER.Collider;
+  readonly controller: RAPIER.KinematicCharacterController;
+  grounded = false;
+  collided = false;
+  private readonly filter: number;
+  private halfHeight: number;
+
+  constructor(
+    private readonly physics: Physics,
+    readonly radius: number,
+    readonly height: number,
+    member: number,
+    collideWith: number,
+  ) {
+    this.halfHeight = height / 2 - radius;
+    this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    this.collider = physics.world.createCollider(
+      RAPIER.ColliderDesc.capsule(this.halfHeight, radius).setCollisionGroups(groups(member, 0xffff & ~Layer.DEBRIS)),
+      this.body,
+    );
+    this.controller = physics.world.createCharacterController(0.02);
+    this.controller.enableAutostep(0.55, 0.2, false);
+    this.controller.enableSnapToGround(0.3);
+    this.controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
+    this.controller.setSlideEnabled(true);
+    this.filter = groups(member, collideWith);
+  }
+
+  setSnap(enabled: boolean): void {
+    if (enabled) this.controller.enableSnapToGround(0.3);
+    else this.controller.disableSnapToGround();
+  }
+
+  /** Teleport so that the feet rest at `feet`. */
+  teleport(feet: Vector3): void {
+    this.body.setTranslation({ x: feet.x, y: feet.y + this.height / 2, z: feet.z }, true);
+    this.body.setNextKinematicTranslation({ x: feet.x, y: feet.y + this.height / 2, z: feet.z });
+  }
+
+  /**
+   * Moves by `velocity * dt`, writes the new feet position to `feet`, and folds
+   * whatever the world blocked back into `velocity`.
+   */
+  move(feet: Vector3, velocity: Vector3, dt: number): void {
+    if (dt <= 0) return;
+    const want = { x: velocity.x * dt, y: velocity.y * dt, z: velocity.z * dt };
+    // Keep the collider where our authoritative position says it is.
+    this.collider.setTranslation({ x: feet.x, y: feet.y + this.height / 2, z: feet.z });
+    this.controller.computeColliderMovement(this.collider, want, undefined, this.filter);
+    const m = this.controller.computedMovement();
+    this.grounded = this.controller.computedGrounded();
+    this.collided = this.controller.numComputedCollisions() > 0;
+    feet.x += m.x; feet.y += m.y; feet.z += m.z;
+    if (this.collided) {
+      const speed = velocity.length();
+      velocity.x = m.x / dt;
+      velocity.z = m.z / dt;
+      const vy = m.y / dt;
+      // Only accept a vertical change that reduces motion; autostep lifts must not launch the character.
+      if (Math.abs(vy) < Math.abs(velocity.y)) velocity.y = vy;
+      const now = velocity.length();
+      if (now > speed && now > 1e-6) velocity.multiplyScalar(speed / now);
+    }
+    this.body.setNextKinematicTranslation({ x: feet.x, y: feet.y + this.height / 2, z: feet.z });
+  }
+
+  dispose(): void {
+    this.physics.tags.delete(this.collider.handle);
+    this.physics.world.removeCharacterController(this.controller);
+    this.physics.world.removeRigidBody(this.body);
+  }
+}

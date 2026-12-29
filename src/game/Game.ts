@@ -1,0 +1,604 @@
+import type { Vector3 } from 'three';
+import { BOT_NAMES, type BotKind, BotManager } from '../ai/BotManager';
+import { BotModel } from '../ai/BotModel';
+import { CommentatorSystem } from '../audio/CommentatorSystem';
+import { ProceduralAudio } from '../audio/ProceduralAudio';
+import { Engine } from '../core/Engine';
+import { EventBus, type KillInfo } from '../core/EventBus';
+import type { Physics } from '../core/Physics';
+import { SettingsManager } from '../core/SettingsManager';
+import { clamp, damp, pick, rand } from '../core/math';
+import { Effects } from '../fx/Effects';
+import { InputManager } from '../input/InputManager';
+import { BulletTimeSystem } from '../player/BulletTimeSystem';
+import { MAX_HEALTH, OVERHEAL, PlayerController } from '../player/PlayerController';
+import { ZipLineSystem } from '../player/ZipLineSystem';
+import { HUD } from '../ui/HUD';
+import { type GameMode, PauseMenu, type RunSummary } from '../ui/PauseMenu';
+import { TouchOverlay } from '../ui/TouchOverlay';
+import { el } from '../ui/dom';
+import { Projectiles } from '../weapons/Projectiles';
+import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
+import { WeaponSystem } from '../weapons/WeaponSystem';
+import { DestructionSystem } from '../world/DestructionSystem';
+import { type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBuilder';
+import { MaterialLibrary } from '../world/MaterialLibrary';
+import { Accolades } from './Accolades';
+import { PICKUP_COLOR, type PickupKind, Pickups } from './Pickups';
+
+type State = 'title' | 'playing' | 'paused' | 'results';
+
+const MATCH_SECONDS = 300;
+const INTERMISSION = 7;
+const RESPAWN = 2.6;
+const MELEE_RANGE = 3.6;
+const TRIM_DISTANCE = 42;
+
+/** Owns every system, wires them together, and runs the two game modes. */
+export class Game {
+  readonly settings = new SettingsManager();
+  readonly events = new EventBus();
+  readonly engine: Engine;
+  readonly input: InputManager;
+  readonly audio: ProceduralAudio;
+  readonly commentator: CommentatorSystem;
+  readonly player: PlayerController;
+  readonly zip: ZipLineSystem;
+  readonly focus: BulletTimeSystem;
+  readonly weapons: WeaponSystem;
+  readonly bots: BotManager;
+  readonly destruction: DestructionSystem;
+  readonly projectiles: Projectiles;
+  readonly fx: Effects;
+  readonly pickups: Pickups;
+  readonly accolades: Accolades;
+  readonly hud: HUD;
+  readonly menu: PauseMenu;
+  readonly touch: TouchOverlay;
+  readonly district: District;
+  state: State = 'title';
+  mode: GameMode = 'survival';
+  wave = 0;
+  private readonly pauseButton: HTMLButtonElement;
+  private spawnQueue: BotKind[] = [];
+  private spawnTimer = 0;
+  private intermission = 0;
+  private timeLeft = MATCH_SECONDS;
+  private clock = 0;
+  private deadFor = 0;
+  private titleTime = 0;
+  private lastTaunt = -99;
+  private lastKill = -99;
+  private killer = '';
+  private hurtFx = 0;
+
+  constructor(view: HTMLElement, ui: HTMLElement, readonly physics: Physics) {
+    this.engine = new Engine(view, this.settings);
+    this.input = new InputManager(this.engine.canvas, this.settings);
+    this.audio = new ProceduralAudio(this.settings);
+    this.commentator = new CommentatorSystem(this.settings, this.audio, this.events);
+
+    const mats = new MaterialLibrary();
+    this.destruction = new DestructionSystem(physics, this.events);
+    this.district = new ManilaDistrictBuilder(physics, this.destruction, mats).build();
+    this.fx = new Effects(physics);
+    this.projectiles = new Projectiles(physics, this.destruction, this.fx);
+    this.zip = new ZipLineSystem(physics, this.events, this.input);
+    this.player = new PlayerController(physics, this.events, this.input, this.zip);
+    this.focus = new BulletTimeSystem(this.events);
+    this.weapons = new WeaponSystem(this.engine, this.settings, this.events, this.input, this.player, this.projectiles, this.fx);
+    this.bots = new BotManager(physics, this.events, this.district, this.player, this.projectiles, this.fx);
+    this.pickups = new Pickups(physics);
+    this.accolades = new Accolades(this.events);
+
+    this.engine.scene.add(this.district.group, this.fx.group, this.projectiles.mesh, this.zip.group, this.bots.group, this.pickups.group);
+    this.engine.registerMaterial(...BotModel.materials(), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
+    this.engine.registerScene();
+    this.engine.initPipeline(mats.puddles);
+
+    this.hud = new HUD(ui);
+    this.touch = new TouchOverlay(ui, this.input);
+    this.pauseButton = el('button', 'pausebtn', { parent: ui, attrs: { type: 'button', 'aria-label': 'Pause' } });
+    this.pauseButton.addEventListener('click', () => this.pause());
+    this.menu = new PauseMenu(ui, this.settings, this.audio, {
+      start: (m) => this.start(m), resume: () => this.resume(), restart: () => this.start(this.mode), quit: () => this.quit(),
+    });
+    this.wire();
+    this.applySettings();
+    this.physics.step(1 / 60);
+    this.engine.onFixed = (dt) => this.fixedUpdate(dt);
+    this.engine.onFrame = (dt, alpha) => this.frame(dt, alpha);
+    this.quit();
+  }
+
+  run(): void {
+    this.engine.start();
+  }
+
+  // ------------------------------------------------------------------ flow
+
+  start(mode: GameMode): void {
+    this.mode = mode;
+    this.audio.resume();
+    this.bots.clear();
+    this.projectiles.clear();
+    this.pickups.clear();
+    this.fx.clear();
+    this.destruction.restoreAll();
+    this.accolades.reset();
+    this.focus.reset();
+    this.weapons.resetAmmo();
+    this.hud.reset();
+    this.commentator.stop();
+    this.wave = 0;
+    this.clock = 0;
+    this.timeLeft = MATCH_SECONDS;
+    this.spawnQueue = [];
+    this.intermission = 3.5;
+    this.spawnTimer = 3;
+    this.lastKill = this.lastTaunt = -99;
+    this.bots.difficulty = mode === 'deathmatch' ? 3 : 0;
+    this.respawn(0);
+    this.enterPlay();
+    this.events.emit('matchStart', { mode });
+  }
+
+  private enterPlay(): void {
+    this.state = 'playing';
+    this.menu.hide();
+    this.input.clear();
+    this.input.enabled = true;
+    this.input.requestLock();
+    this.hud.root.hidden = false;
+    this.pauseButton.hidden = false;
+    this.syncTouch();
+  }
+
+  pause(): void {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    this.leavePlay();
+    this.menu.show('pause');
+  }
+
+  resume(): void {
+    if (this.state !== 'paused') return;
+    this.audio.resume();
+    this.enterPlay();
+  }
+
+  private quit(): void {
+    this.state = 'title';
+    this.leavePlay();
+    this.bots.clear();
+    this.projectiles.clear();
+    this.pickups.clear();
+    this.destruction.restoreAll();
+    this.focus.reset();
+    this.zip.reset();
+    this.commentator.stop();
+    this.hud.root.hidden = true;
+    this.menu.show('title');
+  }
+
+  private leavePlay(): void {
+    this.input.enabled = false;
+    this.input.clear();
+    this.input.releaseLock();
+    this.touch.show(false);
+    this.pauseButton.hidden = true;
+  }
+
+  private finish(title: string): void {
+    this.state = 'results';
+    const key = `sabit.best.${this.mode}`;
+    let best = 0;
+    try {
+      best = Math.max(Number(localStorage.getItem(key)) || 0, this.accolades.score);
+      localStorage.setItem(key, String(best));
+    } catch {
+      best = this.accolades.score;
+    }
+    this.focus.stop();
+    this.leavePlay();
+    this.hud.root.hidden = true;
+    const a = this.accolades;
+    const summary: RunSummary = {
+      mode: this.mode, title, score: a.score, best, kills: a.kills, headshots: a.headshots, bestStreak: a.bestStreak, wave: this.wave, medals: a.medals,
+    };
+    this.menu.show('results', summary);
+  }
+
+  private respawn(index?: number): void {
+    const spots = this.district.playerSpawns;
+    const s = index !== undefined ? spots[index] : pick(spots);
+    if (!s) return;
+    this.player.spawn(s.position, s.yaw);
+    this.weapons.resetAmmo();
+    this.deadFor = 0;
+  }
+
+  // ------------------------------------------------------------------ loops
+
+  private fixedUpdate(dt: number): void {
+    if (this.state === 'paused') return;
+    if (this.state === 'title') {
+      this.physics.step(dt);
+      return;
+    }
+    const world = dt * this.focus.scale;
+    const body = dt * this.focus.playerScale;
+    this.engine.timeScale = this.focus.scale;
+    if (this.player.alive) this.player.fixedUpdate(body);
+    this.weapons.fixedUpdate(body);
+    this.projectiles.listener.copy(this.player.eyePosition);
+    this.bots.fixedUpdate(world);
+    this.projectiles.fixedUpdate(world);
+    this.destruction.fixedUpdate(world);
+    this.physics.step(world);
+    if (this.state === 'playing') this.director(world, dt);
+  }
+
+  private frame(dt: number, alpha: number): void {
+    this.input.update(dt);
+    const playing = this.state === 'playing';
+    const { player, engine, focus } = this;
+    if (playing) {
+      if (this.input.pressed('pause')) this.pause();
+      else this.playerFrame(dt);
+    }
+    const sim = this.state === 'paused' ? 0 : dt * focus.scale;
+    if (this.state !== 'title') {
+      if (playing) focus.update(dt, player.speed, this.zip.attached > 0, player.airborne);
+      const zoom = this.weapons.zoom;
+      engine.setFov(damp(engine.camera.fov, player.applyCamera(engine.camera, this.state === 'paused' ? 1 : alpha, this.settings.values.fov, zoom), 16, dt));
+      engine.camera.updateMatrixWorld();
+      if (playing) this.zip.update(dt, player, engine.camera);
+      if (this.state !== 'paused') {
+        this.weapons.update(playing ? dt : 0.0001, dt * focus.playerScale);
+        this.bots.render(sim, alpha);
+      }
+    } else {
+      this.titleCamera(dt);
+    }
+    const scoped = this.weapons.ads > 0.3 && !!this.weapons.model.lens;
+    for (const t of this.district.trims) {
+      // Magnification brings far trim back into view, so the scope always gets the full model.
+      const near = scoped || t.center.distanceToSquared(engine.camera.position) < TRIM_DISTANCE ** 2;
+      for (const m of t.meshes) m.visible = near;
+    }
+    this.projectiles.render(sim);
+    this.destruction.render(alpha);
+    this.fx.update(sim, engine.atmosphere);
+    if (playing) this.pickups.update(dt, player.position, (k, at) => this.collect(k, at));
+
+    engine.viewVisible = this.state !== 'title' && this.state !== 'results' && player.alive;
+    this.hurtFx = Math.max(0, this.hurtFx - dt * 1.6);
+    const live = this.state === 'playing' || this.state === 'paused';
+    engine.fx.focus = live ? focus.depth : 0;
+    engine.fx.damage = live ? (player.alive ? this.hurtFx : 0.8) : 0;
+    engine.fx.danger = live && player.alive ? clamp((32 - player.health) / 32, 0, 1) : 0;
+    engine.fx.speed = damp(engine.fx.speed, live ? clamp((player.speed - 17) / 26, 0, 1) : 0, 6, dt);
+
+    this.commentator.update();
+    this.audio.update(dt, {
+      ear: engine.camera.position, yaw: this.state === 'title' ? 0 : player.yaw, speed: player.speed, cables: this.zip.attached, airborne: player.airborne,
+      focusDepth: live ? focus.depth : 0, health: player.alive ? player.health : 0, playing,
+    });
+    if (playing) {
+      this.hud.setLockHint(this.input.device === 'kbm' && !this.input.locked && this.input.canLock);
+      this.hud.update(dt, {
+        camera: engine.camera, player, weapons: this.weapons, zip: this.zip, focus, threats: this.bots.threats(), score: this.accolades.score, kills: this.accolades.kills,
+        focusKey: { kbm: '[F]', gamepad: 'D-pad up', touch: '' }[this.input.device], fps: engine.fps,
+      });
+    }
+  }
+
+  private playerFrame(dt: number): void {
+    const { input, player, weapons } = this;
+    input.aimScale = weapons.aimScale;
+    input.aimFriction = input.device === 'kbm' ? 0 : damp(input.aimFriction, this.bots.aimProximity(player.eyePosition, player.forward()), 14, dt);
+    player.update(dt);
+    if (!player.alive) return;
+    if (input.pressed('focus')) {
+      if (this.focus.toggle()) this.input.rumble(0.3, 0.6, 140);
+      else this.audio.dryFire();
+    }
+    if (input.pressed('taunt')) this.taunt();
+  }
+
+  private titleCamera(dt: number): void {
+    this.titleTime += dt;
+    const c = this.engine.camera;
+    const path = this.district.flyover;
+    const u = (this.titleTime / 95) % 1;
+    path.getPointAt(u, c.position);
+    const ahead = path.getPointAt((u + 0.045) % 1);
+    ahead.y -= 4.5;
+    c.up.set(0, 1, 0);
+    c.lookAt(ahead);
+    this.engine.setFov(66);
+  }
+
+  // ------------------------------------------------------------------ modes
+
+  private director(world: number, real: number): void {
+    this.clock += real;
+    const { player } = this;
+    if (!player.alive) {
+      this.deadFor += real;
+      if (this.deadFor > RESPAWN) {
+        if (this.mode === 'survival') this.finish('END OF THE LINE');
+        else this.respawn();
+      }
+      if (this.state !== 'playing') return;
+    }
+    if (this.mode === 'survival') this.survival(world);
+    else this.deathmatch(world, real);
+  }
+
+  private survival(dt: number): void {
+    const remaining = this.spawnQueue.length + this.bots.count;
+    if (this.intermission > 0) {
+      this.intermission -= dt;
+      this.hud.setObjective(this.wave === 0 ? 'Get ready' : `Wave ${this.wave} clear`, `Next wave in ${Math.max(1, Math.ceil(this.intermission))}`);
+      if (this.intermission <= 0 && this.player.alive) this.nextWave();
+      return;
+    }
+    this.hud.setObjective(`Wave ${this.wave}`, `${remaining} ${remaining === 1 ? 'enemy' : 'enemies'} left`);
+    if (remaining === 0) {
+      this.intermission = INTERMISSION;
+      this.accolades.award(250 * this.wave);
+      this.weapons.addAmmo();
+      this.player.heal(35);
+      this.events.emit('waveClear', { wave: this.wave });
+      return;
+    }
+    this.spawnTimer -= dt;
+    if (this.spawnQueue.length && this.spawnTimer <= 0 && this.bots.count < Math.min(11, 4 + this.wave)) {
+      this.bots.spawn(this.spawnQueue.shift() as BotKind);
+      this.spawnTimer = rand(0.5, 1.3);
+    }
+  }
+
+  private nextWave(): void {
+    this.wave++;
+    const w = this.wave;
+    this.bots.difficulty = w - 1;
+    const queue: BotKind[] = [];
+    const push = (k: BotKind, n: number): void => { for (let i = 0; i < n; i++) queue.push(k); };
+    push('enforcer', 4 + Math.floor(w * 1.6));
+    push('marksman', Math.min(6, Math.ceil(w * 0.7)));
+    push('raider', Math.min(8, w - 1));
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [queue[i], queue[j]] = [queue[j] as BotKind, queue[i] as BotKind];
+    }
+    this.spawnQueue = queue;
+    this.spawnTimer = 0;
+    this.events.emit('waveStart', { wave: w });
+  }
+
+  private deathmatch(world: number, real: number): void {
+    this.timeLeft -= real;
+    const t = Math.max(0, Math.ceil(this.timeLeft));
+    this.hud.setObjective(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, 'Score Attack');
+    if (this.timeLeft <= 0) {
+      this.commentator.cue('over');
+      this.finish('FINAL SCORE');
+      return;
+    }
+    this.bots.difficulty = 3 + (this.clock / MATCH_SECONDS) * 5;
+    this.spawnTimer -= world;
+    if (this.spawnTimer <= 0 && this.bots.count < 9) {
+      const b = this.bots;
+      b.spawn(b.countOf('marksman') < 2 ? 'marksman' : b.countOf('raider') < 3 && Math.random() < 0.5 ? 'raider' : 'enforcer');
+      this.spawnTimer = b.count < 6 ? 0.35 : rand(1, 2.2);
+    }
+  }
+
+  // ------------------------------------------------------------------ actions
+
+  private taunt(): void {
+    if (this.clock - this.lastTaunt < 2.2) return;
+    this.lastTaunt = this.clock;
+    const line = this.commentator.playerTaunt();
+    this.weapons.playFlourish();
+    // Style pays: taunt in the air or straight after a kill.
+    if (this.player.airborne || this.clock - this.lastKill < 3) this.focus.gain(10);
+    this.events.emit('taunt', { line });
+  }
+
+  private melee(): void {
+    const { player } = this;
+    const dir = player.forward();
+    const speed = player.speed;
+    // Sweep a longer window at speed so a fly-by strike connects.
+    const hit = this.bots.inCone(player.eyePosition, dir, MELEE_RANGE + speed * 0.05, 0.45);
+    this.audio.melee(!!hit);
+    if (hit) {
+      const fast = clamp((speed - 8) / 30, 0, 1);
+      const damage = 65 + fast * 190;
+      this.fx.hitBurst(hit.position, dir, fast > 0.3);
+      this.bots.damage(hit.id, damage, { headshot: false, at: hit.position, dir, weapon: 'melee', throughCover: false, force: 7 + speed * 0.4 });
+      this.input.rumble(0.9, 0.5, 130);
+      player.addShake(0.25);
+      return;
+    }
+    const wall = this.physics.raycast(player.eyePosition, dir, MELEE_RANGE, 3);
+    if (!wall) return;
+    if (wall.tag.type === 'prop') this.destruction.damage(wall.tag.propId, 60 + speed * 6, dir.clone().multiplyScalar(6 + speed * 0.4), wall.point);
+    if (wall.tag.type !== 'bot' && wall.tag.type !== 'player') this.fx.impact(wall.point, wall.normal, wall.tag.surface);
+  }
+
+  private collect(kind: PickupKind, at: Vector3): boolean {
+    const { player } = this;
+    if (!player.alive) return false;
+    if (kind === 'health' && player.health >= MAX_HEALTH) return false;
+    if (kind === 'health') player.heal(35);
+    else if (kind === 'mega') player.heal(100, OVERHEAL);
+    else this.weapons.addAmmo();
+    if (kind === 'ammo') this.audio.ammo();
+    else this.audio.healthSurge(kind === 'mega');
+    this.fx.pickupBurst(at, PICKUP_COLOR[kind]);
+    this.events.emit('pickup', { kind });
+    return true;
+  }
+
+  private onKill(k: KillInfo): void {
+    const { player, focus } = this;
+    this.lastKill = this.clock;
+    const zipping = this.zip.attached > 0;
+    const s = this.accolades.kill({ ...k, speed: player.speed, zipping, airborne: player.airborne, bulletTime: focus.active }, this.clock);
+    focus.gain(player.airborne ? 20 : 7);
+    if (k.headshot) focus.gain(13);
+    if (focus.active) focus.streak++;
+    this.hud.points(s.points, s.notes);
+    const how = k.weapon === 'melee' ? 'struck down' : k.weapon === 'explosion' ? 'blown up' : `${WEAPONS[k.weapon].name}${k.headshot ? ', headshot' : ''}`;
+    this.hud.killFeed(BOT_NAMES[k.kind], how);
+    this.audio.killChing(k.headshot);
+
+    // One callout per kill, most impressive first.
+    const c = this.commentator;
+    if (s.firstBlood) c.cue('firstBlood');
+    else if (s.chain >= 4) c.cue('multi');
+    else if (focus.active && focus.streak === 3) c.cue('focusStreak');
+    else if (s.chain === 3) c.cue('triple');
+    else if (s.streaker) c.cue('streak');
+    else if (s.aerial) c.cue('aerial');
+    else if (s.chain === 2) c.cue('double');
+    else if (s.demolition && Math.random() < 0.7) c.cue('demolition');
+    else if (s.time && Math.random() < 0.6) c.cue('time');
+
+    const roll = Math.random();
+    const hurt = player.health < 45;
+    if (roll < 0.07) this.pickups.drop('mega', k.position);
+    else if (roll < (hurt ? 0.55 : 0.33)) this.pickups.drop('health', k.position);
+    else if (roll < 0.72) this.pickups.drop('ammo', k.position);
+  }
+
+  // ------------------------------------------------------------------ wiring
+
+  private wire(): void {
+    const { events, audio, hud, fx, input, player, commentator } = this;
+    const v = (): Vector3 => player.velocity;
+
+    events.on('weaponFired', ({ weapon }) => audio.gun(weapon, null));
+    events.on('botDamaged', ({ position, amount, headshot, killed }) => {
+      hud.damageNumber(position, amount, headshot);
+      hud.hitMarker(headshot, killed);
+      if (!killed) audio.hitMarker(headshot);
+    });
+    events.on('botKilled', (k) => this.onKill(k));
+    events.on('playerDamaged', ({ amount, from }) => {
+      hud.hurt(from);
+      this.hurtFx = clamp(this.hurtFx + amount / 40, 0.25, 1);
+      audio.hurt(amount);
+      input.rumble(clamp(amount / 35, 0.35, 1), 0.4, 160);
+    });
+    events.on('lowHealth', () => commentator.cue('low'));
+    events.on('playerDied', ({ killer }) => {
+      this.killer = killer;
+      this.accolades.death();
+      this.focus.stop();
+      hud.announce('NA-FLAT!');
+      hud.killFeed('You', `taken out by ${this.killer}`);
+      commentator.cue('died');
+      events.emit('botAlert', { reason: 'kill', kind: 'enforcer', position: player.position.clone() });
+    });
+    events.on('hookLatched', ({ position }) => {
+      audio.hookLatch(position);
+      const back = player.eyePosition.sub(position).normalize();
+      fx.impact(position, back, 'metal', 0.6);
+      input.rumble(0.55, 0.9, 90);
+    });
+    events.on('focus', ({ active }) => audio.focus(active));
+    events.on('medal', (m) => { hud.medal(m); audio.medal(); });
+    events.on('propBroken', ({ position, surface, explosive }) => {
+      if (explosive) return;
+      audio.shatter(surface, position);
+      fx.crumble(position, surface);
+    });
+    events.on('matchStart', () => { hud.announce('LABAN NA!'); audio.horn(); commentator.cue('matchStart'); });
+    events.on('waveStart', ({ wave }) => { hud.announce(`WAVE ${wave}`); if (wave > 1) commentator.cue('waveStart'); });
+    events.on('waveClear', ({ wave }) => { hud.announce(`WAVE ${wave} CLEAR`); commentator.cue('waveClear'); });
+    commentator.onSubtitle = (l) => hud.say(l);
+
+    this.projectiles.onBotHit = (h, id, head) => {
+      const dir = h.hit.point.clone().sub(h.shot.origin).normalize();
+      fx.hitBurst(h.hit.point, dir, head);
+      this.bots.damage(id, h.damage, { headshot: head, at: h.hit.point, dir, weapon: h.shot.weapon, throughCover: h.throughCover, force: h.shot.impulse * 0.55 });
+    };
+    this.projectiles.onPlayerHit = (h) => {
+      const kind: BotKind = h.shot.weapon === 'summit' ? 'marksman' : h.shot.color === '#5fe6ff' ? 'raider' : 'enforcer';
+      player.hurt(h.damage, h.shot.origin, `a ${BOT_NAMES[kind]}`);
+      if (player.alive && Math.random() < 0.3) events.emit('botAlert', { reason: 'hit', kind, position: h.shot.origin });
+    };
+    this.projectiles.onWhiz = (at) => audio.whiz(at);
+    this.destruction.onExplosion = ({ position, radius, damage }) => {
+      fx.explosion(position, radius);
+      audio.explosion(position);
+      this.bots.blast(position, radius, damage);
+      const to = player.chest.sub(position);
+      const d = to.length();
+      if (d < radius * 1.5) player.addShake(0.8 * (1 - d / (radius * 1.5)));
+      if (d < radius && player.alive) {
+        const k = 1 - d / radius;
+        // Rocket-jump friendly: more shove than sting.
+        v().addScaledVector(to.normalize(), 17 * k).y += 6 * k;
+        player.hurt(damage * 0.3 * k, position, 'an exploding LPG tank');
+        input.rumble(1, 1, 320);
+      }
+    };
+    this.bots.onShot = (w: WeaponId, at) => audio.gun(w, at);
+    this.bots.onLock = (at) => audio.laserLock(at);
+    this.bots.onJet = (at) => audio.jet(at);
+    this.zip.onLaunch = (side) => { audio.hookLaunch(side); input.rumble(0.2, 0.5, 45); };
+    this.zip.onDetach = () => audio.hookRelease();
+    player.onGas = (dir) => {
+      audio.gas();
+      input.rumble(0.75, 0.35, 170);
+      fx.steam(player.chest, dir.clone().negate(), 26);
+    };
+    player.onStep = () => audio.step();
+    player.onJump = () => audio.jump();
+    player.onLand = (s) => { audio.land(s); if (s > 13) { player.addShake(clamp(s / 90, 0, 0.4)); input.rumble(clamp(s / 40, 0, 0.8), 0.2, 90); } };
+    fx.onCasingBounce = (at) => audio.casing(at);
+    this.weapons.onDryFire = () => audio.dryFire();
+    this.weapons.onReload = (stage) => audio.reload(stage);
+    this.weapons.onSwap = () => audio.swap();
+    this.weapons.onMelee = () => this.melee();
+
+    input.onLockLost = () => this.pause();
+    input.onMenu = (cmd) => { audio.resume(); this.menu.command(cmd); };
+    input.onDeviceChange = () => this.syncTouch();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
+    addEventListener('gamepaddisconnected', () => { if (input.device === 'gamepad') this.pause(); });
+    addEventListener('beforeunload', (e) => {
+      // Ctrl is slide and W is forward; without this, Ctrl+W would silently end the match.
+      if (this.state === 'playing') e.preventDefault();
+    });
+    addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); hud.showFps = !hud.showFps; } });
+    this.settings.onChange(() => this.applySettings());
+  }
+
+  private syncTouch(): void {
+    const on = this.state === 'playing' && this.settings.touchEnabled && this.input.device !== 'gamepad';
+    this.touch.show(on);
+    this.hud.root.classList.toggle('touching', on);
+  }
+
+  private applySettings(): void {
+    const q = this.settings.preset;
+    this.destruction.setCap(q.debrisCap);
+    this.fx.setParticleCap(q.particleCap);
+    this.engine.registerScene();
+  }
+
+  /** Development aid: live counts for the console. */
+  get stats(): { bots: number; debris: number; draws: number; triangles: number; fps: number } {
+    const r = this.engine.renderer.info.render;
+    return { bots: this.bots.count, debris: this.destruction.debrisCount, draws: r.calls, triangles: r.triangles, fps: this.engine.fps };
+  }
+}
+

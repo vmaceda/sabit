@@ -1,0 +1,107 @@
+import { Color, DoubleSide, type Material, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import {
+  ASPHALT_TILE, PUDDLE_TILE, type PBRMaps, asphaltMaps, carPaintMaps, concreteMaps, facadeMaps, paintedMetalMaps, paverMaps, rubbleMaps, stainlessMaps, steelMaps, woodMaps,
+} from './Textures';
+
+const pbr = (m: PBRMaps, normalScale = 1, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial => {
+  const mat = new MeshStandardMaterial({
+    map: m.map, normalMap: m.normalMap, roughnessMap: m.ormMap, metalnessMap: m.ormMap,
+    roughness: 1, metalness: 1, vertexColors: true, ...extra,
+  });
+  mat.normalScale.set(normalScale, normalScale);
+  return mat;
+};
+
+/** Every world material, baked once at start-up. All PBR ones must be registered with the CSM. */
+export class MaterialLibrary {
+  readonly concrete: MeshStandardMaterial;
+  readonly rubble: MeshStandardMaterial;
+  readonly asphalt: MeshStandardMaterial;
+  readonly puddles: Texture;
+  readonly paver: MeshStandardMaterial;
+  readonly paint: MeshStandardMaterial;
+  readonly steel: MeshStandardMaterial;
+  /** Clear-coated vehicle enamel. */
+  readonly autoPaint: MeshPhysicalMaterial;
+  readonly chrome: MeshStandardMaterial;
+  readonly vinyl: MeshStandardMaterial;
+  readonly wood: MeshStandardMaterial;
+  readonly splinter: MeshStandardMaterial;
+  readonly glass: MeshStandardMaterial;
+  readonly glassEdge: MeshStandardMaterial;
+  readonly darkGlass: MeshStandardMaterial;
+  readonly rubber: MeshStandardMaterial;
+  readonly cloth: MeshStandardMaterial;
+  /** Unlit vertex colours above 1.0, for lamps and window strips that should bloom. */
+  readonly glow: MeshBasicMaterial;
+  readonly facades: MeshStandardMaterial[];
+
+  constructor() {
+    this.concrete = pbr(concreteMaps());
+    const rubble = rubbleMaps();
+    this.rubble = pbr(rubble, 1.4);
+    const asphalt = asphaltMaps();
+    this.puddles = asphalt.puddles;
+    this.asphalt = pbr(asphalt, 0.9, { envMapIntensity: 1.2 });
+    // Standing water: darker, dead flat and mirror-smooth. Chained after the CSM patch by the engine.
+    this.asphalt.userData.shaderPatch = (shader: WebGLProgramParametersWithUniforms): void => {
+      shader.uniforms.tPuddles = { value: this.puddles };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'uniform sampler2D tPuddles;\nvoid main() {')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float wet = texture2D(tPuddles, vMapUv * ${(ASPHALT_TILE / PUDDLE_TILE).toFixed(6)}).r;
+          diffuseColor.rgb *= mix(1.0, 0.36, wet);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.035, wet);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wet));');
+    };
+    this.paver = pbr(paverMaps());
+    this.paint = pbr(paintedMetalMaps(), 0.7);
+    this.steel = pbr(steelMaps(), 0.8);
+    const enamel = carPaintMaps();
+    this.autoPaint = new MeshPhysicalMaterial({
+      map: enamel.map, normalMap: enamel.normalMap, roughnessMap: enamel.ormMap, metalnessMap: enamel.ormMap, roughness: 1, metalness: 1, vertexColors: true,
+      clearcoat: 0.9, clearcoatRoughness: 0.08,
+    });
+    this.chrome = pbr(stainlessMaps(), 0.45, { envMapIntensity: 2.6 });
+    this.vinyl = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.48, metalness: 0, vertexColors: true });
+    const wood = woodMaps();
+    this.wood = pbr(wood);
+    this.splinter = pbr(rubble, 1.2, { color: new Color('#c99a5e') });
+    this.glass = new MeshStandardMaterial({
+      color: '#7fb4bd', roughness: 0.04, metalness: 0.65, transparent: true, opacity: 0.46, vertexColors: true,
+      envMapIntensity: 1.5, side: DoubleSide, depthWrite: false,
+    });
+    this.glassEdge = new MeshStandardMaterial({
+      color: '#a9f0e2', roughness: 0.25, metalness: 0, transparent: true, opacity: 0.85, vertexColors: true,
+      emissive: '#123c38',
+    });
+    this.darkGlass = new MeshStandardMaterial({ color: '#0d1519', roughness: 0.06, metalness: 0.6, vertexColors: true });
+    this.rubber = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, metalness: 0, vertexColors: true });
+    this.cloth = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0, vertexColors: true, side: DoubleSide });
+    this.glow = new MeshBasicMaterial({ vertexColors: true });
+    const styles = [
+      { wall: '#8d9296', frame: '#2a2f33', glass: '#28414f', seed: 3, lit: 0.55, strip: true },
+      { wall: '#c7b08c', frame: '#5b4634', glass: '#22323a', seed: 9, lit: 0.45, strip: false },
+      { wall: '#a9685a', frame: '#e5dccb', glass: '#1e2a33', seed: 21, lit: 0.5, strip: false },
+      { wall: '#7ba39c', frame: '#efe9dc', glass: '#1f3138', seed: 33, lit: 0.4, strip: false },
+    ];
+    this.facades = styles.map((s) => {
+      const m = facadeMaps(s);
+      return new MeshStandardMaterial({
+        map: m.map, emissiveMap: m.emissiveMap, emissive: '#ffffff', emissiveIntensity: 1.15,
+        roughnessMap: m.ormMap, metalnessMap: m.ormMap, roughness: 1, metalness: 1, vertexColors: true,
+      });
+    });
+  }
+
+  /** Lookup used by the static batcher. */
+  table(): Record<string, Material> {
+    const t: Record<string, Material> = {
+      concrete: this.concrete, asphalt: this.asphalt, paver: this.paver, paint: this.paint, steel: this.steel,
+      wood: this.wood, darkGlass: this.darkGlass, rubber: this.rubber, cloth: this.cloth, glow: this.glow,
+      autoPaint: this.autoPaint, chrome: this.chrome, vinyl: this.vinyl, glass: this.glass,
+    };
+    this.facades.forEach((f, i) => { t[`facade${i}`] = f; });
+    return t;
+  }
+}
