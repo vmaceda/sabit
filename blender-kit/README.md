@@ -7,11 +7,12 @@ Start with `gemini/GEMINI_PROMPTS.md`.
 | Folder | What is in it |
 | --- | --- |
 | `characters/` | A 4K sheet per fighter, clean transparent views (front, three-quarter, side, back) and the three fighters in the street |
-| `textures/` | Eight seamless 2K sets, 2 m per repeat, plus a labelled board for each |
-| `depth/` | Depth for each turnaround, the street and the group shot (16-bit PNG and 8-bit JPG; white is near), plus turnaround normals |
+| `textures/` | Twelve seamless 2K sets, plus a labelled board for each. Eight street and armour sets repeat every 2 m; the four `weapon_` sets repeat every 6 or 12 cm |
+| `weapons/` | A 4K sheet per gun (Kestrel 9, AR-15, Volk, Summit), clean transparent views, all four in one scene, and a `.glb` model of each |
+| `depth/` | Depth for each turnaround and gun, the street and the group shots (16-bit PNG and 8-bit JPG; white is near), plus turnaround normals |
 | `parallax/` | Five layers with alpha, `plates.json` with their distances, the flat composite and a moving preview |
 | `sky/` | A 4K panorama as HDR and JPG |
-| `blender/` | `sabit_kit.py` (materials, erosion, waves, atmosphere, parallax), `sabit_fighters.py` (character shaders), `sabit_fighters.blend` and `generate_textures.py` |
+| `blender/` | `sabit_kit.py` (materials, erosion, waves, atmosphere, parallax), `sabit_fighters.py` (character shaders), `sabit_weapons.py` (gun loader and finishes), both groups as `.blend` files, and `generate_textures.py` |
 
 ## Maps in each set
 
@@ -41,6 +42,16 @@ import sabit_kit as sk
 sk.demo()
 ```
 
+The guns load with their finishes, and their slide, bolt, magazine and trigger stay separate for animation:
+
+```python
+import sabit_weapons as sw
+gun = sw.load("ar15")       # kestrel, ar15, volk or summit
+sw.explode(gun, 0.6)        # 0 puts it back together
+```
+
 Blender 4.5 LTS or newer. Displacement, edge wear and fog look best in Cycles.
+
+The guns are the game's own models: metres, muzzle along +Y, origin at the top of the grip. They are visual props with no working internals.
 
 The fighters are static sculpts for reference and rendering: no rig, no UVs, and too dense for a game engine as they are.

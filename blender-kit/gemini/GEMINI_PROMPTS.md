@@ -40,6 +40,21 @@ Attach `characters/fighters_in_scene.jpg` and `depth/fighters_in_scene_depth.jpg
 
 > Image 2 is the depth map of image 1; white is near. Turn image 1 into a photograph taken ten minutes after heavy rain. Keep the camera, layout and characters. Use the depth map for atmosphere: air is clear where it is white and thickens to warm haze where it is dark, scattering most strongly towards the sun. Add standing water on the road with small wind ripples and broken reflections of the signs.
 
+### A6. Photoreal weapon sheet
+Attach `weapons/ar15_sheet.jpg` and `depth/ar15_views_depth.jpg`. Ask for 16:9 at 4K. Repeat with `volk`, `summit` and `kestrel`.
+
+> Image 1 is an orthographic sheet for a fictional game prop rifle. Image 2 is the depth map of its right, left and top views. Redraw the sheet as studio photographs of a hero film prop. Keep every silhouette, slot, rail tooth, screw and proportion exactly where image 1 has it. Finishes: bead-blasted black anodising rubbed to bare alloy on the edges; bronze anodised handguard; laser-stippled polymer with dust between the dots; brushed steel with fine directional scratches. Grime sits in the recesses only. Large softbox above, one narrow rim light, plain light grey background. No brand names, no serial numbers, no added parts.
+
+### A7. Weapon in a fighter's hands
+Attach `weapons/volk_right.png`, `weapons/volk_hero.png`, `characters/raider_front.png` and `characters/raider_side.png`.
+
+> Images 1 and 2 are the Volk, a prop submachine gun with a tan shell and a round drum magazine. Images 3 and 4 are the Raider. Show the Raider crouched on an LRT viaduct ledge holding the Volk in both hands, trigger finger along the frame. Match the gun and the armour exactly. The gun is 49 cm long and the Raider is 1.83 m tall, so keep that scale. Low golden sun through humid haze, wet concrete, 50 mm lens.
+
+### A8. New skin for a gun
+Attach `weapons/kestrel_right.png` and `textures/boards/weapon_cerakote_board.jpg`.
+
+> Repaint the pistol in image 1 with the finish in image 2, on the slide only. Keep the shape, camera and lighting unchanged. Chips cluster on the slide's front edges and around the ports. Add thin hand-painted jeepney pinstripes in red and yellow along the slide, worn through in places.
+
 ## Part B: Gemini with Blender MCP
 
 ### Set-up
@@ -61,7 +76,7 @@ Replace `/PATH/TO/sabit/blender-kit` in every prompt. On Windows write it with f
 > ```python
 > import sys
 > sys.path.append(r"/PATH/TO/sabit/blender-kit/blender")
-> import sabit_kit as sk, sabit_fighters as sf
+> import sabit_kit as sk, sabit_fighters as sf, sabit_weapons as sw
 > print(sk.sets())
 > ```
 
@@ -80,5 +95,14 @@ Replace `/PATH/TO/sabit/blender-kit` in every prompt. On Windows write it with f
 ### B6. Fighters
 > Append the collection "Enforcer" from /PATH/TO/sabit/blender-kit/blender/sabit_fighters.blend. Leave its materials as they are, because they use object coordinates and need no UVs. Place its parent empty at the origin and frame it with an 85 mm camera at chest height.
 
-### B7. Model something new from a Gemini image
+### B7. Weapons
+> Run `gun = sw.load("ar15")`. Leave its finishes as they are. Rotate the returned root empty so the gun lies on its left side, rest it on the ground, and frame it with a 100 mm camera. Moving parts are in `sw.parts(gun)`.
+
+### B8. Animate a reload
+> With the gun from B7 upright, get `p = sw.parts(gun)`. The muzzle points along the root's +Y and up is +Z, in metres. At 60 fps: frames 1 to 14, `p["mag"]` drops 0.18 m and tilts slightly; frames 30 to 48, it returns with a small overshoot; frames 54 to 58, `p["bolt"]` slides back 0.03 m along Y, then snaps forward by frame 61. On the pistol, use `p["slide"]` in place of the bolt. Keyframe those empties only, never the meshes.
+
+### B9. Weapon finish on my own model
+> Give the selected object `sw.finish("anodized")`. Other finishes are gunmetal, black, bronze, steel, brass, knurl, polymer, tan and accent. They expect real-world scale, so apply the object's scale first. For a tiling texture instead, use `sk.apply(obj, "weapon_steel", coords="BOX", relief="bump")`.
+
+### B10. Model something new from a Gemini image
 > I am attaching a front and a side view of one character at the same scale. Add each as an image empty: front facing -Y, side facing +X, 1.83 m tall, feet at Z = 0. Block out the armour as separate closed meshes, one per plate, then give them `sf.armor("#c4491d")` and the cloth `sf.fabric("#3a3f3a")`. Work in stages and show me the viewport after each one.

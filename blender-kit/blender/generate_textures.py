@@ -153,9 +153,9 @@ def save(out, name, h_m, color, rough, metal, note, ao_strength=1.0, ao_radius=0
     Image.fromarray(np.dstack([u8(ao), u8(rough), u8(metal)])).save(p('orm', 'jpg'), quality=95, subsampling=0)
     for k, v in (extra or {}).items():
         Image.fromarray(u8(v)).save(p(k, 'jpg'), quality=95)
-    json.dump({'name': name, 'tile_m': TILE, 'height_m': round(hi - lo, 5), 'mid': round((float(h_m.mean()) - lo) / (hi - lo), 4), 'note': note},
+    json.dump({'name': name, 'tile_m': TILE, 'height_m': round(hi - lo, 7), 'mid': round((float(h_m.mean()) - lo) / (hi - lo), 4), 'note': note},
               open(p('info', 'json'), 'w'), indent=1)
-    print(name, 'height', round((hi - lo) * 1000, 1), 'mm', 'rough', round(float(rough.mean()), 2), flush=True)
+    print(name, 'height', round((hi - lo) * 1000, 3), 'mm', 'rough', round(float(rough.mean()), 2), flush=True)
 
 
 # ---------------------------------------------------------------- the sets
@@ -390,10 +390,91 @@ def flood_water(out):
          'Wind-chopped street flood from an FFT ocean spectrum. For moving water use the SABIT Wave Shader and take only the foam mask from here.', 0.5, 0.04, {'foam_mask': foam})
 
 
+def small_tile(size):
+    """Weapon finishes repeat every few centimetres, so they use a smaller tile than the street sets."""
+    global TILE, PX
+    TILE, PX = size, size / N
+
+
+def _scuffs(seed, count, lo, hi, angle, spread):
+    r = np.random.default_rng(seed)
+    s = np.zeros((N, N), F)
+    for _ in range(count):
+        x0, y0, a, l = r.random() * N, r.random() * N, r.normal(angle, spread), int(r.integers(lo, hi))
+        t = np.arange(l)
+        X, Y = (x0 + np.cos(a) * t).astype(int) % N, (y0 + np.sin(a) * t).astype(int) % N
+        s[Y, X] = np.maximum(s[Y, X], r.random() ** 1.5 * np.sin(np.pi * t / l) ** 0.5)
+    return np.clip(blur(s, 0.8) * 2.5, 0, 1)
+
+
+def weapon_anodized(out):
+    small_tile(0.12)
+    grain, smudge = spectral(201, 0.8, 120, 1000), spectral(202, 2.4, 1, 30)
+    _, carve = erosion(spectral(203, 2.4, 1, 20), 4, 9, 0.3, 204)
+    scr = _scuffs(205, 260, 30, 500, 0.1, 0.5)
+    rub = smooth(0.66, 0.80, 0.6 * smudge + 0.25 * grain + 0.3 * np.clip(-carve * 3, 0, 1))
+    bare = np.clip(rub * 0.85 + scr * 0.7, 0, 1)
+    h = grain * 0.000012 - scr * 0.00002 - rub * 0.000006
+    col = mix(ramp(smudge * 0.6 + grain * 0.4, (0, '#1f2225'), (1, '#30353a')), hexc('#9ba0a3'), bare)
+    save(out, 'weapon_anodized', h, col, np.clip(0.42 + grain * 0.1 + smooth(0.4, 0.7, smudge) * 0.16 - bare * 0.12, 0, 1), np.clip(0.8 + bare * 0.2, 0, 1),
+         'Bead-blasted, black anodised alloy rubbed bright where it is handled and holstered.', 1.0, 0.001, {'paint_mask': 1 - bare})
+
+
+def weapon_steel(out):
+    small_tile(0.12)
+    brush = 0.6 * spectral(211, 0.7, 20, 1000, (18, 1)) + 0.4 * spectral(212, 1.0, 8, 600, (9, 1))
+    broad, fine = spectral(213, 2.3, 1, 60), spectral(214, 1.2, 60, 900)
+    _, carve = erosion(broad, 4, 11, 0.3, 215)
+    pit = smooth(0.70, 0.80, 0.55 * broad + 0.35 * fine + 0.35 * np.clip(-carve * 3, 0, 1))
+    scr = _scuffs(216, 160, 40, 700, 0.0, 0.25)
+    h = brush * 0.000008 - pit * (0.00002 + fine * 0.00003) - scr * 0.000016
+    col = ramp(brush * 0.5 + broad * 0.5, (0, '#565c62'), (1, '#8b9298'))
+    col = mix(col, ramp(fine, (0, '#3a2115'), (1, '#7d4a26')), pit * 0.85)
+    col = mix(col, hexc('#c3c8cb'), scr * 0.6)
+    save(out, 'weapon_steel', h, col, np.clip(0.26 + brush * 0.18 + broad * 0.12 + pit * 0.45, 0, 1), 1 - pit * 0.85,
+         'Brushed gun steel with fine scratches and early corrosion pitting along erosion lines.', 1.0, 0.001)
+
+
+def weapon_polymer(out):
+    small_tile(0.06)
+    k = 40
+    row = np.floor(yy * k)
+    u, v = (xx * k + (row % 2) * 0.5) % 1 - 0.5, (yy * k) % 1 - 0.5
+    fine, broad = spectral(221, 1.0, 80, 1000), spectral(222, 2.2, 1, 60)
+    r = np.hypot(u, v) + (fine - 0.5) * 0.12
+    dot = smooth(0.40, 0.20, r)
+    worn = smooth(0.58, 0.78, broad)
+    top = dot * (1 - worn * 0.55)
+    dust = (1 - dot) * smooth(0.35, 0.7, spectral(223, 1.8, 2, 200))
+    h = top * 0.00028 + fine * 0.00003
+    col = ramp(fine * 0.5 + broad * 0.5, (0, '#1b1d1f'), (1, '#2b2e31'))
+    col = mix(mix(col, hexc('#4a4d4f'), dot * worn * 0.6), hexc('#75695a'), dust * 0.45)
+    save(out, 'weapon_polymer', h, col, np.clip(0.74 - dot * 0.14 - worn * dot * 0.2 + dust * 0.15, 0, 1), np.zeros_like(h),
+         'Laser-stippled grip polymer: polished dot tops, dust held between them.', 1.2, 0.0015)
+
+
+def weapon_cerakote(out):
+    small_tile(0.12)
+    fine, broad = spectral(231, 0.9, 90, 1000), spectral(232, 2.3, 1, 40)
+    _, carve = erosion(spectral(233, 2.3, 1, 25), 4, 10, 0.3, 234)
+    c = 0.5 * spectral(235, 1.8, 3, 500) + 0.2 * fine + 0.25 * broad + 0.35 * np.clip(-carve * 3, 0, 1)
+    chip, edge = smooth(0.66, 0.675, c), smooth(0.635, 0.65, c)
+    scr = _scuffs(236, 200, 30, 450, 0.2, 0.7)
+    h = fine * 0.00001 - edge * 0.00003 - chip * 0.00003 - scr * 0.00002
+    col = ramp(broad * 0.6 + fine * 0.4, (0, '#8f7753'), (1, '#b09470'))
+    col = mix(col, hexc('#2a2b2c'), edge)
+    col = mix(col, hexc('#8f9599'), np.clip(chip * smooth(0.3, 0.7, fine) + scr * 0.5, 0, 1))
+    col = mix(col, hexc('#5d4c38'), smooth(0.05, -0.15, carve) * 0.5 * (1 - edge))
+    save(out, 'weapon_cerakote', h, col, np.clip(0.58 + fine * 0.12 - chip * 0.2, 0, 1), np.clip(chip * 0.9 + scr * 0.3, 0, 1),
+         'Desert tan ceramic coat, chipped through a dark base to bare alloy.', 1.0, 0.001, {'paint_mask': 1 - edge})
+
+
 SETS = dict(viaduct_concrete=viaduct_concrete, rain_asphalt=rain_asphalt, eroded_mud=eroded_mud, rusted_yero=rusted_yero, jeepney_paint=jeepney_paint,
-            armor_composite=armor_composite, ripstop_fabric=ripstop_fabric, flood_water=flood_water)
+            armor_composite=armor_composite, ripstop_fabric=ripstop_fabric, flood_water=flood_water,
+            weapon_anodized=weapon_anodized, weapon_steel=weapon_steel, weapon_polymer=weapon_polymer, weapon_cerakote=weapon_cerakote)
 
 if __name__ == '__main__':
     target = sys.argv[1] if len(sys.argv) > 1 else 'textures'
     for s in sys.argv[2:] or SETS:
+        small_tile(2.0)
         SETS[s](target)

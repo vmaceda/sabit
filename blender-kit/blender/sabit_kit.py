@@ -467,7 +467,8 @@ def swatch(name, location=(0, 0, 0), size=2.0, cuts=500):
     ob.name = f'SABIT swatch {name}'
     for p in ob.data.polygons:
         p.use_smooth = True
-    apply(ob, name)
+    tile = json.load(open(os.path.join(TEX, name, f'{name}_info.json')))['tile_m']
+    apply(ob, name, relief_scale=size / tile)      # one repeat fills the tile, so relief grows with it
     return ob
 
 
