@@ -1,5 +1,7 @@
 # SABIT
 
+**[Play it in your browser](https://vmaceda.github.io/sabit/)**
+
 *Kapit lang.* A first-person shooter for the browser: twin zip-line hooks, bullet time, and a destructible Metro Manila block built around an LRT viaduct. Everything you see and hear is generated in code, so there are no model, texture or audio files to download.
 
 ## Run it
@@ -15,7 +17,7 @@ Then open the address Vite prints. For a static build, `npm run build` type-chec
 
 ## Put it online
 
-`.github/workflows/pages.yml` builds the game and serves it on GitHub Pages after every push to `main`. Turn it on once under **Settings > Pages > Source: GitHub Actions**.
+`.github/workflows/pages.yml` builds the game and serves it on GitHub Pages after every push to `main`. In a fork, turn it on once under **Settings > Pages > Source: GitHub Actions**.
 
 ## Modes
 
