@@ -16,44 +16,44 @@ interface Line {
 
 const LINES = {
   matchStart: [
-    'Mabuhay, Maynila! Sabit na, kapit lang!',
-    'Mainit na ang mga kawit, puno na ang bala. Laban na!',
-    'Nag-iinit na ang rush hour sa kalsada. Sugod na!',
+    'Welcome to Manila! Hook up and hang on!',
+    'Hooks hot, magazines full. Fight on!',
+    'Rush hour just got violent. Let us go!',
   ],
   firstBlood: [
-    'First blood! Nagwawala na ang mga tao sa estasyon!',
-    'First blood! Una sa listahan, ang bilis!',
+    'First blood! And the crowd on the platform goes wild!',
+    'First blood! First on the board!',
   ],
-  double: ['Double kill! Dalawa agad!', 'Dalawang bagsak! Walang takas!'],
-  triple: ['Triple kill! Tawagin na ang traffic control!', 'Tatlong sunod! Ang lupit mo!'],
-  multi: ['Multi kill! Grabe naman ito!', 'Walang makakapigil sa kanya! Sunod-sunod ang bagsak!'],
+  double: ['Double kill!', 'Two down! Back to back!'],
+  triple: ['Triple kill! Somebody call traffic control!', 'Triple kill! Pure devastation!'],
+  multi: ['Multi kill! Absolutely ruthless!', 'They cannot stop this one! Absolute rampage!'],
   aerial: [
-    'Diretso mula sa kable! Aerial ace!',
-    'Tira habang lumilipad sa ere! Sa lungsod na ito? Ang galing!',
-    'Lipad! Anong klaseng tira sa hangin iyon!',
+    'Straight off the zip line! Aerial ace!',
+    'Shot at highway speed! In this city? Unheard of!',
+    'Airborne! What a flying kill!',
   ],
   time: [
-    'Bumagal ang oras, tapos ang kalaban!',
-    'Nakita ang bala at naunang bumaril!',
-    'Lahat bumabagal, maliban sa asinta!',
+    'Time bent, target spent!',
+    'Saw the bullet coming and shot first!',
+    'Everything slows down, except the aim!',
   ],
-  focusStreak: ['Sunod-sunod sa bullet time! Sumuko na ang oras!'],
-  demolition: ['Tagos sa pader! Demolitionist!', 'Pader? Walang silbi ang taguan nila!'],
-  streak: ['Lima nang walang bagsak! Streaker!', 'Walang tigil! Tuloy-tuloy lang ang banat!'],
+  focusStreak: ['Bullet time streak! Time itself has given up!'],
+  demolition: ['Right through the wall! Demolitionist!', 'Cover? What cover?'],
+  streak: ['Five without falling! Streaker!', 'Unstoppable! Keep it rolling!'],
   waveStart: [
-    'Paparating na ang kasunod na alon. Bantayan ang mga bubong!',
-    'Marami pa sila! Alerto sa riles ng tren!',
-    'Ayan na sila, sa kalsada at sa himpapawid!',
+    'Next wave inbound. Eyes on the rooftops!',
+    'More of them! Heads up on the tracks!',
+    'Here they come, by street and by sky!',
   ],
   waveClear: [
-    'Wave clear! Huminga, mag-reload, at banat ulit!',
-    'Malinis ang kalsada! Walang natira!',
-    'Tapos na ang alon! Merienda break muna!',
+    'Wave clear! Breathe, reload, repeat!',
+    'Street swept! Spotless!',
+    'That is a wave clear. Take a breather!',
   ],
-  low: ['Delikado na ang buhay mo! Umalis sa kalsada!', 'Nasa bingit ka na! Maghanap agad ng lunas!'],
-  died: ['Bumagsak na ang lumalaban!', 'Ay! Dito na nagtatapos ang biyahe!'],
-  over: ['Tapos na ang oras! Ang galing ng laban!', 'Huling pito na! Tingnan ang scoreboard!'],
-  marksman: ['May laser sa mga bubong! Kumapit sa kable at patumbahin!'],
+  low: ['Critical health! Get off the street!', 'Hanging by a thread! Find a surge!'],
+  died: ['Down goes the challenger!', 'That is the end of the line!'],
+  over: ['Time! What a run!', 'Final whistle! Check that scoreboard!'],
+  marksman: ['Laser on the rooftops! Zip up and shut it down!'],
 } as const;
 
 export type Cue = keyof typeof LINES;
@@ -100,7 +100,6 @@ export class CommentatorSystem {
       if ((k === 'commentatorMuted' && s.commentatorMuted) || (k === 'tauntMuted' && s.tauntMuted)) this.stop();
       if (k === 'masterVolume' || k === 'commentatorVolume') {
         this.announcerEl.volume = Math.min(1, s.commentatorVolume * s.masterVolume);
-        this.audio.setRadioClipVolume(s.commentatorVolume);
       }
     });
     events.on('botAlert', ({ reason, kind }) => {
@@ -162,7 +161,7 @@ export class CommentatorSystem {
     const s = this.settings.values;
     const volume = (line.who === 'announcer' ? s.commentatorVolume : s.tauntVolume) * s.masterVolume;
     const estimate = 0.6 + line.text.length * 0.062;
-    const radio = true;
+    const radio = line.who !== 'announcer';
     const done = (): void => {
       if (token !== this.token) return;
       this.token++;
@@ -177,35 +176,17 @@ export class CommentatorSystem {
 
     const clip = line.who === 'announcer' && line.clipKey ? this.manifest[line.clipKey] : undefined;
     if (clip) {
-      void this.playAnnouncerClip(clip, volume, estimate, token, line, done);
+      this.playAnnouncerClip(clip, volume, estimate, token, line, done);
       return;
     }
 
     this.speakFallback(line, volume, estimate, token, done);
   }
 
-  private async playAnnouncerClip(clip: string, volume: number, estimate: number, token: number, line: Line, done: () => void): Promise<void> {
-    const url = `./audio/announcer/${clip}`;
-    const duration = await this.audio.playRadioClip(url, this.settings.values.commentatorVolume, done);
-    if (token !== this.token) {
-      if (duration !== null) this.audio.stopRadioClip();
-      return;
-    }
-    if (duration !== null) {
-      if (Number.isFinite(duration) && duration > 0) {
-        this.onSubtitle?.({ text: line.text, who: line.who, seconds: duration + 0.6 });
-      }
-      setTimeout(() => {
-        if (token !== this.token) return;
-        this.audio.stopRadioClip();
-        done();
-      }, (duration + 1.5) * 1000);
-      return;
-    }
-
+  private playAnnouncerClip(clip: string, volume: number, estimate: number, token: number, line: Line, done: () => void): void {
     this.stopAnnouncerEl();
     const el = this.announcerEl;
-    el.src = url;
+    el.src = `./audio/announcer/${clip}`;
     el.volume = Math.min(1, volume);
     el.onloadedmetadata = () => {
       if (token !== this.token) return;
@@ -260,7 +241,6 @@ export class CommentatorSystem {
   }
 
   private stopAnnouncerEl(): void {
-    this.audio.stopRadioClip();
     this.clearAnnouncerHandlers();
     this.announcerEl.pause();
     this.announcerEl.currentTime = 0;

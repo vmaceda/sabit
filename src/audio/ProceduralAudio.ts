@@ -68,9 +68,6 @@ export class ProceduralAudio {
   private ambTraffic!: GainNode;
   private ambDrizzle!: GainNode;
   private readonly sampleLoops = new Map<string, SampleLoop>();
-  private readonly radioCache = new Map<string, AudioBuffer>();
-  private activeRadioSrc: AudioBufferSourceNode | null = null;
-  private activeRadioGain: GainNode | null = null;
   private pitch = 1;
   private depth = 0;
   private readonly ear = new Vector3();
@@ -668,59 +665,6 @@ export class ProceduralAudio {
       return;
     }
     this.burst(this.radio, 'highpass', 900, 0.5, seconds, 0.05 * volume, { attack: 0.05 });
-  }
-
-  stopRadioClip(): void {
-    if (this.activeRadioSrc) {
-      this.activeRadioSrc.onended = null;
-      try { this.activeRadioSrc.stop(); } catch { /* already stopped */ }
-      try { this.activeRadioSrc.disconnect(); } catch { /* ignore */ }
-      this.activeRadioSrc = null;
-    }
-    if (this.activeRadioGain) {
-      try { this.activeRadioGain.disconnect(); } catch { /* ignore */ }
-      this.activeRadioGain = null;
-    }
-  }
-
-  setRadioClipVolume(volume: number): void {
-    if (this.activeRadioGain && this.ctx) {
-      this.activeRadioGain.gain.setTargetAtTime(clamp(volume * 1.15, 0, 1.5), this.ctx.currentTime, 0.03);
-    }
-  }
-
-  async playRadioClip(url: string, volume: number, onEnd: () => void): Promise<number | null> {
-    const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running') return null;
-    let buf = this.radioCache.get(url);
-    if (!buf) {
-      try {
-        const res = await fetch(url);
-        if (!res.ok) return null;
-        buf = await ctx.decodeAudioData(await res.arrayBuffer());
-        this.radioCache.set(url, buf);
-      } catch {
-        return null;
-      }
-    }
-    if (!this.ctx || this.ctx.state !== 'running') return null;
-    this.stopRadioClip();
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    const gain = this.ctx.createGain();
-    gain.gain.value = clamp(volume * 1.15, 0, 1.5);
-    src.connect(gain).connect(this.radio);
-    this.activeRadioSrc = src;
-    this.activeRadioGain = gain;
-    src.onended = () => {
-      if (this.activeRadioSrc === src) {
-        this.activeRadioSrc = null;
-        this.activeRadioGain = null;
-      }
-      onEnd();
-    };
-    src.start();
-    return buf.duration;
   }
 
   /** Syllable-like chirps for browsers with no speech voices installed. */
