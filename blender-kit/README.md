@@ -48,6 +48,9 @@ The guns load with their finishes, and their slide, bolt, magazine and trigger s
 import sabit_weapons as sw
 gun = sw.load("ar15")       # kestrel, ar15, volk or summit
 sw.explode(gun, 0.6)        # 0 puts it back together
+sw.explode(gun, 0)
+sw.first_person_camera(gun)
+sw.reload(gun, empty=True)  # or empty=False to keep the magazine
 ```
 
 Blender 4.5 LTS or newer. Displacement, edge wear and fog look best in Cycles.

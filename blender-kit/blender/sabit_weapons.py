@@ -3,14 +3,18 @@
     import sabit_weapons as sw
     root = sw.load("ar15")              # kestrel, ar15, volk, summit: muzzle towards +Y, Z up, metres
     sw.explode(root, 1.0)               # 0 = assembled, 1 = parts pulled apart
+    sw.reload(root, empty=True)         # full reload with hands, smoke, sparks and a falling magazine
 
 The slide, bolt, mag and trigger are separate empties under the root, ready to animate.
 """
+import json
+import math
 import os
+import random
 
 import bpy
-from mathutils import Vector
-from sabit_kit import ROOT, _material, erosion_group, lin
+from mathutils import Euler, Quaternion, Vector
+from sabit_kit import ROOT, Graph, _material, erosion_group, lin
 
 NAMES = {'kestrel': 'Kestrel 9', 'ar15': 'AR-15', 'volk': 'Volk', 'summit': 'Summit'}
 # base colour, bare metal under it, metallic, roughness, wear, surface
@@ -92,6 +96,7 @@ def load(name):
         for o in tops:
             o.parent = root
     root.name = f'SABIT {NAMES[name]}'
+    root['sabit_gun'] = name
     return root
 
 
@@ -115,3 +120,259 @@ def explode(root, amount=1.0):
             v = Vector(move[k]) * amount
             o.location = o.parent.matrix_world.to_quaternion().inverted() @ (root.matrix_world.to_quaternion() @ v) if o.parent != root else v
     return p
+
+
+# ------------------------------------------------------------------ reload animation
+def _vec(v):
+    """Game space (x right, y up, -z forward) to Blender."""
+    return Vector((v[0], -v[2], v[1]))
+
+
+def _quat(q):
+    return Quaternion((q[3], q[0], -q[2], q[1]))
+
+
+def _glove(name):
+    mat, g, b, _ = _material(f'SABIT hand {name}')
+    p = g.node('ShaderNodeTexCoord').outputs['Object']
+    base = {'glove': '#2f2e2c', 'sleeve': '#4c5a3c', 'polymer': '#1b1d1f', 'accent': '#ff7a12'}.get(name, '#2f2e2c')
+    weave = g.node('ShaderNodeTexVoronoi', Vector=p, Scale=900.0, Randomness=0.2).outputs['Distance']
+    g.feed(b, 'Base Color', g.mix(lin(base), (0.3, 0.27, 0.22, 1), g.m('MULTIPLY', g.smooth(g.noise(p, 30.0, 6.0), 0.5, 0.8), 0.25)))
+    g.feed(b, 'Roughness', 0.5 if name == 'polymer' else 0.85)
+    if name in ('glove', 'sleeve'):
+        g.feed(b, 'Sheen Weight', 0.25)
+        g.feed(b, 'Normal', g.node('ShaderNodeBump', Height=weave, Distance=0.0003, Strength=0.6).outputs[0])
+    return mat
+
+
+def add_hands(root):
+    """Both arms for a loaded gun: resting left hand, right hand, and the left hand's two working poses."""
+    name = root['sabit_gun']
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'weapons', f'{name}_hands.glb'))
+    new = [o for o in bpy.data.objects if o not in before]
+    hands = {}
+    mats = {}
+    for o in new:
+        for s in getattr(o, 'material_slots', ()):
+            if s.material:
+                k = s.material.name.split('.')[0]
+                mats[k] = mats.get(k) or _glove(k)
+                s.material = mats[k]
+        if o.type == 'EMPTY':
+            for key in ('leftHand', 'rightHand', 'gripHand', 'flatHand'):
+                if o.name.split('.')[0] == key:
+                    hands[key] = o
+    for o in hands.values():
+        o.parent = root
+        o.matrix_parent_inverse.identity()
+        o.rotation_mode = 'QUATERNION'
+    for o in new:
+        if o.type == 'EMPTY' and o not in hands.values():
+            bpy.data.objects.remove(o)
+    for key in ('gripHand', 'flatHand'):
+        _show(hands[key], False)
+    return hands
+
+
+def _show(o, on, frame=None):
+    """Hides an empty's meshes. Scale is left alone so motion blur stays correct."""
+    for c in [o, *o.children_recursive]:
+        c.hide_render = c.hide_viewport = not on
+        if frame is not None:
+            c.keyframe_insert('hide_render', frame=frame)
+            c.keyframe_insert('hide_viewport', frame=frame)
+
+
+def _key(o, loc, rot, frame):
+    o.rotation_mode = 'QUATERNION'
+    if rot.dot(o.rotation_quaternion) < 0:
+        rot = -rot                                  # shortest way round between frames
+    o.location, o.rotation_quaternion = loc, rot
+    o.keyframe_insert('location', frame=frame)
+    o.keyframe_insert('rotation_quaternion', frame=frame)
+
+
+def _smoke(root, at, start, fps, amount=1.0):
+    """A wisp of powder smoke from the open action: a noise-broken volume that rises, swells and thins out."""
+    mat = bpy.data.materials.new('SABIT chamber smoke')
+    mat.use_nodes = True
+    t = mat.node_tree
+    t.nodes.clear()
+    g = Graph(t)
+    p = g.node('ShaderNodeTexCoord').outputs['Object']
+    fade = g.node('ShaderNodeValue')
+    fall = g.smooth(g.v('LENGTH', p), 1.0, 0.1)
+    wisps = g.smooth(g.noise(p, 2.4, 6.0, 0.65), 0.48, 0.72)
+    vol = g.node('ShaderNodeVolumePrincipled', Density=g.m('MULTIPLY', g.m('MULTIPLY', fall, wisps), fade.outputs[0]), Anisotropy=0.35)
+    vol.inputs['Color'].default_value = (0.85, 0.86, 0.9, 1)
+    t.links.new(vol.outputs[0], g.node('ShaderNodeOutputMaterial').inputs['Volume'])
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1.0)
+    ob = bpy.context.object
+    ob.name = 'SABIT chamber smoke'
+    ob.data.materials.append(mat)
+    origin = root.matrix_world @ at
+    ob.visible_shadow = False
+    for i, (s, rise, d) in enumerate(((0.012, 0.0, 0.0), (0.03, 0.03, 420.0), (0.055, 0.08, 170.0), (0.085, 0.14, 45.0), (0.11, 0.20, 0.0))):
+        f = start + i * fps * 0.2
+        ob.location = origin + Vector((0.01 * i, 0.004 * i, rise))
+        ob.scale = (s * amount, s * amount, s * 1.5 * amount)
+        ob.keyframe_insert('location', frame=f)
+        ob.keyframe_insert('scale', frame=f)
+        fade.outputs[0].default_value = d
+        fade.outputs[0].keyframe_insert('default_value', frame=f)
+    return ob
+
+
+def _sparks(root, at, start, fps, count=9):
+    """Hot specks thrown as the action slams shut."""
+    mat = bpy.data.materials.get('SABIT spark')
+    if not mat:
+        mat, g, b, _ = _material('SABIT spark')
+        g.feed(b, 'Emission Color', (1.0, 0.42, 0.12, 1))
+        g.feed(b, 'Emission Strength', 60.0)
+    rng = random.Random(7)
+    out = []
+    origin, turn = root.matrix_world @ at, root.matrix_world.to_quaternion()
+    life = max(3, round(fps * 0.16))
+    for _ in range(count):
+        v = turn @ Vector((rng.uniform(0.5, 1.9), rng.uniform(-0.5, 0.5), rng.uniform(0.2, 1.4)))
+        me = bpy.data.meshes.get('SABIT spark')
+        if not me:
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.0011)
+            ob = bpy.context.object
+            me = ob.data
+            me.name = 'SABIT spark'
+            me.materials.append(mat)
+        else:
+            ob = bpy.data.objects.new('SABIT spark', me)
+            bpy.context.scene.collection.objects.link(ob)
+        for f in range(life + 1):
+            t = f / fps
+            ob.location = origin + v * t + Vector((0, 0, -4.9 * t * t))
+            ob.keyframe_insert('location', frame=start + f)
+        _show(ob, False, start - 1)
+        _show(ob, True, start)
+        _show(ob, False, start + life)
+        out.append(ob)
+    return out
+
+
+def _drop(root, mag, start, fps, floor):
+    """The empty magazine leaves the gun, tumbles and lands. Positions are worked out in world space."""
+    bpy.context.scene.frame_set(start)
+    m0 = mag.matrix_world.copy()
+    copy = bpy.data.objects.new('SABIT dropped magazine', None)
+    bpy.context.scene.collection.objects.link(copy)
+    copy.rotation_mode = 'QUATERNION'
+    box = [m0 @ Vector(c) for o in mag.children if o.type == 'MESH' for c in o.bound_box]
+    centre = sum(box, Vector()) / len(box)
+    inside = m0.inverted() @ centre
+    radius = min((max(p[i] for p in box) - min(p[i] for p in box)) for i in range(3)) / 2
+    for o in mag.children:
+        if o.type == 'MESH' and 'brass' not in o.name:
+            c = o.copy()
+            bpy.context.scene.collection.objects.link(c)
+            c.animation_data_clear()
+            c.parent = copy
+            c.matrix_parent_inverse.identity()
+            c.location = o.location - inside
+    turn = root.matrix_world.to_quaternion()
+    side = turn @ Vector((-0.95, 0, 0))
+    vel = Vector((side.x, side.y, 0.05))
+    axis = (turn @ Vector((-0.45, -0.85, 0.1))).normalized()
+    pos, rot, spin, rest = centre.copy(), m0.to_quaternion(), 6.0, False
+    dt = 1.0 / fps
+    for f in range(round(fps * 1.6)):
+        _key(copy, pos, rot, start + f)
+        if rest:
+            break
+        for _ in range(4):
+            h = dt / 4
+            vel.z -= 9.81 * h
+            pos += vel * h
+            rot = Quaternion(axis, spin * h) @ rot
+            if pos.z < floor + radius and vel.z < 0:
+                pos.z = floor + radius
+                rest = vel.z > -0.5
+                vel = Vector((vel.x * 0.5, vel.y * 0.5, -vel.z * 0.28))
+                spin *= 0.4
+                # Settle towards lying on its side.
+                flat = (rot @ Vector((1, 0, 0))).rotation_difference(Vector((0, 0, 1)))
+                rot = Quaternion().slerp(flat, 0.55) @ rot
+    _show(copy, False, start - 1)
+    _show(copy, True, start)
+    return copy
+
+
+def reload(root, empty=True, start=1, hands=True, effects=True, floor=None):
+    """Keyframes a full reload and returns the last frame.
+
+    empty: True throws the magazine away and closes the action; False keeps the magazine.
+    floor: height the empty magazine lands at. By default 1.5 m below the gun.
+    """
+    name = root['sabit_gun']
+    data = json.load(open(os.path.join(ROOT, 'weapons', f'{name}_reload.json')))
+    clip = data['clips']['empty' if empty else 'tactical']
+    sc = bpy.context.scene
+    fps = sc.render.fps / sc.render.fps_base
+    step = fps / data['fps']
+    p = parts(root)
+    root.rotation_mode = 'QUATERNION'
+    base_loc, base_rot = root.location.copy(), root.rotation_quaternion.copy()
+    arms = add_hands(root) if hands else {}
+    action = p.get('slide') or p.get('bolt')
+    n = len(clip['frames'])
+    shown = None
+    for i, f in enumerate(clip['frames']):
+        # On slower timelines, skip baked frames that fall between two of ours.
+        frame = start + i * step
+        if step < 1 and i not in (0, n - 1) and int(frame) == int(start + (i - 1) * step):
+            continue
+        frame = round(frame)
+        _key(root, base_loc + base_rot @ _vec(f['gun'][:3]), base_rot @ _quat(f['gun'][3:]), frame)
+        _key(p['mag'], _vec(f['mag'][:3]), _quat(f['mag'][3:]), frame)
+        a = f['action']
+        lift = Quaternion((0, 1, 0), -0.5 * min(1.0, a * 3)) if name == 'summit' else Quaternion()
+        _key(action, Vector((0, -a * data['cycle'], 0)), lift, frame)
+        for key, part in (('leftHand', 'left'), ('rightHand', 'right'), ('gripHand', 'grip'), ('flatHand', 'flat')):
+            if key in arms:
+                _key(arms[key], _vec(f[part][:3]), _quat(f[part][3:]), frame)
+        if f['show'] != shown:
+            shown = f['show']
+            for o, on in zip((p['mag'], arms.get('leftHand'), arms.get('gripHand'), arms.get('flatHand')), f['show']):
+                if o:
+                    _show(o, bool(on), frame)
+    end = round(start + (n - 1) * step)
+    if effects:
+        big = {'summit': 1.4, 'kestrel': 0.7}.get(name, 1.0)
+        for at, cue in clip['cues']:
+            f = round(start + at * step)
+            if cue == 'magDrop':
+                _drop(root, p['mag'], f, fps, root.matrix_world.translation.z - 1.5 if floor is None else floor)
+                _show(p['mag'], False, f)
+                _smoke(root, _vec(data['eject']), f, fps, big)
+            elif cue == 'boltHome':
+                sc.frame_set(f)
+                _sparks(root, _vec(data['eject']), f, fps)
+    sc.frame_end = max(sc.frame_end, end)
+    sc.frame_set(start)
+    return end
+
+
+def first_person_camera(root, fov=54.0):
+    """The game's view of the gun. Call it before reload(): the camera stays where the gun rests, and does not follow it."""
+    data = json.load(open(os.path.join(ROOT, 'weapons', f"{root['sabit_gun']}_reload.json")))
+    cam = bpy.data.cameras.new('SABIT First Person')
+    ob = bpy.data.objects.new('SABIT First Person', cam)
+    bpy.context.view_layer.update()
+    turn = root.matrix_world.to_quaternion()
+    ob.location = root.matrix_world.translation - turn @ _vec(data['hip'])
+    ob.rotation_mode = 'QUATERNION'
+    ob.rotation_quaternion = turn @ Euler((math.radians(90), 0, 0)).to_quaternion()
+    cam.sensor_fit = 'VERTICAL'
+    cam.angle_y = math.radians(fov)
+    cam.clip_start = 0.01
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.scene.camera = ob
+    return ob
