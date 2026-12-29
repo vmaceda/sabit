@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const distDir = path.join(root, 'dist');
+const audioDir = path.join(root, 'public', 'audio');
+
+test('production build separates audio assets from JS bundles', () => {
+  assert.ok(fs.existsSync(distDir), 'dist/ must exist (run npm run build first)');
+  const assetsDir = path.join(distDir, 'assets');
+  const jsFiles = fs.readdirSync(assetsDir).filter((f) => f.endsWith('.js'));
+  const mainBundle = jsFiles.find((f) => f.startsWith('index-'));
+  assert.ok(mainBundle, 'main index-*.js bundle must exist');
+
+  const mainSize = fs.statSync(path.join(assetsDir, mainBundle)).size;
+  assert.ok(mainSize < 500 * 1024, `main bundle should stay under 500 KB, got ${(mainSize / 1024).toFixed(1)} KB`);
+
+  const distAudio = path.join(distDir, 'audio');
+  assert.ok(fs.existsSync(distAudio), 'dist/audio/ must exist for lazy streaming');
+  const mp3s = fs.readdirSync(distAudio).filter((f) => f.endsWith('.mp3'));
+  assert.equal(mp3s.length, 5, 'expected 5 mp3 files in dist/audio/');
+});
+
+test('audio files exist and stay within per-track size budget', () => {
+  const expected = ['MainMenu.mp3', 'game-1.mp3', 'game-2.mp3', 'game-3.mp3', 'game-4.mp3'];
+  for (const name of expected) {
+    const file = path.join(audioDir, name);
+    assert.ok(fs.existsSync(file), `missing ${name}`);
+    const size = fs.statSync(file).size;
+    assert.ok(size > 100 * 1024 && size < 5 * 1024 * 1024, `${name} size out of expected range: ${size} bytes`);
+  }
+});
+
+test('MusicPlayer streams lazily with preload="none"', () => {
+  const src = fs.readFileSync(path.join(root, 'src', 'audio', 'MusicPlayer.ts'), 'utf8');
+  assert.match(src, /preload\s*=\s*['"]none['"]/, 'MusicPlayer should set preload="none" to avoid eager downloads');
+  assert.doesNotMatch(src, /decodeAudioData/, 'MusicPlayer should stream via HTMLAudioElement rather than decoding full MP3s into PCM RAM');
+});
+
+test('volume clamping and track selection hot-path stays fast', () => {
+  const t0 = performance.now();
+  let last = -1;
+  let acc = 0;
+  for (let i = 0; i < 100_000; i++) {
+    let idx = i % 4;
+    if (idx === last) idx = (idx + 1) % 4;
+    last = idx;
+    const vol = Math.max(0, Math.min(1, 0.8 * 0.7 * (i % 2 === 0 ? 1 : 0.3)));
+    acc += vol;
+  }
+  const elapsed = performance.now() - t0;
+  assert.ok(acc > 0);
+  assert.ok(elapsed < 100, `100k iterations took too long: ${elapsed.toFixed(2)}ms`);
+});

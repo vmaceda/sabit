@@ -165,8 +165,8 @@ export class PauseMenu {
     this.board(col, 'SABIT', 'KAPIT LANG, METRO MANILA', true);
     el('p', 'lede', { parent: col, text: 'Two hooks, four guns, one LRT line. Swing off the viaduct, bend time, and leave nothing standing between you and them.' });
     const list = el('div', 'list', { parent: col });
-    this.button(list, 'Wave Survival', 'Endless waves, one life. Street, rooftop and sky.', () => this.actions.start('survival'));
-    this.button(list, 'Score Attack', 'Five minutes, unlimited respawns, highest score wins.', () => this.actions.start('deathmatch'));
+    this.button(list, 'Wave Survival', 'Endless waves, one life. Street, rooftop and sky.', () => { void toggleFullscreen(true); this.actions.start('survival'); });
+    this.button(list, 'Score Attack', 'Five minutes, unlimited respawns, highest score wins.', () => { void toggleFullscreen(true); this.actions.start('deathmatch'); });
     this.button(list, 'Settings', '', () => this.go('settings'));
     this.button(list, 'Controls', '', () => this.go('controls'));
   }
@@ -253,6 +253,7 @@ export class PauseMenu {
     range('Field of view', 'fov', 65, 110, 1, (n) => `${n}°`);
     seg('Touch controls', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], v.touchControls, (t) => this.settings.set('touchControls', t));
     range('Master volume', 'masterVolume', 0, 1, 0.05, pct);
+    range('Music volume', 'musicVolume', 0, 1, 0.05, pct);
     toggle('Commentator', 'commentatorMuted', true);
     range('Commentator volume', 'commentatorVolume', 0, 1, 0.05, pct);
     toggle('Taunts', 'tauntMuted', true);
@@ -264,15 +265,20 @@ export class PauseMenu {
 type NumericKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
 
 interface KeyboardLock { lock?: (keys?: string[]) => Promise<void>; unlock?: () => void }
+interface OrientationLock { lock?: (orientation: string) => Promise<void>; unlock?: () => void }
 
 export async function toggleFullscreen(on: boolean): Promise<void> {
   const kb = (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
+  const orient = screen.orientation as ScreenOrientation & OrientationLock;
   try {
     if (on && !document.fullscreenElement) {
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      // Lock to landscape when fullscreen is active on mobile/tablet browsers.
+      await orient?.lock?.('landscape').catch(() => {});
       // Fullscreen lets us claim Ctrl+W, so Ctrl-to-slide while running forward cannot close the tab.
       await kb?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF']);
     } else if (!on && document.fullscreenElement) {
+      orient?.unlock?.();
       kb?.unlock?.();
       await document.exitFullscreen();
     }

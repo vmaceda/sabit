@@ -2,6 +2,7 @@ import type { Vector3 } from 'three';
 import { BOT_NAMES, type BotKind, BotManager } from '../ai/BotManager';
 import { BotModel } from '../ai/BotModel';
 import { CommentatorSystem } from '../audio/CommentatorSystem';
+import { MusicPlayer } from '../audio/MusicPlayer';
 import { ProceduralAudio } from '../audio/ProceduralAudio';
 import { Engine } from '../core/Engine';
 import { EventBus, type KillInfo } from '../core/EventBus';
@@ -14,7 +15,7 @@ import { BulletTimeSystem } from '../player/BulletTimeSystem';
 import { MAX_HEALTH, OVERHEAL, PlayerController } from '../player/PlayerController';
 import { ZipLineSystem } from '../player/ZipLineSystem';
 import { HUD } from '../ui/HUD';
-import { type GameMode, PauseMenu, type RunSummary } from '../ui/PauseMenu';
+import { type GameMode, PauseMenu, type RunSummary, toggleFullscreen } from '../ui/PauseMenu';
 import { TouchOverlay } from '../ui/TouchOverlay';
 import { el } from '../ui/dom';
 import { Projectiles } from '../weapons/Projectiles';
@@ -41,6 +42,7 @@ export class Game {
   readonly engine: Engine;
   readonly input: InputManager;
   readonly audio: ProceduralAudio;
+  readonly music: MusicPlayer;
   readonly commentator: CommentatorSystem;
   readonly player: PlayerController;
   readonly zip: ZipLineSystem;
@@ -76,6 +78,7 @@ export class Game {
     this.engine = new Engine(view, this.settings);
     this.input = new InputManager(this.engine.canvas, this.settings);
     this.audio = new ProceduralAudio(this.settings);
+    this.music = new MusicPlayer(this.settings);
     this.commentator = new CommentatorSystem(this.settings, this.audio, this.events);
 
     const mats = new MaterialLibrary();
@@ -103,6 +106,13 @@ export class Game {
     this.menu = new PauseMenu(ui, this.settings, this.audio, {
       start: (m) => this.start(m), resume: () => this.resume(), restart: () => this.start(this.mode), quit: () => this.quit(),
     });
+    const rotate = el('div', 'rotate-prompt', { parent: ui, attrs: { role: 'status', 'aria-live': 'polite' } },
+      el('div', 'board', {}, el('h2', '', { text: 'ROTATE TO LANDSCAPE' }), el('p', '', { text: 'Turn your device sideways to play Sabit' })),
+    );
+    if (document.fullscreenEnabled) {
+      const fsBtn = el('button', 'btn', { parent: rotate, text: 'Enter Fullscreen & Landscape', attrs: { type: 'button' } });
+      fsBtn.addEventListener('click', () => { this.music.unlock(); this.audio.resume(); void toggleFullscreen(true); });
+    }
     this.wire();
     this.applySettings();
     this.physics.step(1 / 60);
@@ -120,6 +130,8 @@ export class Game {
   start(mode: GameMode): void {
     this.mode = mode;
     this.audio.resume();
+    this.music.unlock();
+    this.music.playGame();
     this.bots.clear();
     this.projectiles.clear();
     this.pickups.clear();
@@ -145,6 +157,7 @@ export class Game {
 
   private enterPlay(): void {
     this.state = 'playing';
+    this.music.setDucked(false);
     this.menu.hide();
     this.input.clear();
     this.input.enabled = true;
@@ -157,6 +170,7 @@ export class Game {
   pause(): void {
     if (this.state !== 'playing') return;
     this.state = 'paused';
+    this.music.setDucked(true);
     this.leavePlay();
     this.menu.show('pause');
   }
@@ -164,6 +178,7 @@ export class Game {
   resume(): void {
     if (this.state !== 'paused') return;
     this.audio.resume();
+    this.music.unlock();
     this.enterPlay();
   }
 
@@ -179,6 +194,7 @@ export class Game {
     this.commentator.stop();
     this.hud.root.hidden = true;
     this.menu.show('title');
+    this.music.playMenu();
   }
 
   private leavePlay(): void {
@@ -570,7 +586,10 @@ export class Game {
     this.weapons.onMelee = () => this.melee();
 
     input.onLockLost = () => this.pause();
-    input.onMenu = (cmd) => { audio.resume(); this.menu.command(cmd); };
+    input.onMenu = (cmd) => { audio.resume(); this.music.unlock(); this.menu.command(cmd); };
+    const unlockMusic = (): void => { this.music.unlock(); };
+    addEventListener('pointerdown', unlockMusic, { once: true, capture: true });
+    addEventListener('keydown', unlockMusic, { once: true, capture: true });
     input.onDeviceChange = () => this.syncTouch();
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     addEventListener('gamepaddisconnected', () => { if (input.device === 'gamepad') this.pause(); });

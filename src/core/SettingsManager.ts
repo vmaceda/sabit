@@ -10,6 +10,7 @@ export interface Settings {
   stickDeadzone: number;
   fov: number;
   masterVolume: number;
+  musicVolume: number;
   commentatorVolume: number;
   commentatorMuted: boolean;
   tauntVolume: number;
@@ -59,6 +60,7 @@ const defaults = (): Settings => ({
   stickDeadzone: 0.14,
   fov: 88,
   masterVolume: 0.8,
+  musicVolume: 0.7,
   commentatorVolume: 0.9,
   commentatorMuted: false,
   tauntVolume: 0.8,
