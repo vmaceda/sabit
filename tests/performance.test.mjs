@@ -54,3 +54,28 @@ test('volume clamping and track selection hot-path stays fast', () => {
   assert.ok(acc > 0);
   assert.ok(elapsed < 100, `100k iterations took too long: ${elapsed.toFixed(2)}ms`);
 });
+
+test('SFX manifest and OGG files are present in public and dist within size budget', () => {
+  const pubManifestPath = path.join(audioDir, 'sfx', 'manifest.json');
+  const distSfxDir = path.join(distDir, 'audio', 'sfx');
+  const distManifestPath = path.join(distSfxDir, 'manifest.json');
+  assert.ok(fs.existsSync(pubManifestPath), 'public/audio/sfx/manifest.json must exist');
+  assert.ok(fs.existsSync(distManifestPath), 'dist/audio/sfx/manifest.json must exist');
+
+  const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'));
+  const keys = Object.keys(manifest);
+  assert.ok(keys.length >= 100, `expected at least 100 SFX cues, got ${keys.length}`);
+
+  let totalBytes = 0;
+  for (const key of keys) {
+    const files = manifest[key];
+    assert.ok(Array.isArray(files) && files.length > 0, `cue ${key} has no files`);
+    for (const file of files) {
+      assert.match(file, /\.ogg$/, `SFX file ${file} must be .ogg`);
+      const p = path.join(distSfxDir, file);
+      assert.ok(fs.existsSync(p), `missing dist/audio/sfx/${file}`);
+      totalBytes += fs.statSync(p).size;
+    }
+  }
+  assert.ok(totalBytes < 10 * 1024 * 1024, `total SFX size should stay under 10 MB, got ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`);
+});

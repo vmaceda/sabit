@@ -1,0 +1,308 @@
+{
+  "gun_ar15_close": [
+    "gun_ar15_close_1.ogg",
+    "gun_ar15_close_2.ogg",
+    "gun_ar15_close_3.ogg",
+    "gun_ar15_close_4.ogg"
+  ],
+  "gun_kestrel_close": [
+    "gun_kestrel_close_2.ogg"
+  ],
+  "gun_volk_close": [
+    "gun_volk_close_1.ogg",
+    "gun_volk_close_2.ogg"
+  ],
+  "gun_summit_close": [
+    "gun_summit_close_1.ogg",
+    "gun_summit_close_2.ogg"
+  ],
+  "gun_dry_fire": [
+    "gun_dry_fire_1.ogg"
+  ],
+  "gun_kestrel_far": [
+    "gun_kestrel_far_2.ogg"
+  ],
+  "gun_ar15_far": [
+    "gun_ar15_far_2.ogg"
+  ],
+  "gun_volk_far": [
+    "gun_volk_far_1.ogg"
+  ],
+  "gun_summit_far": [
+    "gun_summit_far_2.ogg"
+  ],
+  "harness_fire_left": [
+    "harness_fire_left_1.ogg"
+  ],
+  "harness_fire_right": [
+    "harness_fire_right_1.ogg"
+  ],
+  "harness_latch_concrete": [
+    "harness_latch_concrete_2.ogg"
+  ],
+  "harness_release": [
+    "harness_release_1.ogg"
+  ],
+  "harness_reel_slow": [
+    "harness_reel_slow.ogg"
+  ],
+  "harness_reel_fast": [
+    "harness_reel_fast.ogg"
+  ],
+  "harness_gas_burst": [
+    "harness_gas_burst_2.ogg"
+  ],
+  "enemy_jetpack": [
+    "enemy_jetpack_1.ogg",
+    "enemy_jetpack_2.ogg"
+  ],
+  "wind_light": [
+    "wind_light.ogg"
+  ],
+  "wind_medium": [
+    "wind_medium.ogg"
+  ],
+  "wind_heavy": [
+    "wind_heavy.ogg"
+  ],
+  "amb_city": [
+    "amb_city.ogg"
+  ],
+  "amb_drizzle": [
+    "amb_drizzle.ogg"
+  ],
+  "horn_jeepney": [
+    "horn_jeepney_2.ogg"
+  ],
+  "step_concrete": [
+    "step_concrete_1.ogg"
+  ],
+  "jump": [
+    "jump_1.ogg"
+  ],
+  "land_soft": [
+    "land_soft_1.ogg"
+  ],
+  "land_hard": [
+    "land_hard_1.ogg"
+  ],
+  "break_concrete": [
+    "break_concrete_1.ogg"
+  ],
+  "break_glass": [
+    "break_glass_2.ogg"
+  ],
+  "break_wood": [
+    "break_wood_1.ogg"
+  ],
+  "break_metal": [
+    "break_metal_1.ogg"
+  ],
+  "explosion": [
+    "explosion_2.ogg"
+  ],
+  "gun_swap": [
+    "gun_swap_2.ogg"
+  ],
+  "casing_brass": [
+    "casing_brass_1.ogg"
+  ],
+  "magazine_ground_polymer": [
+    "magazine_ground_polymer_1.ogg"
+  ],
+  "magazine_ground_steel": [
+    "magazine_ground_steel_1.ogg"
+  ],
+  "magazine_ground_drum": [
+    "magazine_ground_drum_2.ogg"
+  ],
+  "bullet_whiz": [
+    "bullet_whiz_3.ogg"
+  ],
+  "melee_swing": [
+    "melee_swing_1.ogg"
+  ],
+  "melee_hit": [
+    "melee_hit_1.ogg"
+  ],
+  "radio_open": [
+    "radio_open_1.ogg"
+  ],
+  "radio_close": [
+    "radio_close_2.ogg"
+  ],
+  "radio_bed": [
+    "radio_bed.ogg"
+  ],
+  "hit_body": [
+    "hit_body_2.ogg"
+  ],
+  "hit_head": [
+    "hit_head_1.ogg"
+  ],
+  "kill_bell": [
+    "kill_bell.ogg"
+  ],
+  "kill_bell_head": [
+    "kill_bell_head.ogg"
+  ],
+  "enemy_sniper_lock": [
+    "enemy_sniper_lock.ogg"
+  ],
+  "hurt": [
+    "hurt_1.ogg"
+  ],
+  "heartbeat": [
+    "heartbeat.ogg"
+  ],
+  "focus_in": [
+    "focus_in.ogg"
+  ],
+  "focus_out": [
+    "focus_out.ogg"
+  ],
+  "pickup_health": [
+    "pickup_health.ogg"
+  ],
+  "pickup_mega": [
+    "pickup_mega.ogg"
+  ],
+  "pickup_ammo": [
+    "pickup_ammo_1.ogg"
+  ],
+  "medal": [
+    "medal.ogg"
+  ],
+  "ui_move": [
+    "ui_move.ogg"
+  ],
+  "ui_accept": [
+    "ui_accept.ogg"
+  ],
+  "ui_back": [
+    "ui_back.ogg"
+  ],
+  "reload_kestrel_hand_leaves": [
+    "reload_kestrel_hand_leaves.ogg"
+  ],
+  "reload_kestrel_mag_release": [
+    "reload_kestrel_mag_release.ogg"
+  ],
+  "reload_kestrel_mag_drop": [
+    "reload_kestrel_mag_drop.ogg"
+  ],
+  "reload_kestrel_mag_out": [
+    "reload_kestrel_mag_out.ogg"
+  ],
+  "reload_kestrel_pouch": [
+    "reload_kestrel_pouch.ogg"
+  ],
+  "reload_kestrel_mag_align": [
+    "reload_kestrel_mag_align.ogg"
+  ],
+  "reload_kestrel_mag_in": [
+    "reload_kestrel_mag_in.ogg"
+  ],
+  "reload_kestrel_action_home": [
+    "reload_kestrel_action_home.ogg"
+  ],
+  "reload_kestrel_settle": [
+    "reload_kestrel_settle.ogg"
+  ],
+  "reload_ar15_hand_leaves": [
+    "reload_ar15_hand_leaves.ogg"
+  ],
+  "reload_ar15_mag_release": [
+    "reload_ar15_mag_release.ogg"
+  ],
+  "reload_ar15_mag_drop": [
+    "reload_ar15_mag_drop.ogg"
+  ],
+  "reload_ar15_mag_out": [
+    "reload_ar15_mag_out.ogg"
+  ],
+  "reload_ar15_pouch": [
+    "reload_ar15_pouch.ogg"
+  ],
+  "reload_ar15_mag_align": [
+    "reload_ar15_mag_align.ogg"
+  ],
+  "reload_ar15_mag_in": [
+    "reload_ar15_mag_in.ogg"
+  ],
+  "reload_ar15_mag_tap": [
+    "reload_ar15_mag_tap.ogg"
+  ],
+  "reload_ar15_action_home": [
+    "reload_ar15_action_home.ogg"
+  ],
+  "reload_ar15_settle": [
+    "reload_ar15_settle.ogg"
+  ],
+  "reload_volk_hand_leaves": [
+    "reload_volk_hand_leaves.ogg"
+  ],
+  "reload_volk_mag_release": [
+    "reload_volk_mag_release.ogg"
+  ],
+  "reload_volk_mag_drop": [
+    "reload_volk_mag_drop.ogg"
+  ],
+  "reload_volk_mag_out": [
+    "reload_volk_mag_out.ogg"
+  ],
+  "reload_volk_pouch": [
+    "reload_volk_pouch.ogg"
+  ],
+  "reload_volk_mag_align": [
+    "reload_volk_mag_align.ogg"
+  ],
+  "reload_volk_mag_in": [
+    "reload_volk_mag_in.ogg"
+  ],
+  "reload_volk_mag_tap": [
+    "reload_volk_mag_tap.ogg"
+  ],
+  "reload_volk_action_back": [
+    "reload_volk_action_back.ogg"
+  ],
+  "reload_volk_action_home": [
+    "reload_volk_action_home.ogg"
+  ],
+  "reload_volk_settle": [
+    "reload_volk_settle.ogg"
+  ],
+  "reload_summit_hand_leaves": [
+    "reload_summit_hand_leaves.ogg"
+  ],
+  "reload_summit_mag_release": [
+    "reload_summit_mag_release.ogg"
+  ],
+  "reload_summit_mag_drop": [
+    "reload_summit_mag_drop.ogg"
+  ],
+  "reload_summit_mag_out": [
+    "reload_summit_mag_out.ogg"
+  ],
+  "reload_summit_pouch": [
+    "reload_summit_pouch.ogg"
+  ],
+  "reload_summit_mag_align": [
+    "reload_summit_mag_align.ogg"
+  ],
+  "reload_summit_mag_in": [
+    "reload_summit_mag_in.ogg"
+  ],
+  "reload_summit_mag_tap": [
+    "reload_summit_mag_tap.ogg"
+  ],
+  "reload_summit_action_back": [
+    "reload_summit_action_back.ogg"
+  ],
+  "reload_summit_action_home": [
+    "reload_summit_action_home.ogg"
+  ],
+  "reload_summit_settle": [
+    "reload_summit_settle.ogg"
+  ]
+}

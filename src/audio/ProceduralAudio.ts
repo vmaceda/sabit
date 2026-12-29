@@ -4,6 +4,7 @@ import type { SettingsManager } from '../core/SettingsManager';
 import { clamp, lerp, rand } from '../core/math';
 import type { WeaponId } from '../weapons/WeaponDefs';
 import type { ReloadCue } from '../weapons/ReloadClips';
+import { SfxBank } from './SfxBank';
 
 interface GunVoice {
   crack: number;
@@ -26,11 +27,34 @@ const RELOAD_VOICE: Record<WeaponId, { f: number; w: number }> = {
   kestrel: { f: 1.22, w: 0.75 }, ar15: { f: 1, w: 1 }, volk: { f: 1.1, w: 0.95 }, summit: { f: 0.8, w: 1.35 },
 };
 
+const RELOAD_CUE_KEY: Record<ReloadCue, string> = {
+  cloth: 'hand_leaves',
+  release: 'mag_release',
+  magDrop: 'mag_drop',
+  magOut: 'mag_out',
+  pouch: 'pouch',
+  align: 'mag_align',
+  magIn: 'mag_in',
+  tap: 'mag_tap',
+  boltBack: 'action_back',
+  boltHome: 'action_home',
+  settle: 'settle',
+};
+
+const MAG_GROUND_KEY: Record<WeaponId, string> = {
+  kestrel: 'magazine_ground_steel',
+  ar15: 'magazine_ground_polymer',
+  volk: 'magazine_ground_drum',
+  summit: 'magazine_ground_steel',
+};
+
+type SampleLoop = { src: AudioBufferSourceNode; gain: GainNode };
 type NoteOpts = { type?: OscillatorType; to?: number; attack?: number; gain?: number; delay?: number; out?: AudioNode };
 
-/** Every sound is synthesised at runtime: noise, oscillators and filters, no samples. */
+/** Sample-first Web Audio engine with full procedural synthesis fallback. */
 export class ProceduralAudio {
   private ctx: AudioContext | null = null;
+  private readonly bank = new SfxBank();
   private master!: GainNode;
   private lowpass!: BiquadFilterNode;
   private sfx!: GainNode;
@@ -41,6 +65,9 @@ export class ProceduralAudio {
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private whirr!: { gain: GainNode; osc: OscillatorNode; osc2: OscillatorNode; filter: BiquadFilterNode };
   private ambience!: GainNode;
+  private ambTraffic!: GainNode;
+  private ambDrizzle!: GainNode;
+  private readonly sampleLoops = new Map<string, SampleLoop>();
   private pitch = 1;
   private depth = 0;
   private readonly ear = new Vector3();
@@ -154,8 +181,30 @@ export class ProceduralAudio {
     this.ambience = ctx.createGain();
     this.ambience.gain.value = 0;
     this.ambience.connect(this.sfx);
-    loop('lowpass', 190, 0.5, this.ambience).gain.gain.value = 0.5;
-    loop('highpass', 5200, 0.4, this.ambience).gain.gain.value = 0.035;
+    this.ambTraffic = loop('lowpass', 190, 0.5, this.ambience).gain;
+    this.ambTraffic.gain.value = 0.5;
+    this.ambDrizzle = loop('highpass', 5200, 0.4, this.ambience).gain;
+    this.ambDrizzle.gain.value = 0.035;
+    this.bank.load(ctx);
+  }
+
+  private ensureLoop(key: string, out: AudioNode): SampleLoop | null {
+    const existing = this.sampleLoops.get(key);
+    if (existing) return existing;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return null;
+    const buf = this.bank.get(key);
+    if (!buf) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    src.connect(gain).connect(out);
+    src.start();
+    const handle = { src, gain };
+    this.sampleLoops.set(key, handle);
+    return handle;
   }
 
   /** Called every frame with the state the continuous sounds depend on. */
@@ -170,21 +219,63 @@ export class ProceduralAudio {
     // Exponential sweep: the ear hears frequency in octaves.
     this.lowpass.frequency.setTargetAtTime(20000 * Math.pow(620 / 20000, s.focusDepth), t, 0.03);
     const rush = s.playing ? clamp((s.speed - 7) / 36, 0, 1) : 0;
-    this.wind.gain.gain.setTargetAtTime(rush * rush * 0.55, t, 0.08);
-    this.wind.filter.frequency.setTargetAtTime((350 + rush * 1500) * this.pitch, t, 0.08);
+    const wLight = this.ensureLoop('wind_light', this.sfx);
+    const wMed = this.ensureLoop('wind_medium', this.sfx);
+    const wHeavy = this.ensureLoop('wind_heavy', this.sfx);
+    if (wLight || wMed || wHeavy) {
+      this.wind.gain.gain.setTargetAtTime(0, t, 0.08);
+      const gainBase = rush * rush * 0.55;
+      const gL = wLight ? clamp(1 - rush * 2, 0, 1) * gainBase : 0;
+      const gM = wMed ? clamp(1 - Math.abs(rush - 0.5) * 2, 0, 1) * gainBase : 0;
+      const gH = wHeavy ? clamp(rush * 2 - 1, 0, 1) * gainBase : 0;
+      if (wLight) { wLight.gain.gain.setTargetAtTime(gL, t, 0.08); wLight.src.playbackRate.setTargetAtTime(this.pitch, t, 0.08); }
+      if (wMed) { wMed.gain.gain.setTargetAtTime(gM, t, 0.08); wMed.src.playbackRate.setTargetAtTime(this.pitch, t, 0.08); }
+      if (wHeavy) { wHeavy.gain.gain.setTargetAtTime(gH, t, 0.08); wHeavy.src.playbackRate.setTargetAtTime(this.pitch, t, 0.08); }
+    } else {
+      this.wind.gain.gain.setTargetAtTime(rush * rush * 0.55, t, 0.08);
+      this.wind.filter.frequency.setTargetAtTime((350 + rush * 1500) * this.pitch, t, 0.08);
+    }
     const pull = s.playing && s.cables > 0 ? 1 : 0;
-    this.whirr.gain.gain.setTargetAtTime(pull * (0.055 + s.cables * 0.035), t, 0.05);
-    const f = (95 + s.speed * 9) * this.pitch;
-    this.whirr.osc.frequency.setTargetAtTime(f, t, 0.05);
-    this.whirr.osc2.frequency.setTargetAtTime(f * 1.51, t, 0.05);
-    this.whirr.filter.frequency.setTargetAtTime(900 + s.speed * 50, t, 0.05);
+    const rSlow = this.ensureLoop('harness_reel_slow', this.sfx);
+    const rFast = this.ensureLoop('harness_reel_fast', this.sfx);
+    if (rSlow || rFast) {
+      this.whirr.gain.gain.setTargetAtTime(0, t, 0.05);
+      const reelGain = pull * (0.12 + s.cables * 0.06);
+      const fastMix = clamp((s.speed - 8) / 28, 0, 1);
+      if (rSlow) {
+        rSlow.gain.gain.setTargetAtTime(rFast ? reelGain * (1 - fastMix) : reelGain, t, 0.05);
+        rSlow.src.playbackRate.setTargetAtTime((0.9 + fastMix * 0.35) * this.pitch, t, 0.05);
+      }
+      if (rFast) {
+        rFast.gain.gain.setTargetAtTime(rSlow ? reelGain * fastMix : reelGain, t, 0.05);
+        rFast.src.playbackRate.setTargetAtTime((0.85 + fastMix * 0.4) * this.pitch, t, 0.05);
+      }
+    } else {
+      this.whirr.gain.gain.setTargetAtTime(pull * (0.055 + s.cables * 0.035), t, 0.05);
+      const f = (95 + s.speed * 9) * this.pitch;
+      this.whirr.osc.frequency.setTargetAtTime(f, t, 0.05);
+      this.whirr.osc2.frequency.setTargetAtTime(f * 1.51, t, 0.05);
+      this.whirr.filter.frequency.setTargetAtTime(900 + s.speed * 50, t, 0.05);
+    }
+    const ambCity = this.ensureLoop('amb_city', this.ambience);
+    const ambDriz = this.ensureLoop('amb_drizzle', this.ambience);
+    if (ambCity) {
+      this.ambTraffic.gain.setTargetAtTime(0, t, 0.4);
+      ambCity.gain.gain.setTargetAtTime(0.65, t, 0.4);
+    }
+    if (ambDriz) {
+      this.ambDrizzle.gain.setTargetAtTime(0, t, 0.4);
+      ambDriz.gain.gain.setTargetAtTime(0.25, t, 0.4);
+    }
     this.ambience.gain.setTargetAtTime(s.playing ? 0.16 : 0.1, t, 0.4);
     if (s.playing && s.health > 0 && s.health < 30) {
       this.beat -= dt;
       if (this.beat <= 0) {
         this.beat = lerp(0.55, 0.95, s.health / 30);
-        this.tone(62, 0.13, { to: 38, gain: 0.7 });
-        this.tone(55, 0.14, { to: 34, gain: 0.5, delay: 0.17 });
+        if (!this.bank.play(ctx, 'heartbeat', this.sfx, { gain: 0.7, rate: this.pitch })) {
+          this.tone(62, 0.13, { to: 38, gain: 0.7 });
+          this.tone(55, 0.14, { to: 34, gain: 0.5, delay: 0.17 });
+        }
       }
     }
   }
@@ -259,6 +350,8 @@ export class ProceduralAudio {
     if (!out) return;
     const g = GUNS[id];
     out.gain.value *= g.gain;
+    const key = at ? `gun_${id}_far` : `gun_${id}_close`;
+    if (this.ctx && this.bank.play(this.ctx, key, out, { rate: this.pitch, detuneRange: 35 })) return;
     out.connect(this.echo);
     this.burst(out, 'highpass', 2600, 0.6, 0.03, g.crack * 1.1);
     this.burst(out, 'bandpass', g.bodyFreq, 0.55, g.body, 1.5, { to: g.bodyFreq * 0.35 });
@@ -275,6 +368,7 @@ export class ProceduralAudio {
   casing(at: Vector3): void {
     const out = this.spot(at, 22);
     if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'casing_brass', out, { gain: 0.45, rate: this.pitch, detuneRange: 80 })) return;
     const f = rand(3600, 5200);
     this.tone(f, 0.09, { gain: 0.1, out });
     this.tone(f * 1.47, 0.06, { gain: 0.06, out });
@@ -283,13 +377,17 @@ export class ProceduralAudio {
 
   dryFire(): void {
     const out = this.spot(null);
-    if (out) this.burst(out, 'bandpass', 3200, 6, 0.025, 0.5);
+    if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'gun_dry_fire', out, { gain: 0.6, rate: this.pitch })) return;
+    this.burst(out, 'bandpass', 3200, 6, 0.025, 0.5);
   }
 
   /** Reload foley. Each gun has its own pitch and weight; polymer, steel and cloth are layered per action. */
   reload(cue: ReloadCue, id: WeaponId): void {
     const out = this.spot(null);
     if (!out) return;
+    const sampleKey = `reload_${id}_${RELOAD_CUE_KEY[cue]}`;
+    if (this.ctx && this.bank.play(this.ctx, sampleKey, out, { gain: 0.85, rate: this.pitch })) return;
     const { f, w } = RELOAD_VOICE[id];
     const steel = (at: number, gain: number, k = 1): void => {
       this.burst(out, 'bandpass', 3300 * f * k, 7, 0.022, gain, { delay: at });
@@ -327,6 +425,7 @@ export class ProceduralAudio {
     const out = this.spot(at, 26);
     if (!out) return;
     const g = clamp(speed / 5, 0.15, 1);
+    if (this.ctx && this.bank.play(this.ctx, MAG_GROUND_KEY[id], out, { gain: 0.8 * g, rate: this.pitch, detuneRange: 50 })) return;
     const { f } = RELOAD_VOICE[id];
     this.burst(out, 'bandpass', 780 * f, 1.4, 0.05, 0.9 * g);
     this.burst(out, 'bandpass', 2300 * f, 5, 0.03, 0.5 * g, { delay: 0.004 });
@@ -337,6 +436,7 @@ export class ProceduralAudio {
   swap(): void {
     const out = this.spot(null);
     if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'gun_swap', out, { gain: 0.7, rate: this.pitch })) return;
     this.burst(out, 'bandpass', 1100, 0.8, 0.12, 0.2, { to: 2200, attack: 0.03 });
     this.burst(out, 'bandpass', 2800, 5, 0.025, 0.35, { delay: 0.12 });
   }
@@ -344,8 +444,10 @@ export class ProceduralAudio {
   melee(hit: boolean): void {
     const out = this.spot(null);
     if (!out) return;
-    this.burst(out, 'bandpass', 500, 1, 0.16, 0.6, { to: 1900, attack: 0.05 });
-    if (hit) {
+    if (!this.ctx || !this.bank.play(this.ctx, 'melee_swing', out, { gain: 0.75, rate: this.pitch })) {
+      this.burst(out, 'bandpass', 500, 1, 0.16, 0.6, { to: 1900, attack: 0.05 });
+    }
+    if (hit && (!this.ctx || !this.bank.play(this.ctx, 'melee_hit', out, { gain: 0.95, rate: this.pitch }))) {
       this.tone(130, 0.16, { to: 36, gain: 1.1, out });
       this.burst(out, 'lowpass', 1500, 0.7, 0.09, 1);
     }
@@ -353,13 +455,16 @@ export class ProceduralAudio {
 
   whiz(at: Vector3): void {
     const out = this.spot(at, 40);
-    if (out) this.burst(out, 'bandpass', 4200, 7, 0.16, 0.8, { to: 1300, attack: 0.02 });
+    if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'bullet_whiz', out, { gain: 0.7, rate: this.pitch, detuneRange: 60 })) return;
+    this.burst(out, 'bandpass', 4200, 7, 0.16, 0.8, { to: 1300, attack: 0.02 });
   }
 
   laserLock(at: Vector3): void {
     const out = this.spot(at, 200);
     if (!out) return;
     out.gain.value = Math.max(out.gain.value, 0.3);
+    if (this.ctx && this.bank.play(this.ctx, 'enemy_sniper_lock', out, { gain: 0.8, rate: this.pitch })) return;
     for (let i = 0; i < 3; i++) this.tone(1900, 0.045, { type: 'square', gain: 0.12, delay: i * 0.075, out });
   }
 
@@ -368,6 +473,7 @@ export class ProceduralAudio {
   hookLaunch(side: 'left' | 'right'): void {
     const out = this.spot(null);
     if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, `harness_fire_${side}`, out, { gain: 0.85, rate: this.pitch })) return;
     this.burst(out, 'bandpass', 1300, 1.4, 0.09, 0.9, { to: 3600 });
     this.tone(side === 'left' ? 320 : 360, 0.08, { type: 'square', to: 90, gain: 0.16, out });
     this.burst(out, 'highpass', 5200, 1, 0.2, 0.12, { attack: 0.03 });
@@ -377,6 +483,7 @@ export class ProceduralAudio {
     const out = this.spot(at, 110);
     if (!out) return;
     out.gain.value = Math.max(out.gain.value, 0.35);
+    if (this.ctx && this.bank.play(this.ctx, 'harness_latch_concrete', out, { gain: 0.85, rate: this.pitch, detuneRange: 40 })) return;
     this.burst(out, 'bandpass', 2400, 3, 0.05, 1);
     this.tone(1240, 0.24, { type: 'triangle', to: 1180, gain: 0.2, out });
     this.tone(210, 0.09, { to: 80, gain: 0.6, out });
@@ -384,37 +491,47 @@ export class ProceduralAudio {
 
   hookRelease(): void {
     const out = this.spot(null);
-    if (out) this.burst(out, 'bandpass', 3000, 4, 0.05, 0.35, { to: 1500 });
+    if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'harness_release', out, { gain: 0.7, rate: this.pitch })) return;
+    this.burst(out, 'bandpass', 3000, 4, 0.05, 0.35, { to: 1500 });
   }
 
   gas(): void {
     const out = this.spot(null);
     if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'harness_gas_burst', out, { gain: 0.85, rate: this.pitch, detuneRange: 30 })) return;
     this.burst(out, 'highpass', 2200, 0.7, 0.55, 0.75, { to: 5200, attack: 0.012 });
     this.burst(out, 'lowpass', 420, 0.8, 0.24, 0.9);
   }
 
   jet(at: Vector3): void {
     const out = this.spot(at, 60);
-    if (out) this.burst(out, 'bandpass', 800, 0.6, 0.6, 0.9, { to: 2400, attack: 0.05 });
+    if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'enemy_jetpack', out, { gain: 0.85, rate: this.pitch })) return;
+    this.burst(out, 'bandpass', 800, 0.6, 0.6, 0.9, { to: 2400, attack: 0.05 });
   }
 
   step(): void {
     const out = this.spot(null);
     if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'step_concrete', out, { gain: 0.45, rate: this.pitch, detuneRange: 60 })) return;
     this.burst(out, 'lowpass', rand(420, 640), 0.8, 0.06, 0.22);
     this.burst(out, 'highpass', 4600, 0.6, 0.05, 0.035, { delay: 0.012 });
   }
 
   jump(): void {
     const out = this.spot(null);
-    if (out) this.burst(out, 'bandpass', 700, 0.8, 0.09, 0.22, { to: 1300 });
+    if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'jump', out, { gain: 0.5, rate: this.pitch })) return;
+    this.burst(out, 'bandpass', 700, 0.8, 0.09, 0.22, { to: 1300 });
   }
 
   land(speed: number): void {
     const out = this.spot(null);
     if (!out) return;
     const k = clamp(speed / 22, 0.2, 1);
+    const key = speed > 13 ? 'land_hard' : 'land_soft';
+    if (this.ctx && this.bank.play(this.ctx, key, out, { gain: 0.85 * k, rate: this.pitch })) return;
     this.tone(110, 0.13, { to: 40, gain: 0.8 * k, out });
     this.burst(out, 'lowpass', 900, 0.6, 0.1, 0.5 * k);
   }
@@ -427,6 +544,7 @@ export class ProceduralAudio {
     this.lastShatter = now;
     const out = this.spot(at, 80);
     if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, `break_${surface}`, out, { gain: 0.9, rate: this.pitch, detuneRange: 45 })) return;
     if (surface === 'glass') {
       this.burst(out, 'highpass', 3800, 0.7, 0.32, 0.9);
       for (let i = 0; i < 7; i++) this.tone(rand(2400, 7600), rand(0.05, 0.2), { gain: 0.09, delay: rand(0.02, 0.45), out });
@@ -445,6 +563,7 @@ export class ProceduralAudio {
   explosion(at: Vector3): void {
     const out = this.spot(at, 190);
     if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'explosion', out, { gain: 1.0, rate: this.pitch, detuneRange: 30 })) return;
     out.connect(this.echo);
     this.tone(120, 0.9, { to: 22, gain: 1.8, out });
     this.burst(out, 'lowpass', 2600, 0.4, 1.3, 1.8, { to: 90 });
@@ -454,18 +573,21 @@ export class ProceduralAudio {
   // ------------------------------------------------------------------ feedback
 
   hitMarker(head: boolean): void {
+    if (this.ctx && this.bank.play(this.ctx, head ? 'hit_head' : 'hit_body', this.sfx, { gain: head ? 0.5 : 0.35 })) return;
     this.tone(head ? 2100 : 1500, 0.05, { type: 'triangle', gain: head ? 0.3 : 0.18 });
     if (head) this.tone(3150, 0.08, { gain: 0.16, delay: 0.015 });
   }
 
   /** The signature two-note bell on every elimination. */
   killChing(head: boolean): void {
+    if (this.ctx && this.bank.play(this.ctx, head ? 'kill_bell_head' : 'kill_bell', this.sfx, { gain: 0.65 })) return;
     const base = head ? 1568 : 1319;
     for (const [m, g] of [[1, 0.3], [2.01, 0.13], [3.02, 0.06]] as const) this.tone(base * m, 0.34, { gain: g, delay: 0.02 });
     for (const [m, g] of [[1, 0.28], [2.01, 0.12], [2.76, 0.07]] as const) this.tone(base * 1.5 * m, 0.6, { gain: g, delay: 0.095 });
   }
 
   healthSurge(mega: boolean): void {
+    if (this.ctx && this.bank.play(this.ctx, mega ? 'pickup_mega' : 'pickup_health', this.sfx, { gain: 0.7 })) return;
     const notes = mega ? [392, 523, 659, 784, 1047] : [523, 659, 784];
     notes.forEach((f, i) => {
       this.tone(f, 0.4, { gain: 0.17, attack: 0.02, delay: i * 0.055 });
@@ -476,6 +598,7 @@ export class ProceduralAudio {
   }
 
   ammo(): void {
+    if (this.ctx && this.bank.play(this.ctx, 'pickup_ammo', this.sfx, { gain: 0.7 })) return;
     this.reload('magIn', 'ar15');
     this.tone(660, 0.1, { type: 'triangle', gain: 0.12, delay: 0.05 });
   }
@@ -483,11 +606,13 @@ export class ProceduralAudio {
   hurt(amount: number): void {
     const out = this.spot(null);
     if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'hurt', out, { gain: clamp(amount / 30, 0.3, 1), rate: this.pitch })) return;
     this.tone(170, 0.14, { to: 60, gain: clamp(amount / 30, 0.3, 1), out });
     this.burst(out, 'bandpass', 1000, 0.8, 0.08, 0.5);
   }
 
   focus(on: boolean): void {
+    if (this.ctx && this.bank.play(this.ctx, on ? 'focus_in' : 'focus_out', this.sfx, { gain: 0.7 })) return;
     if (on) {
       this.tone(880, 0.8, { to: 70, gain: 0.35, type: 'triangle' });
       this.tone(52, 1.1, { gain: 0.65, attack: 0.08 });
@@ -497,14 +622,17 @@ export class ProceduralAudio {
   }
 
   medal(): void {
+    if (this.ctx && this.bank.play(this.ctx, 'medal', this.sfx, { gain: 0.65 })) return;
     [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.5, { type: 'triangle', gain: 0.13, delay: i * 0.06 }));
   }
 
   ui(kind: 'move' | 'accept' | 'back'): void {
+    if (this.ctx && this.bank.play(this.ctx, `ui_${kind}`, this.sfx, { gain: 0.45 })) return;
     this.tone(kind === 'accept' ? 720 : kind === 'back' ? 360 : 520, 0.05, { type: 'square', gain: 0.05 });
   }
 
   horn(): void {
+    if (this.ctx && this.bank.play(this.ctx, 'horn_jeepney', this.sfx, { gain: 0.6 })) return;
     // Jeepney horn for match start.
     for (const [f, d] of [[392, 0], [494, 0], [392, 0.22], [494, 0.22]] as const) this.tone(f, 0.17, { type: 'sawtooth', gain: 0.09, delay: d, attack: 0.012 });
   }
@@ -512,6 +640,7 @@ export class ProceduralAudio {
   /** Squelch around a radio line. */
   radioClick(open: boolean, volume: number): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    if (this.bank.play(this.ctx, open ? 'radio_open' : 'radio_close', this.radio, { gain: 0.7 * volume })) return;
     this.burst(this.radio, 'bandpass', open ? 1900 : 1300, 0.7, open ? 0.07 : 0.14, 0.5 * volume);
     this.tone(open ? 1250 : 900, 0.04, { type: 'square', gain: 0.1 * volume, out: this.radio });
   }
@@ -519,6 +648,22 @@ export class ProceduralAudio {
   /** Carrier hiss that sits under spoken radio lines. */
   radioBed(seconds: number, volume: number): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    const buf = this.bank.get('radio_bed');
+    if (buf) {
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.08 * volume, 0.0002), t + 0.05);
+      g.gain.setValueAtTime(Math.max(0.08 * volume, 0.0002), t + Math.max(0.06, seconds - 0.05));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.02);
+      src.connect(g).connect(this.radio);
+      src.start(t);
+      src.stop(t + seconds + 0.03);
+      return;
+    }
     this.burst(this.radio, 'highpass', 900, 0.5, seconds, 0.05 * volume, { attack: 0.05 });
   }
 
