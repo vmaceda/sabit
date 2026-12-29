@@ -1,5 +1,7 @@
-import { Euler, type Group, Quaternion, Vector3 } from 'three';
-import { clamp, damp, smoothstep } from '../core/math';
+import { Euler, Quaternion, Vector3 } from 'three';
+import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { GRIPS, type HandGrip } from './HandGrips';
+import { JOINTS } from './HandRig';
 import { type HandPose, RELOADS, type ReloadClip, type ReloadCue, type ReloadRig } from './ReloadClips';
 import type { WeaponId } from './WeaponDefs';
 import type { WeaponModel } from './WeaponModelFactory';
@@ -66,6 +68,60 @@ const JOLT: Partial<Record<ReloadCue, [number, number, number]>> = {
 };
 const WEIGHT: Record<WeaponId, number> = { kestrel: 0.8, ar15: 1, volk: 0.9, summit: 1.15 };
 
+/** Where one hand is going, blended between grips so that it opens, travels and closes instead of switching shape. */
+class HandState {
+  readonly position = new Vector3();
+  readonly rotation = new Quaternion();
+  readonly elbow = new Vector3();
+  readonly angles = new Array<number>(JOINTS).fill(0);
+  private readonly p = new Vector3();
+  private readonly q = new Quaternion();
+  private readonly e = new Vector3();
+  private total = 0;
+
+  begin(): void { this.total = 0; }
+
+  /** Adds a grip carried by an anchor. `open` 0..1 loosens the fingers. */
+  add(g: HandGrip, at: Vector3, rot: Quaternion, weight: number, open: number): void {
+    if (weight < 0.001) return;
+    this.total += weight;
+    const k = weight / this.total;
+    this.p.fromArray(g.p).applyQuaternion(rot).add(at);
+    this.q.fromArray(g.q).premultiply(rot);
+    this.e.fromArray(g.e).applyQuaternion(rot).add(at);
+    if (k === 1) {
+      this.position.copy(this.p);
+      this.rotation.copy(this.q);
+      this.elbow.copy(this.e);
+    } else {
+      this.position.lerp(this.p, k);
+      this.rotation.slerp(this.q, k);
+      this.elbow.lerp(this.e, k);
+    }
+    for (let i = 0; i < JOINTS; i++) {
+      let v = g.a[i] as number;
+      if (i > 4) {
+        // Knuckles and middle joints straighten and the fingers fan out as the hand opens.
+        const j = (i - 5) % 4;
+        v = j === 1 ? v + open * (0.1 - ((i - 6) / 4) * 0.07) : v * (1 - open * (j === 0 ? 0.62 : 0.5)) + open * 0.12;
+      } else if (i > 2) v *= 1 - open * 0.6;
+      this.angles[i] = k === 1 ? v : lerp(this.angles[i] as number, v, k);
+    }
+  }
+}
+
+const POSES: HandPose[] = ['rest', 'grip', 'flat'];
+const ZERO = new Vector3();
+/** Palm down over a bolt knob, relative to the knob. Mirrored, like the other right-hand grips. */
+const BOLT_GRIP: HandGrip = {
+  p: [-0.0725, 0.0456, 0.0679], q: [-0.096, -0.3196, 0.0947, 0.9379], e: [-0.202, -0.124, 0.338],
+  a: [0.1, 0, -0.15, 0.5, 0.6, 0.62, 0.02, 1.15, 0.7, 0.7, 0, 1.2, 0.72, 0.78, 0, 1.25, 0.76, 0.86, -0.02, 1.3, 0.8],
+};
+/** The Summit's knob with the bolt closed, in gun space. */
+const KNOB = new Vector3(0.06, 0.0215, 0.058);
+const STILL = new Quaternion();
+const AXIS_Z = new Vector3(0, 0, 1);
+
 /** Poses the hands, magazine, action and weapon for one moment of a reload. */
 export class ReloadAnimator {
   /** Gun offset from its normal pose. */
@@ -83,6 +139,17 @@ export class ReloadAnimator {
   private readonly lift = new Spring(420, 20);
   private readonly pitch = new Spring(330, 17);
   private readonly roll = new Spring(260, 15);
+  private readonly left = new HandState();
+  private readonly right = new HandState();
+  private readonly weights: Record<HandPose, number> = { rest: 1, grip: 0, flat: 0 };
+  /** 0 = finger on the trigger, 1 = laid along the frame. */
+  private safe = 0;
+  private squeeze = 0;
+  private shown: WeaponModel | null = null;
+  private readonly at = new Vector3();
+  private readonly rot = new Quaternion();
+  private readonly anchor = new Vector3();
+  private readonly mirrored = new Quaternion();
   private readonly tmp: number[] = [];
   private readonly e = new Euler();
   private readonly q = new Quaternion();
@@ -104,9 +171,16 @@ export class ReloadAnimator {
   }
 
   /** `q` is clip time, or null when not reloading. */
-  update(id: WeaponId, model: WeaponModel, clip: ReloadClip | null, q: number, dt: number): void {
+  update(id: WeaponId, model: WeaponModel, clip: ReloadClip | null, q: number, dt: number, firing = false): void {
     for (const s of [this.lift, this.pitch, this.roll]) s.step(dt);
     const rig = RELOADS[id];
+    if (this.shown !== model) {
+      // A different gun comes up already held.
+      this.shown = model;
+      this.safe = 0;
+      for (const p of POSES) this.weights[p] = p === 'rest' ? 1 : 0;
+    }
+    this.squeeze = damp(this.squeeze, firing ? 1 : 0, firing ? 45 : 22, dt);
     this.attention = damp(this.attention, clip && q < 0.8 ? 1 : 0, clip ? 7 : 5, dt);
     if (clip) {
       const c = this.compiled.get(clip) as Compiled;
@@ -115,14 +189,14 @@ export class ReloadAnimator {
       this.baseRotation.set(g[3]!, g[4]!, g[5]!);
       this.action = c.action.at(q, this.tmp)[0]!;
       this.poseMagazine(rig, model, c, q);
-      this.poseHands(rig, model, c, q);
+      this.poseHands(id, rig, model, c, q, dt);
     } else {
       // A broken-off reload glides back to the hip.
       const k = Math.exp(-12 * dt);
       this.basePosition.multiplyScalar(k);
       this.baseRotation.multiplyScalar(k);
       this.action = null;
-      this.rest(model);
+      this.rest(id, rig, model, dt);
     }
     this.position.copy(this.basePosition);
     this.rotation.copy(this.baseRotation);
@@ -135,17 +209,16 @@ export class ReloadAnimator {
     this.rotation.z += this.roll.value * 0.5;
   }
 
-  private rest(model: WeaponModel): void {
-    for (const name of ['mag', 'leftHand', 'rightHand'] as const) {
-      const o = model.parts[name];
-      if (!o) continue;
-      o.position.set(0, 0, 0);
-      o.rotation.set(0, 0, 0);
-      o.visible = true;
+  private rest(id: WeaponId, rig: ReloadRig, model: WeaponModel, dt: number): void {
+    const { mag } = model.parts;
+    if (mag) {
+      mag.position.set(0, 0, 0);
+      mag.rotation.set(0, 0, 0);
+      mag.visible = true;
     }
-    if (model.parts.gripHand) model.parts.gripHand.visible = false;
-    if (model.parts.flatHand) model.parts.flatHand.visible = false;
     this.showRounds(model, true);
+    this.setLeft(id, rig, model, 'rest', rig.palm, STILL, 1, dt);
+    this.setRight(id, model, ZERO, STILL, dt, 0);
   }
 
   private poseMagazine(rig: ReloadRig, model: WeaponModel, c: Compiled, q: number): void {
@@ -166,30 +239,69 @@ export class ReloadAnimator {
     if (model.rounds) model.rounds.visible = on;
   }
 
-  private poseHands(rig: ReloadRig, model: WeaponModel, c: Compiled, q: number): void {
+  private poseHands(id: WeaponId, rig: ReloadRig, model: WeaponModel, c: Compiled, q: number, dt: number): void {
     let pose: HandPose = 'rest';
     for (const [t, p] of c.clip.poses) if (q >= t) pose = p;
     const h = c.hand.at(q, this.tmp);
-    const at = this.v.set(h[0]!, h[1]!, h[2]!);
-    const rot = this.q.setFromEuler(this.e.set(h[3]!, h[4]!, h[5]!));
+    this.at.set(h[0]!, h[1]!, h[2]!);
+    this.rot.setFromEuler(this.e.set(h[3]!, h[4]!, h[5]!));
     let held = 0;
-    for (const [a, b] of c.clip.hold) held = Math.max(held, smoothstep(a - 0.045, a, q) * (1 - smoothstep(b, b + 0.045, q)));
-    at.lerp(this.target, held);
-    rot.slerp(this.targetQ, held);
-    const { leftHand, gripHand, flatHand, rightHand } = model.parts;
-    for (const [name, o] of [['rest', leftHand], ['grip', gripHand], ['flat', flatHand]] as [HandPose, Group | undefined][]) {
-      if (!o) continue;
-      o.visible = pose === name;
-      if (pose !== name) continue;
-      o.quaternion.copy(rot);
-      o.position.copy(at);
-      // The resting hand is modelled in place; the other two are modelled around their own palm.
-      if (name === 'rest') o.position.sub(rig.palm.clone().applyQuaternion(rot));
+    let closed = 0;
+    for (const [a, b] of c.clip.hold) {
+      held = Math.max(held, smoothstep(a - 0.045, a, q) * (1 - smoothstep(b, b + 0.045, q)));
+      closed = Math.max(closed, smoothstep(a - 0.03, a + 0.012, q) * (1 - smoothstep(b - 0.006, b + 0.03, q)));
     }
-    if (rightHand) {
-      const r = c.right?.at(q, this.tmp);
-      rightHand.position.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0);
-      rightHand.rotation.set(r?.[3] ?? 0, r?.[4] ?? 0, r?.[5] ?? 0);
+    this.at.lerp(this.target, held);
+    this.rot.slerp(this.targetQ, held);
+    this.setLeft(id, rig, model, pose, this.at, this.rot, closed, dt);
+    const r = c.right?.at(q, this.tmp);
+    this.at.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0);
+    this.rot.setFromEuler(this.e.set(r?.[3] ?? 0, r?.[4] ?? 0, r?.[5] ?? 0));
+    this.setRight(id, model, this.at, this.rot, dt, q > 0.03 && q < 0.93 ? 1 : 0);
+  }
+
+  private setLeft(id: WeaponId, rig: ReloadRig, model: WeaponModel, pose: HandPose, at: Vector3, rot: Quaternion, closed: number, dt: number): void {
+    const s = this.left;
+    const away = smoothstep(0.012, 0.075, at.distanceTo(rig.palm));
+    s.begin();
+    for (const p of POSES) {
+      this.weights[p] = damp(this.weights[p], p === pose ? 1 : 0, 20, dt);
+      // The resting grip is solved in place; the other two around the point the hand holds.
+      const anchor = p === 'rest' ? this.anchor.copy(rig.palm).negate().applyQuaternion(rot).add(at) : at;
+      s.add(GRIPS[id][p], anchor, rot, this.weights[p], p === 'rest' ? away * 0.8 : p === 'grip' ? (1 - closed) * 0.75 : 0);
     }
+    // The arm swings from the shoulder: the elbow follows only part of the way.
+    this.anchor.fromArray(GRIPS[id].rest.e);
+    s.elbow.lerp(this.anchor, 0.35);
+    model.hands.left.pose(s.position, s.rotation, s.elbow, s.angles);
+  }
+
+  private setRight(id: WeaponId, model: WeaponModel, at: Vector3, rot: Quaternion, dt: number, busy: number): void {
+    const s = this.right;
+    const away = smoothstep(0, 0.03, at.length());
+    this.safe = damp(this.safe, busy * (1 - away), 14, dt);
+    // Grips are stored for a left hand, so the anchor is reflected to match, and the result is reflected back.
+    this.anchor.set(-at.x, at.y, at.z);
+    this.mirrored.set(rot.x, -rot.y, -rot.z, rot.w);
+    s.begin();
+    s.add(GRIPS[id].trigger, this.anchor, this.mirrored, 1 - this.safe, 0);
+    s.add(GRIPS[id].safe, this.anchor, this.mirrored, this.safe, 0);
+    if (away > 0 && id === 'summit') {
+      // Follow the knob itself: it lifts, then slides back.
+      const open = this.action ?? 0;
+      this.anchor.copy(KNOB).applyAxisAngle(AXIS_Z, 0.5 * Math.min(1, open * 3));
+      this.anchor.z += open * model.cycle;
+      this.anchor.x *= -1;
+      s.add(BOLT_GRIP, this.anchor, STILL, away >= 1 ? 1e4 : away / (1 - away), 0);
+    }
+    this.anchor.fromArray(GRIPS[id].trigger.e);
+    s.elbow.lerp(this.anchor, 0.35);
+    s.position.x *= -1;
+    s.elbow.x *= -1;
+    s.rotation.set(s.rotation.x, -s.rotation.y, -s.rotation.z, s.rotation.w);
+    const pull = this.squeeze * (1 - this.safe) * (1 - away);
+    s.angles[7] = (s.angles[7] as number) + pull * 0.09;
+    s.angles[8] = (s.angles[8] as number) + pull * 0.07;
+    model.hands.right.pose(s.position, s.rotation, s.elbow, s.angles);
   }
 }

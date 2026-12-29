@@ -408,7 +408,7 @@ export class WeaponSystem {
     const h = this.hands;
     const q0 = this.reloading > 0 ? this.reloadProgress : this.slot.pending ? this.slot.pending.from : -1;
     if (this.reloading <= 0 && this.slot.pending) this.reloadEmpty = this.slot.pending.empty;
-    h.update(this.current, m, q0 >= 0 ? this.clip : null, q0, simDt);
+    h.update(this.current, m, q0 >= 0 ? this.clip : null, q0, simDt, input.held('fire') && player.alive);
     const near = lerp(1, 0.42, a);
     p.addScaledVector(h.position, near);
     rx += h.rotation.x * near;

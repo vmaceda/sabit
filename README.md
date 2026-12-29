@@ -73,7 +73,7 @@ Model conventions:
 
 - Units are metres, the muzzle points towards **-Z**, and the origin sits at the top of the pistol grip.
 - These node names are picked up if present: `muzzle`, `eject`, `sight` (the eye line when aiming), and `slide`, `bolt`, `mag` (animated parts).
-- The procedural hands stay in place. A custom Summit loses the magnified scope picture, because the lens belongs to the built-in model.
+- The gloved hands stay in place, posed for the built-in gun. If your grip sits elsewhere, adjust that gun in `src/weapons/HandGrips.ts`. A custom Summit loses the magnified scope picture, because the lens belongs to the built-in model.
 - Draco and Meshopt compression are not set up, so export uncompressed geometry.
 
 ## Where things live
@@ -98,4 +98,4 @@ Voices use the browser's speech engine, so they vary by device. Subtitles always
 
 ## Blender kit
 
-[`blender-kit/`](blender-kit/) holds character sheets, PBR textures, depth maps, parallax plates and a Blender script in the look of the game, with prompts for Gemini and Blender MCP. The game does not load any of it.
+[`blender-kit/`](blender-kit/) holds character sheets, PBR textures, depth maps, parallax plates and a Blender script in the look of the game, with prompts for Gemini and Blender MCP, plus a guide to all the sound effects. The game does not load any of it.
