@@ -54,6 +54,7 @@ export class Projectiles {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   onBotHit: ((h: ShotHit, botId: number, head: boolean) => void) | null = null;
   onPlayerHit: ((h: ShotHit) => void) | null = null;
+  onVehicleHit: ((h: ShotHit, vehicleId: number, amount: number) => void) | null = null;
   onWhiz: ((at: Vector3) => void) | null = null;
   onSurface: ((h: ShotHit) => void) | null = null;
   readonly listener = new Vector3();
@@ -184,6 +185,8 @@ export class Projectiles {
       case 'prop': {
         const broke = this.destruction.damage(hit.tag.propId, s.propDamage, dir.clone().multiplyScalar(s.impulse), hit.point);
         this.fx.impact(hit.point, hit.normal, hit.tag.surface, broke ? 1.4 : 1);
+        const vehicle = this.destruction.props[hit.tag.propId]?.vehicle;
+        if (vehicle !== undefined) this.onVehicleHit?.(info, vehicle, damage);
         this.onSurface?.(info);
         // Glass never stops a round; anything else needs penetration to spare.
         if (hit.tag.surface === 'glass' && broke) { s.throughCover = true; return true; }
@@ -195,6 +198,11 @@ export class Projectiles {
         }
         return false;
       }
+      case 'vehicle':
+        this.fx.impact(hit.point, hit.normal, 'metal', s.weapon === 'summit' ? 2 : 1);
+        this.onVehicleHit?.(info, hit.tag.vehicleId, damage);
+        this.onSurface?.(info);
+        return false;
       default:
         this.fx.impact(hit.point, hit.normal, hit.tag.surface, s.weapon === 'summit' ? 2 : 1);
         this.onSurface?.(info);

@@ -55,6 +55,8 @@ export interface Prop {
   hp: number;
   alive: boolean;
   colliders: RAPIER.Collider[];
+  /** Set when this is a body panel of a vehicle. */
+  vehicle?: number;
 }
 
 interface Debris {
@@ -308,6 +310,30 @@ export class DestructionSystem {
     this.group.add(mesh);
     const life = rand(6, 10);
     this.debris.push({ mesh, body, life, maxLife: life, prev: pos.clone() });
+  }
+
+  /** Throws a loose piece that is not part of a prop, such as a torn body panel. */
+  throwPiece(geometry: BufferGeometry, material: Material, at: Vector3, rotation: Quaternion, velocity: Vector3): void {
+    while (this.debris.length >= this.cap) this.dropOldest();
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const half = geometry.boundingBox?.getSize(new Vector3()).multiplyScalar(0.42) ?? new Vector3(0.2, 0.2, 0.2);
+    const { world } = this.physics;
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(rotation).setLinvel(velocity.x, velocity.y, velocity.z)
+        .setAngvel({ x: rand(-7, 7), y: rand(-5, 5), z: rand(-7, 7) }).setAngularDamping(0.4),
+    );
+    // Panels cross the road and the deck, but not the vehicles they came from: those would trap them.
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(Math.max(half.x, 0.04), Math.max(half.y, 0.04), Math.max(half.z, 0.04)).setMass(18).setFriction(0.8).setRestitution(0.25)
+        .setCollisionGroups(groups(Layer.DEBRIS, Layer.STATIC | Layer.DEBRIS)), body,
+    );
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.copy(at);
+    mesh.quaternion.copy(rotation);
+    this.group.add(mesh);
+    const life = rand(11, 16);
+    this.debris.push({ mesh, body, life, maxLife: life, prev: at.clone() });
   }
 
   private dropOldest(): void {

@@ -80,6 +80,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .ammo .slots { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; font: 700 12px/1 var(--body); }
 .ammo .slots span { padding: 4px 7px; background: rgba(10,14,18,.5); }
 .ammo .slots .on { background: var(--yellow); color: #221a02; text-shadow: none; }
+.ammo .nades { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; font: 700 12px/1 var(--body); }
+.ammo .nades span { padding: 4px 7px; background: rgba(10,14,18,.5); border-bottom: 2px solid transparent; }
+.ammo .nades b { margin-left: 5px; }
+.ammo .nades .on { border-color: var(--yellow); }
+.ammo .nades .none { opacity: .5; }
+.ammo .nades.denied span { border-color: var(--danger); }
 .reload { height: 4px; background: rgba(10,14,18,.6); margin-top: 6px; }
 .reload i { display: block; height: 100%; background: var(--yellow); transform-origin: left; }
 
@@ -169,6 +175,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(10,14,18,.36); color: #fff; font: 800 12px/1.1 var(--body); display: grid; place-items: center; text-align: center; padding: 0; width: 58px; height: 58px; }
 .tb.on { background: rgba(246,198,40,.8); color: #1a1402; border-color: var(--yellow); }
 .tb.fire { width: 84px; height: 84px; border-color: var(--danger); background: rgba(195,32,26,.42); font-size: 15px; }
+.tb.nade { border-color: var(--yellow); }
 .tb.hookb { width: 72px; height: 72px; border-color: var(--cyan); }
 .pausebtn { position: absolute; top: var(--safe-t); right: var(--safe-r); width: 44px; height: 44px; pointer-events: auto; border: 0; background: rgba(10,14,18,.5); border-radius: 4px; cursor: pointer; display: grid; place-items: center; }
 .pausebtn::before { content: ""; width: 14px; height: 18px; border: solid #fff; border-width: 0 5px; }
@@ -177,6 +184,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .touching .ammo { bottom: auto; top: calc(var(--safe-t) + 50px); }
 .touching .ammo .count { font-size: 36px; }
 .touching .ammo em { display: none; }
+.touching .ammo .nades { position: fixed; right: calc(var(--safe-r, 0px) + 344px); bottom: 24px; margin: 0; }
 .touching .ammo .slots, .touching .fps, .touching .focus-key { display: none; }
 .touching .feed { top: calc(var(--safe-t) + 150px); }
 .touching .subtitle { font-size: 14px; max-width: 46vw; }

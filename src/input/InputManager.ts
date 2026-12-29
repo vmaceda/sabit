@@ -3,20 +3,20 @@ import { clamp } from '../core/math';
 
 export const ACTIONS = [
   'fire', 'ads', 'hookL', 'hookR', 'jump', 'slide', 'sprint', 'reload', 'swap', 'prevWeapon', 'focus', 'taunt',
-  'melee', 'fireMode', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'pause',
+  'melee', 'fireMode', 'grenade', 'grenadeType', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'pause',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export type InputDevice = 'kbm' | 'gamepad' | 'touch';
 
 const KEYMAP: Record<string, Action> = {
   KeyQ: 'hookL', KeyE: 'hookR', Space: 'jump', ControlLeft: 'slide', KeyC: 'slide', ShiftLeft: 'sprint',
-  KeyR: 'reload', KeyX: 'swap', KeyF: 'focus', KeyT: 'taunt', KeyV: 'melee', KeyB: 'fireMode',
+  KeyR: 'reload', KeyX: 'swap', KeyF: 'focus', KeyT: 'taunt', KeyV: 'melee', KeyB: 'fireMode', KeyG: 'grenade', KeyH: 'grenadeType',
   Digit1: 'weapon1', Digit2: 'weapon2', Digit3: 'weapon3', Digit4: 'weapon4', Escape: 'pause', KeyP: 'pause',
 };
 
 /** Standard-mapping button index -> action. */
 const PADMAP: Partial<Record<number, Action>> = {
-  0: 'jump', 1: 'slide', 2: 'reload', 3: 'swap', 4: 'hookL', 5: 'hookR', 6: 'ads', 7: 'fire', 8: 'focus', 9: 'pause',
+  0: 'jump', 1: 'slide', 2: 'reload', 3: 'swap', 4: 'hookL', 5: 'hookR', 6: 'ads', 7: 'fire', 8: 'grenade', 9: 'pause',
   10: 'sprint', 11: 'melee', 12: 'focus', 13: 'taunt', 14: 'fireMode', 15: 'prevWeapon',
 };
 

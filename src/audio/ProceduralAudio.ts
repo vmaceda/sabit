@@ -4,6 +4,8 @@ import type { SettingsManager } from '../core/SettingsManager';
 import { clamp, lerp, rand } from '../core/math';
 import type { WeaponId } from '../weapons/WeaponDefs';
 import type { ReloadCue } from '../weapons/ReloadClips';
+import type { GrenadeKind } from '../fx/BlastAssets';
+import type { BlastKind } from '../fx/Effects';
 import { SfxBank } from './SfxBank';
 
 interface GunVoice {
@@ -70,6 +72,8 @@ export class ProceduralAudio {
   private readonly sampleLoops = new Map<string, SampleLoop>();
   private pitch = 1;
   private depth = 0;
+  /** 0..1, muffled hearing after a flash. */
+  private deaf = 0;
   private readonly ear = new Vector3();
   private earYaw = 0;
   private beat = 0;
@@ -217,7 +221,8 @@ export class ProceduralAudio {
     this.depth = s.focusDepth;
     this.pitch = 1 - 0.45 * s.focusDepth;
     // Exponential sweep: the ear hears frequency in octaves.
-    this.lowpass.frequency.setTargetAtTime(20000 * Math.pow(620 / 20000, s.focusDepth), t, 0.03);
+    this.deaf = Math.max(0, this.deaf - dt / 2.8);
+    this.lowpass.frequency.setTargetAtTime(20000 * Math.pow(620 / 20000, Math.max(s.focusDepth, this.deaf)), t, 0.03);
     const rush = s.playing ? clamp((s.speed - 7) / 36, 0, 1) : 0;
     const wLight = this.ensureLoop('wind_light', this.sfx);
     const wMed = this.ensureLoop('wind_medium', this.sfx);
@@ -479,10 +484,12 @@ export class ProceduralAudio {
     this.burst(out, 'highpass', 5200, 1, 0.2, 0.12, { attack: 0.03 });
   }
 
-  hookLatch(at: Vector3): void {
+  hookLatch(at: Vector3, surface: SurfaceKind = 'concrete'): void {
     const out = this.spot(at, 110);
     if (!out) return;
     out.gain.value = Math.max(out.gain.value, 0.35);
+    this.sample('hook_claws_open', out, 0.5, 40);
+    if (this.sample(surface === 'metal' ? 'hook_bite_steel' : 'hook_bite_concrete', out, 0.85, 40)) return;
     if (this.ctx && this.bank.play(this.ctx, 'harness_latch_concrete', out, { gain: 0.85, rate: this.pitch, detuneRange: 40 })) return;
     this.burst(out, 'bandpass', 2400, 3, 0.05, 1);
     this.tone(1240, 0.24, { type: 'triangle', to: 1180, gain: 0.2, out });
@@ -560,14 +567,82 @@ export class ProceduralAudio {
     }
   }
 
-  explosion(at: Vector3): void {
-    const out = this.spot(at, 190);
+  /** `kind` picks the recording; without one, the general explosion is pitched to suit. */
+  explosion(at: Vector3, kind: BlastKind = 'lpg'): void {
+    const big = kind === 'jeepney' || kind === 'train';
+    const out = this.spot(at, big ? 260 : 190);
     if (!out) return;
-    if (this.ctx && this.bank.play(this.ctx, 'explosion', out, { gain: 1.0, rate: this.pitch, detuneRange: 30 })) return;
+    const name = { lpg: '', tricycle: 'vehicle_blast', jeepney: 'vehicle_blast', train: 'train_blast', grenade: 'sabog_blast' }[kind];
+    const distant = at.distanceTo(this.ear) > 40;
+    const key = kind === 'train' ? 'train_blast_single' : `${name}_${distant ? 'far' : 'close'}`;
+    if (name && this.sample(key, out, 1, 30)) return;
+    const rate = { lpg: 1, tricycle: 0.94, jeepney: 0.8, train: 0.74, grenade: 1.28 }[kind];
+    if (big) {
+      // Weight under the hit, then sheet metal coming down.
+      this.tone(86, 1.3, { to: 19, gain: 1.7, out });
+      for (let i = 0; i < 6; i++) this.tone(rand(300, 900), rand(0.12, 0.3), { type: 'triangle', to: rand(200, 420), gain: 0.16, delay: rand(0.7, 2.1), out });
+    }
+    if (this.ctx && this.bank.play(this.ctx, 'explosion', out, { gain: 1, rate: this.pitch * rate, detuneRange: 30 })) return;
     out.connect(this.echo);
-    this.tone(120, 0.9, { to: 22, gain: 1.8, out });
-    this.burst(out, 'lowpass', 2600, 0.4, 1.3, 1.8, { to: 90 });
+    this.tone(120, 0.9 / rate, { to: 22, gain: 1.8, out });
+    this.burst(out, 'lowpass', 2600, 0.4, 1.3 / rate, 1.8, { to: 90 });
     this.burst(out, 'highpass', 1800, 0.5, 0.12, 1.1);
+  }
+
+  /** Plays a recording if it has been added to the sound bank. */
+  private sample(key: string, out: AudioNode, gain: number, detuneRange = 0): boolean {
+    return !!this.ctx && this.bank.play(this.ctx, key, out, { gain, rate: this.pitch, detuneRange });
+  }
+
+  // ------------------------------------------------------------------ grenades
+
+  grenade(cue: 'draw' | 'pin' | 'throw' | 'cycle' | 'empty'): void {
+    if (cue === 'empty') { this.dryFire(); return; }
+    const out = this.spot(null);
+    if (!out) return;
+    const key = { draw: 'grenade_draw', pin: 'grenade_pin_pull', throw: 'grenade_throw', cycle: 'grenade_cycle' }[cue];
+    if (cue === 'throw' && !this.sample('grenade_lever', out, 0.5)) {
+      this.tone(2900, 0.09, { type: 'triangle', to: 2500, gain: 0.12, delay: 0.1, out });
+    }
+    if (this.sample(key, out, 0.8, 30)) return;
+    if (cue === 'draw') this.burst(out, 'bandpass', 1300, 0.7, 0.16, 0.32, { to: 2600, attack: 0.03 });
+    else if (cue === 'pin') {
+      this.burst(out, 'bandpass', 3600, 5, 0.12, 0.4, { to: 5200, attack: 0.02 });
+      this.tone(4100, 0.16, { type: 'triangle', gain: 0.12, delay: 0.13, out });
+    } else if (cue === 'throw') this.burst(out, 'bandpass', 380, 0.9, 0.2, 0.7, { to: 1500, attack: 0.06 });
+    else this.burst(out, 'bandpass', 2600, 6, 0.03, 0.4);
+  }
+
+  grenadeBounce(kind: GrenadeKind, at: Vector3, speed: number): void {
+    const out = this.spot(at, 36);
+    if (!out) return;
+    const g = clamp(speed / 9, 0.15, 1);
+    if (this.sample(`grenade_bounce_${kind}`, out, g, 50)) return;
+    const f = { sabog: 500, usok: 850, kidlat: 1400 }[kind] * rand(0.95, 1.05);
+    this.burst(out, 'bandpass', f * 1.6, 2, 0.03, 0.9 * g);
+    this.tone(f, kind === 'sabog' ? 0.06 : 0.16, { type: 'triangle', to: f * 0.93, gain: 0.35 * g, out });
+  }
+
+  /** A smoke grenade opening up and pouring for `seconds`. */
+  smoke(at: Vector3, seconds: number): void {
+    const out = this.spot(at, 34);
+    if (!out) return;
+    if (this.sample('usok_full', out, 0.9)) return;
+    this.tone(210, 0.09, { to: 70, gain: 0.8, out });
+    this.burst(out, 'bandpass', 2600, 0.6, seconds, 0.5, { to: 1500, attack: 0.35 });
+  }
+
+  /** `near` 0..1 is how badly the player was caught by it. */
+  flashbang(at: Vector3, near: number): void {
+    const out = this.spot(at, 160);
+    if (out && !this.sample(`kidlat_bang_${at.distanceTo(this.ear) > 30 ? 'far' : 'close'}`, out, 1)) {
+      this.burst(out, 'highpass', 2200, 0.6, 0.1, 1.3);
+      this.tone(150, 0.16, { to: 45, gain: 1.2, out });
+    }
+    if (near < 0.15) return;
+    this.deaf = Math.max(this.deaf, near);
+    const ring = this.spot(null);
+    if (ring && !this.sample('kidlat_ear_ring', ring, 0.4 * near)) this.tone(3400, 2.6 * near + 0.6, { gain: 0.05 * near, out: ring });
   }
 
   // ------------------------------------------------------------------ feedback

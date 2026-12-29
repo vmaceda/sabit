@@ -101,3 +101,14 @@ test('announcer manifest and clips exist in public and dist with clean naming an
   }
   assert.ok(totalBytes < 5 * 1024 * 1024, `total announcer size should stay under 5 MB, got ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`);
 });
+
+test('hook, grenade, wreck and blast assets ship and stay small', () => {
+  const assets = fs.readdirSync(path.join(distDir, 'assets'));
+  let total = 0;
+  for (const name of ['gear', 'wrecks', 'burnt', 'burnt_normal', 'crater', 'blast_grenade', 'blast_vehicle']) {
+    const file = assets.find((f) => new RegExp(`^${name}-[^.]+\\.(glb|webp)$`).test(f));
+    assert.ok(file, `${name} is missing from the build`);
+    total += fs.statSync(path.join(distDir, 'assets', file)).size;
+  }
+  assert.ok(total < 4.5 * 1024 * 1024, `blast assets should stay under 4.5 MB, got ${(total / (1024 * 1024)).toFixed(2)} MB`);
+});

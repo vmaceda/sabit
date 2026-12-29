@@ -24,7 +24,7 @@ export interface GameEvents {
   playerDied: { killer: string };
   lowHealth: Record<string, never>;
   weaponFired: { weapon: WeaponId };
-  hookLatched: { side: 'left' | 'right'; position: Vector3 };
+  hookLatched: { side: 'left' | 'right'; position: Vector3; surface: SurfaceKind };
   focus: { active: boolean };
   taunt: { line: string };
   propBroken: { position: Vector3; surface: SurfaceKind; explosive: boolean };

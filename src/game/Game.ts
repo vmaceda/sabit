@@ -8,8 +8,8 @@ import { Engine } from '../core/Engine';
 import { EventBus, type KillInfo } from '../core/EventBus';
 import type { Physics } from '../core/Physics';
 import { SettingsManager } from '../core/SettingsManager';
-import { clamp, damp, pick, rand } from '../core/math';
-import { Effects } from '../fx/Effects';
+import { clamp, damp, pick, rand, smoothstep } from '../core/math';
+import { type BlastKind, Effects } from '../fx/Effects';
 import { InputManager } from '../input/InputManager';
 import { BulletTimeSystem } from '../player/BulletTimeSystem';
 import { MAX_HEALTH, OVERHEAL, PlayerController } from '../player/PlayerController';
@@ -18,11 +18,13 @@ import { HUD } from '../ui/HUD';
 import { type GameMode, PauseMenu, type RunSummary, toggleFullscreen } from '../ui/PauseMenu';
 import { TouchOverlay } from '../ui/TouchOverlay';
 import { el } from '../ui/dom';
+import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
 import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
 import { WeaponSystem } from '../weapons/WeaponSystem';
 import { DestructionSystem } from '../world/DestructionSystem';
 import { type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBuilder';
+import { VehicleSystem } from '../world/VehicleSystem';
 import { MaterialLibrary } from '../world/MaterialLibrary';
 import { Accolades } from './Accolades';
 import { PICKUP_COLOR, type PickupKind, Pickups } from './Pickups';
@@ -50,6 +52,8 @@ export class Game {
   readonly weapons: WeaponSystem;
   readonly bots: BotManager;
   readonly destruction: DestructionSystem;
+  readonly vehicles: VehicleSystem;
+  readonly grenades: GrenadeSystem;
   readonly projectiles: Projectiles;
   readonly fx: Effects;
   readonly pickups: Pickups;
@@ -73,6 +77,8 @@ export class Game {
   private lastKill = -99;
   private killer = '';
   private hurtFx = 0;
+  /** 0..1, how blinded the player is. */
+  private dazzle = 0;
 
   constructor(view: HTMLElement, ui: HTMLElement, readonly physics: Physics) {
     this.engine = new Engine(view, this.settings);
@@ -84,6 +90,7 @@ export class Game {
     const mats = new MaterialLibrary();
     this.destruction = new DestructionSystem(physics, this.events);
     this.district = new ManilaDistrictBuilder(physics, this.destruction, mats).build();
+    this.vehicles = new VehicleSystem(physics, this.destruction, this.district.vehicles);
     this.fx = new Effects(physics);
     this.fx.registerMaterial = (m) => this.engine.registerMaterial(m);
     this.projectiles = new Projectiles(physics, this.destruction, this.fx);
@@ -91,12 +98,13 @@ export class Game {
     this.player = new PlayerController(physics, this.events, this.input, this.zip);
     this.focus = new BulletTimeSystem(this.events);
     this.weapons = new WeaponSystem(this.engine, this.settings, this.events, this.input, this.player, this.projectiles, this.fx);
+    this.grenades = new GrenadeSystem(physics, this.engine, this.input, this.player, this.weapons, this.fx);
     this.bots = new BotManager(physics, this.events, this.district, this.player, this.projectiles, this.fx);
     this.pickups = new Pickups(physics);
     this.accolades = new Accolades(this.events);
 
-    this.engine.scene.add(this.district.group, this.fx.group, this.projectiles.mesh, this.zip.group, this.bots.group, this.pickups.group);
-    this.engine.registerMaterial(...BotModel.materials(), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
+    this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.zip.group, this.bots.group, this.pickups.group);
+    this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
     this.engine.registerScene();
     this.engine.initPipeline(mats.puddles);
 
@@ -138,9 +146,12 @@ export class Game {
     this.pickups.clear();
     this.fx.clear();
     this.destruction.restoreAll();
+    this.vehicles.restoreAll();
+    this.grenades.clear();
     this.accolades.reset();
     this.focus.reset();
     this.weapons.resetAmmo();
+    this.dazzle = 0;
     this.hud.reset();
     this.commentator.stop();
     this.wave = 0;
@@ -170,6 +181,7 @@ export class Game {
 
   pause(): void {
     if (this.state !== 'playing') return;
+    this.grenades.stow();
     this.state = 'paused';
     this.music.setDucked(true);
     this.leavePlay();
@@ -190,6 +202,8 @@ export class Game {
     this.projectiles.clear();
     this.pickups.clear();
     this.destruction.restoreAll();
+    this.vehicles.restoreAll();
+    this.grenades.clear();
     this.focus.reset();
     this.zip.reset();
     this.commentator.stop();
@@ -232,6 +246,7 @@ export class Game {
     if (!s) return;
     this.player.spawn(s.position, s.yaw);
     this.weapons.resetAmmo();
+    this.grenades.reset();
     this.deadFor = 0;
   }
 
@@ -252,6 +267,8 @@ export class Game {
     this.bots.fixedUpdate(world);
     this.projectiles.fixedUpdate(world);
     this.destruction.fixedUpdate(world);
+    this.vehicles.fixedUpdate(world);
+    this.grenades.fixedUpdate(world);
     this.physics.step(world);
     if (this.state === 'playing') this.director(world, dt);
   }
@@ -276,6 +293,7 @@ export class Game {
       engine.camera.updateMatrixWorld();
       if (playing) this.zip.update(dt, player, engine.camera);
       if (this.state !== 'paused') {
+        if (playing) this.grenades.update(dt * focus.playerScale);
         this.weapons.update(playing ? dt : 0.0001, dt * focus.playerScale);
         this.bots.render(sim, alpha);
       }
@@ -290,14 +308,18 @@ export class Game {
     }
     this.projectiles.render(sim);
     this.destruction.render(alpha);
+    this.grenades.render();
+    this.fx.lookFrom(engine.camera.position);
     this.fx.update(sim, engine.atmosphere);
     if (playing) this.pickups.update(dt, player.position, (k, at) => this.collect(k, at));
 
     engine.viewVisible = this.state !== 'title' && this.state !== 'results' && player.alive;
     this.hurtFx = Math.max(0, this.hurtFx - dt * 1.6);
+    if (this.state !== 'paused') this.dazzle = Math.max(0, this.dazzle - dt / 2.4);
     const live = this.state === 'playing' || this.state === 'paused';
     engine.fx.focus = live ? focus.depth : 0;
     engine.fx.damage = live ? (player.alive ? this.hurtFx : 0.8) : 0;
+    engine.fx.white = this.state === 'playing' && player.alive ? 0.94 * smoothstep(0, 0.62, this.dazzle) : 0;
     engine.fx.soften = live && player.alive ? this.weapons.attention : 0;
     engine.fx.danger = live && player.alive ? clamp((32 - player.health) / 32, 0, 1) : 0;
     engine.fx.speed = damp(engine.fx.speed, live ? clamp((player.speed - 17) / 26, 0, 1) : 0, 6, dt);
@@ -310,7 +332,7 @@ export class Game {
     if (playing) {
       this.hud.setLockHint(this.input.device === 'kbm' && !this.input.locked && this.input.canLock);
       this.hud.update(dt, {
-        camera: engine.camera, player, weapons: this.weapons, zip: this.zip, focus, threats: this.bots.threats(), score: this.accolades.score, kills: this.accolades.kills,
+        camera: engine.camera, player, weapons: this.weapons, grenades: this.grenades, zip: this.zip, focus, threats: this.bots.threats(), score: this.accolades.score, kills: this.accolades.kills,
         focusKey: { kbm: '[F]', gamepad: 'D-pad up', touch: '' }[this.input.device], fps: engine.fps,
       });
     }
@@ -372,6 +394,7 @@ export class Game {
       this.intermission = INTERMISSION;
       this.accolades.award(250 * this.wave);
       this.weapons.addAmmo();
+      this.grenades.refill();
       this.player.heal(35);
       this.events.emit('waveClear', { wave: this.wave });
       return;
@@ -450,6 +473,7 @@ export class Game {
     const wall = this.physics.raycast(player.eyePosition, dir, MELEE_RANGE, 3);
     if (!wall) return;
     if (wall.tag.type === 'prop') this.destruction.damage(wall.tag.propId, 60 + speed * 6, dir.clone().multiplyScalar(6 + speed * 0.4), wall.point);
+    if (wall.tag.type === 'vehicle') this.vehicles.damage(wall.tag.vehicleId, 25 + speed * 2);
     if (wall.tag.type !== 'bot' && wall.tag.type !== 'player') this.fx.impact(wall.point, wall.normal, wall.tag.surface);
   }
 
@@ -459,7 +483,7 @@ export class Game {
     if (kind === 'health' && player.health >= MAX_HEALTH) return false;
     if (kind === 'health') player.heal(35);
     else if (kind === 'mega') player.heal(100, OVERHEAL);
-    else this.weapons.addAmmo();
+    else { this.weapons.addAmmo(); this.grenades.refill(); }
     if (kind === 'ammo') this.audio.ammo();
     else this.audio.healthSurge(kind === 'mega');
     this.fx.pickupBurst(at, PICKUP_COLOR[kind]);
@@ -503,7 +527,6 @@ export class Game {
 
   private wire(): void {
     const { events, audio, hud, fx, input, player, commentator } = this;
-    const v = (): Vector3 => player.velocity;
 
     events.on('weaponFired', ({ weapon }) => audio.gun(weapon, null));
     events.on('botDamaged', ({ position, amount, headshot, killed }) => {
@@ -528,10 +551,11 @@ export class Game {
       commentator.cue('died');
       events.emit('botAlert', { reason: 'kill', kind: 'enforcer', position: player.position.clone() });
     });
-    events.on('hookLatched', ({ position }) => {
-      audio.hookLatch(position);
+    events.on('hookLatched', ({ position, surface }) => {
+      audio.hookLatch(position, surface);
       const back = player.eyePosition.sub(position).normalize();
-      fx.impact(position, back, 'metal', 0.6);
+      fx.impact(position, back, surface, surface === 'metal' ? 1.2 : 0.9);
+      fx.impact(position, back, 'metal', 0.4);
       input.rumble(0.55, 0.9, 90);
     });
     events.on('focus', ({ active }) => audio.focus(active));
@@ -557,20 +581,31 @@ export class Game {
       if (player.alive && Math.random() < 0.3) events.emit('botAlert', { reason: 'hit', kind, position: h.shot.origin });
     };
     this.projectiles.onWhiz = (at) => audio.whiz(at);
+    this.projectiles.onVehicleHit = (h, id, amount) => {
+      // Crossfire chips at vehicles, but it is mostly the player who gets to blow them up.
+      this.vehicles.damage(id, h.shot.owner < 0 ? amount : amount * 0.3);
+    };
     this.destruction.onExplosion = ({ position, radius, damage }) => {
-      fx.explosion(position, radius);
-      audio.explosion(position);
-      this.bots.blast(position, radius, damage);
-      const to = player.chest.sub(position);
-      const d = to.length();
-      if (d < radius * 1.5) player.addShake(0.8 * (1 - d / (radius * 1.5)));
-      if (d < radius && player.alive) {
-        const k = 1 - d / radius;
-        // Rocket-jump friendly: more shove than sting.
-        v().addScaledVector(to.normalize(), 17 * k).y += 6 * k;
-        player.hurt(damage * 0.3 * k, position, 'an exploding LPG tank');
-        input.rumble(1, 1, 320);
-      }
+      this.vehicles.blast(position, radius, damage);
+      this.shock('lpg', position, radius, damage, 'an exploding LPG tank');
+    };
+    this.vehicles.onExplosion = ({ position, radius, damage, kind }) => {
+      this.destruction.blast(position, radius, damage * 1.5);
+      this.vehicles.blast(position, radius, damage);
+      this.shock(kind, position, radius, damage, `an exploding ${kind}`);
+    };
+    this.vehicles.onFire = (at, size, heat) => fx.burn(at, size, heat);
+    this.bots.hidden = (a, b) => this.grenades.blocks(a, b);
+    this.grenades.onCue = (cue) => { audio.grenade(cue); if (cue === 'throw') input.rumble(0.35, 0.3, 90); };
+    this.grenades.onBounce = (kind, at, speed) => { audio.grenadeBounce(kind, at, speed); if (kind === 'sabog') this.bots.alarm(at, 6); };
+    this.grenades.onBurst = (kind, at) => {
+      const g = GRENADES[kind];
+      if (kind === 'sabog') {
+        this.destruction.blast(at, g.radius, g.damage * 1.5);
+        this.vehicles.blast(at, g.radius, g.damage);
+        this.shock('grenade', at, g.radius, g.damage, 'your own Sabog');
+      } else if (kind === 'usok') audio.smoke(at, 9);
+      else this.flashbang(at, g.radius);
     };
     this.bots.onShot = (w: WeaponId, at) => audio.gun(w, at);
     this.bots.onLock = (at) => audio.laserLock(at);
@@ -606,6 +641,40 @@ export class Game {
     });
     addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); hud.showFps = !hud.showFps; } });
     this.settings.onChange(() => this.applySettings());
+  }
+
+  /** What every explosion does to people, the camera and the ears. Props and vehicles are handled by their own systems. */
+  private shock(kind: BlastKind, position: Vector3, radius: number, damage: number, by: string): void {
+    const { player } = this;
+    this.fx.explosion(position, radius, kind);
+    this.audio.explosion(position, kind);
+    this.bots.blast(position, radius, damage);
+    const to = player.chest.sub(position);
+    const d = to.length();
+    const felt = radius * (kind === 'jeepney' || kind === 'train' ? 3.4 : 1.7);
+    if (d < felt) player.addShake(0.85 * (1 - d / felt) ** 1.4);
+    if (d >= radius || !player.alive) return;
+    const k = 1 - d / radius;
+    // Rocket-jump friendly: more shove than sting.
+    player.velocity.addScaledVector(to.normalize(), 17 * k).y += 6 * k;
+    player.hurt(damage * 0.3 * k, position, by);
+    this.input.rumble(1, 1, 320);
+  }
+
+  private flashbang(at: Vector3, radius: number): void {
+    const { player } = this;
+    this.fx.flashbang(at);
+    this.bots.flash(at, radius);
+    const to = at.clone().sub(player.eyePosition);
+    const d = to.length();
+    let near = 0;
+    if (player.alive && d < radius && this.physics.lineOfSight(player.eyePosition, at)) {
+      // Looking away saves most of your sight.
+      const facing = clamp(to.normalize().dot(player.forward()) * 1.6, 0, 1);
+      near = (1 - (d / radius) * 0.65) * (0.22 + 0.78 * facing);
+      this.dazzle = Math.max(this.dazzle, near);
+    }
+    this.audio.flashbang(at, near);
   }
 
   private syncTouch(): void {

@@ -20,6 +20,7 @@ export const SOLID = Layer.STATIC | Layer.PROP;
 export type ColliderTag =
   | { type: 'static'; surface: SurfaceKind }
   | { type: 'prop'; surface: SurfaceKind; propId: number }
+  | { type: 'vehicle'; surface: SurfaceKind; vehicleId: number }
   | { type: 'bot'; botId: number; head: boolean }
   | { type: 'player' };
 

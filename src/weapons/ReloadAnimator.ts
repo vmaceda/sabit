@@ -141,6 +141,7 @@ export class ReloadAnimator {
   private readonly roll = new Spring(260, 15);
   private readonly left = new HandState();
   private readonly right = new HandState();
+  private readonly other = new HandState();
   private readonly weights: Record<HandPose, number> = { rest: 1, grip: 0, flat: 0 };
   /** 0 = finger on the trigger, 1 = laid along the frame. */
   private safe = 0;
@@ -273,6 +274,21 @@ export class ReloadAnimator {
     // The arm swings from the shoulder: the elbow follows only part of the way.
     this.anchor.fromArray(GRIPS[id].rest.e);
     s.elbow.lerp(this.anchor, 0.35);
+    model.hands.left.pose(s.position, s.rotation, s.elbow, s.angles);
+  }
+
+  /** Lays another pose over the left hand, in the weapon root's space. `weight` 1 replaces it. */
+  overrideLeft(model: WeaponModel, grip: HandGrip, at: Vector3, rot: Quaternion, weight: number): void {
+    const s = this.left;
+    const o = this.other;
+    o.begin();
+    o.add(grip, at, rot, 1, 0);
+    // Shapes blend faster than the path, so the fingers have closed by the time the hand arrives.
+    const k = smoothstep(0, 1, weight);
+    s.position.lerp(o.position, k);
+    s.rotation.slerp(o.rotation, k);
+    s.elbow.lerp(o.elbow, k);
+    for (let i = 0; i < JOINTS; i++) s.angles[i] = lerp(s.angles[i] as number, o.angles[i] as number, Math.min(1, k * 1.5));
     model.hands.left.pose(s.position, s.rotation, s.elbow, s.angles);
   }
 

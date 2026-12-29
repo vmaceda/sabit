@@ -129,6 +129,8 @@ vec4 fogSample(float depth) {
 void main() {
   vec4 base = texture2D(tColor, vUv);
   vec3 col = base.rgb;
+  // Smoke writes no depth, so it stores how much it hides in alpha. Fog and reflections belong to what is behind it.
+  float open = clamp(base.a, 0.0, 1.0);
   float depth = texture2D(tDepth, vUv).x;
   #if REFLECT
   if (depth < 1.0) {
@@ -179,13 +181,13 @@ void main() {
           }
           t += stepLen; stepLen *= 1.24;
         }
-        col = mix(col, hit, strength * found);
+        col = mix(col, hit, strength * found * open);
       }
     }
   }
   #endif
   vec4 fog = fogSample(depth);
-  col = col * fog.a + fog.rgb;
+  col = col * mix(1.0, fog.a, open) + fog.rgb * open;
   vec4 view = texture2D(tView, vUv);
   col = col * (1.0 - clamp(view.a, 0.0, 1.0)) + view.rgb;
   gl_FragColor = vec4(col, 1.0);

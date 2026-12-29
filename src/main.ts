@@ -1,5 +1,6 @@
 import './ui/style.css';
 import { Physics } from './core/Physics';
+import { loadBlastAssets } from './fx/BlastAssets';
 import { Game } from './game/Game';
 import { loadHands } from './weapons/HandRig';
 import type { WeaponId } from './weapons/WeaponDefs';
@@ -38,7 +39,7 @@ async function boot(): Promise<void> {
   const label = byId('boot-text');
   try {
     adoptOldSaves();
-    const [physics] = await Promise.all([Physics.create(), loadHands()]);
+    const [physics] = await Promise.all([Physics.create(), loadHands(), loadBlastAssets()]);
     label.textContent = 'Building Metro Manila';
     // Let the label paint before the synchronous world build.
     await new Promise((r) => setTimeout(r, 40));

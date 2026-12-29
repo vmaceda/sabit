@@ -34,7 +34,9 @@ Then open the address Vite prints. For a static build, `npm run build` type-chec
 | Left hook / right hook | Q / E | LB / RB | Left hook / Right hook |
 | Jump, or gas burst in the air | Space | A | Jump gas |
 | Slide, or cut both lines | C or Ctrl | B | Slide cut |
-| Bullet Time | F | D-pad up or View | Focus |
+| Bullet Time | F | D-pad up | Focus |
+| Grenade: hold to aim, let go to throw | G | View | Hold throw |
+| Change grenade | H, or wheel while holding | Y while holding | Next type |
 | Tactical strike | V or middle click | R3 | Strike |
 | Reload | R | X | Reload |
 | Swap weapon | X, wheel, or 1 to 4 | Y (next), D-pad right (previous) | Swap |
@@ -48,7 +50,16 @@ Movement tips:
 - **Hold** a hook button to release when you let go. **Tap** it to stay latched until the next tap.
 - Fire both hooks to surge between them. Pull back on the move control to stop reeling and swing.
 - Strikes hit harder the faster you are moving.
+- Vehicles and trains take damage. Below a quarter of their health they burn, then blow up and can set off whatever is next to them.
 - Kills in the air, headshots and airborne taunts refill the Focus meter.
+
+Grenades (ammo crates and cleared waves refill one of each):
+
+| Grenade | What it does |
+| --- | --- |
+| Sabog | Blast. Breaks cover and does triple damage to vehicles. |
+| Usok | Smoke screen for about 13 seconds. Enemies cannot see through it. |
+| Kidlat | Flash. Blinds enemies who can see it, and you too if you are looking at it. |
 
 ## Use your own weapon models
 
@@ -85,8 +96,9 @@ Model conventions:
 | `src/world` | District builder, procedural materials, destruction, atmosphere, navigation |
 | `src/player` | Movement, zip lines, bullet time |
 | `src/weapons` | Weapon stats, procedural models, projectiles, handling |
+| `src/fx` | Particles, explosions, scorch marks, and the hook, grenade and wreck models |
 | `src/ai` | Enemy behaviour, bodies and ragdolls |
-| `src/audio` | Synthesised sound, commentator and taunts |
+| `src/audio` | Recorded and synthesised sound, commentator and taunts |
 | `src/game` | Game modes, scoring, medals, pickups |
 | `src/ui` | HUD, menus, touch controls |
 
@@ -98,4 +110,4 @@ Voices use the browser's speech engine, so they vary by device. Subtitles always
 
 ## Blender kit
 
-[`blender-kit/`](blender-kit/) holds character sheets, PBR textures, depth maps, parallax plates and a Blender script in the look of the game, with prompts for Gemini and Blender MCP, plus a guide to all the sound effects. The game does not load any of it.
+[`blender-kit/`](blender-kit/) holds character sheets, PBR textures, depth maps, parallax plates and a Blender script in the look of the game, with prompts for Gemini and Blender MCP, plus a guide to all the sound effects. The game loads nothing from that folder; its hook, grenades, wrecks and explosions are lighter copies in `src/assets/`.

@@ -6,6 +6,8 @@ import { GAS_CHARGES, MAX_HEALTH, type PlayerController } from '../player/Player
 import type { BulletTimeSystem } from '../player/BulletTimeSystem';
 import type { ZipLineSystem } from '../player/ZipLineSystem';
 import type { WeaponSystem } from '../weapons/WeaponSystem';
+import { GRENADE_KINDS } from '../fx/BlastAssets';
+import { GRENADES, type GrenadeSystem } from '../weapons/GrenadeSystem';
 import { WEAPONS, WEAPON_ORDER } from '../weapons/WeaponDefs';
 import { el, medalIcon, svg } from './dom';
 
@@ -49,6 +51,8 @@ export class HUD {
   private readonly count = el('div', 'count');
   private readonly weaponName = el('div', 'name');
   private readonly slots: HTMLElement[] = [];
+  private readonly nades: HTMLElement[] = [];
+  private readonly nadeRow = el('div', 'nades');
   private readonly reload = el('div', 'reload');
   private readonly reloadFill = el('i', '', { parent: this.reload });
   private readonly topMain = el('div', 'main');
@@ -94,6 +98,8 @@ export class HUD {
     const ammo = el('div', 'ammo', { parent: this.root }, this.count, this.weaponName, this.reload);
     const slots = el('div', 'slots', { parent: ammo });
     WEAPON_ORDER.forEach((id, i) => this.slots.push(el('span', '', { parent: slots, text: `${i + 1} ${WEAPONS[id].name}` })));
+    ammo.append(this.nadeRow);
+    for (const k of GRENADE_KINDS) this.nades.push(el('span', '', { parent: this.nadeRow, text: GRENADES[k].name }));
     el('div', 'top', { parent: this.root }, this.topMain, this.topSub);
     for (let i = 0; i < 6; i++) {
       const c = el('div', 'chev', { parent: this.root, attrs: { hidden: '' } });
@@ -182,7 +188,7 @@ export class HUD {
   // ------------------------------------------------------------------ frame
 
   update(dt: number, s: {
-    camera: PerspectiveCamera; player: PlayerController; weapons: WeaponSystem; zip: ZipLineSystem; focus: BulletTimeSystem; threats: Threat[];
+    camera: PerspectiveCamera; player: PlayerController; weapons: WeaponSystem; grenades: GrenadeSystem; zip: ZipLineSystem; focus: BulletTimeSystem; threats: Threat[];
     score: number; kills: number; focusKey: string; fps: number;
   }): void {
     const { camera, player, weapons } = s;
@@ -260,6 +266,15 @@ export class HUD {
       this.weaponName.replaceChildren(document.createTextNode(slot.def.name), el('em', '', { text: `${slot.def.caliber}, ${weapons.fireMode}` }));
       this.slots.forEach((n, i) => n.classList.toggle('on', WEAPON_ORDER[i] === slot.def.id));
     }
+    GRENADE_KINDS.forEach((k, i) => {
+      const n = this.nades[i] as HTMLElement;
+      const left = s.grenades.count[k];
+      if (this.changed(n, `${left}|${k === s.grenades.selected}`)) {
+        n.replaceChildren(document.createTextNode(GRENADES[k].name), el('b', '', { text: String(left) }));
+        n.className = `${k === s.grenades.selected ? 'on' : ''}${left ? '' : ' none'}`;
+      }
+    });
+    this.nadeRow.classList.toggle('denied', s.grenades.denied > 0);
     this.reload.style.visibility = weapons.isReloading ? 'visible' : 'hidden';
     this.reloadFill.style.transform = `scaleX(${weapons.reloadProgress})`;
     const score = `${s.score}|${s.kills}`;

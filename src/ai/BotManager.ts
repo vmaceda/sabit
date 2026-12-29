@@ -69,6 +69,8 @@ interface Bot {
   dashAt: number;
   anchor: Vector3 | null;
   cable: Cable | null;
+  /** Seconds left blinded by a flash. */
+  stun: number;
 }
 
 export interface Threat {
@@ -86,6 +88,8 @@ export class BotManager {
   onShot: ((weapon: WeaponId, at: Vector3) => void) | null = null;
   onLock: ((at: Vector3) => void) | null = null;
   onJet: ((at: Vector3) => void) | null = null;
+  /** Smoke between two points. */
+  hidden: ((a: Vector3, b: Vector3) => boolean) | null = null;
   private bots: Bot[] = [];
   private nextId = 1;
   private readonly claimed = new Set<number>();
@@ -158,7 +162,7 @@ export class BotManager {
       seenFor: 0, unseenFor: 0, lastSeen: this.player.position.clone(), think: rand(0, 0.2), spotted: false,
       weapon: kind === 'marksman' ? 'summit' : kind === 'raider' ? 'volk' : Math.random() < 0.5 ? 'ar15' : 'volk',
       burst: 0, burstGap: rand(0.6, 1.4), shotTimer: 0, firing: 0, state: 'move', timer: 0, path: [], repath: 0, coverProp: null, stuck: 0, charge: -rand(0.4, 1.4), aim: at.clone(),
-      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(2, 5), anchor: null, cable,
+      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(2, 5), anchor: null, cable, stun: 0,
     });
   }
 
@@ -179,6 +183,14 @@ export class BotManager {
       if (b.think <= 0) {
         b.think = rand(0.12, 0.2);
         this.look(b);
+      }
+      if (b.stun > 0) {
+        b.stun -= dt;
+        b.sees = false;
+        b.burst = 0;
+        b.burstGap = Math.max(b.burstGap, 0.5);
+        b.charge = Math.min(b.charge, -0.4);
+        b.locked = false;
       }
       if (b.sees) { b.seenFor += dt; b.unseenFor = 0; } else { b.unseenFor += dt; b.seenFor = 0; }
       b.firing = Math.max(0, b.firing - dt * 9);
@@ -254,6 +266,29 @@ export class BotManager {
     }
   }
 
+  /** Blinds everyone with a clear view of a flash. Returns how many. */
+  flash(at: Vector3, radius: number): number {
+    let n = 0;
+    for (const b of this.bots) {
+      const d = this.eye(b).distanceTo(at);
+      if (d > radius || !this.physics.lineOfSight(this.eye(b), at)) continue;
+      b.stun = lerp(4.5, 1.8, d / radius);
+      b.model.hit();
+      n++;
+    }
+    return n;
+  }
+
+  /** A live grenade nearby: get out of cover and move. */
+  alarm(at: Vector3, radius: number): void {
+    for (const b of this.bots) {
+      if (b.kind !== 'enforcer' || b.stun > 0 || b.state === 'move' || b.pos.distanceTo(at) > radius) continue;
+      b.state = 'move';
+      b.path = [];
+      b.coverProp = null;
+    }
+  }
+
   /** Closest bot inside a forward cone, for melee. */
   inCone(from: Vector3, dir: Vector3, range: number, minDot: number): { id: number; position: Vector3 } | null {
     let best: { id: number; position: Vector3 } | null = null;
@@ -295,7 +330,8 @@ export class BotManager {
 
   private look(b: Bot): void {
     const p = this.player;
-    b.sees = p.alive && this.eye(b).distanceTo(p.chest) < 130 && this.physics.lineOfSight(new Vector3(b.pos.x, b.pos.y + 1.6, b.pos.z), p.chest);
+    b.sees = p.alive && this.eye(b).distanceTo(p.chest) < 130 && this.physics.lineOfSight(new Vector3(b.pos.x, b.pos.y + 1.6, b.pos.z), p.chest)
+      && !this.hidden?.(this.eye(b), p.chest);
     if (!b.sees) return;
     b.lastSeen.copy(p.position);
     if (!b.spotted) {

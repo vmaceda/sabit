@@ -1,9 +1,11 @@
 import {
-  BufferAttribute, BufferGeometry, ConeGeometry, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, type PerspectiveCamera, Quaternion, Vector3,
+  BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, type Object3D, type PerspectiveCamera, Quaternion, RepeatWrapping,
+  SRGBColorSpace, Vector3,
 } from 'three';
-import type { EventBus } from '../core/EventBus';
+import type { EventBus, SurfaceKind } from '../core/EventBus';
 import { type Physics, SOLID } from '../core/Physics';
-import { clamp, dirFromAngles } from '../core/math';
+import { clamp, damp, dirFromAngles } from '../core/math';
+import { type HookModel, buildHook } from '../fx/BlastAssets';
 import type { InputManager } from '../input/InputManager';
 
 export const HOOK_RANGE = 78;
@@ -15,6 +17,36 @@ const DUAL_ACCEL = 74;
 const SPRING_K = 34;
 const DETACH_DISTANCE = 2.3;
 const SEGMENTS = 22;
+/** Hook model: tip and cable eye, metres ahead of and behind its origin. */
+const HOOK_TIP = 0.158;
+const HOOK_TAIL = -0.1;
+const NOSE = new Vector3(0, 0, -1);
+
+let braid: CanvasTexture | null = null;
+/** Seven-strand wire rope: round shading across, twisted strands along. */
+function braidTexture(): CanvasTexture {
+  if (braid) return braid;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  const px = g.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const u = ((x + 0.5) / 64) * 2 - 1;
+      const round = Math.sqrt(Math.max(0, 1 - u * u));
+      // Strands run around the rope, so they bunch up towards its edges.
+      const strand = Math.abs(Math.sin((Math.asin(u) * 1.6 + (y / 64) * Math.PI * 2) * 1.0));
+      const v = (0.2 + 0.8 * round) * (0.34 + 0.66 * strand ** 0.6) * (0.9 + 0.25 * -u);
+      px.data.set([clamp(v * 178, 0, 255), clamp(v * 184, 0, 255), clamp(v * 190, 0, 255), 255], (y * 64 + x) * 4);
+    }
+  }
+  g.putImageData(px, 0, 0);
+  braid = new CanvasTexture(c);
+  braid.colorSpace = SRGBColorSpace;
+  braid.wrapT = RepeatWrapping;
+  braid.anisotropy = 8;
+  return braid;
+}
 
 export type Side = 'left' | 'right';
 
@@ -22,6 +54,7 @@ export interface HookTarget {
   point: Vector3;
   normal: Vector3;
   handle: number;
+  surface: SurfaceKind;
 }
 
 export interface Hook {
@@ -32,12 +65,16 @@ export interface Hook {
   anchor: Vector3;
   normal: Vector3;
   handle: number;
+  surface: SurfaceKind;
   tip: Vector3;
   length: number;
   held: number;
   blocked: number;
   slackWave: number;
   tapMode: boolean;
+  /** Way the hook model points, and how far its claws are open. */
+  heading: Vector3;
+  claws: number;
 }
 
 /** What the zip-line needs from the player body. */
@@ -58,16 +95,21 @@ export class Cable {
   readonly mesh: Mesh;
   private readonly pos = new Float32Array((SEGMENTS + 1) * 6);
   private readonly attr: BufferAttribute;
+  private readonly uv = new Float32Array((SEGMENTS + 1) * 4);
+  private readonly uvAttr: BufferAttribute;
 
   constructor() {
     const g = new BufferGeometry();
     this.attr = new BufferAttribute(this.pos, 3);
     this.attr.setUsage(DynamicDrawUsage);
     g.setAttribute('position', this.attr);
+    this.uvAttr = new BufferAttribute(this.uv, 2);
+    this.uvAttr.setUsage(DynamicDrawUsage);
+    g.setAttribute('uv', this.uvAttr);
     const idx: number[] = [];
     for (let i = 0; i < SEGMENTS; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
     g.setIndex(idx);
-    this.mesh = new Mesh(g, new MeshBasicMaterial({ color: '#8fa3ad', side: DoubleSide }));
+    this.mesh = new Mesh(g, new MeshBasicMaterial({ map: braidTexture(), side: DoubleSide }));
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
   }
@@ -92,9 +134,11 @@ export class Cable {
       w.subVectors(eye, p);
       const d = w.length();
       w.cross(dir).normalize().multiplyScalar(Math.max(0.011, d * 0.0011));
+      this.uv.set([0, (t * len) / 0.09, 1, (t * len) / 0.09], i * 4);
       this.pos.set([p.x + w.x, p.y + w.y, p.z + w.z, p.x - w.x, p.y - w.y, p.z - w.z], i * 6);
     }
     this.attr.needsUpdate = true;
+    this.uvAttr.needsUpdate = true;
   }
 }
 
@@ -105,24 +149,21 @@ export class ZipLineSystem {
   onLaunch: ((side: Side) => void) | null = null;
   onDetach: ((side: Side) => void) | null = null;
   private readonly cables = [new Cable(), new Cable()] as const;
-  private readonly tips: [Mesh, Mesh];
+  private readonly tips: [HookModel, HookModel];
   private time = 0;
 
   constructor(private readonly physics: Physics, private readonly events: EventBus, private readonly input: InputManager) {
     const make = (side: Side): Hook => ({
-      side, state: 'idle', target: null, anchor: new Vector3(), normal: new Vector3(), handle: -1, tip: new Vector3(), length: 0, held: 0, blocked: 0, slackWave: 0, tapMode: false,
+      side, state: 'idle', target: null, anchor: new Vector3(), normal: new Vector3(), handle: -1, surface: 'concrete', tip: new Vector3(), length: 0, held: 0, blocked: 0, slackWave: 0, tapMode: false, heading: new Vector3(0, 0, -1), claws: 0,
     });
     this.hooks = [make('left'), make('right')];
-    const tip = (): Mesh => {
-      const g = new ConeGeometry(0.05, 0.24, 6);
-      g.rotateX(Math.PI / 2);
-      const m = new Mesh(g, new MeshBasicMaterial({ color: '#d8e4ea' }));
-      m.visible = false;
-      return m;
-    };
-    this.tips = [tip(), tip()];
-    this.group.add(this.cables[0].mesh, this.cables[1].mesh, ...this.tips);
+    this.tips = [buildHook(), buildHook()];
+    for (const t of this.tips) t.root.visible = false;
+    this.group.add(this.cables[0].mesh, this.cables[1].mesh, ...this.tips.map((t) => t.root));
   }
+
+  /** The hook models, whose materials take part in the shadow cascades. */
+  get models(): Object3D[] { return this.tips.map((t) => t.root); }
 
   get attached(): number {
     return (this.hooks[0].state === 'latched' ? 1 : 0) + (this.hooks[1].state === 'latched' ? 1 : 0);
@@ -168,14 +209,26 @@ export class ZipLineSystem {
       const cable = this.cables[i as 0 | 1];
       const tip = this.tips[i as 0 | 1];
       const on = h.state !== 'idle';
-      cable.mesh.visible = tip.visible = on;
+      cable.mesh.visible = tip.root.visible = on;
       if (on) {
         const start = this.launcher(camera, i);
         const dist = start.distanceTo(h.tip);
         h.slackWave = Math.max(0, h.slackWave - dt * (h.state === 'latched' ? 4 : 0.4));
-        cable.update(start, h.tip, eye, h.state === 'latched' ? clamp((h.length - dist) * 0.35, 0, 2.5) : 0.2, 0.3 * h.slackWave, this.time);
-        tip.position.copy(h.tip);
-        tip.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3().subVectors(h.tip, start).normalize());
+        const line = h.tip.clone().sub(start).normalize();
+        const latched = h.state === 'latched';
+        if (latched) {
+          // Bitten in: it settles between the way it came and straight into the surface, and stays there.
+          if (h.claws < 0.02) h.heading.copy(line).multiplyScalar(0.55).addScaledVector(h.normal, -0.6).normalize();
+        } else h.heading.copy(line);
+        h.claws = latched ? damp(h.claws, 1, 26, dt) + 0.03 * dt : 0;
+        tip.open(Math.min(1, h.claws));
+        // Larger with distance, or a hand-sized hook would vanish across a street.
+        const size = clamp(h.tip.distanceTo(eye) * 0.075, 1.25, 3.6);
+        tip.root.scale.setScalar(size);
+        tip.root.quaternion.setFromUnitVectors(NOSE, h.heading);
+        tip.root.position.copy(h.tip).addScaledVector(h.heading, -(HOOK_TIP - (latched ? 0.05 : 0)) * size);
+        const eyelet = tip.root.position.clone().addScaledVector(h.heading, HOOK_TAIL * size);
+        cable.update(start, eyelet, eye, h.state === 'latched' ? clamp((h.length - dist) * 0.35, 0, 2.5) : 0.2, 0.3 * h.slackWave, this.time);
       }
     });
   }
@@ -195,7 +248,7 @@ export class ZipLineSystem {
           h.state = 'latched';
           h.length = chest.distanceTo(h.anchor);
           h.blocked = 0;
-          this.events.emit('hookLatched', { side: h.side, position: h.anchor.clone() });
+          this.events.emit('hookLatched', { side: h.side, position: h.anchor.clone(), surface: this.physics.tags.get(h.handle)?.type === 'vehicle' ? 'metal' : h.surface });
         } else {
           h.tip.addScaledVector(to, step / d);
         }
@@ -256,6 +309,7 @@ export class ZipLineSystem {
     h.anchor.copy(t.point);
     h.normal.copy(t.normal);
     h.handle = t.handle;
+    h.surface = t.surface;
     h.tip.copy(this.launcher(camera, i));
     h.held = 0;
     h.tapMode = false;
@@ -275,7 +329,7 @@ export class ZipLineSystem {
       if (!hit || hit.distance < HOOK_MIN) continue;
       // Hooking the ground underfoot is never what anyone wants.
       if (hit.normal.y > 0.7 && hit.point.y < eye.y - 1 && pitch > -0.45) continue;
-      h.target = { point: hit.point, normal: hit.normal, handle: hit.handle };
+      h.target = { point: hit.point, normal: hit.normal, handle: hit.handle, surface: hit.tag.type === 'bot' || hit.tag.type === 'player' ? 'concrete' : hit.tag.surface };
       return;
     }
     h.target = null;

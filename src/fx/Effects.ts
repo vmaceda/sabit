@@ -1,13 +1,15 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
   AddEquation, Box3, type BufferGeometry, CanvasTexture, Color, CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, type Material, Matrix4,
-  MeshStandardMaterial, type Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, ShaderMaterial, Mesh, Vector3,
+  MeshStandardMaterial, type Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, ShaderMaterial, Mesh, Vector3, ZeroFactor,
 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, groups } from '../core/Physics';
 import { clamp, lerp, mulberry32, rand } from '../core/math';
 import type { AtmospherePass } from '../world/AtmospherePass';
 import type { WeaponId } from '../weapons/WeaponDefs';
+import { type GrenadeKind } from './BlastAssets';
+import { Blasts, SMOKE_HAZE } from './Blasts';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 
 const MAX_PARTICLES = 1600;
@@ -63,11 +65,12 @@ class Particles {
     this.attrs = [attr('iPos', this.pos, 3), attr('iVel', this.vel, 3), attr('iCol', this.col, 4), attr('iMisc', this.misc, 4)];
     const mat = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
       vertexShader: /* glsl */ `
         attribute vec3 iPos; attribute vec3 iVel; attribute vec4 iCol; attribute vec4 iMisc;
-        varying vec2 vUv; varying vec4 vCol; varying vec2 vMisc;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc;
         void main() {
-          vUv = uv; vCol = iCol; vMisc = iMisc.zw;
+          vUv = uv; vCol = iCol; vMisc = vec3(iMisc.zw, distance(cameraPosition, iPos));
           vec4 c = viewMatrix * vec4(iPos, 1.0);
           vec3 v = (viewMatrix * vec4(iVel, 0.0)).xyz * iMisc.y;
           float len = length(v.xy);
@@ -77,7 +80,8 @@ class Particles {
           gl_Position = projectionMatrix * c;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vUv; varying vec4 vCol; varying vec2 vMisc;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc;
+        ${SMOKE_HAZE}
         float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vMisc.y * 57.0) * 43758.5); }
         float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
         void main() {
@@ -87,7 +91,7 @@ class Particles {
           float soft = 1.0 - r;
           float puff = smoothstep(0.0, 0.75, soft * (0.45 + 0.9 * n(vUv * 4.0) * (0.6 + 0.6 * n(vUv * 9.0))));
           float a = mix(puff, soft * soft * 1.5, vMisc.x) * vCol.a;
-          gl_FragColor = vec4(vCol.rgb * a, a * (1.0 - vMisc.x));
+          gl_FragColor = vec4(mix(smokeHaze(vCol.rgb, vMisc.z), vCol.rgb, vMisc.x) * a, a * (1.0 - vMisc.x));
         }`,
     });
     this.mesh = new Mesh(g, mat);
@@ -180,7 +184,33 @@ interface Flash {
 const C = {
   spark: new Color(6, 3, 1), hot: new Color(9, 6, 2.5), dust: new Color(0.42, 0.38, 0.34), dark: new Color(0.2, 0.19, 0.19), glass: new Color(1.3, 1.9, 1.9),
   wood: new Color(0.42, 0.29, 0.16), blood: new Color(0.5, 0.02, 0.02), energy: new Color(0.6, 3.6, 5), steam: new Color(0.75, 0.74, 0.76), fire: new Color(7, 2.4, 0.5),
-  water: new Color(0.65, 0.7, 0.78),
+  water: new Color(0.65, 0.7, 0.78), soot: new Color(0.15, 0.125, 0.11), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
+};
+
+export type BlastKind = 'lpg' | 'grenade' | 'tricycle' | 'jeepney' | 'train';
+
+interface BlastLook {
+  book: 'grenade' | 'vehicle';
+  scale: number;
+  speed: number;
+  /** Height of the blast point above the ground it burns, metres. */
+  lift: number;
+  color: string;
+  light: number;
+  /** Seconds the light lasts. */
+  glow: number;
+  fog: number;
+  scorch: number;
+  sparks: number;
+  dust: number;
+}
+
+const BLASTS: Record<BlastKind, BlastLook> = {
+  lpg: { book: 'vehicle', scale: 0.42, speed: 1.5, lift: 0.4, color: '#ff8a34', light: 420, glow: 0.5, fog: 40, scorch: 3.4, sparks: 34, dust: 12 },
+  grenade: { book: 'grenade', scale: 1.5, speed: 1, lift: 0.1, color: '#ffb468', light: 380, glow: 0.2, fog: 34, scorch: 3, sparks: 44, dust: 22 },
+  tricycle: { book: 'vehicle', scale: 0.55, speed: 1.3, lift: 0.9, color: '#ff8a34', light: 620, glow: 0.6, fog: 46, scorch: 4.4, sparks: 44, dust: 16 },
+  jeepney: { book: 'vehicle', scale: 0.95, speed: 1, lift: 0.9, color: '#ff7a28', light: 1500, glow: 0.95, fog: 90, scorch: 7.5, sparks: 80, dust: 26 },
+  train: { book: 'vehicle', scale: 0.92, speed: 1.05, lift: 0.9, color: '#ff7a28', light: 1400, glow: 0.8, fog: 80, scorch: 6, sparks: 60, dust: 16 },
 };
 
 export class Effects {
@@ -192,6 +222,8 @@ export class Effects {
   private readonly casings: Casing[] = Array.from({ length: MAX_CASINGS }, () => ({ body: null, life: 0, bounced: false }));
   private casingNext = 0;
   private readonly flashes: Flash[] = [];
+  private readonly blasts: Blasts;
+  private readonly eye = new Vector3();
   onCasingBounce: ((at: Vector3) => void) | null = null;
   onMagazineHit: ((at: Vector3, speed: number, id: WeaponId) => void) | null = null;
   /** World materials have to be registered with the shadow cascades. */
@@ -200,7 +232,8 @@ export class Effects {
   private readonly magazines: (DroppedMagazine & { id: WeaponId })[] = [];
 
   constructor(private readonly physics: Physics) {
-    this.group.add(this.particles.mesh);
+    this.blasts = new Blasts(physics);
+    this.group.add(this.blasts.group, this.particles.mesh);
     const decalMat = new MeshStandardMaterial({
       map: bulletHoleTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.9,
     });
@@ -220,15 +253,19 @@ export class Effects {
     }
   }
 
+  /** Where the camera is, for sorting. */
+  lookFrom(eye: Vector3): void { this.eye.copy(eye); }
+
   setParticleCap(n: number): void {
     this.particles.cap = Math.min(n, MAX_PARTICLES);
   }
 
   /** World-space light flash that also lights the volumetric fog. */
-  flash(at: Vector3, color: string, intensity: number, life: number, fog = 1): void {
+  flash(at: Vector3, color: string, intensity: number, life: number, fog = 1, range = 18): void {
     const f = this.flashes.reduce((a, b) => (b.life < a.life ? b : a));
     f.light.position.copy(at);
     f.light.color.set(color);
+    f.light.distance = range;
     f.peak = intensity;
     f.life = f.max = life;
     f.fog = fog;
@@ -291,14 +328,78 @@ export class Effects {
     if (Math.random() < 0.3) this.particles.add({ pos: at.clone(), vel: dir.clone().multiplyScalar(3), color: C.dark, size: 0.14, grow: 0.9, life: 0.55, drag: 2, alpha: 0.25 });
   }
 
-  explosion(at: Vector3, radius: number): void {
-    this.flash(at, '#ff8a34', 260, 0.32, 40);
-    for (let i = 0; i < 34; i++) {
-      const d = new Vector3(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize();
-      this.particles.add({ pos: at.clone().addScaledVector(d, 0.4), vel: d.clone().multiplyScalar(rand(3, 13)), color: C.fire, size: rand(0.5, 1.3), grow: rand(1, 3), life: rand(0.22, 0.55), drag: 5, glow: 0.85 });
-      this.particles.add({ pos: at.clone(), vel: d.clone().multiplyScalar(rand(8, 26)), color: C.spark, size: 0.04, life: rand(0.4, 1.1), gravity: 14, glow: 1, stretch: 0.03 });
-      if (i % 2) this.particles.add({ pos: at.clone().addScaledVector(d, radius * 0.15), vel: d.multiplyScalar(rand(1.5, 6)), color: C.dark, size: rand(0.7, 1.4), grow: rand(0.8, 1.8), life: rand(1, 2.3), drag: 2.2, gravity: -1.4, alpha: 0.6 });
+  /** Fire, light, sparks, dust, a pressure ring and a burn on the ground. `kind` sets the character. */
+  explosion(at: Vector3, radius: number, kind: BlastKind = 'lpg'): void {
+    const B = BLASTS[kind];
+    const P = this.particles;
+    const ground = at.clone();
+    ground.y -= B.lift;
+    this.flash(at, B.color, B.light, B.glow, B.fog, radius * 3.4);
+    this.blasts.fire(B.book, ground, B.scale * rand(0.94, 1.08), B.speed);
+    this.blasts.ring(ground.clone().setY(ground.y + 0.12), radius * 1.15, 0.34);
+    this.blasts.scorch(at, B.scorch, B.lift + 1.2);
+    for (let i = 0; i < B.sparks; i++) {
+      const d = new Vector3(rand(-1, 1), rand(-0.1, 1.1), rand(-1, 1)).normalize();
+      P.add({ pos: at.clone(), vel: d.multiplyScalar(rand(9, 30)), color: C.spark, size: rand(0.025, 0.055), life: rand(0.4, 1.5), gravity: 15, drag: 0.4, glow: 1, stretch: 0.028 });
     }
+    for (let i = 0; i < B.dust; i++) {
+      // A skirt of dust races out along the ground.
+      const a = (i / B.dust) * 6.283 + rand(-0.2, 0.2);
+      const v = rand(0.6, 1.3) * radius;
+      P.add({
+        pos: ground.clone().add(new Vector3(Math.cos(a) * 0.5, rand(0.1, 0.4), Math.sin(a) * 0.5)), vel: new Vector3(Math.cos(a) * v, rand(0.3, 1.6), Math.sin(a) * v),
+        color: C.dirt, size: rand(0.4, 0.8), grow: rand(1, 2), life: rand(0.7, 1.5), drag: 2.6, gravity: -0.15, alpha: 0.28,
+      });
+    }
+    for (let i = 0; i < B.dust * 0.8; i++) {
+      const d = new Vector3(rand(-1, 1), rand(0.4, 1.4), rand(-1, 1)).normalize();
+      P.add({ pos: ground.clone(), vel: d.multiplyScalar(rand(5, 15)), color: C.dark, size: rand(0.03, 0.1), life: rand(0.8, 1.7), gravity: 16, stretch: 0.014 });
+    }
+  }
+
+  /** One lick of a fire that keeps burning. `heat` 0 gives smoke only. */
+  burn(at: Vector3, size: number, heat: number): void {
+    if (heat > 0.05 && Math.random() < 0.35 + heat * 0.65) {
+      this.particles.add({
+        pos: at.clone(), vel: new Vector3(rand(-0.4, 0.4), rand(1.4, 3.2), rand(-0.4, 0.4)), color: C.flame, size: rand(1, 2.1) * size * (0.5 + heat * 0.5), grow: -1, life: rand(0.45, 0.9),
+        drag: 0.6, glow: 0.92, stretch: 0.09, alpha: 0.5,
+      });
+    }
+    if (Math.random() < 0.75) {
+      this.particles.add({
+        pos: at.clone().add(new Vector3(rand(-0.3, 0.3), 0.6, rand(-0.3, 0.3))), vel: new Vector3(rand(-0.2, 0.7), rand(1.8, 3.2), rand(-0.2, 0.5)), color: C.soot, size: rand(0.8, 1.5) * size,
+        grow: rand(0.8, 1.3), life: rand(3, 5.5), drag: 0.18, alpha: 0.45 + heat * 0.35,
+      });
+    }
+  }
+
+  /** The bright crack of a flash grenade. */
+  flashbang(at: Vector3): void {
+    this.flash(at, '#fff3d8', 900, 0.24, 60, 46);
+    this.particles.add({ pos: at.clone(), vel: new Vector3(), color: C.white, size: 2.6, grow: 14, life: 0.09, glow: 1 });
+    for (let i = 0; i < 30; i++) {
+      const d = new Vector3(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).normalize();
+      this.particles.add({ pos: at.clone(), vel: d.multiplyScalar(rand(6, 22)), color: C.white, size: 0.025, life: rand(0.12, 0.4), gravity: 9, drag: 1.5, glow: 1, stretch: 0.02 });
+      if (i % 4 === 0) this.particles.add({ pos: at.clone(), vel: d.multiplyScalar(0.12), color: C.steam, size: 0.5, grow: 1.4, life: rand(0.8, 1.6), drag: 2, gravity: -0.4, alpha: 0.3 });
+    }
+  }
+
+  /** One puff of the wall a smoke grenade builds. */
+  smokeScreen(at: Vector3, radius: number, age: number): void {
+    const a = rand(0, 6.283);
+    const r = Math.sqrt(Math.random()) * radius * 0.85;
+    // Taller in the middle, and every puff catches the light differently.
+    const top = 0.5 + (0.6 + radius * 0.55) * Math.sqrt(Math.max(0, 1 - (r / Math.max(radius, 0.1)) ** 2));
+    const shade = rand(0.5, 1.25);
+    this.particles.add({
+      pos: at.clone().add(new Vector3(Math.cos(a) * r, rand(0.4, top), Math.sin(a) * r)), vel: new Vector3(Math.cos(a) * 0.8, rand(0.1, 0.5), Math.sin(a) * 0.8),
+      color: C.screen.clone().multiplyScalar(shade), size: 0.6 + radius * rand(0.28, 0.55), grow: rand(0.3, 0.6), life: rand(3, 4.4), drag: 0.9, alpha: 0.7,
+    });
+    if (age < 9) this.particles.add({ pos: at.clone(), vel: new Vector3(rand(-1.4, 1.4), rand(2.5, 5), rand(-1.4, 1.4)), color: C.screen, size: 0.12, grow: 1.9, life: 0.8, drag: 2.2, alpha: 0.6 });
+  }
+
+  trail(at: Vector3, kind: GrenadeKind): void {
+    this.particles.add({ pos: at.clone(), vel: new Vector3(), color: kind === 'sabog' ? C.dust : C.steam, size: 0.05, grow: 0.22, life: 0.45, alpha: 0.28 });
   }
 
   crumble(at: Vector3, surface: SurfaceKind): void {
@@ -434,6 +535,7 @@ export class Effects {
 
   update(dt: number, atmosphere: AtmospherePass): void {
     this.particles.update(dt);
+    this.blasts.update(dt, this.eye);
     this.updateMagazines(dt);
     this.flashes.forEach((f, i) => {
       f.life = Math.max(0, f.life - dt);
@@ -472,6 +574,7 @@ export class Effects {
 
   clear(): void {
     this.particles.clear();
+    this.blasts.clear();
     while (this.magazines.length) this.removeMagazine(0);
     const hidden = new Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < MAX_DECALS; i++) this.decals.setMatrixAt(i, hidden);

@@ -1,0 +1,347 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { AdditiveBlending, Color, DoubleSide, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, Quaternion, RingGeometry, SphereGeometry, Vector3 } from 'three';
+import type { Engine } from '../core/Engine';
+import { Layer, type Physics, SOLID, groups } from '../core/Physics';
+import { clamp, damp, rand, smoothstep } from '../core/math';
+import { GRENADE_KINDS, type GrenadeKind, type GrenadeModel, buildGrenade } from '../fx/BlastAssets';
+import type { Effects } from '../fx/Effects';
+import type { InputManager } from '../input/InputManager';
+import type { PlayerController } from '../player/PlayerController';
+import type { WeaponSystem } from './WeaponSystem';
+
+export interface GrenadeDef { name: string; what: string; start: number; max: number; fuse: number; radius: number; damage: number }
+
+export const GRENADES: Record<GrenadeKind, GrenadeDef> = {
+  sabog: { name: 'Sabog', what: 'blast', start: 3, max: 4, fuse: 2.2, radius: 8.5, damage: 170 },
+  usok: { name: 'Usok', what: 'smoke', start: 2, max: 3, fuse: 1.3, radius: 5.2, damage: 0 },
+  kidlat: { name: 'Kidlat', what: 'flash', start: 2, max: 3, fuse: 1.5, radius: 16, damage: 0 },
+};
+
+const THROW_SPEED = 21;
+const THROW_LIFT = 3.4;
+const GRAVITY = 18;
+/** Pin out, earliest throw, and the release point and end of the throw itself, in seconds. */
+const PIN_AT = 0.2;
+const READY_AT = 0.4;
+const RELEASE_AT = 0.11;
+const THROW_END = 0.42;
+const SMOKE_SECONDS = 13;
+const DOTS = 26;
+
+interface Live {
+  kind: GrenadeKind;
+  model: Object3D;
+  body: RAPIER.RigidBody;
+  fuse: number;
+  age: number;
+  fall: number;
+  /** Seconds of smoke already poured out, or -1 before the fuse ends. */
+  smoke: number;
+  emit: number;
+}
+
+/** Throwables: the left hand leaves the gun, pulls the pin, and throws when the button is let go. */
+export class GrenadeSystem {
+  readonly group = new Group();
+  selected: GrenadeKind = 'sabog';
+  readonly count: Record<GrenadeKind, number> = { sabog: 0, usok: 0, kidlat: 0 };
+  /** Rises to 1 when an empty pouch is tried, for the HUD. */
+  denied = 0;
+  onCue: ((cue: 'draw' | 'pin' | 'throw' | 'cycle' | 'empty') => void) | null = null;
+  onBounce: ((kind: GrenadeKind, at: Vector3, speed: number) => void) | null = null;
+  onLand: ((at: Vector3) => void) | null = null;
+  /** The fuse ran out. */
+  onBurst: ((kind: GrenadeKind, at: Vector3) => void) | null = null;
+  private readonly live: Live[] = [];
+  private readonly view: Record<GrenadeKind, GrenadeModel>;
+  private readonly world: Record<GrenadeKind, Object3D>;
+  private state: 'idle' | 'ready' | 'throw' = 'idle';
+  private t = 0;
+  private weight = 0;
+  private pinned = true;
+  private released = false;
+  private readonly dots: InstancedMesh;
+  private readonly mark: Mesh;
+
+  constructor(
+    private readonly physics: Physics, private readonly engine: Engine, private readonly input: InputManager,
+    private readonly player: PlayerController, private readonly weapons: WeaponSystem, private readonly fx: Effects,
+  ) {
+    const each = <T>(f: (k: GrenadeKind) => T): Record<GrenadeKind, T> => ({ sabog: f('sabog'), usok: f('usok'), kidlat: f('kidlat') });
+    this.view = each((k) => buildGrenade(k, 'view'));
+    this.world = each((k) => {
+      const m = buildGrenade(k, 'world');
+      m.pin.visible = m.lever.visible = false;
+      return m.root;
+    });
+    const glow = new MeshBasicMaterial({ color: new Color(2.2, 1.5, 0.5), transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false });
+    this.dots = new InstancedMesh(new SphereGeometry(1, 6, 5), glow, DOTS);
+    this.dots.frustumCulled = false;
+    this.mark = new Mesh(new RingGeometry(0.82, 1, 40), new MeshBasicMaterial({ color: new Color(2.2, 1.5, 0.5), transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
+    this.dots.visible = this.mark.visible = false;
+    this.group.add(this.dots, this.mark);
+  }
+
+  /** World materials, to be registered with the shadow cascades. */
+  materials(): Material[] {
+    const out = new Set<Material>();
+    for (const o of Object.values(this.world)) o.traverse((m) => { if (m instanceof Mesh) out.add(m.material as Material); });
+    return [...out];
+  }
+
+  get busy(): boolean { return this.state !== 'idle'; }
+
+  reset(): void {
+    for (const k of GRENADE_KINDS) this.count[k] = GRENADES[k].start;
+    this.selected = 'sabog';
+    this.cancel();
+  }
+
+  clear(): void {
+    while (this.live.length) this.remove(0);
+    this.cancel();
+  }
+
+  /** Puts a grenade that has not been thrown back in the pouch. */
+  stow(): void {
+    if (this.state === 'ready') this.cancel();
+  }
+
+  refill(): void {
+    for (const k of GRENADE_KINDS) this.count[k] = Math.min(GRENADES[k].max, this.count[k] + 1);
+  }
+
+  private cancel(): void {
+    this.state = 'idle';
+    this.weight = 0;
+    this.weapons.setOffhand(null, 0);
+    this.dots.visible = this.mark.visible = false;
+  }
+
+  private cycle(dir: number): void {
+    const i = GRENADE_KINDS.indexOf(this.selected);
+    this.selected = GRENADE_KINDS[(i + dir + GRENADE_KINDS.length) % GRENADE_KINDS.length] as GrenadeKind;
+    this.onCue?.('cycle');
+  }
+
+  /** Per frame: buttons, the hand and the aiming arc. `dt` runs on the player's own clock. */
+  update(dt: number): void {
+    const { input, player } = this;
+    this.denied = Math.max(0, this.denied - dt * 2.5);
+    if (!player.alive) {
+      if (this.busy) this.cancel();
+      return;
+    }
+    if (input.pressed('grenadeType') && this.state !== 'throw') this.change(1);
+    if (this.state === 'ready') {
+      // With a grenade in hand, the weapon swap buttons pick the grenade instead.
+      if (input.pressed('swap')) this.change(1);
+      if (input.pressed('prevWeapon')) this.change(-1);
+    }
+    if (this.state === 'idle' && input.pressed('grenade')) this.draw();
+    this.t += dt;
+    if (this.state === 'ready') {
+      if (this.pinned && this.t >= PIN_AT) { this.pinned = false; this.onCue?.('pin'); }
+      if (this.t >= READY_AT && !input.held('grenade')) {
+        this.state = 'throw';
+        this.t = 0;
+        this.released = false;
+        this.onCue?.('throw');
+      }
+    } else if (this.state === 'throw') {
+      if (!this.released && this.t >= RELEASE_AT) { this.released = true; this.launch(); }
+      if (this.t >= THROW_END) this.state = 'idle';
+    }
+    const up = this.state === 'ready' || (this.state === 'throw' && this.t < 0.24);
+    this.weight = damp(this.weight, up ? 1 : 0, up ? 16 : 11, dt);
+    if (this.state === 'idle' && this.weight < 0.01) this.weapons.setOffhand(null, 0);
+    else this.pose();
+    this.arc();
+  }
+
+  private change(dir: number): void {
+    if (this.state !== 'ready') { this.cycle(dir); return; }
+    for (let i = 0; i < GRENADE_KINDS.length; i++) {
+      this.cycle(dir);
+      if (this.count[this.selected] > 0) break;
+    }
+    this.t = 0.05;
+    this.pinned = true;
+  }
+
+  private draw(): void {
+    if (this.count[this.selected] <= 0) {
+      const other = GRENADE_KINDS.find((k) => this.count[k] > 0);
+      this.denied = 1;
+      if (!other) { this.onCue?.('empty'); return; }
+      this.selected = other;
+    }
+    if (!this.weapons.freeLeftHand()) return;
+    this.state = 'ready';
+    this.t = 0;
+    this.pinned = true;
+    this.onCue?.('draw');
+  }
+
+  /** Moves the grenade in the hand: up beside the gun, back, then over and forward. */
+  private pose(): void {
+    const m = this.view[this.selected];
+    const time = performance.now() / 1000;
+    const p = m.root.position.set(-0.135, -0.1 + Math.sin(time * 1.7) * 0.0015, -0.4);
+    const e = new Vector3(0.1, 0.25, -0.12);
+    m.root.visible = true;
+    if (this.state === 'throw') {
+      const back = smoothstep(0, 0.05, this.t) * (1 - smoothstep(0.05, RELEASE_AT, this.t));
+      const go = smoothstep(0.05, 0.2, this.t);
+      p.x += go * 0.06;
+      p.y += back * 0.05 + go * 0.03;
+      p.z += back * 0.09 - go * 0.24;
+      e.x += back * 0.4 - go * 0.5;
+      m.root.visible = !this.released;
+    } else if (this.state === 'idle') {
+      p.set(-0.09, -0.2, -0.5);
+      m.root.visible = false;
+    }
+    // The ring slides out sideways, then the lever springs away once the hand lets go of it.
+    const out = this.state === 'ready' ? clamp((this.t - PIN_AT) / 0.3, 0, 1) : 1;
+    m.pin.visible = out < 1;
+    m.pin.position.set(out * 0.03, -out * out * 0.16, out * 0.1);
+    m.pin.rotation.set(out * 0.9, out * 0.4, out * 1.2);
+    m.root.rotation.set(e.x, e.y, e.z);
+    this.weapons.setOffhand(m.root, this.weight);
+  }
+
+  private aim(): { from: Vector3; velocity: Vector3 } {
+    const { player } = this;
+    const eye = player.eyePosition;
+    const dir = player.forward();
+    const right = new Vector3(1, 0, 0).applyQuaternion(this.engine.camera.quaternion);
+    const from = eye.clone().addScaledVector(dir, 0.55).addScaledVector(right, -0.22);
+    from.y -= 0.06;
+    // Never start on the far side of a wall.
+    if (!this.physics.lineOfSight(eye, from)) from.copy(eye).addScaledVector(dir, 0.05);
+    const velocity = dir.multiplyScalar(THROW_SPEED).addScaledVector(player.velocity, 0.8);
+    velocity.y += THROW_LIFT;
+    return { from, velocity };
+  }
+
+  private launch(): void {
+    const kind = this.selected;
+    this.count[kind]--;
+    const { from, velocity } = this.aim();
+    if (this.live.length >= 10) this.remove(0);
+    const body = this.physics.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic().setTranslation(from.x, from.y, from.z).setLinvel(velocity.x, velocity.y, velocity.z)
+        .setAngvel({ x: rand(-12, -6), y: rand(-4, 4), z: rand(-6, 6) }).setAngularDamping(1.6).setLinearDamping(0.08).setCcdEnabled(true),
+    );
+    this.physics.world.createCollider(
+      RAPIER.ColliderDesc.capsule(0.022, 0.042).setRestitution(0.36).setFriction(0.9).setMass(0.45).setCollisionGroups(groups(Layer.DEBRIS, Layer.STATIC | Layer.PROP)), body,
+    );
+    const model = this.world[kind].clone();
+    model.position.copy(from);
+    // A touch larger than life, so it can be followed in flight.
+    model.scale.setScalar(1.5);
+    this.group.add(model);
+    this.live.push({ kind, model, body, fuse: GRENADES[kind].fuse, age: 0, fall: velocity.y, smoke: -1, emit: 0 });
+    if (this.count[kind] <= 0) this.selected = GRENADE_KINDS.find((k) => this.count[k] > 0) ?? kind;
+  }
+
+  private arc(): void {
+    const show = this.state === 'ready' && this.t > READY_AT * 0.7;
+    this.dots.visible = show;
+    this.mark.visible = false;
+    if (!show) return;
+    const { from, velocity } = this.aim();
+    const step = 0.055;
+    const at = from.clone();
+    const v = velocity.clone();
+    const dir = new Vector3();
+    const m = new Matrix4();
+    let n = 0;
+    const eye = this.engine.camera.position;
+    for (; n < DOTS; n++) {
+      const len = v.length() * step;
+      dir.copy(v).normalize();
+      const hit = this.physics.raycast(at, dir, len, SOLID);
+      if (hit) {
+        this.mark.visible = true;
+        this.mark.position.copy(hit.point).addScaledVector(hit.normal, 0.03);
+        this.mark.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), hit.normal);
+        this.mark.scale.setScalar(clamp(hit.point.distanceTo(eye) * 0.022, 0.16, 0.7));
+        break;
+      }
+      at.addScaledVector(dir, len);
+      v.y -= GRAVITY * step;
+      const s = n < 2 ? 0 : clamp(at.distanceTo(eye) * 0.0042, 0.012, 0.13);
+      this.dots.setMatrixAt(n, m.makeScale(s, s, s).setPosition(at));
+    }
+    this.dots.count = n;
+    this.dots.instanceMatrix.needsUpdate = true;
+  }
+
+  fixedUpdate(dt: number): void {
+    if (dt <= 0) return;
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const g = this.live[i] as Live;
+      const t = g.body.translation();
+      const at = new Vector3(t.x, t.y, t.z);
+      const v = g.body.linvel();
+      if (g.age > 0.05 && g.fall < -1.5 && v.y > g.fall * 0.5) this.onBounce?.(g.kind, at, -g.fall);
+      g.fall = v.y;
+      g.age += dt;
+      g.fuse -= dt;
+      if (at.y < -6) { this.remove(i); continue; }
+      if (g.fuse > 0) {
+        g.emit -= dt;
+        if (g.emit <= 0 && Math.hypot(v.x, v.y, v.z) > 3) { g.emit = 0.025; this.fx.trail(at, g.kind); }
+        continue;
+      }
+      if (g.smoke < 0) {
+        this.onBurst?.(g.kind, at);
+        if (g.kind !== 'usok') { this.remove(i); continue; }
+        g.smoke = 0;
+        // It digs in where it lies, or the cloud would wander off with it.
+        g.body.setLinearDamping(3);
+        g.body.setAngularDamping(8);
+      }
+      g.smoke += dt;
+      if (g.smoke > SMOKE_SECONDS) { this.remove(i); continue; }
+      g.emit -= dt;
+      if (g.emit <= 0 && g.smoke < SMOKE_SECONDS - 3) {
+        g.emit = 0.06;
+        this.fx.smokeScreen(at, GRENADES.usok.radius * smoothstep(-0.5, 1.6, g.smoke), g.smoke);
+      }
+    }
+  }
+
+  render(): void {
+    for (const g of this.live) {
+      const t = g.body.translation();
+      g.model.position.set(t.x, t.y, t.z);
+      g.model.quaternion.copy(g.body.rotation() as Quaternion);
+    }
+  }
+
+  /** True when a smoke cloud hides one point from the other. */
+  blocks(a: Vector3, b: Vector3): boolean {
+    const ab = new Vector3().subVectors(b, a);
+    const len2 = Math.max(ab.lengthSq(), 1e-4);
+    const c = new Vector3();
+    for (const g of this.live) {
+      if (g.smoke < 0) continue;
+      const r = GRENADES.usok.radius * smoothstep(0.1, 1.9, g.smoke) * (1 - smoothstep(SMOKE_SECONDS - 2.5, SMOKE_SECONDS, g.smoke)) * 0.85;
+      const t = g.body.translation();
+      c.set(t.x, t.y + 1.4, t.z);
+      const k = clamp(c.clone().sub(a).dot(ab) / len2, 0, 1);
+      if (c.sub(a).addScaledVector(ab, -k).lengthSq() < r * r) return true;
+    }
+    return false;
+  }
+
+  private remove(i: number): void {
+    const [g] = this.live.splice(i, 1);
+    if (!g) return;
+    this.physics.world.removeRigidBody(g.body);
+    this.group.remove(g.model);
+  }
+}

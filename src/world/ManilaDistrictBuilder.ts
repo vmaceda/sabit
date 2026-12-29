@@ -11,6 +11,7 @@ import { boxPoly, cylinderPoly, prismPoly } from './Fracture';
 import { type JeepneyStyle, buildJeepney } from './Jeepney';
 import type { MaterialLibrary } from './MaterialLibrary';
 import { NavGrid } from './NavGrid';
+import type { VehicleSpec } from './VehicleSystem';
 import { type SignStyle, signTexture } from './Textures';
 import { type TricycleStyle, buildTricycle } from './Tricycle';
 
@@ -28,6 +29,8 @@ export interface District {
   coverProps: Prop[];
   /** Small vehicle trim, hidden beyond the distance where it would still be a pixel wide. */
   trims: { center: Vector3; meshes: Object3D[] }[];
+  /** Everything that can be blown up as a whole. */
+  vehicles: VehicleSpec[];
   /** Camera path for the title screen. */
   flyover: CatmullRomCurve3;
 }
@@ -49,7 +52,8 @@ const PAINT = {
 };
 
 export class ManilaDistrictBuilder {
-  private readonly b = new Batcher();
+  private b = new Batcher();
+  private readonly vehicles: VehicleSpec[] = [];
   private readonly rnd = mulberry32(1898);
   private readonly group = new Group();
   private readonly nav = new NavGrid();
@@ -95,6 +99,7 @@ export class ManilaDistrictBuilder {
       ],
       coverProps: this.coverProps,
       trims: this.trims,
+      vehicles: this.vehicles,
       flyover: new CatmullRomCurve3([
         new Vector3(-66, 20, 4), new Vector3(-22, 23, 13), new Vector3(16, 19, 14), new Vector3(33, 25, 6), new Vector3(11, 30, -16),
         new Vector3(-8, 21, -40), new Vector3(-30, 26, -14), new Vector3(-62, 24, -12),
@@ -113,13 +118,14 @@ export class ManilaDistrictBuilder {
     if (opts.solid) this.solid(x, y, z, w, h, d, opts.solid, opts.rot);
   }
 
-  private solid(x: number, y: number, z: number, w: number, h: number, d: number, surface: SurfaceKind, rot?: Euler): void {
+  private solid(x: number, y: number, z: number, w: number, h: number, d: number, surface: SurfaceKind, rot?: Euler): ReturnType<Physics['addStaticBox']> {
     const c = new Vector3(x, y, z).applyMatrix4(this.b.frame);
     const q = this.b.frameQuat.clone();
     if (rot) q.multiply(new Quaternion().setFromEuler(rot));
-    this.physics.addStaticBox(c, { x: w / 2, y: h / 2, z: d / 2 }, surface, q);
+    const collider = this.physics.addStaticBox(c, { x: w / 2, y: h / 2, z: d / 2 }, surface, q);
     // Anything overlapping torso height at street level blocks ground navigation.
     if (c.y - h / 2 < 1.7 && c.y + h / 2 > 0.5) this.blockNav(c, w, d, q);
+    return collider;
   }
 
   private blockNav(c: Vector3, w: number, d: number, q: Quaternion): void {
@@ -337,7 +343,10 @@ export class ManilaDistrictBuilder {
     const Y = DECK_Y + 0.35;
     for (let i = 0; i < cars; i++) {
       const x = cx + (i - (cars - 1) / 2) * (L + 0.9);
-      this.solid(x, Y + 1.85, z, L, 3.3, 2.7, 'metal');
+      const colliders = [this.solid(x, Y + 1.85, z, L, 3.3, 2.7, 'metal')];
+      // Each car is a batch of its own, so it can be swapped for its wreck.
+      const shared = this.b;
+      this.b = new Batcher();
       this.b.setFrame(x, Y, z, 0);
       // Chamfered body shell.
       const prof = [[-1.35, 0.35], [1.35, 0.35], [1.38, 2.9], [1.0, 3.42], [-1.0, 3.42], [-1.38, 2.9]] as [number, number][];
@@ -370,7 +379,10 @@ export class ManilaDistrictBuilder {
         this.b.box('darkGlass', L / 2 + 0.02, 2.3, 0, 0.04, 1.1, 2.3, '#ffffff');
         for (const s of [-1, 1]) this.b.box('glow', L / 2 + 0.03, 1.1, s * 0.95, 0.05, 0.16, 0.34, '#fff4d8');
       }
-      this.b.resetFrame();
+      const intact = this.b.build(this.mats.table());
+      this.b = shared;
+      this.group.add(intact);
+      this.vehicles.push({ kind: 'train', origin: new Vector3(x, Y, z), yaw: 0, intact, colliders, panels: [] });
     }
   }
 
@@ -716,29 +728,35 @@ export class ManilaDistrictBuilder {
     const batch = new Batcher();
     const frame = this.b;
     frame.setFrame(x, y, z, yaw);
+    const intact = new Group();
+    const colliders: VehicleSpec['colliders'] = [];
+    const first = this.destruction.props.length;
     buildJeepney({
-      batch, group: this.group, destruction: this.destruction, mats: this.mats,
-      solid: (cx, cy, cz, w, h, d) => this.solid(cx, cy, cz, w, h, d, 'metal'),
+      batch, group: intact, destruction: this.destruction, mats: this.mats,
+      solid: (cx, cy, cz, w, h, d) => { colliders.push(this.solid(cx, cy, cz, w, h, d, 'metal')); },
     }, this.jeepneys++, style, x, y, z, yaw);
     frame.resetFrame();
-    this.park(batch, x, z);
+    this.park(batch, intact, { kind: 'jeepney', origin: new Vector3(x, y, z), yaw, intact, colliders, panels: this.destruction.props.slice(first).map((p) => p.id) });
   }
 
   private tricycle(x: number, z: number, yaw: number, style: TricycleStyle): void {
     const y = Math.abs(z) > 13 && Math.abs(x) > 10 ? 0.15 : 0;
     const batch = new Batcher();
     this.b.setFrame(x, y, z, yaw);
-    this.solid(0.35, 0.95, 0, 1.9, 1.9, 1.9, 'metal');
+    const colliders = [this.solid(0.35, 0.95, 0, 1.9, 1.9, 1.9, 'metal')];
     this.b.resetFrame();
-    this.group.add(buildTricycle(batch, style, x, y, z, yaw));
-    this.park(batch, x, z);
+    const intact = new Group();
+    intact.add(buildTricycle(batch, style, x, y, z, yaw));
+    this.park(batch, intact, { kind: 'tricycle', origin: new Vector3(x, y, z), yaw, intact, colliders, panels: [] });
   }
 
   /** Adds a finished vehicle and registers its small trim for distance hiding. */
-  private park(batch: Batcher, x: number, z: number): void {
+  private park(batch: Batcher, intact: Group, spec: VehicleSpec): void {
     const model = batch.build(this.mats.table());
-    this.group.add(model);
-    this.trims.push({ center: new Vector3(x, 1.5, z), meshes: model.children.filter((m) => m.userData.detail === true) });
+    intact.add(...model.children);
+    this.group.add(intact);
+    this.vehicles.push(spec);
+    this.trims.push({ center: new Vector3(spec.origin.x, 1.5, spec.origin.z), meshes: intact.children.filter((m) => m.userData.detail === true) });
   }
 
   private streets(): void {

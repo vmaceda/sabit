@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Group, HalfFloatType, HemisphereLight, Matrix4, type Mesh, PerspectiveCamera, PointLight, Quaternion, type ShaderMaterial, Vector2, Vector3,
+  DirectionalLight, Group, HalfFloatType, HemisphereLight, Matrix4, type Mesh, type Object3D, PerspectiveCamera, PointLight, Quaternion, type ShaderMaterial, Vector2, Vector3,
   WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import type { Engine } from '../core/Engine';
@@ -10,6 +10,7 @@ import type { Effects } from '../fx/Effects';
 import type { InputManager } from '../input/InputManager';
 import type { PlayerController } from '../player/PlayerController';
 import type { Projectiles } from './Projectiles';
+import { GRENADE_GRIP } from './HandGrips';
 import { ReloadAnimator } from './ReloadAnimator';
 import { RELOADS, type ReloadClip, type ReloadCue } from './ReloadClips';
 import { type FireMode, WEAPONS, WEAPON_ORDER, type WeaponDef, type WeaponId } from './WeaponDefs';
@@ -62,6 +63,9 @@ export class WeaponSystem {
   private meleeHit = false;
   private meleeCooldown = 0;
   private sprintPose = 0;
+  /** What the left hand holds while it is off the gun, and how far it has got there. */
+  private offhand: Object3D | null = null;
+  private offhandWeight = 0;
   private readonly scopeCam = new PerspectiveCamera(SCOPE_FOV, 1, 0.3, 620);
   private readonly scopeTarget = new WebGLRenderTarget(768, 768, { type: HalfFloatType });
 
@@ -126,6 +130,25 @@ export class WeaponSystem {
     for (const s of this.slots.values()) s.reserve = Math.min(s.def.reserve, s.reserve + s.def.magazine * 2);
   }
 
+  /** Takes the left hand off the gun. False while the guns are being swapped. */
+  freeLeftHand(): boolean {
+    if (this.swapTo || this.melee > 0) return false;
+    this.breakOffReload();
+    this.burstLeft = 0;
+    this.flourish = 0;
+    return true;
+  }
+
+  /** `item` sits in first-person space and is held by the left hand. */
+  setOffhand(item: Object3D | null, weight: number): void {
+    if (this.offhand !== item) {
+      this.offhand?.removeFromParent();
+      if (item) this.holder.add(item);
+      this.offhand = item;
+    }
+    this.offhandWeight = item ? weight : 0;
+  }
+
   /** Little spin-and-catch used by taunts. */
   playFlourish(): void {
     if (this.reloading <= 0 && this.melee <= 0) this.flourish = 1;
@@ -134,7 +157,8 @@ export class WeaponSystem {
   /** Per frame, real time: input edges and viewmodel animation. */
   update(dt: number, simDt: number): void {
     const { input, player } = this;
-    if (player.alive) {
+    if (this.offhand) this.triggerQueued = 0;
+    else if (player.alive) {
       if (input.pressed('fire')) this.triggerQueued = 0.1;
       if (input.pressed('reload')) this.startReload();
       if (input.pressed('swap')) this.step(1);
@@ -151,7 +175,7 @@ export class WeaponSystem {
         this.breakOffReload();
       }
     }
-    const wantAds = player.alive && input.held('ads') && !this.swapTo && !(this.reloading > 0 && this.model.lens) && this.melee <= 0;
+    const wantAds = player.alive && !this.offhand && input.held('ads') && !this.swapTo && !(this.reloading > 0 && this.model.lens) && this.melee <= 0;
     this.ads = clamp(this.ads + ((wantAds ? 1 : -1) * dt) / this.def.adsTime, 0, 1);
     player.aiming = this.ads > 0.4;
     player.mobility = this.def.mobility;
@@ -189,7 +213,7 @@ export class WeaponSystem {
       this.runCues();
       return;
     }
-    if (!this.player.alive || this.melee > 0.05) return;
+    if (!this.player.alive || this.melee > 0.05 || this.offhand) return;
     // A melee broke the reload off with the gun open: finish it before anything else.
     if (this.slot.pending) { this.startReload(); return; }
     const mode = this.fireMode;
@@ -356,6 +380,7 @@ export class WeaponSystem {
 
   private show(id: WeaponId): void {
     this.holder.clear();
+    if (this.offhand) this.holder.add(this.offhand);
     const m = this.factory.get(id);
     this.holder.add(m.root);
     if (m.parts.mag) this.fx.prepareMagazine(id, m.parts.mag, m.rounds, RELOADS[id].grip);
@@ -442,8 +467,19 @@ export class WeaponSystem {
       rx += d.id === 'kestrel' || d.id === 'volk' ? smoothstep(0.1, 0.85, q) * Math.PI * 2 : 0.55 * s;
       rz += 0.9 * s;
     }
+    // One hand on the gun: it drops, leans out and hangs a little.
+    const off = smoothstep(0, 1, this.offhandWeight);
+    p.x += off * 0.045;
+    p.y -= off * 0.05;
+    rx += off * 0.1;
+    ry -= off * 0.12;
+    rz -= off * 0.2;
     m.root.position.copy(p);
     m.root.rotation.set(rx, ry, rz);
+    if (this.offhand && this.offhandWeight > 0.001) {
+      const back = m.root.quaternion.clone().invert();
+      h.overrideLeft(m, GRENADE_GRIP, this.offhand.position.clone().sub(p).applyQuaternion(back), back.clone().multiply(this.offhand.quaternion), this.offhandWeight);
+    }
     this.holder.visible = player.alive;
 
     const flash = this.flash;

@@ -23,14 +23,14 @@ const SUN_COLOR = new Color('#ffb877');
 const FINISH_SHADER = {
   uniforms: {
     tDiffuse: { value: null }, focus: { value: 0 }, damage: { value: 0 }, danger: { value: 0 }, speed: { value: 0 }, time: { value: 0 }, aspect: { value: 1 },
-    soften: { value: 0 }, tView: { value: null },
+    soften: { value: 0 }, tView: { value: null }, white: { value: 0 },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
     uniform sampler2D tDiffuse, tView;
     uniform float soften;
-    uniform float focus, damage, danger, speed, time, aspect;
+    uniform float focus, damage, danger, speed, time, aspect, white;
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec2 c = vUv - 0.5;
@@ -67,6 +67,7 @@ const FINISH_SHADER = {
       col *= 1.0 - (0.42 + focus * 0.75) * smoothstep(0.18, 0.95, r2);
       float pulse = danger * (0.6 + 0.4 * sin(time * 6.0));
       col = mix(col, vec3(0.75, 0.04, 0.02) * (0.25 + l), smoothstep(0.12, 0.8, r2) * clamp(damage * 0.85 + pulse * 0.45, 0.0, 0.9));
+      col = mix(col, vec3(1.5, 1.46, 1.36), white);
       col += (h(vUv * 917.0 + fract(time) * 31.0) - 0.5) * 0.012;
       gl_FragColor = vec4(col, 1.0);
     }`,
@@ -108,7 +109,7 @@ export class Engine {
   timeScale = 1;
   fps = 60;
   /** Post-process drivers, 0..1. */
-  readonly fx = { focus: 0, damage: 0, danger: 0, speed: 0, soften: 0 };
+  readonly fx = { focus: 0, damage: 0, danger: 0, speed: 0, soften: 0, white: 0 };
   onFixed: ((dt: number) => void) | null = null;
   onFrame: ((dt: number, alpha: number) => void) | null = null;
   /** Runs right before the main render, for secondary cameras such as the scope. */
@@ -297,6 +298,7 @@ export class Engine {
     u.danger!.value = this.fx.danger;
     u.speed!.value = this.fx.speed;
     u.soften!.value = this.fx.soften;
+    u.white!.value = this.fx.white;
     (this.finish.uniforms.tView as { value: unknown }).value = this.viewTarget.texture;
     u.time!.value = performance.now() / 1000;
     this.renderer.info.reset();
