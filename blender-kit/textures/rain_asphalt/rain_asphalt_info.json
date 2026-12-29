@@ -1,0 +1,7 @@
+{
+ "name": "rain_asphalt",
+ "tile_m": 2.0,
+ "height_m": 0.01242,
+ "mid": 0.2196,
+ "note": "Alligator-cracked asphalt after rain. Water is already level in the height map; puddle roughness is about 0.04."
+}

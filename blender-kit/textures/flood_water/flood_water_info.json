@@ -1,0 +1,7 @@
+{
+ "name": "flood_water",
+ "tile_m": 2.0,
+ "height_m": 0.06825,
+ "mid": 0.551,
+ "note": "Wind-chopped street flood from an FFT ocean spectrum. For moving water use the SABIT Wave Shader and take only the foam mask from here."
+}

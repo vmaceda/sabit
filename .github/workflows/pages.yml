@@ -4,6 +4,7 @@ name: Play in browser
 on:
   push:
     branches: [main]
+    paths-ignore: ['blender-kit/**']
   workflow_dispatch:
 
 permissions:

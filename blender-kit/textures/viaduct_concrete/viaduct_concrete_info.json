@@ -1,0 +1,7 @@
+{
+ "name": "viaduct_concrete",
+ "tile_m": 2.0,
+ "height_m": 0.02042,
+ "mid": 0.8081,
+ "note": "Board-marked LRT viaduct concrete with rain erosion, spalling, rust bleed and soot streaks."
+}

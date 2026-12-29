@@ -95,3 +95,7 @@ Jeepneys (colours, routes, names, seats, hood horses) are the `fleet` list in `s
 Quality presets (shadows, fog, reflections, debris limits) are in `src/core/SettingsManager.ts`, and weapon balance is in `src/weapons/WeaponDefs.ts`. If the frame rate drops, the game lowers its render resolution before anything else; switching Graphics quality to Medium is the next step.
 
 Voices use the browser's speech engine, so they vary by device. Subtitles always show.
+
+## Blender kit
+
+[`blender-kit/`](blender-kit/) holds character sheets, PBR textures, depth maps, parallax plates and a Blender script in the look of the game, with prompts for Gemini and Blender MCP. The game does not load any of it.
