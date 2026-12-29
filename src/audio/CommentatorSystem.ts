@@ -11,6 +11,7 @@ interface Line {
   priority: number;
   /** Stale callouts are worse than silence. */
   expires: number;
+  clipKey?: string;
 }
 
 const LINES = {
@@ -61,8 +62,12 @@ export class CommentatorSystem {
   private lastText = '';
   private readonly cooldown = new Map<string, number>();
   private readonly synth: SpeechSynthesis | null = 'speechSynthesis' in window ? window.speechSynthesis : null;
+  private manifest: Record<string, string> = {};
+  private readonly announcerEl = new Audio();
 
   constructor(private readonly settings: SettingsManager, private readonly audio: ProceduralAudio, events: EventBus) {
+    this.announcerEl.preload = 'none';
+    void this.loadManifest();
     if (this.synth) {
       const load = (): void => { this.voices = this.synth?.getVoices() ?? []; };
       load();
@@ -70,6 +75,9 @@ export class CommentatorSystem {
     }
     settings.onChange((s, k) => {
       if ((k === 'commentatorMuted' && s.commentatorMuted) || (k === 'tauntMuted' && s.tauntMuted)) this.stop();
+      if (k === 'masterVolume' || k === 'commentatorVolume') {
+        this.announcerEl.volume = Math.min(1, s.commentatorVolume * s.masterVolume);
+      }
     });
     events.on('botAlert', ({ reason, kind }) => {
       if (reason === 'spot' && kind === 'marksman' && this.ready('marksman', 40)) { this.cue('marksman'); return; }
@@ -78,7 +86,10 @@ export class CommentatorSystem {
   }
 
   cue(name: Cue): void {
-    this.say(pick(LINES[name]), 'announcer', PRIORITY[name] ?? 5, 2.6);
+    const options = LINES[name];
+    const idx = Math.floor(Math.random() * options.length);
+    const text = options[idx] as string;
+    this.say(text, 'announcer', PRIORITY[name] ?? 5, 2.6, `${name}_${idx}`);
   }
 
   playerTaunt(): string {
@@ -91,6 +102,7 @@ export class CommentatorSystem {
     this.queue = [];
     this.token++;
     this.speaking = null;
+    this.stopAnnouncerEl();
     this.synth?.cancel();
   }
 
@@ -103,7 +115,7 @@ export class CommentatorSystem {
     this.speak(this.queue.shift() as Line);
   }
 
-  private say(text: string, who: Speaker, priority: number, ttl: number): void {
+  private say(text: string, who: Speaker, priority: number, ttl: number, clipKey?: string): void {
     const s = this.settings.values;
     if (who === 'announcer' ? s.commentatorMuted : s.tauntMuted) return;
     // A big callout cuts across enemy chatter, but never across another announcer line.
@@ -112,7 +124,7 @@ export class CommentatorSystem {
       this.speaking = null;
       this.synth?.cancel();
     }
-    this.queue.push({ text, who, priority, expires: performance.now() / 1000 + ttl });
+    this.queue.push({ text, who, priority, expires: performance.now() / 1000 + ttl, clipKey });
     if (this.queue.length > 3) {
       this.queue.sort((a, b) => b.priority - a.priority);
       this.queue.length = 3;
@@ -138,6 +150,49 @@ export class CommentatorSystem {
       this.audio.radioBed(estimate, volume);
     }
     this.onSubtitle?.({ text: line.text, who: line.who, seconds: estimate + 0.9 });
+
+    const clip = line.who === 'announcer' && line.clipKey ? this.manifest[line.clipKey] : undefined;
+    if (clip) {
+      this.playAnnouncerClip(clip, volume, estimate, token, line, done);
+      return;
+    }
+
+    this.speakFallback(line, volume, estimate, token, done);
+  }
+
+  private playAnnouncerClip(clip: string, volume: number, estimate: number, token: number, line: Line, done: () => void): void {
+    this.stopAnnouncerEl();
+    const el = this.announcerEl;
+    el.src = `./audio/announcer/${clip}`;
+    el.volume = Math.min(1, volume);
+    el.onloadedmetadata = () => {
+      if (token !== this.token) return;
+      if (Number.isFinite(el.duration) && el.duration > 0) {
+        this.onSubtitle?.({ text: line.text, who: line.who, seconds: el.duration + 0.6 });
+      }
+    };
+    el.onended = () => {
+      this.clearAnnouncerHandlers();
+      done();
+    };
+    el.onerror = () => {
+      this.clearAnnouncerHandlers();
+      if (token !== this.token) return;
+      this.speakFallback(line, volume, estimate, token, done);
+    };
+    void el.play().catch(() => {
+      this.clearAnnouncerHandlers();
+      if (token !== this.token) return;
+      this.speakFallback(line, volume, estimate, token, done);
+    });
+    setTimeout(() => {
+      if (token !== this.token) return;
+      this.stopAnnouncerEl();
+      done();
+    }, (estimate * 2.2 + 2.5) * 1000);
+  }
+
+  private speakFallback(line: Line, volume: number, estimate: number, token: number, done: () => void): void {
     if (this.synth && this.voices.length > 0) {
       const u = new SpeechSynthesisUtterance(line.text);
       const profile = { announcer: { pitch: 0.85, rate: 1.16 }, enemy: { pitch: 0.45, rate: 1.22 }, player: { pitch: 1.05, rate: 1.08 } }[line.who];
@@ -159,6 +214,34 @@ export class CommentatorSystem {
       const base = { announcer: 190, enemy: 115, player: 230 }[line.who];
       const t = this.audio.babble(line.text, base, volume);
       setTimeout(done, Math.max(t, estimate) * 1000);
+    }
+  }
+
+  private stopAnnouncerEl(): void {
+    this.clearAnnouncerHandlers();
+    this.announcerEl.pause();
+    this.announcerEl.currentTime = 0;
+  }
+
+  private clearAnnouncerHandlers(): void {
+    this.announcerEl.onended = null;
+    this.announcerEl.onerror = null;
+    this.announcerEl.onloadedmetadata = null;
+  }
+
+  private async loadManifest(): Promise<void> {
+    try {
+      const res = await fetch('./audio/announcer/manifest.json', { cache: 'no-cache' });
+      if (!res.ok) return;
+      const raw: unknown = await res.json();
+      if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return;
+      const clean: Record<string, string> = {};
+      for (const [k, v] of Object.entries(raw)) {
+        if (typeof v === 'string' && v && !v.includes('..')) clean[k] = v;
+      }
+      this.manifest = clean;
+    } catch {
+      // Missing or invalid manifest: fall back to browser speechSynthesis/babble.
     }
   }
 

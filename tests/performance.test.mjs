@@ -79,3 +79,25 @@ test('SFX manifest and OGG files are present in public and dist within size budg
   }
   assert.ok(totalBytes < 10 * 1024 * 1024, `total SFX size should stay under 10 MB, got ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`);
 });
+
+test('announcer manifest and clips exist in public and dist with clean naming and size budget', () => {
+  const pubManifestPath = path.join(audioDir, 'announcer', 'manifest.json');
+  const distAnnouncerDir = path.join(distDir, 'audio', 'announcer');
+  const distManifestPath = path.join(distAnnouncerDir, 'manifest.json');
+  assert.ok(fs.existsSync(pubManifestPath), 'public/audio/announcer/manifest.json must exist');
+  assert.ok(fs.existsSync(distManifestPath), 'dist/audio/announcer/manifest.json must exist');
+
+  const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'));
+  const entries = Object.entries(manifest);
+  assert.ok(entries.length >= 35, `announcer manifest must contain all 35 announcer clips, got ${entries.length}`);
+
+  let totalBytes = 0;
+  for (const [key, file] of entries) {
+    assert.equal(typeof file, 'string');
+    assert.ok(!/unreal/i.test(file) && !/unreal/i.test(key), `forbidden voice name in announcer entry: ${key} -> ${file}`);
+    const p = path.join(distAnnouncerDir, file);
+    assert.ok(fs.existsSync(p), `missing dist/audio/announcer/${file}`);
+    totalBytes += fs.statSync(p).size;
+  }
+  assert.ok(totalBytes < 5 * 1024 * 1024, `total announcer size should stay under 5 MB, got ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`);
+});
