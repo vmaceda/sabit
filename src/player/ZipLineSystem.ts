@@ -1,11 +1,11 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, type Object3D, type PerspectiveCamera, Quaternion, RepeatWrapping,
-  SRGBColorSpace, Vector3,
+  BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, Mesh, MeshBasicMaterial, type Object3D, type PerspectiveCamera, Quaternion,
+  Vector3,
 } from 'three';
 import type { EventBus, SurfaceKind } from '../core/EventBus';
 import { type Physics, SOLID } from '../core/Physics';
 import { clamp, damp, dirFromAngles } from '../core/math';
-import { type HookModel, buildHook } from '../fx/BlastAssets';
+import { type HookModel, blastAssets, buildHook } from '../fx/BlastAssets';
 import type { InputManager } from '../input/InputManager';
 
 export const HOOK_RANGE = 78;
@@ -21,32 +21,6 @@ const SEGMENTS = 22;
 const HOOK_TIP = 0.158;
 const HOOK_TAIL = -0.1;
 const NOSE = new Vector3(0, 0, -1);
-
-let braid: CanvasTexture | null = null;
-/** Seven-strand wire rope: round shading across, twisted strands along. */
-function braidTexture(): CanvasTexture {
-  if (braid) return braid;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  const px = g.createImageData(64, 64);
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 64; x++) {
-      const u = ((x + 0.5) / 64) * 2 - 1;
-      const round = Math.sqrt(Math.max(0, 1 - u * u));
-      // Strands run around the rope, so they bunch up towards its edges.
-      const strand = Math.abs(Math.sin((Math.asin(u) * 1.6 + (y / 64) * Math.PI * 2) * 1.0));
-      const v = (0.2 + 0.8 * round) * (0.34 + 0.66 * strand ** 0.6) * (0.9 + 0.25 * -u);
-      px.data.set([clamp(v * 178, 0, 255), clamp(v * 184, 0, 255), clamp(v * 190, 0, 255), 255], (y * 64 + x) * 4);
-    }
-  }
-  g.putImageData(px, 0, 0);
-  braid = new CanvasTexture(c);
-  braid.colorSpace = SRGBColorSpace;
-  braid.wrapT = RepeatWrapping;
-  braid.anisotropy = 8;
-  return braid;
-}
 
 export type Side = 'left' | 'right';
 
@@ -109,7 +83,7 @@ export class Cable {
     const idx: number[] = [];
     for (let i = 0; i < SEGMENTS; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
     g.setIndex(idx);
-    this.mesh = new Mesh(g, new MeshBasicMaterial({ map: braidTexture(), side: DoubleSide }));
+    this.mesh = new Mesh(g, new MeshBasicMaterial({ map: blastAssets().cable, color: '#8f9296', side: DoubleSide }));
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
   }
@@ -133,8 +107,9 @@ export class Cable {
       p.addScaledVector(side, Math.sin(t * 24 - time * 42) * wave * env);
       w.subVectors(eye, p);
       const d = w.length();
-      w.cross(dir).normalize().multiplyScalar(Math.max(0.011, d * 0.0011));
-      this.uv.set([0, (t * len) / 0.09, 1, (t * len) / 0.09], i * 4);
+      w.cross(dir).normalize().multiplyScalar(Math.max(0.0065, d * 0.0011));
+      // One turn of the strands is 6.5 cable widths long.
+      this.uv.set([0, (t * len) / 0.085, 1, (t * len) / 0.085], i * 4);
       this.pos.set([p.x + w.x, p.y + w.y, p.z + w.z, p.x - w.x, p.y - w.y, p.z - w.z], i * 6);
     }
     this.attr.needsUpdate = true;
@@ -148,6 +123,8 @@ export class ZipLineSystem {
   readonly hooks: [Hook, Hook];
   onLaunch: ((side: Side) => void) | null = null;
   onDetach: ((side: Side) => void) | null = null;
+  /** Where each line leaves its launcher, in the world. */
+  muzzle: ((index: 0 | 1, out: Vector3) => Vector3) | null = null;
   private readonly cables = [new Cable(), new Cable()] as const;
   private readonly tips: [HookModel, HookModel];
   private time = 0;
@@ -318,6 +295,7 @@ export class ZipLineSystem {
   }
 
   private launcher(camera: PerspectiveCamera, i: number): Vector3 {
+    if (this.muzzle) return this.muzzle(i as 0 | 1, new Vector3());
     return new Vector3(i === 0 ? -0.3 : 0.3, -0.42, -0.35).applyQuaternion(camera.getWorldQuaternion(new Quaternion())).add(camera.position);
   }
 

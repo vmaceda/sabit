@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Layer, type Physics, groups } from '../core/Physics';
 import { clamp, damp, rand } from '../core/math';
+import { gearMaterial, launcherPair } from '../fx/BlastAssets';
 import { normalizeGeometry } from '../world/Batcher';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 import type { BotKind } from './BotManager';
@@ -189,6 +190,14 @@ export class BotModel {
     const id = kind === 'marksman' ? 'summit' : kind === 'raider' ? 'volk' : 'ar15';
     let g = weaponGeo.get(id);
     if (!g) { g = WeaponModelFactory.botWeapon(id); weaponGeo.set(id, g); }
+    if (kind !== 'enforcer') {
+      // The same launchers the player wears. Marksmen and raiders travel by line.
+      const gear = new Mesh(launcherPair(0.44), gearMaterial('rig', 'world'));
+      gear.position.set(0, 0.03, 0.02);
+      gear.rotation.x = -0.1;
+      gear.receiveShadow = true;
+      this.nodes.torso.add(gear);
+    }
     this.weapon = new Mesh(g, botArmorMaterial);
     this.weapon.castShadow = true;
     this.weapon.position.set(0.1, 0.42, -0.3);
@@ -196,11 +205,16 @@ export class BotModel {
   }
 
   static materials(): MeshStandardMaterial[] {
-    return [botArmorMaterial, ...Object.values(visorMaterials)];
+    return [botArmorMaterial, gearMaterial('rig', 'world'), ...Object.values(visorMaterials)];
   }
 
   hit(): void {
     this.flinch = 1;
+  }
+
+  /** Where a line leaves the right-hand launcher. */
+  lineStart(out = new Vector3()): Vector3 {
+    return this.nodes.torso.localToWorld(out.set(0.22, 0.05, -0.2));
   }
 
   muzzle(out = new Vector3()): Vector3 {

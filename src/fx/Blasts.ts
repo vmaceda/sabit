@@ -1,10 +1,10 @@
 import {
-  AddEquation, AdditiveBlending, CustomBlending, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, type Material, Matrix4, Mesh,
-  MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, type Texture, Vector3, ZeroFactor,
+  AddEquation, AdditiveBlending, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type WebGLProgramParametersWithUniforms, ZeroFactor,
 } from 'three';
 import { type Physics, SOLID } from '../core/Physics';
 import { clamp, rand } from '../core/math';
-import { blastAssets } from './BlastAssets';
+import { type BookMaps, type BookName, blastAssets } from './BlastAssets';
 
 interface Book {
   columns: number;
@@ -14,17 +14,24 @@ interface Book {
   width: number;
   height: number;
   ground: number;
+  /** Share of its height where it starts to fade out at the top. */
+  top: number;
   seconds: number;
 }
 
 /** Rendered from the fluid simulations in blender-kit/effects. */
-const BOOKS: Record<'grenade' | 'vehicle', Book> = {
-  grenade: { columns: 8, rows: 4, frames: 32, width: 8, height: 8, ground: 0.05, seconds: 2 },
-  vehicle: { columns: 8, rows: 5, frames: 40, width: 17, height: 17, ground: 0, seconds: 3 },
+const BOOKS: Record<BookName, Book> = {
+  grenade: { columns: 8, rows: 4, frames: 32, width: 8, height: 8, ground: 0.05, top: 0.94, seconds: 2 },
+  vehicle: { columns: 8, rows: 5, frames: 40, width: 17, height: 17, ground: 0, top: 0.9, seconds: 3 },
+  // All three blasts of a train car, seen from its side.
+  train: { columns: 8, rows: 5, frames: 40, width: 37, height: 20.8, ground: 0, top: 0.72, seconds: 3.33 },
 };
 const MAX_PER_BOOK = 10;
 const MAX_SCORCH = 16;
 const MAX_RINGS = 8;
+/** How often the burnt-ground picture repeats across one patch. */
+const BURN_TILES = 2.4;
+const EMBER_SECONDS = 9;
 
 /** Smoke is drawn before the volumetric fog and skips it, so it fades into the distance by itself. */
 export const SMOKE_HAZE = /* glsl */ `
@@ -39,7 +46,7 @@ class Flipbook {
   private readonly play = new Float32Array(MAX_PER_BOOK * 4);
   private readonly attrs: InstancedBufferAttribute[];
 
-  constructor(private readonly book: Book, map: Texture) {
+  constructor(private readonly book: Book, maps: BookMaps) {
     const g = new InstancedBufferGeometry();
     const quad = new PlaneGeometry(1, 1);
     g.index = quad.index;
@@ -50,11 +57,13 @@ class Flipbook {
     g.setAttribute('iPlay', this.attrs[1] as InstancedBufferAttribute);
     const f = (n: number): string => n.toFixed(4);
     this.mesh = new Mesh(g, new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor, uniforms: { map: { value: map } },
+      transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor, uniforms: { map: { value: maps.color }, light: { value: maps.light } },
       vertexShader: /* glsl */ `
         attribute vec4 iPlace; attribute vec4 iPlay;
-        varying vec2 vCell; varying vec3 vPlay;
+        varying vec2 vCell; varying vec3 vPlay; varying vec3 vSun;
         void main() {
+          // The low sun as the picture sees it: right, up and towards the viewer.
+          vSun = (viewMatrix * vec4(-0.834, 0.362, 0.422, 0.0)).xyz * vec3(iPlay.y, 1.0, 1.0);
           vCell = vec2(position.x * iPlay.y, position.y) + 0.5; vPlay = vec3(iPlay.x, iPlay.z, distance(cameraPosition, iPlace.xyz));
           vec2 size = vec2(${f(book.width)}, ${f(book.height)}) * iPlace.w;
           // The cloud is as deep as it is wide. Stand the picture near its front, so its foot covers what it surrounds.
@@ -75,25 +84,32 @@ class Flipbook {
           gl_Position.z = n.z / max(n.w, 0.001) * gl_Position.w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D map;
-        varying vec2 vCell; varying vec3 vPlay;
+        uniform sampler2D map; uniform sampler2D light;
+        varying vec2 vCell; varying vec3 vPlay; varying vec3 vSun;
         ${SMOKE_HAZE}
-        vec4 cell(float i) {
+        vec4 cell(sampler2D sheet, float i) {
           vec2 at = vec2(mod(i, ${f(book.columns)}), floor(i / ${f(book.columns)}));
           vec2 uv = clamp(vCell, 0.004, 0.996);
-          return texture2D(map, vec2((at.x + uv.x) / ${f(book.columns)}, 1.0 - (at.y + 1.0 - uv.y) / ${f(book.rows)}));
+          return texture2D(sheet, vec2((at.x + uv.x) / ${f(book.columns)}, 1.0 - (at.y + 1.0 - uv.y) / ${f(book.rows)}));
         }
         void main() {
           float i = floor(vPlay.x);
-          vec4 a = cell(i); vec4 b = cell(min(i + 1.0, ${f(book.frames - 1)}));
+          float next = min(i + 1.0, ${f(book.frames - 1)});
+          vec4 a = cell(map, i); vec4 b = cell(map, next);
           float k = fract(vPlay.x);
+          vec3 l = mix(cell(light, i).rgb, cell(light, next).rgb, k);
           // Blend premultiplied, or thin edges would darken.
           vec4 c = mix(vec4(a.rgb * a.a, a.a), vec4(b.rgb * b.a, b.a), k);
           vec3 col = c.rgb / max(c.a, 0.001);
-          float fire = smoothstep(0.12, 0.55, col.r - col.b);
-          // Smoke takes the colour of the low sun; fire is bright enough to bloom.
-          col = mix(smokeHaze(col * vec3(0.92, 0.78, 0.68), vPlay.z), col * col * vec3(6.5, 4.6, 3.4), fire);
-          float edge = smoothstep(0.0, 0.05, vCell.x) * smoothstep(1.0, 0.95, vCell.x) * smoothstep(1.0, 0.94, vCell.y) * smoothstep(0.0, 0.07, vCell.y - ${f(Math.max(0, book.ground - 0.05))});
+          // Fire is where the simulation was hot and the render shows flame, not merely sunlit smoke.
+          float fire = smoothstep(0.12, 0.55, col.r - col.b) * smoothstep(0.02, 0.16, l.b + 0.06);
+          vec3 n = vec3(l.rg * 2.0 - 1.0, 0.0);
+          n.z = sqrt(max(0.05, 1.0 - dot(n.xy, n.xy)));
+          float sun = dot(normalize(n), normalize(vSun)) * 0.5 + 0.5;
+          // Smoke is lit by the game's own sun: warm on its side, blue-grey on the other. Fire is bright enough to bloom.
+          vec3 shade = mix(vec3(0.5, 0.5, 0.56), vec3(1.42, 1.1, 0.84), sun * sun);
+          col = mix(smokeHaze(col * shade, vPlay.z), col * col * vec3(6.5, 4.6, 3.4), fire);
+          float edge = smoothstep(0.0, 0.05, vCell.x) * smoothstep(1.0, 0.95, vCell.x) * smoothstep(1.0, ${f(book.top)}, vCell.y) * smoothstep(0.0, ${f(book.ground > 0 ? 0.16 : 0.07)}, vCell.y - ${f(Math.max(0, book.ground - 0.05))});
           float alpha = c.a * vPlay.y * edge;
           if (alpha < 0.004) discard;
           gl_FragColor = vec4(col * alpha, alpha * mix(1.0, 0.75, fire));
@@ -104,9 +120,9 @@ class Flipbook {
     g.instanceCount = 0;
   }
 
-  add(at: Vector3, scale: number, speed: number): void {
+  add(at: Vector3, scale: number, speed: number, flip = Math.random() < 0.5 ? -1 : 1): void {
     if (this.puffs.length >= MAX_PER_BOOK) this.puffs.shift();
-    this.puffs.push({ at: at.clone(), scale, age: 0, seconds: this.book.seconds / speed, flip: Math.random() < 0.5 ? -1 : 1 });
+    this.puffs.push({ at: at.clone(), scale, age: 0, seconds: this.book.seconds / speed, flip });
   }
 
   update(dt: number, eye: Vector3): void {
@@ -135,20 +151,40 @@ interface Ring { mesh: Mesh; age: number; seconds: number; radius: number }
 /** The large parts of an explosion: simulated fire, the pressure ring and the burn left on the ground. */
 export class Blasts {
   readonly group = new Group();
-  readonly scorchMaterial: Material;
-  private readonly books: Record<'grenade' | 'vehicle', Flipbook>;
+  private readonly books: Record<BookName, Flipbook>;
   private readonly rings: Ring[] = [];
   private ringNext = 0;
   private readonly scorches: InstancedMesh;
   private scorchNext = 0;
+  /** Embers glowing in fresh craters, one per scorch mark. */
+  private readonly embers: InstancedMesh;
+  private readonly heat = new Float32Array(MAX_SCORCH);
+  /** Wide burnt ground around wrecks. */
+  private readonly burns: InstancedMesh;
+  private burnNext = 0;
 
   constructor(private readonly physics: Physics) {
-    const { fire, crater } = blastAssets();
-    this.books = { grenade: new Flipbook(BOOKS.grenade, fire.grenade), vehicle: new Flipbook(BOOKS.vehicle, fire.vehicle) };
-    this.scorchMaterial = new MeshStandardMaterial({ map: crater, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, roughness: 0.95 });
-    this.scorches = new InstancedMesh(new PlaneGeometry(1, 1), this.scorchMaterial, MAX_SCORCH);
-    this.scorches.frustumCulled = false;
-    this.scorches.receiveShadow = true;
+    const { fire, crater, scorch } = blastAssets();
+    this.books = { grenade: new Flipbook(BOOKS.grenade, fire.grenade), vehicle: new Flipbook(BOOKS.vehicle, fire.vehicle), train: new Flipbook(BOOKS.train, fire.train) };
+    const mark = new MeshStandardMaterial({ map: crater.map, normalMap: crater.normalMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, roughness: 0.95 });
+    this.scorches = new InstancedMesh(new PlaneGeometry(1, 1), mark, MAX_SCORCH);
+    this.scorches.renderOrder = 2;
+    this.embers = new InstancedMesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({
+      map: crater.ember, transparent: true, depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    }), MAX_SCORCH);
+    this.embers.renderOrder = 3;
+    for (const t of [scorch.map, scorch.normalMap]) t.repeat.setScalar(BURN_TILES);
+    const burnt = new MeshStandardMaterial({ map: scorch.map, normalMap: scorch.normalMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.95 });
+    // Fades out from the middle; soot in the picture decides how raggedly.
+    burnt.userData.shaderPatch = (shader: WebGLProgramParametersWithUniforms): void => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        float away = length(vMapUv / ${BURN_TILES.toFixed(2)} * 2.0 - 1.0);
+        diffuseColor.a = 0.92 * (1.0 - smoothstep(0.35, 1.0, away + dot(diffuseColor.rgb, vec3(1.3)) - 0.12));`);
+    };
+    this.burns = new InstancedMesh(new PlaneGeometry(1, 1), burnt, MAX_SCORCH);
+    this.burns.renderOrder = 1;
+    for (const m of [this.scorches, this.embers, this.burns]) m.frustumCulled = false;
+    this.scorches.receiveShadow = this.burns.receiveShadow = true;
     const plane = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     for (let i = 0; i < MAX_RINGS; i++) {
       const mesh = new Mesh(plane, new ShaderMaterial({
@@ -168,12 +204,13 @@ export class Blasts {
       this.rings.push({ mesh, age: 1, seconds: 1, radius: 1 });
       this.group.add(mesh);
     }
-    this.group.add(this.scorches, this.books.grenade.mesh, this.books.vehicle.mesh);
+    this.group.add(this.burns, this.scorches, this.embers, ...Object.values(this.books).map((b) => b.mesh));
     this.clear();
   }
 
-  fire(book: 'grenade' | 'vehicle', at: Vector3, scale: number, speed = 1): void {
-    this.books[book].add(at, scale, speed);
+  /** `flip` -1 mirrors the picture; left out, it is random. */
+  fire(book: BookName, at: Vector3, scale: number, speed = 1, flip?: number): void {
+    this.books[book].add(at, scale, speed, flip);
   }
 
   ring(at: Vector3, radius: number, seconds: number): void {
@@ -187,33 +224,61 @@ export class Blasts {
   }
 
   /** Burns the surface below. The mark shrinks until it fits, so it never hangs over an edge. */
-  scorch(at: Vector3, size: number, reach = 2.5): void {
+  scorch(at: Vector3, size: number, reach = 2.5, burn = 0): void {
     const down = new Vector3(0, -1, 0);
     const from = at.clone();
     from.y += 0.4;
     const hit = this.physics.raycast(from, down, reach + 0.4, SOLID);
     if (!hit || hit.tag.type !== 'static' || hit.normal.y < 0.6) return;
     const q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), hit.normal);
-    const corner = new Vector3();
-    let s = size;
-    for (let tries = 0; tries < 4; tries++, s *= 0.6) {
-      const flat = [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([x, y]) => {
-        corner.set((x as number) * s * 0.36, (y as number) * s * 0.36, 0.5).applyQuaternion(q).add(hit.point);
-        const h = this.physics.raycast(corner, down, 0.7, SOLID);
-        return !!h && h.tag.type === 'static' && h.distance > 0.3;
-      });
-      if (flat) break;
-      if (tries === 3) return;
+    const fit = (want: number, spread: number): number => {
+      let s = want;
+      for (let tries = 0; tries < 4; tries++, s *= 0.6) if (this.flat(hit.point, q, s * spread)) return s;
+      return 0;
+    };
+    const turned = (): Quaternion => q.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), rand(0, 6.28)));
+    if (burn > 0) {
+      const wide = fit(burn, 0.42);
+      if (wide > 0) {
+        this.burns.setMatrixAt(this.burnNext, new Matrix4().compose(hit.point.clone().addScaledVector(hit.normal, 0.006 + this.burnNext * 0.0003), turned(), new Vector3(wide, wide, 1)));
+        this.burns.instanceMatrix.needsUpdate = true;
+        this.burnNext = (this.burnNext + 1) % MAX_SCORCH;
+      }
     }
-    q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), rand(0, 6.28)));
-    this.scorches.setMatrixAt(this.scorchNext, new Matrix4().compose(hit.point.addScaledVector(hit.normal, 0.012 + this.scorchNext * 0.0006), q, new Vector3(s, s, 1)));
-    this.scorches.instanceMatrix.needsUpdate = true;
+    const s = fit(size, 0.36);
+    if (s <= 0) return;
+    const place = new Matrix4().compose(hit.point.clone().addScaledVector(hit.normal, 0.014 + this.scorchNext * 0.0006), turned(), new Vector3(s, s, 1));
+    this.scorches.setMatrixAt(this.scorchNext, place);
+    this.embers.setMatrixAt(this.scorchNext, place);
+    this.heat[this.scorchNext] = 1;
+    this.scorches.instanceMatrix.needsUpdate = this.embers.instanceMatrix.needsUpdate = true;
     this.scorchNext = (this.scorchNext + 1) % MAX_SCORCH;
   }
 
+  /** Whether a square of this half size lies fully on the ground. */
+  private flat(at: Vector3, turn: Quaternion, half: number): boolean {
+    const corner = new Vector3();
+    return [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([x, y]) => {
+      corner.set((x as number) * half, (y as number) * half, 0.5).applyQuaternion(turn).add(at);
+      const h = this.physics.raycast(corner, new Vector3(0, -1, 0), 0.7, SOLID);
+      return !!h && h.tag.type === 'static' && h.distance > 0.3;
+    });
+  }
+
   update(dt: number, eye: Vector3): void {
-    this.books.grenade.update(dt, eye);
-    this.books.vehicle.update(dt, eye);
+    for (const b of Object.values(this.books)) b.update(dt, eye);
+    let hot = false;
+    for (let i = 0; i < MAX_SCORCH; i++) {
+      const h = this.heat[i] as number;
+      if (h <= 0) continue;
+      hot = true;
+      this.heat[i] = Math.max(0, h - dt / EMBER_SECONDS);
+      // Red heat dies unevenly.
+      const k = h * h * (0.85 + 0.15 * Math.sin(h * 130 + i));
+      this.embers.setColorAt(i, new Color(7 * k, 2.2 * k * h, 0.5 * k * h));
+    }
+    this.embers.visible = hot;
+    if (hot && this.embers.instanceColor) this.embers.instanceColor.needsUpdate = true;
     for (const r of this.rings) {
       if (!r.mesh.visible) continue;
       r.age += dt;
@@ -225,11 +290,11 @@ export class Blasts {
   }
 
   clear(): void {
-    this.books.grenade.clear();
-    this.books.vehicle.clear();
+    for (const b of Object.values(this.books)) b.clear();
     for (const r of this.rings) r.mesh.visible = false;
     const hidden = new Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < MAX_SCORCH; i++) this.scorches.setMatrixAt(i, hidden);
-    this.scorches.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < MAX_SCORCH; i++) for (const m of [this.scorches, this.embers, this.burns]) m.setMatrixAt(i, hidden);
+    for (const m of [this.scorches, this.embers, this.burns]) m.instanceMatrix.needsUpdate = true;
+    this.heat.fill(0);
   }
 }

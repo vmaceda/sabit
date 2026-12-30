@@ -1,13 +1,39 @@
 import {
-  type BufferGeometry, ClampToEdgeWrapping, type Group, type Material, Mesh, MeshStandardMaterial, type Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, type Group, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, type Texture,
+  TextureLoader,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import burntUrl from '../assets/burnt.webp?url';
 import burntNormalUrl from '../assets/burnt_normal.webp?url';
+import cableUrl from '../assets/cable.webp?url';
 import craterUrl from '../assets/crater.webp?url';
-import gearUrl from '../assets/gear.glb?url';
+import craterEmberUrl from '../assets/crater_ember.webp?url';
+import craterNormalUrl from '../assets/crater_normal.webp?url';
 import fireGrenadeUrl from '../assets/blast_grenade.webp?url';
+import lightGrenadeUrl from '../assets/blast_grenade_light.webp?url';
+import fireTrainUrl from '../assets/blast_train.webp?url';
+import lightTrainUrl from '../assets/blast_train_light.webp?url';
 import fireVehicleUrl from '../assets/blast_vehicle.webp?url';
+import lightVehicleUrl from '../assets/blast_vehicle_light.webp?url';
+import grenadesUrl from '../assets/grenades.glb?url';
+import grenadesBaseUrl from '../assets/grenades_base.webp?url';
+import grenadesNormalUrl from '../assets/grenades_normal.webp?url';
+import grenadesOrmUrl from '../assets/grenades_orm.webp?url';
+import rigUrl from '../assets/rig.glb?url';
+import rigBaseUrl from '../assets/rig_base.webp?url';
+import rigNormalUrl from '../assets/rig_normal.webp?url';
+import rigOrmUrl from '../assets/rig_orm.webp?url';
+import ropeUrl from '../assets/rope.webp?url';
+import ropeNormalUrl from '../assets/rope_normal.webp?url';
+import ropesUrl from '../assets/ropes.glb?url';
+import scorchUrl from '../assets/scorch.webp?url';
+import scorchNormalUrl from '../assets/scorch_normal.webp?url';
+import trainUrl from '../assets/train.glb?url';
+import shellUrl from '../assets/train_shell.webp?url';
+import shellNormalUrl from '../assets/train_shell_normal.webp?url';
+import shellOrmUrl from '../assets/train_shell_orm.webp?url';
 import wrecksUrl from '../assets/wrecks.glb?url';
 import { normalizeGeometry } from '../world/Batcher';
 
@@ -15,48 +41,124 @@ export type GrenadeKind = 'sabog' | 'usok' | 'kidlat';
 export const GRENADE_KINDS: readonly GrenadeKind[] = ['sabog', 'usok', 'kidlat'];
 
 export interface WreckPiece { geometry: BufferGeometry; position: Mesh['position'] }
+export type BookName = 'grenade' | 'vehicle' | 'train';
+/** One frame sheet: colour, and its light sheet (view-space normal in red and green, heat in blue). */
+export interface BookMaps { color: Texture; light: Texture }
+export type TrainCar = 'front' | 'mid' | 'rear';
+/** Part of a train car, named after the world material it is drawn with. */
+export interface CarPart { slot: 'shell' | 'paint' | 'chrome' | 'steel' | 'glass' | 'glow'; geometry: BufferGeometry }
 export interface Wreck { hull: BufferGeometry; pieces: WreckPiece[] }
 
 interface BlastAssets {
-  gear: Group;
+  rig: Group;
+  grenades: Group;
+  /** Baked colour, normal and occlusion-roughness-metal maps. */
+  skins: Record<'rig' | 'grenades', { map: Texture; normalMap: Texture; orm: Texture }>;
+  ropes: Record<'rope_coil' | 'wire_coil' | 'rope_knot', BufferGeometry>;
+  rope: { map: Texture; normalMap: Texture };
+  /** Lit picture of the wire rope, running up the image. */
+  cable: Texture;
+  train: Record<TrainCar, CarPart[]>;
+  shell: { map: Texture; normalMap: Texture; orm: Texture };
   wrecks: { jeepney: Wreck; train: Wreck };
   burnt: Texture;
   burntNormal: Texture;
-  crater: Texture;
-  fire: { grenade: Texture; vehicle: Texture };
+  crater: { map: Texture; normalMap: Texture; ember: Texture };
+  scorch: { map: Texture; normalMap: Texture };
+  fire: Record<BookName, BookMaps>;
 }
 
 let assets: BlastAssets | null = null;
 
+/** Unpacks compressed attributes to plain floats, so the parts can be merged with built geometry. */
+function floats(src: BufferGeometry): BufferGeometry {
+  const g = new BufferGeometry();
+  for (const [name, a] of Object.entries(src.attributes)) {
+    const size = name === 'color' ? 3 : a.itemSize;
+    const out = new Float32Array(a.count * size);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) out[i * size + k] = a.getComponent(i, k);
+    g.setAttribute(name, new BufferAttribute(out, size));
+  }
+  if (src.index) g.setIndex(src.index.clone());
+  return g;
+}
+
 /** Loads the hook, grenades, wrecks and blast pictures once. Must finish before the game is built. */
 export async function loadBlastAssets(): Promise<void> {
   if (assets) return;
-  const gltf = new GLTFLoader();
-  const tex = new TextureLoader();
-  const [gear, wrecks, burnt, burntNormal, crater, grenade, vehicle] = await Promise.all([
-    gltf.loadAsync(gearUrl), gltf.loadAsync(wrecksUrl), tex.loadAsync(burntUrl), tex.loadAsync(burntNormalUrl), tex.loadAsync(craterUrl),
-    tex.loadAsync(fireGrenadeUrl), tex.loadAsync(fireVehicleUrl),
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const textures = new TextureLoader();
+  const load = async (url: string, use: 'picture' | 'data', layout: 'single' | 'tile' | 'mesh' = 'single'): Promise<Texture> => {
+    const t = await textures.loadAsync(url);
+    if (use === 'picture') t.colorSpace = SRGBColorSpace;
+    if (layout === 'tile') t.wrapS = t.wrapT = RepeatWrapping;
+    if (layout === 'mesh') t.flipY = false;
+    t.anisotropy = 8;
+    return t;
+  };
+  const book = async (color: string, light: string): Promise<BookMaps> => {
+    const maps = { color: await load(color, 'picture'), light: await load(light, 'data') };
+    for (const t of [maps.color, maps.light]) {
+      t.wrapS = t.wrapT = ClampToEdgeWrapping;
+      // Mip levels would bleed one frame of the blast into the next.
+      t.generateMipmaps = false;
+      t.minFilter = t.magFilter;
+      t.anisotropy = 1;
+    }
+    return maps;
+  };
+  const [models, pictures, books] = await Promise.all([
+    Promise.all([rigUrl, grenadesUrl, ropesUrl, trainUrl, wrecksUrl].map((u) => gltf.loadAsync(u))),
+    Promise.all([
+      load(rigBaseUrl, 'picture', 'mesh'), load(rigNormalUrl, 'data', 'mesh'), load(rigOrmUrl, 'data', 'mesh'),
+      load(grenadesBaseUrl, 'picture', 'mesh'), load(grenadesNormalUrl, 'data', 'mesh'), load(grenadesOrmUrl, 'data', 'mesh'),
+      load(ropeUrl, 'picture', 'tile'), load(ropeNormalUrl, 'data', 'tile'), load(cableUrl, 'picture', 'tile'),
+      load(shellUrl, 'picture', 'tile'), load(shellNormalUrl, 'data', 'tile'), load(shellOrmUrl, 'data', 'tile'),
+      load(craterUrl, 'picture'), load(craterNormalUrl, 'data'), load(craterEmberUrl, 'picture'),
+      load(scorchUrl, 'picture', 'tile'), load(scorchNormalUrl, 'data', 'tile'), load(burntUrl, 'picture', 'tile'), load(burntNormalUrl, 'data', 'tile'),
+    ] as const),
+    Promise.all([book(fireGrenadeUrl, lightGrenadeUrl), book(fireVehicleUrl, lightVehicleUrl), book(fireTrainUrl, lightTrainUrl)]),
   ]);
-  for (const t of [burnt, burntNormal]) t.wrapS = t.wrapT = RepeatWrapping;
-  for (const t of [burnt, crater, grenade, vehicle]) t.colorSpace = SRGBColorSpace;
-  for (const t of [burnt, burntNormal, crater]) t.anisotropy = 8;
-  for (const t of [grenade, vehicle]) {
-    t.wrapS = t.wrapT = ClampToEdgeWrapping;
-    // Mip levels would bleed one frame of the blast into the next.
-    t.generateMipmaps = false;
-    t.minFilter = t.magFilter;
-  }
+  const [rig, grenades, ropes, train, wrecks] = models.map((m) => m.scene) as [Group, Group, Group, Group, Group];
+  const [
+    rigBase, rigNormal, rigOrm, grenBase, grenNormal, grenOrm, rope, ropeNormal, cable, shell, shellNormal, shellOrm, crater, craterNormal, craterEmber, scorch, scorchNormal, burnt, burntNormal,
+  ] = pictures;
+  const mesh = (root: Object3D, name: string): Mesh => {
+    const m = root.getObjectByName(name);
+    if (!(m instanceof Mesh)) throw new Error(`The model file has no mesh "${name}"`);
+    return m;
+  };
+  const car = (name: string): CarPart[] => {
+    const parts: CarPart[] = [];
+    train.getObjectByName(name)?.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const slot = (o.material as Material).name.replace('g_', '') as CarPart['slot'];
+      parts.push({ slot, geometry: floats(o.geometry as BufferGeometry) });
+    });
+    if (!parts.length) throw new Error(`The train file has no car "${name}"`);
+    return parts;
+  };
   const wreck = (name: string): Wreck => {
-    const hull = wrecks.scene.getObjectByName(`${name}_hull`) as Mesh;
+    const hull = wrecks.getObjectByName(`${name}_hull`) as Mesh;
     const pieces: WreckPiece[] = [];
     for (let i = 0; ; i++) {
-      const m = wrecks.scene.getObjectByName(`${name}_chunk${i}`) as Mesh | undefined;
+      const m = wrecks.getObjectByName(`${name}_chunk${i}`) as Mesh | undefined;
       if (!m) break;
       pieces.push({ geometry: normalizeGeometry(m.geometry, null), position: m.position.clone() });
     }
     return { hull: normalizeGeometry(hull.geometry, null), pieces };
   };
-  assets = { gear: gear.scene, wrecks: { jeepney: wreck('jeepney'), train: wreck('train') }, burnt, burntNormal, crater, fire: { grenade, vehicle } };
+  assets = {
+    rig, grenades,
+    skins: { rig: { map: rigBase, normalMap: rigNormal, orm: rigOrm }, grenades: { map: grenBase, normalMap: grenNormal, orm: grenOrm } },
+    ropes: { rope_coil: floats(mesh(ropes, 'rope_coil').geometry), wire_coil: floats(mesh(ropes, 'wire_coil').geometry), rope_knot: floats(mesh(ropes, 'rope_knot').geometry) },
+    rope: { map: rope, normalMap: ropeNormal }, cable,
+    train: { front: car('car_front'), mid: car('car_mid'), rear: car('car_rear') },
+    shell: { map: shell, normalMap: shellNormal, orm: shellOrm },
+    wrecks: { jeepney: wreck('jeepney'), train: wreck('train') }, burnt, burntNormal,
+    crater: { map: crater, normalMap: craterNormal, ember: craterEmber }, scorch: { map: scorch, normalMap: scorchNormal },
+    fire: { grenade: books[0], vehicle: books[1], train: books[2] },
+  };
 }
 
 export function blastAssets(): BlastAssets {
@@ -72,32 +174,76 @@ export function burntMaterial(): MeshStandardMaterial {
   });
 }
 
-/** Copies a named part of the gear file. Materials are shared per `layer`, because the world and first-person scenes are lit differently. */
-const layers = new Map<string, Map<Material, Material>>();
-function part(name: string, layer: 'world' | 'view'): Object3D {
-  const src = blastAssets().gear.getObjectByName(name);
-  if (!src) throw new Error(`The gear file has no part "${name}"`);
-  const copies = layers.get(layer) ?? new Map<Material, Material>();
-  layers.set(layer, copies);
+type Skin = 'rig' | 'grenades';
+type Layer = 'world' | 'view';
+const skins = new Map<string, MeshStandardMaterial>();
+/** The baked finish of the hook and launcher, or of the grenades. One per `layer`, because the world and first-person scenes are lit differently. */
+export function gearMaterial(skin: Skin, layer: Layer): MeshStandardMaterial {
+  const key = `${skin} ${layer}`;
+  let m = skins.get(key);
+  if (!m) {
+    const { map, normalMap, orm } = blastAssets().skins[skin];
+    m = new MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMapIntensity: layer === 'world' ? 2 : 1.4 });
+    // glTF texture space runs the other way up, which flips the green of the normal map.
+    m.normalScale.set(1, -1);
+    skins.set(key, m);
+  }
+  return m;
+}
+
+/** Copies a named part of a gear file. */
+function part(skin: Skin, name: string, layer: Layer): Object3D {
+  const src = blastAssets()[skin].getObjectByName(name);
+  if (!src) throw new Error(`The ${skin} file has no part "${name}"`);
   const o = src.clone();
   o.traverse((c) => {
     if (!(c instanceof Mesh)) return;
-    const m = c.material as Material;
-    const copy = copies.get(m) ?? m.clone();
-    copies.set(m, copy);
-    c.material = copy;
+    c.material = gearMaterial(skin, layer);
     c.castShadow = layer === 'world';
   });
   return o;
+}
+
+/** Launcher muzzle, metres ahead of the model's origin; its belt plate is on -X. */
+export const LAUNCHER_MUZZLE = 0.218;
+
+/** One hip launcher, barrel along -Z. The left one is mirrored so its belt plate stays on the inside. */
+export function buildLauncher(side: 'left' | 'right', layer: Layer): Object3D {
+  const root = new Object3D();
+  const body = part('rig', 'launcher', layer);
+  root.add(body);
+  if (side === 'left') root.scale.x = -1;
+  return root;
+}
+
+let pair: BufferGeometry | null = null;
+/** Both launchers as worn on a belt `width` metres wide, in one piece. */
+export function launcherPair(width: number): BufferGeometry {
+  if (pair) return pair;
+  const src = blastAssets().rig.getObjectByName('launcher') as Mesh;
+  src.updateMatrix();
+  const sides = [-1, 1].map((s) => {
+    const g = floats(src.geometry).applyMatrix4(src.matrix);
+    g.applyMatrix4(new Matrix4().makeTranslation((s * width) / 2, 0, 0).multiply(new Matrix4().makeScale(s, 1, 1)));
+    // Mirroring turns the triangles inside out.
+    if (s < 0 && g.index) for (let i = 0; i < g.index.count; i += 3) {
+      const a = g.index.getX(i);
+      g.index.setX(i, g.index.getX(i + 1));
+      g.index.setX(i + 1, a);
+    }
+    return g;
+  });
+  pair = mergeGeometries(sides, false);
+  return pair;
 }
 
 export interface HookModel { root: Object3D; /** 0 = claws swept back for flight, 1 = locked open. */ open(amount: number): void }
 
 /** The grappling hook. Its tip points along -Z, 0.158 m ahead of the origin. */
 export function buildHook(): HookModel {
-  const root = part('hook', 'world');
+  const root = part('rig', 'hook', 'world');
   const claws = [0, 1, 2, 3].map((i) => {
-    const node = part(`claw${i}`, 'world');
+    const node = part('rig', `claw${i}`, 'world');
     const swept = new Quaternion().fromArray(node.userData.swept as number[]);
     root.add(node);
     return { node, swept, locked: node.quaternion.clone() };
@@ -110,10 +256,10 @@ export function buildHook(): HookModel {
 
 export interface GrenadeModel { root: Object3D; pin: Object3D; lever: Object3D }
 
-export function buildGrenade(kind: GrenadeKind, layer: 'world' | 'view'): GrenadeModel {
-  const root = part(kind, layer);
-  const pin = part(`${kind}_pin`, layer);
-  const lever = part(`${kind}_lever`, layer);
+export function buildGrenade(kind: GrenadeKind, layer: Layer): GrenadeModel {
+  const root = part('grenades', kind, layer);
+  const pin = part('grenades', `${kind}_pin`, layer);
+  const lever = part('grenades', `${kind}_lever`, layer);
   root.add(pin, lever);
   return { root, pin, lever };
 }

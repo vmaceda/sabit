@@ -184,7 +184,7 @@ interface Flash {
 const C = {
   spark: new Color(6, 3, 1), hot: new Color(9, 6, 2.5), dust: new Color(0.42, 0.38, 0.34), dark: new Color(0.2, 0.19, 0.19), glass: new Color(1.3, 1.9, 1.9),
   wood: new Color(0.42, 0.29, 0.16), blood: new Color(0.5, 0.02, 0.02), energy: new Color(0.6, 3.6, 5), steam: new Color(0.75, 0.74, 0.76), fire: new Color(7, 2.4, 0.5),
-  water: new Color(0.65, 0.7, 0.78), soot: new Color(0.15, 0.125, 0.11), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
+  water: new Color(0.65, 0.7, 0.78), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
 };
 
 export type BlastKind = 'lpg' | 'grenade' | 'tricycle' | 'jeepney' | 'train';
@@ -201,17 +201,22 @@ interface BlastLook {
   glow: number;
   fog: number;
   scorch: number;
+  /** Width of the burnt ground around it. */
+  burn: number;
   sparks: number;
   dust: number;
 }
 
 const BLASTS: Record<BlastKind, BlastLook> = {
-  lpg: { book: 'vehicle', scale: 0.42, speed: 1.5, lift: 0.4, color: '#ff8a34', light: 420, glow: 0.5, fog: 40, scorch: 3.4, sparks: 34, dust: 12 },
-  grenade: { book: 'grenade', scale: 1.5, speed: 1, lift: 0.1, color: '#ffb468', light: 380, glow: 0.2, fog: 34, scorch: 3, sparks: 44, dust: 22 },
-  tricycle: { book: 'vehicle', scale: 0.55, speed: 1.3, lift: 0.9, color: '#ff8a34', light: 620, glow: 0.6, fog: 46, scorch: 4.4, sparks: 44, dust: 16 },
-  jeepney: { book: 'vehicle', scale: 0.95, speed: 1, lift: 0.9, color: '#ff7a28', light: 1500, glow: 0.95, fog: 90, scorch: 7.5, sparks: 80, dust: 26 },
-  train: { book: 'vehicle', scale: 0.92, speed: 1.05, lift: 0.9, color: '#ff7a28', light: 1400, glow: 0.8, fog: 80, scorch: 6, sparks: 60, dust: 16 },
+  lpg: { book: 'vehicle', scale: 0.42, speed: 1.5, lift: 0.4, color: '#ff8a34', light: 420, glow: 0.5, fog: 40, scorch: 3.4, burn: 0, sparks: 34, dust: 12 },
+  grenade: { book: 'grenade', scale: 1.5, speed: 1, lift: 0.1, color: '#ffb468', light: 380, glow: 0.2, fog: 34, scorch: 3, burn: 0, sparks: 44, dust: 22 },
+  tricycle: { book: 'vehicle', scale: 0.55, speed: 1.3, lift: 0.9, color: '#ff8a34', light: 620, glow: 0.6, fog: 46, scorch: 4.4, burn: 6, sparks: 44, dust: 16 },
+  jeepney: { book: 'vehicle', scale: 0.95, speed: 1, lift: 0.9, color: '#ff7a28', light: 1500, glow: 0.95, fog: 90, scorch: 7.5, burn: 13, sparks: 80, dust: 26 },
+  train: { book: 'vehicle', scale: 0.92, speed: 1.05, lift: 0.9, color: '#ff7a28', light: 1400, glow: 0.8, fog: 80, scorch: 6, burn: 9, sparks: 60, dust: 16 },
 };
+
+/** Which car a train blast belongs to: its middle, and the way its blasts run. */
+export interface CarBlast { first: boolean; middle: Vector3; along: Vector3 }
 
 export class Effects {
   readonly group = new Group();
@@ -223,6 +228,7 @@ export class Effects {
   private casingNext = 0;
   private readonly flashes: Flash[] = [];
   private readonly blasts: Blasts;
+  private sideOn = false;
   private readonly eye = new Vector3();
   onCasingBounce: ((at: Vector3) => void) | null = null;
   onMagazineHit: ((at: Vector3, speed: number, id: WeaponId) => void) | null = null;
@@ -329,15 +335,17 @@ export class Effects {
   }
 
   /** Fire, light, sparks, dust, a pressure ring and a burn on the ground. `kind` sets the character. */
-  explosion(at: Vector3, radius: number, kind: BlastKind = 'lpg'): void {
+  explosion(at: Vector3, radius: number, kind: BlastKind = 'lpg', car?: CarBlast): void {
     const B = BLASTS[kind];
     const P = this.particles;
     const ground = at.clone();
     ground.y -= B.lift;
     this.flash(at, B.color, B.light, B.glow, B.fog, radius * 3.4);
-    this.blasts.fire(B.book, ground, B.scale * rand(0.94, 1.08), B.speed);
+    if (kind !== 'train') this.blasts.fire(B.book, ground, B.scale * rand(0.94, 1.08), B.speed);
+    else if (!car) this.blasts.fire(B.book, ground, B.scale * rand(0.94, 1.08), B.speed);
+    else this.trainFire(ground, car);
     this.blasts.ring(ground.clone().setY(ground.y + 0.12), radius * 1.15, 0.34);
-    this.blasts.scorch(at, B.scorch, B.lift + 1.2);
+    this.blasts.scorch(at, B.scorch, B.lift + 1.2, B.burn);
     for (let i = 0; i < B.sparks; i++) {
       const d = new Vector3(rand(-1, 1), rand(-0.1, 1.1), rand(-1, 1)).normalize();
       P.add({ pos: at.clone(), vel: d.multiplyScalar(rand(9, 30)), color: C.spark, size: rand(0.025, 0.055), life: rand(0.4, 1.5), gravity: 15, drag: 0.4, glow: 1, stretch: 0.028 });
@@ -355,6 +363,20 @@ export class Effects {
       const d = new Vector3(rand(-1, 1), rand(0.4, 1.4), rand(-1, 1)).normalize();
       P.add({ pos: ground.clone(), vel: d.multiplyScalar(rand(5, 15)), color: C.dark, size: rand(0.03, 0.1), life: rand(0.8, 1.7), gravity: 16, stretch: 0.014 });
     }
+  }
+
+  /** Seen from its side, a train car has its own picture of all three blasts. From its ends that would face the wrong way, so each blast gets its own cloud. */
+  private trainFire(ground: Vector3, car: CarBlast): void {
+    if (car.first) {
+      const to = this.eye.clone().sub(car.middle).setY(0).normalize();
+      this.sideOn = Math.abs(to.dot(car.along)) < 0.8;
+      if (this.sideOn) {
+        // The picture runs from the first blast on the left to the last on the right.
+        const right = new Vector3(to.z, 0, -to.x);
+        this.blasts.fire('train', car.middle.clone().setY(ground.y), 1, 1, right.dot(car.along) > 0 ? 1 : -1);
+      }
+    }
+    if (!this.sideOn) this.blasts.fire('vehicle', ground, 0.92 * rand(0.94, 1.08), 1.05);
   }
 
   /** One lick of a fire that keeps burning. `heat` 0 gives smoke only. */

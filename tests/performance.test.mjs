@@ -105,10 +105,14 @@ test('announcer manifest and clips exist in public and dist with clean naming an
 test('hook, grenade, wreck and blast assets ship and stay small', () => {
   const assets = fs.readdirSync(path.join(distDir, 'assets'));
   let total = 0;
-  for (const name of ['gear', 'wrecks', 'burnt', 'burnt_normal', 'crater', 'blast_grenade', 'blast_vehicle']) {
+  for (const name of [
+    'rig', 'rig_base', 'rig_normal', 'rig_orm', 'grenades', 'grenades_base', 'grenades_normal', 'grenades_orm', 'ropes', 'rope', 'rope_normal', 'cable',
+    'train', 'train_shell', 'train_shell_normal', 'train_shell_orm', 'wrecks', 'burnt', 'burnt_normal', 'crater', 'crater_normal', 'scorch', 'scorch_normal',
+    'blast_grenade', 'blast_grenade_light', 'blast_vehicle', 'blast_vehicle_light', 'blast_train', 'blast_train_light',
+  ]) {
     const file = assets.find((f) => new RegExp(`^${name}-[^.]+\\.(glb|webp)$`).test(f));
     assert.ok(file, `${name} is missing from the build`);
     total += fs.statSync(path.join(distDir, 'assets', file)).size;
   }
-  assert.ok(total < 4.5 * 1024 * 1024, `blast assets should stay under 4.5 MB, got ${(total / (1024 * 1024)).toFixed(2)} MB`);
+  assert.ok(total < 6.5 * 1024 * 1024, `blast assets should stay under 6.5 MB, got ${(total / (1024 * 1024)).toFixed(2)} MB`);
 });

@@ -219,7 +219,7 @@ export class BotManager {
       if (b.cable) {
         const end = b.hop ? b.hop.to : b.anchor;
         b.cable.mesh.visible = end !== null;
-        if (end) b.cable.update(p.clone().setY(p.y + 1.1), end.clone().setY(end.y + (b.hop ? 1 : 0)), this.player.eyePosition, 0.1, 0.02, performance.now() / 1000);
+        if (end) b.cable.update(b.model.lineStart(), end.clone().setY(end.y + (b.hop ? 1 : 0)), this.player.eyePosition, 0.1, 0.02, performance.now() / 1000);
       }
       if (b.kind === 'raider') {
         b.model.root.updateMatrixWorld();

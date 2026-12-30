@@ -9,9 +9,10 @@ import { EventBus, type KillInfo } from '../core/EventBus';
 import type { Physics } from '../core/Physics';
 import { SettingsManager } from '../core/SettingsManager';
 import { clamp, damp, pick, rand, smoothstep } from '../core/math';
-import { type BlastKind, Effects } from '../fx/Effects';
+import { type BlastKind, type CarBlast, Effects } from '../fx/Effects';
 import { InputManager } from '../input/InputManager';
 import { BulletTimeSystem } from '../player/BulletTimeSystem';
+import { HipLaunchers } from '../player/HipLaunchers';
 import { MAX_HEALTH, OVERHEAL, PlayerController } from '../player/PlayerController';
 import { ZipLineSystem } from '../player/ZipLineSystem';
 import { HUD } from '../ui/HUD';
@@ -48,6 +49,7 @@ export class Game {
   readonly commentator: CommentatorSystem;
   readonly player: PlayerController;
   readonly zip: ZipLineSystem;
+  private readonly launchers: HipLaunchers;
   readonly focus: BulletTimeSystem;
   readonly weapons: WeaponSystem;
   readonly bots: BotManager;
@@ -95,6 +97,7 @@ export class Game {
     this.fx.registerMaterial = (m) => this.engine.registerMaterial(m);
     this.projectiles = new Projectiles(physics, this.destruction, this.fx);
     this.zip = new ZipLineSystem(physics, this.events, this.input);
+    this.launchers = new HipLaunchers(this.engine, this.zip);
     this.player = new PlayerController(physics, this.events, this.input, this.zip);
     this.focus = new BulletTimeSystem(this.events);
     this.weapons = new WeaponSystem(this.engine, this.settings, this.events, this.input, this.player, this.projectiles, this.fx);
@@ -291,6 +294,7 @@ export class Game {
       engine.camera.rotation.y += sway.y;
       engine.camera.rotation.z += sway.z;
       engine.camera.updateMatrixWorld();
+      this.launchers.update(playing ? dt : 0, this.weapons.ads);
       if (playing) this.zip.update(dt, player, engine.camera);
       if (this.state !== 'paused') {
         if (playing) this.grenades.update(dt * focus.playerScale);
@@ -589,10 +593,11 @@ export class Game {
       this.vehicles.blast(position, radius, damage);
       this.shock('lpg', position, radius, damage, 'an exploding LPG tank');
     };
-    this.vehicles.onExplosion = ({ position, radius, damage, kind }) => {
+    this.vehicles.onExplosion = (e) => {
+      const { position, radius, damage, kind } = e;
       this.destruction.blast(position, radius, damage * 1.5);
       this.vehicles.blast(position, radius, damage);
-      this.shock(kind, position, radius, damage, `an exploding ${kind}`);
+      this.shock(kind, position, radius, damage, `an exploding ${kind}`, e);
     };
     this.vehicles.onFire = (at, size, heat) => fx.burn(at, size, heat);
     this.bots.hidden = (a, b) => this.grenades.blocks(a, b);
@@ -644,9 +649,9 @@ export class Game {
   }
 
   /** What every explosion does to people, the camera and the ears. Props and vehicles are handled by their own systems. */
-  private shock(kind: BlastKind, position: Vector3, radius: number, damage: number, by: string): void {
+  private shock(kind: BlastKind, position: Vector3, radius: number, damage: number, by: string, car?: CarBlast): void {
     const { player } = this;
-    this.fx.explosion(position, radius, kind);
+    this.fx.explosion(position, radius, kind, car);
     this.audio.explosion(position, kind);
     this.bots.blast(position, radius, damage);
     const to = player.chest.sub(position);

@@ -2,6 +2,7 @@ import { Color, DoubleSide, type Material, MeshBasicMaterial, MeshPhysicalMateri
 import {
   ASPHALT_TILE, PUDDLE_TILE, type PBRMaps, asphaltMaps, carPaintMaps, concreteMaps, facadeMaps, paintedMetalMaps, paverMaps, rubbleMaps, stainlessMaps, steelMaps, woodMaps,
 } from './Textures';
+import { blastAssets } from '../fx/BlastAssets';
 
 const pbr = (m: PBRMaps, normalScale = 1, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial => {
   const mat = new MeshStandardMaterial({
@@ -35,6 +36,10 @@ export class MaterialLibrary {
   /** Unlit vertex colours above 1.0, for lamps and window strips that should bloom. */
   readonly glow: MeshBasicMaterial;
   readonly facades: MeshStandardMaterial[];
+  /** Fluted stainless train sides, climbing rope and wire rope from the Blender kit. */
+  readonly trainShell: MeshStandardMaterial;
+  readonly rope: MeshStandardMaterial;
+  readonly cable: MeshStandardMaterial;
 
   constructor() {
     this.concrete = pbr(concreteMaps());
@@ -79,6 +84,12 @@ export class MaterialLibrary {
     this.rubber = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, metalness: 0, vertexColors: true });
     this.cloth = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0, vertexColors: true, side: DoubleSide });
     this.glow = new MeshBasicMaterial({ vertexColors: true });
+    const { shell, rope, cable } = blastAssets();
+    this.trainShell = new MeshStandardMaterial({
+      map: shell.map, normalMap: shell.normalMap, roughnessMap: shell.orm, metalnessMap: shell.orm, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 1.6,
+    });
+    this.rope = new MeshStandardMaterial({ map: rope.map, normalMap: rope.normalMap, roughness: 0.85, metalness: 0, vertexColors: true });
+    this.cable = new MeshStandardMaterial({ map: cable, roughness: 0.42, metalness: 0.55, vertexColors: true });
     const styles = [
       { wall: '#8d9296', frame: '#2a2f33', glass: '#28414f', seed: 3, lit: 0.55, strip: true },
       { wall: '#c7b08c', frame: '#5b4634', glass: '#22323a', seed: 9, lit: 0.45, strip: false },
@@ -99,7 +110,7 @@ export class MaterialLibrary {
     const t: Record<string, Material> = {
       concrete: this.concrete, asphalt: this.asphalt, paver: this.paver, paint: this.paint, steel: this.steel,
       wood: this.wood, darkGlass: this.darkGlass, rubber: this.rubber, cloth: this.cloth, glow: this.glow,
-      autoPaint: this.autoPaint, chrome: this.chrome, vinyl: this.vinyl, glass: this.glass,
+      autoPaint: this.autoPaint, chrome: this.chrome, vinyl: this.vinyl, glass: this.glass, trainShell: this.trainShell, rope: this.rope, cable: this.cable,
     };
     this.facades.forEach((f, i) => { t[`facade${i}`] = f; });
     return t;

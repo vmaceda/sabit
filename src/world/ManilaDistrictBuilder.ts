@@ -5,7 +5,8 @@ import {
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics } from '../core/Physics';
 import { mulberry32 } from '../core/math';
-import { Batcher } from './Batcher';
+import { blastAssets } from '../fx/BlastAssets';
+import { Batcher, normalizeGeometry } from './Batcher';
 import type { DestructionSystem, Prop } from './DestructionSystem';
 import { boxPoly, cylinderPoly, prismPoly } from './Fracture';
 import { type JeepneyStyle, buildJeepney } from './Jeepney';
@@ -348,36 +349,24 @@ export class ManilaDistrictBuilder {
       const shared = this.b;
       this.b = new Batcher();
       this.b.setFrame(x, Y, z, 0);
-      // Chamfered body shell.
-      const prof = [[-1.35, 0.35], [1.35, 0.35], [1.38, 2.9], [1.0, 3.42], [-1.0, 3.42], [-1.38, 2.9]] as [number, number][];
-      const shell = prismPoly(prof, L);
-      const pos: number[] = [];
-      for (const f of shell) for (let k = 1; k < f.verts.length - 1; k++) for (const v of [f.verts[0], f.verts[k], f.verts[k + 1]] as Vector3[]) pos.push(-v.z, v.y, v.x);
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-      g.computeVertexNormals();
-      this.b.add('steel', g, '#e4e7ea');
-      for (const s of [-1, 1]) {
-        this.b.box('paint', 0, 0.95, s * 1.375, L - 0.1, 0.34, 0.03, '#5b2d91');
-        this.b.box('paint', 0, 0.68, s * 1.372, L - 0.1, 0.1, 0.03, PAINT.yellow);
-        for (let d = 0; d < 4; d++) {
-          const dx = -L / 2 + 2.2 + d * 3.65;
-          for (const o of [-0.42, 0.42]) {
-            this.b.box('paint', dx + o, 1.65, s * 1.39, 0.8, 2.3, 0.05, '#c9ced2');
-            this.b.box('glow#nocast', dx + o, 2.05, s * 1.415, 0.5, 0.9, 0.02, '#8fb7bd');
+      // The kit's floor is a little above these rails, so its cars are lowered onto them.
+      const drop = new Matrix4().makeTranslation(0, -0.3, 0);
+      for (const { slot, geometry } of blastAssets().train[i === 0 ? 'front' : i === cars - 1 ? 'rear' : 'mid']) {
+        if (slot === 'shell') this.b.addMapped('trainShell', geometry, null, drop);
+        else {
+          const colors = geometry.getAttribute('color') as BufferAttribute;
+          const g = normalizeGeometry(geometry, null);
+          const index = geometry.index;
+          const c = new Float32Array(g.getAttribute('position').count * 3);
+          // Lamps go above 1 so they bloom.
+          const k = slot === 'glow' ? 1.5 : 1;
+          for (let v = 0; v < c.length / 3; v++) {
+            const from = index ? index.getX(v) : v;
+            c.set([colors.getX(from) * k, colors.getY(from) * k, colors.getZ(from) * k], v * 3);
           }
-          if (d < 3) this.b.box('glow#nocast', dx + 1.83, 2.1, s * 1.4, 1.65, 0.85, 0.02, d % 2 ? '#ffe6b0' : '#d8c08c');
+          g.setAttribute('color', new BufferAttribute(c, 3));
+          this.b.addMapped(slot === 'glow' || slot === 'glass' ? `${slot}#nocast` : slot, g, null, drop);
         }
-      }
-      this.b.box('steel', 0, 3.55, 0, 3.4, 0.34, 1.7, '#a9adb0');
-      this.b.box('steel', 4.4, 3.52, 0, 2.2, 0.28, 1.4, '#a9adb0');
-      for (const bx of [-5.2, 5.2]) {
-        this.b.box('steel', bx, 0.18, 0, 2.6, 0.4, 2, '#3a3d40');
-        for (const w of [-0.85, 0.85]) for (const s of [-1, 1]) this.cyl('steel', bx + w, 0.1, s * 0.75, 0.4, 0.14, '#55585b', 18, 0.4, new Euler(Math.PI / 2, 0, 0));
-      }
-      if (i === cars - 1) {
-        this.b.box('darkGlass', L / 2 + 0.02, 2.3, 0, 0.04, 1.1, 2.3, '#ffffff');
-        for (const s of [-1, 1]) this.b.box('glow', L / 2 + 0.03, 1.1, s * 0.95, 0.05, 0.16, 0.34, '#fff4d8');
       }
       const intact = this.b.build(this.mats.table());
       this.b = shared;
@@ -612,6 +601,52 @@ export class ManilaDistrictBuilder {
     }
   }
 
+  /** Rope or wire along points, `radius` metres thick. Its picture repeats with the size of the strands. */
+  private line(kind: 'rope' | 'cable', points: Vector3[], radius: number, color = '#ffffff'): void {
+    const curve = new CatmullRomCurve3(points);
+    const long = curve.getLength();
+    const g = new TubeGeometry(curve, Math.max(2, Math.min(60, Math.round(long / 0.5), points.length * 6)), radius, 7);
+    const uv = g.getAttribute('uv') as BufferAttribute;
+    // The rope sheath repeats every 7.3 radii along and once around; the wire picture runs up the image.
+    for (let i = 0; i < uv.count; i++) {
+      const u = (uv.getX(i) * long) / (radius * (kind === 'rope' ? 7.3 : 13));
+      const v = uv.getY(i);
+      if (kind === 'rope') uv.setXY(i, u, v);
+      else uv.setXY(i, v * 2, u);
+    }
+    this.b.addMapped(`${kind}#detail`, g, color);
+  }
+
+  /** A haul rope tied off at the top and hanging free, with a stopper knot at its end. */
+  private haulRope(top: Vector3, length: number, sway: number): void {
+    const end = new Vector3(top.x + sway, top.y - length, top.z + sway * 0.6);
+    this.line('rope', [top, new Vector3(top.x + sway * 0.15, top.y - length * 0.4, top.z + sway * 0.1), end], 0.017);
+    // The knot is modelled in 11 mm rope along +X.
+    const down = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), new Vector3(0, -1, 0));
+    const knot = blastAssets().ropes.rope_knot;
+    const p = knot.getAttribute('position');
+    // Its first ring carries on from where the rope stops.
+    const start = new Vector3();
+    knot.computeBoundingBox();
+    const from = (knot.boundingBox?.min.x ?? 0) + 0.002;
+    let n = 0;
+    for (let i = 0; i < p.count; i++) if (p.getX(i) < from) { start.add(new Vector3().fromBufferAttribute(p, i)); n++; }
+    start.divideScalar(Math.max(1, n));
+    const place = new Matrix4().compose(end, down, new Vector3(3.1, 3.1, 3.1)).multiply(new Matrix4().makeTranslation(-start.x, -start.y, -start.z));
+    this.b.addMapped('rope#detail', knot, '#ffffff', place);
+  }
+
+  /** A hank of climbing rope or wire lying on a floor. */
+  private coil(kind: 'rope' | 'cable', at: Vector3, yaw: number): void {
+    const place = new Matrix4().compose(at, new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw), new Vector3(1.5, 1.5, 1.5));
+    const g = blastAssets().ropes[kind === 'rope' ? 'rope_coil' : 'wire_coil'].clone();
+    if (kind === 'cable') {
+      const uv = g.getAttribute('uv') as BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 2, uv.getX(i) * 0.77);
+    }
+    this.b.addMapped(`${kind}#detail`, g, '#ffffff', place);
+  }
+
   /** Bamboo scaffold bays with breakable walkways. Front faces the frame's +Z. */
   private scaffold(x: number, z: number, width: number, yaw: number, levels: number): void {
     const bays = Math.round(width / 3.4);
@@ -636,6 +671,8 @@ export class ManilaDistrictBuilder {
         this.b.beam('wood', new Vector3(bx, (l - 1) * 2.8, 2.06), new Vector3(bx + 3.4, l * 2.8, 2.06), 0.08, '#b48b48');
       }
     }
+    // Haul ropes for lifting planks, tied to the top rail.
+    for (const [i, o] of [[0.5, 2.25], [bays - 0.6, 2.3]] as const) this.haulRope(new Vector3(-w / 2 + i * 3.4, H - 1.1, o), H - 4 - i * 0.1, 0.12);
     this.b.resetFrame();
     for (let l = 1; l <= levels; l++) {
       for (let i = 0; i < bays; i++) {
@@ -679,6 +716,13 @@ export class ManilaDistrictBuilder {
       new Vector3(x - 11, 45.1, z + 11), new Vector3(x - 11, 25.1, z + 11), new Vector3(x - 11, 15.1, z + 2), new Vector3(x + 2, 35.1, z + 11.5),
     );
 
+    // Riggers' gear: hanks of rope and wire by the edges, and haul ropes down the open sides.
+    for (const [k, [px, py, pz]] of ([[-9, 5, 9.6], [9.4, 10, 9.4], [-9.4, 15, 9], [9, 20, 9.6], [-9.6, 25, 9.2], [-6, 45, 9.8]] as const).entries()) {
+      this.coil(k % 2 ? 'cable' : 'rope', new Vector3(x + px, py + 0.01, z + pz), k * 1.3);
+      this.coil(k % 2 ? 'rope' : 'cable', new Vector3(x + px + 0.95, py + 0.01, z + pz - 0.35), k * 2.1 + 0.6);
+    }
+    for (const [px, py, len] of [[-6.5, 10, 8.4], [5.8, 15, 7.2], [-3, 20, 9], [8, 25, 6.5]] as const) this.haulRope(new Vector3(x + px, py - 0.4, z + d / 2 + 0.12), len, 0.25);
+
     // Tower crane.
     const mx = x - 9;
     const mz = z + 5;
@@ -711,7 +755,9 @@ export class ManilaDistrictBuilder {
     this.b.beam('steel', new Vector3(0, 5, 0), new Vector3(0, 1.2, L * 0.7), 0.06, '#2a2a2a');
     this.b.beam('steel', new Vector3(0, 5, 0), new Vector3(0, 0.6, -9), 0.06, '#2a2a2a');
     this.b.box('paint', 0, 2.7, 0, 0.5, 5, 0.5, c);
-    this.b.box('steel', 0, -7, L * 0.62, 0.05, 14, 0.05, '#2a2a2a');
+    // Hoist: two falls of wire to a ring, then four slings to the corners of the load.
+    for (const s of [-0.16, 0.16]) this.line('cable', [new Vector3(s, 0, L * 0.62), new Vector3(s * 0.5, -5, L * 0.62), new Vector3(0, -10.6, L * 0.62)], 0.03);
+    for (const a of [-1.5, 1.5]) for (const b of [-1.5, 1.5]) this.line('cable', [new Vector3(0, -10.6, L * 0.62), new Vector3(a / 2, -12.4, L * 0.62 + b / 2), new Vector3(a, -14.15, L * 0.62 + b)], 0.026);
     this.box('steel', 0, -14.4, L * 0.62, 3.4, 0.5, 3.4, '#9aa0a3', { solid: 'metal' });
     this.b.box('glow#nocast', 0, 1.6, L, 0.25, 0.25, 0.25, '#ff3020');
     this.b.resetFrame();

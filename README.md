@@ -2,7 +2,7 @@
 
 **[Play it in your browser](https://vmaceda.github.io/sabit/)**
 
-*Kapit lang.* A first-person shooter for the browser: twin zip-line hooks, bullet time, and a destructible Metro Manila block built around an LRT viaduct. Everything you see and hear is generated in code, so there are no model, texture or audio files to download.
+*Kapit lang.* A first-person shooter for the browser: twin zip-line hooks, bullet time, and a destructible Metro Manila block built around an LRT viaduct. The district, vehicles and guns are built in code. The hook, launchers, grenades, train, wrecks, ropes and explosions are made in Blender.
 
 ## Run it
 
@@ -94,9 +94,9 @@ Model conventions:
 | `src/core` | Renderer and post-processing, physics, settings, events |
 | `src/input` | Keyboard, mouse, gamepad, touch and rumble |
 | `src/world` | District builder, procedural materials, destruction, atmosphere, navigation |
-| `src/player` | Movement, zip lines, bullet time |
+| `src/player` | Movement, zip lines, hip launchers, bullet time |
 | `src/weapons` | Weapon stats, procedural models, projectiles, handling |
-| `src/fx` | Particles, explosions, scorch marks, and the hook, grenade and wreck models |
+| `src/fx` | Particles, explosions, scorch marks, and the loader for everything made in Blender |
 | `src/ai` | Enemy behaviour, bodies and ragdolls |
 | `src/audio` | Recorded and synthesised sound, commentator and taunts |
 | `src/game` | Game modes, scoring, medals, pickups |
@@ -110,4 +110,4 @@ Voices use the browser's speech engine, so they vary by device. Subtitles always
 
 ## Blender kit
 
-[`blender-kit/`](blender-kit/) holds character sheets, PBR textures, depth maps, parallax plates and a Blender script in the look of the game, with prompts for Gemini and Blender MCP, plus a guide to all the sound effects. The game loads nothing from that folder; its hook, grenades, wrecks and explosions are lighter copies in `src/assets/`.
+[`blender-kit/`](blender-kit/) holds character sheets, PBR textures, depth maps, parallax plates and a Blender script in the look of the game, with prompts for Gemini and Blender MCP, plus a guide to all the sound effects. The game loads nothing from that folder. It uses lighter copies in `src/assets/`: the hook, launcher and grenades with their finishes baked to textures, the train cars, wrecks, ropes, burnt ground and the simulated explosions.

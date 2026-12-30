@@ -90,6 +90,24 @@ export class Batcher {
     this.add(material, new BoxGeometry(w, h, d), color, m, uvOffset ?? new Vector3(x, y, z));
   }
 
+  /** Like add, for geometry that brings its own texture coordinates and perhaps its own vertex colours. */
+  addMapped(material: string, geo: BufferGeometry, color: string | null, matrix?: Matrix4): void {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (color) {
+      const n = g.getAttribute('position').count;
+      const c = new Float32Array(n * 3);
+      const col = new Color(color);
+      for (let i = 0; i < n; i++) col.toArray(c, i * 3);
+      g.setAttribute('color', new BufferAttribute(c, 3));
+    }
+    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name);
+    if (matrix) g.applyMatrix4(matrix);
+    g.applyMatrix4(this.frame);
+    const list = this.buckets.get(material) ?? [];
+    list.push(g);
+    this.buckets.set(material, list);
+  }
+
   /** Square bar between two points. */
   beam(material: string, a: Vector3, b: Vector3, thickness: number, color: string): void {
     const d = new Vector3().subVectors(b, a);

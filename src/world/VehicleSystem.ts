@@ -58,7 +58,7 @@ interface Vehicle extends VehicleSpec {
   emit: number;
 }
 
-export interface VehicleBlast extends Explosion { kind: VehicleKind; first: boolean }
+export interface VehicleBlast extends Explosion { kind: VehicleKind; first: boolean; middle: Vector3; along: Vector3 }
 
 /** Jeepneys, tricycles and train cars: they take damage, burn, blow up and stay behind as wrecks. */
 export class VehicleSystem {
@@ -176,7 +176,10 @@ export class VehicleSystem {
       for (const p of v.panels) this.destruction.damage(p, 9999, new Vector3(0, 7, 0), at);
     }
     if (v.kind !== 'tricycle') this.throwPieces(v, at, index);
-    this.onExplosion?.({ position: at.setY(at.y + 0.9), radius: v.rules.radius, damage: v.rules.damage, kind: v.kind, first: index === 0 });
+    this.onExplosion?.({
+      position: at.setY(at.y + 0.9), radius: v.rules.radius, damage: v.rules.damage, kind: v.kind, first: index === 0,
+      middle: v.origin.clone(), along: new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), v.yaw),
+    });
   }
 
   /** Each piece leaves with the blast nearest to it. */
