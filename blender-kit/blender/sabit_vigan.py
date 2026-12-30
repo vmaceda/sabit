@@ -1666,6 +1666,215 @@ def compose_prop_sheet(scratch_dir):
     print('Saved:', out_path, flush=True)
 
 
+def _set_vigan_lamps(placed_blocks, strength):
+    """Configures warm amber street lamps, tower arch uplights, and capiz window glow for dusk."""
+    for obj in list(bpy.data.objects):
+        if obj.name.startswith('VIGAN_LAMP_'):
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+    capiz = bpy.data.materials.get(SHELL)
+    if capiz and capiz.use_nodes:
+        bsdf = next((n for n in capiz.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if bsdf:
+            if strength > 0:
+                bsdf.inputs['Emission Color'].default_value = (1.0, 0.76, 0.42, 1.0)
+                bsdf.inputs['Emission Strength'].default_value = 1.6 * strength
+            else:
+                bsdf.inputs['Emission Strength'].default_value = 0.0
+
+    if strength <= 0:
+        return
+
+    idx = 0
+    for bdata, bx, by in placed_blocks:
+        pts = list(bdata.get('lights', []))
+        for p in bdata.get('props', []):
+            if p.get('id') == 'iron_lamp':
+                pts.append({'x': p['x'], 'y': p.get('y', 0.0) + 2.95, 'z': p['z']})
+        for pt in pts:
+            ld = bpy.data.lights.new(f'VIGAN_LAMP_{idx}', 'POINT')
+            ld.color = (1.0, 0.72, 0.36)
+            ld.energy = 260.0 * strength
+            ld.shadow_soft_size = 0.22
+            lo = bpy.data.objects.new(f'VIGAN_LAMP_{idx}', ld)
+            lo.location = (bx + pt['x'], by - pt['z'], max(pt.get('y', 3.0), 2.95))
+            bpy.context.scene.collection.objects.link(lo)
+            idx += 1
+
+    # Architectural uplights inside the 4 tiers of landmark's civic watch tower
+    for tz in (4.8, 8.8, 12.6, 16.0):
+        ld = bpy.data.lights.new(f'VIGAN_LAMP_{idx}', 'POINT')
+        ld.color = (1.0, 0.70, 0.34)
+        ld.energy = 320.0 * strength
+        ld.shadow_soft_size = 0.35
+        lo = bpy.data.objects.new(f'VIGAN_LAMP_{idx}', ld)
+        lo.location = (2.0, 0.0, tz)
+        bpy.context.scene.collection.objects.link(lo)
+        idx += 1
+
+
+def render_look(scratch_dir):
+    """Renders noon & dusk (wide, street, roof) + 3 material closeups on the assembled Vigan district."""
+    import sabit_look as sl
+    from mathutils import Vector
+
+    os.makedirs(scratch_dir, exist_ok=True)
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for me in list(bpy.data.meshes):
+        bpy.data.meshes.remove(me)
+    for mat in list(bpy.data.materials):
+        bpy.data.materials.remove(mat)
+
+    mods = ss.load('stages/vigan/blockout/modules.json')
+    brief = json.load(open(os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'brief.json')))
+    looks = json.load(open(os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'looks.json')))
+
+    layout = [
+        ('landmark', 0.0, 0.0),
+        ('straight-a', -16.0, 32.0),
+        ('crossing-a', -16.0, -32.0),
+        ('dense-b', 16.0, 32.0),
+        ('dense-c', 16.0, -32.0),
+    ]
+    placed = []
+    for bname, bx, by in layout:
+        m_data = ss.module(mods, bname)
+        root = block(m_data, name=bname, props=True, floor=True)
+        root.location = (bx, by, 0.0)
+        placed.append((m_data, bx, by))
+
+    out_dir = os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'renders')
+    os.makedirs(out_dir, exist_ok=True)
+    sc = bpy.context.scene
+    cam_data = bpy.data.cameras.new('LookCam')
+    cam = bpy.data.objects.new('LookCam', cam_data)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+
+    cams = brief['cameras_for_landmark_blender_axes']
+    for time_name in ('noon', 'dusk'):
+        sl.look('vigan', time_name)
+        horizon = bpy.data.objects.get('SABIT Look Horizon')
+        if horizon:
+            horizon.hide_render = True
+            horizon.hide_viewport = True
+        strength = looks['times'][time_name].get('lamps', 0.0)
+        _set_vigan_lamps(placed, strength)
+        _setup_cycles_gpu(samples=64, width=1920, height=1080)
+        sc.render.image_settings.file_format = 'JPEG'
+        sc.render.image_settings.quality = 94
+
+        for cam_name in ('wide', 'street', 'roof'):
+            cfg = cams[cam_name]
+            loc = Vector(cfg['at'])
+            tgt = Vector(cfg['to'])
+            cam_data.lens = cfg['lens']
+            cam.location = loc
+            cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = os.path.join(out_dir, f'{time_name}_{cam_name}.jpg')
+            bpy.ops.render.render(write_still=True)
+
+    # 3 material closeups under noon lighting
+    sl.look('vigan', 'noon')
+    horizon = bpy.data.objects.get('SABIT Look Horizon')
+    if horizon:
+        horizon.hide_render = True
+        horizon.hide_viewport = True
+    _set_vigan_lamps(placed, 0.0)
+    _setup_cycles_gpu(samples=64, width=960, height=640)
+    sc.render.image_settings.quality = 92
+
+    closeups = [
+        ('close_facade.jpg', Vector((-17.5, -6.5, 4.2)), Vector((-24.5, 1.5, 4.8)), 42),
+        ('close_cobble.jpg', Vector((-15.0, -2.5, 1.2)), Vector((-19.5, 4.5, 0.2)), 38),
+        ('close_roof.jpg', Vector((-14.5, 10.0, 9.2)), Vector((-22.8, 16.5, 8.2)), 44),
+    ]
+    for fname, loc, tgt, lens in closeups:
+        cam_data.lens = lens
+        cam.location = loc
+        cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(scratch_dir, fname)
+        bpy.ops.render.render(write_still=True)
+
+
+def compose_env_sheet(scratch_dir):
+    """Composes 3840x2160 stages/vigan/environment_sheet.jpg from 6 renders, 3 closeups, skies, and palette."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    stage_dir = os.path.join(os.path.dirname(_HERE), 'stages', 'vigan')
+    brief = json.load(open(os.path.join(stage_dir, 'brief.json')))
+    sheet = Image.new('RGB', (3840, 2160), (226, 226, 227))
+    draw = ImageDraw.Draw(sheet)
+
+    def font(sz, bold=False):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+            if os.path.exists(p):
+                return ImageFont.truetype(p, sz)
+        return ImageFont.load_default()
+
+    f_h1 = font(78, bold=True)
+    f_sub = font(30, bold=False)
+    f_sec = font(28, bold=True)
+    f_cap = font(21, bold=False)
+    f_pal = font(20, bold=True)
+
+    draw.text((84, 38), 'VIGAN ENVIRONMENT', fill=(28, 30, 34), font=f_h1)
+    draw.text((88, 126), 'Two times of day: Noon (62 deg sun, hard eave shadows) and Dusk (5 deg golden sun, warm amber street lamps).', fill=(70, 72, 76), font=f_sub)
+
+    mx = 84
+    gap = 22
+    w3 = (3840 - 2 * mx - 2 * gap) // 3
+    h_main = 610
+
+    def paste_fit(path, x, y, w, h, label):
+        im = Image.open(path).convert('RGB')
+        iw, ih = im.size
+        scale = max(w / iw, h / ih)
+        nw, nh = round(iw * scale), round(ih * scale)
+        im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+        left, top = (nw - w) // 2, (nh - h) // 2
+        sheet.paste(im.crop((left, top, left + w, top + h)), (x, y))
+        draw.text((x + 4, y + h + 6), label, fill=(58, 60, 64), font=f_cap)
+
+    # Row 1: Noon
+    draw.text((mx, 178), 'Noon   Sun 62 deg SSW, clear sky, crisp shadows', fill=(32, 34, 38), font=f_sec)
+    for idx, (cam_name, lbl) in enumerate((('wide', 'Noon — Wide'), ('street', 'Noon — Street'), ('roof', 'Noon — Roof'))):
+        paste_fit(os.path.join(stage_dir, 'renders', f'noon_{cam_name}.jpg'), mx + idx * (w3 + gap), 216, w3, h_main, lbl)
+
+    # Row 2: Dusk
+    draw.text((mx, 870), 'Dusk   Sun 5 deg W, warm horizon haze, street lamps & capiz glow', fill=(32, 34, 38), font=f_sec)
+    for idx, (cam_name, lbl) in enumerate((('wide', 'Dusk — Wide'), ('street', 'Dusk — Street'), ('roof', 'Dusk — Roof'))):
+        paste_fit(os.path.join(stage_dir, 'renders', f'dusk_{cam_name}.jpg'), mx + idx * (w3 + gap), 908, w3, h_main, lbl)
+
+    # Row 3: 3 material closeups + 2 sky panoramas
+    w5 = (3840 - 2 * mx - 4 * gap) // 5
+    h_sub = 330
+    row3_items = [
+        (os.path.join(scratch_dir, 'close_facade.jpg'), 'Brick, whitewash & capiz'),
+        (os.path.join(scratch_dir, 'close_cobble.jpg'), 'Dry river cobble & curb'),
+        (os.path.join(scratch_dir, 'close_roof.jpg'), 'Clay roof tile & narra eaves'),
+        (os.path.join(stage_dir, 'sky', 'noon_sky.jpg'), 'Noon sky panorama'),
+        (os.path.join(stage_dir, 'sky', 'dusk_sky.jpg'), 'Dusk sky panorama'),
+    ]
+    for idx, (path, lbl) in enumerate(row3_items):
+        paste_fit(path, mx + idx * (w5 + gap), 1580, w5, h_sub, lbl)
+
+    # Bottom palette strip (9 swatches)
+    pal = list(brief['palette'].items())
+    pw = (3840 - 2 * mx - (len(pal) - 1) * 14) // len(pal)
+    py = 1978
+    for idx, (pname, hex_col) in enumerate(pal):
+        x0 = mx + idx * (pw + 14)
+        rgb = tuple(int(hex_col[k:k + 2], 16) for k in (1, 3, 5))
+        draw.rounded_rectangle((x0, py, x0 + pw, py + 76), radius=6, fill=rgb, outline=(160, 160, 162), width=1)
+        draw.text((x0 + 4, py + 84), f'{pname}  {hex_col}', fill=(42, 44, 48), font=f_pal)
+
+    out_path = os.path.join(stage_dir, 'environment_sheet.jpg')
+    sheet.save(out_path, quality=94, subsampling=0)
+    print('Saved:', out_path, flush=True)
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if '--' in args:
@@ -1680,3 +1889,7 @@ if __name__ == '__main__':
         render_prop_sheet(args[1])
     elif args and args[0] == '--compose-prop-sheet':
         compose_prop_sheet(args[1])
+    elif args and args[0] == '--render-look':
+        render_look(args[1])
+    elif args and args[0] == '--compose-env-sheet':
+        compose_env_sheet(args[1])
