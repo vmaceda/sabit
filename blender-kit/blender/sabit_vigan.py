@@ -467,122 +467,198 @@ def _volada_cornice(m, i, lean=False):
 
 # ------------------------------------------------------------------ props & vehicles
 def p_wood_cart(m):
-    """2.0 x 1.2 x 1.3 m wooden cargo handcart."""
+    """2.0 x 1.2 x 1.3 m detailed wooden cargo handcart (kariton)."""
     wood = lin('#7a4b2c') / lin('#5a3521')
-    m.box(NARRA, 1.45, 0.08, 1.10, (0, 0.54, 0), tint=wood, bevel=0.01)
+    m.box(NARRA, 1.36, 0.08, 1.06, (-0.18, 0.50, 0), tint=wood, bevel=0.01)
+    # Slatted stake side rails & rear gate
     for s in (-1, 1):
-        m.box(NARRA, 1.45, 0.42, 0.06, (0, 0.78, s * 0.52), tint=wood, bevel=0.008)
-        m.box(NARRA, 0.06, 0.42, 1.04, (s * 0.70, 0.78, 0), tint=wood, bevel=0.008)
-        m.box(NARRA, 0.90, 0.06, 0.06, (1.10, 0.52, s * 0.36), tint=wood)
-        si.spoked(m, 0.46, (0, 0.46, s * 0.62), _turn_y(math.pi / 2), wood * 0.9, n=10, width=0.06)
-    m.box(METAL, 0.05, 0.05, 1.30, (0, 0.46, 0), tint=IRON)
+        for y in (0.72, 1.02):
+            m.box(NARRA, 1.34, 0.09, 0.05, (-0.18, y, s * 0.50), tint=wood, bevel=0.006)
+        for sx in (-0.80, -0.38, 0.04, 0.46):
+            m.box(NARRA, 0.06, 0.66, 0.06, (sx, 0.85, s * 0.50), tint=wood * 0.9, skip=('-y',))
+        # Front pulling shafts reaching x = +1.05 -> total width ~2.0 m
+        m.box(NARRA, 0.95, 0.06, 0.06, (0.62, 0.50, s * 0.36), tint=wood)
+        si.spoked(m, 0.44, (-0.18, 0.44, s * 0.60), _turn_y(math.pi / 2), wood * 0.9, n=10, width=0.06)
+    m.box(NARRA, 0.05, 0.58, 0.96, (-0.84, 0.82, 0), tint=wood, bevel=0.008)
+    m.box(METAL, 0.05, 0.05, 1.28, (-0.18, 0.44, 0), tint=IRON)
+    # Cargo: small crate & burnay jar
+    m.box(NARRA, 0.48, 0.36, 0.44, (-0.42, 0.72, -0.18), tint=wood * 1.1, bevel=0.01)
+    m.lathe(BRICK, [(0.11, 0.54), (0.21, 0.74), (0.22, 0.88), (0.14, 1.00), (0.16, 1.06)], 10, (0.14, 0, 0.16), I3, lin('#7a3b29') / lin('#9c4f36'), caps=(True, False))
 
 
 def p_wood_bench(m):
-    """1.6 x 0.9 x 0.5 m Vigan slatted narra bench."""
+    """1.6 x 0.9 x 0.5 m heritage slatted narra bench with armrests & spindles."""
     wood = lin('#6b4229') / lin('#5a3521')
-    for sx in (-0.68, 0.68):
-        for sz in (-0.18, 0.18):
+    for sx in (-0.70, 0.70):
+        for sz in (-0.19, 0.19):
             m.box(NARRA, 0.07, 0.44, 0.07, (sx, 0.22, sz), tint=wood)
         m.box(NARRA, 0.07, 0.46, 0.07, (sx, 0.67, -0.19), tint=wood)
-    m.box(NARRA, 1.56, 0.06, 0.44, (0, 0.46, 0), tint=wood, bevel=0.01)
-    m.box(NARRA, 1.56, 0.22, 0.05, (0, 0.76, -0.20), tint=wood, bevel=0.008)
+        m.box(NARRA, 0.07, 0.20, 0.06, (sx, 0.54, 0.18), tint=wood)
+        m.box(NARRA, 0.08, 0.05, 0.44, (sx, 0.64, 0.0), tint=wood, bevel=0.008)
+    m.box(NARRA, 1.56, 0.06, 0.44, (0, 0.45, 0), tint=wood, bevel=0.01)
+    m.box(NARRA, 1.56, 0.07, 0.06, (0, 0.865, -0.19), tint=wood, bevel=0.008)
+    for k in range(9):
+        m.box(NARRA, 0.045, 0.36, 0.035, (-0.56 + k * 0.14, 0.66, -0.19), tint=wood * 1.08)
 
 
 def p_timber_stack(m):
-    """2.4 x 1.1 x 1.0 m stacked narra planks for cover."""
+    """2.4 x 1.1 x 1.0 m cross-stickered stack of oiled narra planks."""
     wood = lin('#7a4b2c') / lin('#5a3521')
+    for sx in (-0.85, 0.0, 0.85):
+        m.box(NARRA, 0.12, 0.08, 0.98, (sx, 0.04, 0), tint=wood * 0.75)
     for row in range(4):
-        y = 0.12 + row * 0.24
+        y = 0.20 + row * 0.24
         for col in range(3):
             z = -0.32 + col * 0.32
             t = wood * (0.85 + 0.25 * _rnd(row, col))
-            m.box(NARRA, 2.35 - row * 0.06, 0.20, 0.28, ((_rnd(col, row) - 0.5) * 0.06, y, z), tint=t, bevel=0.008)
+            m.box(NARRA, 2.34 - row * 0.04, 0.18, 0.28, ((_rnd(col, row) - 0.5) * 0.08, y, z), tint=t, bevel=0.008)
+        if row < 3:
+            for sx in (-0.75, 0.75):
+                m.box(NARRA, 0.08, 0.05, 0.96, (sx, y + 0.115, 0), tint=wood * 0.8)
+    for sx in (-0.65, 0.65):
+        m.box(METAL, 0.04, 1.06, 1.00, (sx, 0.55, 0), tint=IRON, skip=('-y', '+y'))
 
 
 def p_capiz_screen(m):
-    """1.6 x 1.9 x 0.15 m standing capiz folding screen."""
+    """1.6 x 1.9 x 0.15 m two-panel folding capiz-shell biombo screen."""
     wood = lin('#5a3521') / lin('#5a3521')
     for s in (-1, 1):
-        px = s * 0.38
-        m.push(px, 0, 0, s * 0.14)
-        m.box(NARRA, 0.76, 0.07, 0.05, (0, 0.04, 0), tint=wood)
-        m.box(NARRA, 0.76, 0.07, 0.05, (0, 1.86, 0), tint=wood)
-        for sx in (-0.36, 0.36):
+        px = s * 0.39
+        m.push(px, 0, 0, s * 0.07)
+        m.box(NARRA, 0.78, 0.07, 0.05, (0, 0.035, 0), tint=wood)
+        m.box(NARRA, 0.78, 0.07, 0.05, (0, 1.865, 0), tint=wood)
+        m.box(NARRA, 0.74, 0.48, 0.04, (0, 0.30, 0), tint=wood * 0.9)
+        for sx in (-0.37, 0.37):
             m.box(NARRA, 0.05, 1.88, 0.05, (sx, 0.94, 0), tint=wood)
-        si._panes(m, (0, 0.08, 0), I3, 0.68, 1.74)
+        si._panes(m, (0, 0.56, 0), I3, 0.68, 1.28)
         m.pop()
+    for hy in (0.35, 1.55):
+        m.box(METAL, 0.04, 0.08, 0.06, (0, hy, 0), tint=IRON)
 
 
 def p_iron_lamp(m):
     """0.4 x 3.2 x 0.4 m Vigan wrought-iron street lamp post."""
-    m.lathe(METAL, [(0.16, 0), (0.14, 0.35), (0.07, 0.45), (0.055, 2.55), (0.09, 2.65), (0.045, 2.75)], 8, tint=IRON, caps=(True, False))
-    m.box(METAL, 0.36, 0.04, 0.04, (0.14, 2.65, 0), tint=IRON)
-    m.box(SHELL, 0.22, 0.32, 0.22, (0.28, 2.48, 0), tint=lin('#f6dfb0'))
+    m.lathe(METAL, [(0.19, 0), (0.17, 0.32), (0.09, 0.42), (0.06, 2.55), (0.11, 2.66), (0.05, 2.75)], 8, tint=IRON, caps=(True, False))
+    m.box(METAL, 0.18, 0.05, 0.05, (0.08, 2.72, 0), tint=IRON)
+    # Hexagonal lantern cage & warm capiz panes reaching y = 3.20
+    m.box(SHELL, 0.24, 0.34, 0.24, (0.0, 2.94, 0), tint=lin('#f6dfb0'))
+    m.lathe(METAL, [(0.19, 3.10), (0.08, 3.18), (0.02, 3.22)], 6, tint=IRON, caps=(True, True))
 
 
 def p_burnay_jar(m):
-    """0.8 x 1.0 x 0.8 m Ilocos burnay earthenware jar."""
+    """0.8 x 1.0 x 0.8 m Ilocos burnay earthenware jar with lug handles."""
     clay = lin('#7a3b29') / lin('#9c4f36')
-    rings = [(0.18, 0.0), (0.36, 0.35), (0.39, 0.62), (0.28, 0.84), (0.22, 0.92), (0.25, 1.0)]
+    rings = [(0.18, 0.0), (0.36, 0.34), (0.40, 0.60), (0.30, 0.82), (0.21, 0.90), (0.25, 0.98), (0.22, 1.00)]
     m.lathe(BRICK, rings, 12, tint=clay, caps=(True, False))
+    for s in (-1, 1):
+        m.box(BRICK, 0.07, 0.14, 0.08, (s * 0.34, 0.76, 0), tint=clay * 0.9, bevel=0.015)
 
 
 def p_jar_row(m):
-    """2.0 x 0.8 x 0.7 m row of three burnay jars."""
-    for dx, sc in ((-0.65, 0.78), (0.0, 0.85), (0.65, 0.75)):
-        m.push(dx, 0, 0)
-        clay = lin('#7a3b29') / lin('#9c4f36')
-        rings = [(0.16 * sc, 0.0), (0.32 * sc, 0.30 * sc), (0.34 * sc, 0.56 * sc), (0.23 * sc, 0.78 * sc), (0.24 * sc, 0.90 * sc)]
+    """2.0 x 0.8 x 0.7 m row of three burnay jars on a narra display pallet."""
+    wood = lin('#5a3521') / lin('#5a3521')
+    m.box(NARRA, 1.98, 0.06, 0.68, (0, 0.03, 0), tint=wood, bevel=0.008)
+    for dx, sc, hue in ((-0.64, 0.76, '#7a3b29'), (0.0, 0.84, '#8c4430'), (0.64, 0.74, '#6d3323')):
+        m.push(dx, 0.06, 0)
+        clay = lin(hue) / lin('#9c4f36')
+        rings = [(0.16 * sc, 0.0), (0.33 * sc, 0.28 * sc), (0.36 * sc, 0.54 * sc), (0.23 * sc, 0.74 * sc), (0.25 * sc, 0.88 * sc)]
         m.lathe(BRICK, rings, 10, tint=clay, caps=(True, False))
         m.pop()
 
 
 def p_stone_planter(m):
     """2.4 x 1.05 x 1.0 m brick/stone street planter box with foliage."""
-    m.box(BRICK, 2.4, 0.72, 1.0, (0, 0.36, 0), tint=lin('#d8c8b6'), bevel=0.02)
-    m.box(PLASTER, 2.46, 0.10, 1.06, (0, 0.74, 0), tint=lin('#cfc4ae'), bevel=0.01)
-    for dx in (-0.6, 0.0, 0.6):
-        m.leaves(dx, 0.92, 0, 0.38, 0.24, 9, lin('#4e6e34') * 1.2, int(dx * 10) + 3, 0.28)
+    m.box(BRICK, 2.36, 0.62, 0.96, (0, 0.31, 0), tint=lin('#f4ebe4'), bevel=0.02)
+    m.box(WHITEWASH, 2.42, 0.10, 1.02, (0, 0.66, 0), tint=lin('#d9cfbb'), bevel=0.015)
+    m.box(NARRA, 2.20, 0.06, 0.82, (0, 0.64, 0), tint=(0.08, 0.06, 0.04))
+    for dx in (-0.65, 0.0, 0.65):
+        m.leaves(dx, 0.86, 0, 0.42, 0.22, 12, lin('#4e6e34') * 1.25, int(dx * 10) + 3, 0.30)
 
 
 def p_brick_wall(m):
-    """2.6 x 1.1 x 0.5 m low brick cover wall with plaster coping."""
-    m.box(BRICK, 2.56, 0.98, 0.46, (0, 0.49, 0), bevel=0.015)
-    m.box(PLASTER, 2.60, 0.12, 0.50, (0, 1.04, 0), tint=lin('#d9cfbb'), bevel=0.015)
+    """2.6 x 1.1 x 0.5 m low brick cover wall with pilasters and coping."""
+    m.box(BRICK, 2.56, 0.98, 0.44, (0, 0.49, 0), bevel=0.015)
+    for sx in (-1.12, 1.12):
+        m.box(BRICK, 0.34, 1.00, 0.48, (sx, 0.50, 0), bevel=0.012)
+    m.box(WHITEWASH, 2.60, 0.12, 0.50, (0, 1.04, 0), tint=lin('#d9cfbb'), bevel=0.015)
 
 
 def p_hanging_plant(m):
-    """0.6 x 0.8 x 0.6 m hanging fern pot."""
-    m.lathe(BRICK, [(0.12, 0.28), (0.20, 0.52), (0.22, 0.56)], 10, tint=lin('#9c4f36') / lin('#9c4f36'), caps=(True, False))
-    m.leaves(0, 0.62, 0, 0.28, 0.22, 10, lin('#4e6e34') * 1.2, 5, 0.24)
+    """0.6 x 0.8 x 0.6 m hanging terracotta fern pot with chains."""
+    m.lathe(BRICK, [(0.12, 0.04), (0.20, 0.26), (0.22, 0.30)], 10, tint=lin('#9c4f36') / lin('#9c4f36'), caps=(True, False))
+    for k in range(3):
+        a = k * 2 * math.pi / 3
+        m.tube(METAL, [(math.cos(a) * 0.19, 0.28, math.sin(a) * 0.19), (0, 0.78, 0)], 0.01, 4, IRON)
+    m.leaves(0, 0.36, 0, 0.30, 0.18, 14, lin('#4e6e34') * 1.2, 5, 0.26)
 
 
 def p_kalesa(m):
-    si.p_kalesa(m)
+    """1.6 x 2.2 x 2.6 m Vigan heritage kalesa carriage."""
+    wood = lin('#5a3521') / lin('#5a3521')
+    body = lin('#6d2922')
+    # Carriage body, floorboard & seats
+    m.box(NARRA, 1.04, 0.10, 1.18, (0, 0.68, -0.25), tint=wood, bevel=0.01)
+    m.box(BRICK, 1.02, 0.62, 0.92, (0, 0.98, -0.35), tint=body, bevel=0.02)
+    m.box(NARRA, 0.98, 0.12, 0.44, (0, 0.96, 0.08), tint=wood)
+    # Folding dark canopy hood reaching y = 2.18
+    for z, y in ((-0.84, 1.62), (-0.66, 2.08), (-0.22, 2.18), (0.14, 1.98)):
+        m.box(NARRA, 1.08, 0.08, 0.22, (0, y, z), tint=(0.05, 0.04, 0.04), bevel=0.01)
+    m.box(NARRA, 1.06, 0.20, 0.78, (0, 2.10, -0.32), tint=(0.05, 0.04, 0.04), bevel=0.02)
+    for sx in (-0.52, 0.52):
+        m.box(METAL, 0.035, 0.95, 0.035, (sx, 1.56, -0.68), tint=IRON)
+        m.box(METAL, 0.035, 0.88, 0.035, (sx, 1.52, 0.06), tint=IRON)
+        # 12-spoke wheels in YZ plane (I3); width across hubs ~1.52 m
+        si.spoked(m, 0.58, (sx * 1.38, 0.58, -0.26), I3, wood * 0.95, n=12, width=0.07)
+        # Front hitch shafts reaching z = +1.65 -> total depth ~2.60 m
+        m.box(NARRA, 0.055, 0.055, 1.65, (sx * 0.72, 0.76, 0.84), tint=wood)
+        m.box(SHELL, 0.12, 0.18, 0.12, (sx * 1.08, 1.24, 0.18), tint=lin('#f6dfb0'))
+    m.box(METAL, 1.48, 0.05, 0.05, (0, 0.58, -0.26), tint=IRON)
 
 
 def p_tricycle(m):
-    """1.9 x 1.9 x 1.9 m passenger tricycle."""
+    """1.9 x 1.9 x 1.9 m detailed Philippine passenger tricycle."""
     cab = lin('#2e5f7a')
-    m.box(METAL, 1.0, 0.75, 1.45, (0.38, 0.85, 0), tint=cab, bevel=0.04)
-    m.box(NARRA, 1.05, 0.08, 1.55, (0.38, 1.62, 0), tint=lin('#3c2316') / lin('#5a3521'), bevel=0.02)
-    for sx in (-0.10, 0.86):
-        for sz in (-0.68, 0.68):
-            m.box(METAL, 0.04, 0.72, 0.04, (sx, 1.25, sz), tint=IRON)
-    m.box(METAL, 0.36, 0.52, 1.65, (-0.52, 0.72, 0), tint=lin('#7a2b24'), bevel=0.03)
-    for px, pz in ((-0.52, -0.62), (-0.52, 0.62), (0.68, 0.0)):
-        si.tyre(m, 0.32, 0.14, (px, 0.32, pz), _turn_y(math.pi / 2))
+    trim = lin('#d9cfbb')
+    # Sidecar cab (right side x = +0.42)
+    m.box(METAL, 0.94, 0.72, 1.56, (0.42, 0.76, -0.02), tint=cab, bevel=0.04)
+    m.box(METAL, 0.88, 0.26, 0.42, (0.42, 1.08, 0.58), tint=cab, bevel=0.03)
+    m.box(METAL, 0.84, 0.32, 0.04, (0.42, 1.38, 0.58), tint=(0.06, 0.08, 0.10))
+    m.box(NARRA, 1.00, 0.09, 1.72, (0.42, 1.84, -0.02), tint=trim, bevel=0.02)
+    for sx in (-0.02, 0.86):
+        for sz in (-0.76, 0.70):
+            m.box(METAL, 0.04, 0.78, 0.04, (sx, 1.44, sz), tint=IRON)
+    # Motorcycle body (left side x = -0.50)
+    m.box(METAL, 0.32, 0.42, 1.56, (-0.50, 0.74, 0.02), tint=lin('#7a2b24'), bevel=0.04)
+    m.box(NARRA, 0.26, 0.14, 0.58, (-0.50, 0.98, -0.22), tint=(0.04, 0.03, 0.03), bevel=0.02)
+    m.box(METAL, 0.56, 0.04, 0.04, (-0.50, 1.18, 0.56), tint=IRON)
+    m.box(SHELL, 0.16, 0.16, 0.12, (-0.50, 1.02, 0.72), tint=lin('#f6dfb0'))
+    for px, pz in ((-0.50, -0.64), (-0.50, 0.66), (0.82, -0.08)):
+        si.tyre(m, 0.31, 0.14, (px, 0.31, pz), I3)
 
 
 def p_tour_van(m):
-    """1.9 x 2.1 x 4.8 m Vigan heritage tour van."""
-    body = lin('#d8d2c5')
-    m.box(PLASTER, 1.88, 1.35, 4.70, (0, 1.08, 0), tint=body, bevel=0.06)
-    m.box(NARRA, 1.80, 0.56, 3.60, (0, 1.42, -0.25), tint=(0.04, 0.04, 0.05))
+    """1.9 x 2.1 x 4.8 m detailed Vigan heritage tour van (no brand/logos)."""
+    cream = lin('#e2dac8')
+    accent = lin('#8f402c')
+    m.box(PLASTER, 1.86, 0.74, 4.72, (0, 0.76, 0), tint=accent, bevel=0.05)
+    m.box(PLASTER, 1.82, 0.88, 4.46, (0, 1.54, -0.08), tint=cream, bevel=0.05)
+    # Recessed dark windshield & side windows
+    m.box(NARRA, 1.68, 0.52, 0.08, (0, 1.48, 2.15), tint=(0.03, 0.035, 0.04))
+    for sx in (-0.91, 0.91):
+        m.box(NARRA, 0.04, 0.50, 3.60, (sx, 1.50, -0.15), tint=(0.03, 0.035, 0.04))
+        m.box(METAL, 0.14, 0.12, 0.08, (sx * 1.04, 1.32, 1.85), tint=IRON)
+    # Bumpers, headlights & open roof luggage rack
+    for sz, col in ((2.35, '#f6dfb0'), (-2.35, '#b83228')):
+        m.box(METAL, 1.88, 0.18, 0.12, (0, 0.44, sz), tint=IRON, bevel=0.02)
+        for sx in (-0.66, 0.66):
+            m.box(SHELL, 0.28, 0.16, 0.06, (sx, 0.76, sz), tint=lin(col))
+    for sx in (-0.70, 0.70):
+        m.box(METAL, 0.06, 0.10, 3.20, (sx, 2.04, -0.25), tint=IRON)
+    for sz in (-1.75, -0.75, 0.25, 1.25):
+        m.box(METAL, 1.44, 0.06, 0.06, (0, 2.04, sz), tint=IRON)
     for sx in (-0.82, 0.82):
         for sz in (-1.45, 1.45):
-            si.tyre(m, 0.38, 0.22, (sx, 0.38, sz), _turn_y(math.pi / 2))
+            si.tyre(m, 0.38, 0.22, (sx, 0.38, sz), I3)
 
 
 PROPS = {
@@ -861,16 +937,20 @@ def _item(m, i, blocked, doors, capiz_bands, block_name='', bounds=None, lean=Fa
     c = lin(i['color'])
 
     # Specialty overrides per block
-    if block_name == 'landmark' and abs(i['x'] - 2.0) < 1.0 and abs(i['z']) < 1.0:
-        if shape == 'box' and mat in (BRICK, WHITEWASH) and h >= 3.0:
-            _tower_tier(m, i, lean)
+    if block_name == 'landmark':
+        if shape == 'box' and mat == 'stone' and h < 0.5 and w > 15.0:
+            m.box(COBBLE, w, h, d, at, R, lin('#c4b9a6'), bevel=0.02, skip=('-y',))
             return
-        if shape == 'box' and mat == 'stone' and h < 0.6 and w < 12.0:
-            _tower_cornice(m, i, lean)
-            return
-        if shape == 'dome' and mat == 'roof_tile':
-            _tower_dome(m, i)
-            return
+        if abs(i['x'] - 2.0) < 1.0 and abs(i['z']) < 1.0:
+            if shape == 'box' and mat in (BRICK, WHITEWASH) and h >= 3.0:
+                _tower_tier(m, i, lean)
+                return
+            if shape == 'box' and mat == 'stone' and h < 0.6 and w < 12.0:
+                _tower_cornice(m, i, lean)
+                return
+            if shape == 'dome' and mat == 'roof_tile':
+                _tower_dome(m, i)
+                return
     if block_name == 'dense-b' and i['x'] < -2.4 and i['z'] < -2.4 and i['y'] > 0.3:
         return  # replaced by _kiln_yard()
     if block_name == 'high':
@@ -894,7 +974,7 @@ def _item(m, i, blocked, doors, capiz_bands, block_name='', bounds=None, lean=Fa
         _vigan_roof(m, i, bounds=bounds, lean=lean)
         return
     if shape == 'leaves':
-        m.leaves(i['x'], i['y'], i['z'], w / 2, h / 2, 24 if lean else 44, lin('#4e6e34') * 1.15, int(abs(i['x'] * 13 + i['z'] * 7)), 0.68)
+        m.leaves(i['x'], i['y'], i['z'], w / 2 * 1.35, h / 2 * 1.2, 24 if lean else 44, lin('#4e6e34') * 1.15, int(abs(i['x'] * 13 + i['z'] * 7)), 0.72)
         return
     if shape == 'dome':
         rings = [(w * math.cos(a), h * math.sin(a) - h / 2) for a in np.linspace(0, math.pi / 2, 7)]
@@ -1234,6 +1314,152 @@ def compose_module_sheet(scratch_dir):
     print('Saved:', out_path, flush=True)
 
 
+def render_prop_sheet(scratch_dir):
+    """Renders all 13 Vigan props & vehicles individually + saves prop_stats.json."""
+    import sabit_look as sl
+    from mathutils import Vector
+
+    os.makedirs(scratch_dir, exist_ok=True)
+    brief = json.load(open(os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'brief.json')))
+    items = brief['props'] + brief['vehicles']
+    stats = []
+
+    for item in items:
+        for obj in list(bpy.data.objects):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        for me in list(bpy.data.meshes):
+            bpy.data.meshes.remove(me)
+        for mat in list(bpy.data.materials):
+            bpy.data.materials.remove(mat)
+
+        pname = item['name']
+        root = prop(pname, location=(0, 0, 0), turn=0.0)
+
+        # Measure exact bounds in game Y-up axes
+        lo = np.array([np.inf, np.inf, np.inf])
+        hi = np.array([-np.inf, -np.inf, -np.inf])
+        for o in bpy.data.objects:
+            if o.type == 'MESH' and o.parent == root:
+                for v in o.data.vertices:
+                    co = o.matrix_world @ v.co
+                    lo = np.minimum(lo, [co.x, co.z, -co.y])
+                    hi = np.maximum(hi, [co.x, co.z, -co.y])
+        size = hi - lo
+        want = np.array(item['size_m_w_h_d'], float)
+        size_ok = bool(np.all(np.abs(size - want) <= 0.25 * want + 0.15))
+
+        # Studio shadow catcher plane
+        bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0, 0, 0))
+        floor = bpy.context.object
+        fm = bpy.data.materials.new('PropStudioFloor')
+        fm.use_nodes = True
+        bsdf = next(n for n in fm.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        bsdf.inputs['Base Color'].default_value = (0.78, 0.78, 0.79, 1.0)
+        bsdf.inputs['Roughness'].default_value = 0.9
+        floor.data.materials.append(fm)
+
+        sl.look('vigan', 'noon')
+        horizon = bpy.data.objects.get('SABIT Look Horizon')
+        if horizon:
+            horizon.hide_render = True
+            horizon.hide_viewport = True
+        w = bpy.context.scene.world
+        if w and w.use_nodes:
+            bg = w.node_tree.nodes.get('Background')
+            if bg:
+                for lnk in list(bg.inputs['Color'].links):
+                    w.node_tree.links.remove(lnk)
+                bg.inputs['Color'].default_value = (0.82, 0.82, 0.83, 1.0)
+                bg.inputs['Strength'].default_value = 1.0
+
+        _setup_cycles_gpu(samples=64, width=720, height=620)
+        sc = bpy.context.scene
+        cam_data = bpy.data.cameras.new('PropCam')
+        cam_data.lens = 42
+        cam = bpy.data.objects.new('PropCam', cam_data)
+        span = max(float(size[0]), float(size[1]), float(size[2]), 0.8)
+        center = Vector((float((lo[0] + hi[0]) / 2), -float((lo[2] + hi[2]) / 2), float((lo[1] + hi[1]) / 2)))
+        dist = span * 2.05 + 0.45
+        cam.location = center + Vector((-dist * 0.76, -dist * 0.76, dist * 0.46))
+        cam.rotation_euler = (center - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        sc.collection.objects.link(cam)
+        sc.camera = cam
+        sc.render.image_settings.file_format = 'JPEG'
+        sc.render.image_settings.quality = 92
+        sc.render.filepath = os.path.join(scratch_dir, f'{pname}.jpg')
+        bpy.ops.render.render(write_still=True)
+
+        info = {
+            'name': pname,
+            'use': item['use'],
+            'size': [round(float(x), 2) for x in size],
+            'want': item['size_m_w_h_d'],
+            'size_ok': size_ok,
+            'triangles': int(root['triangles']),
+            'max_triangles': int(item['max_triangles']),
+        }
+        stats.append(info)
+        print(f"{pname:14s} | size={info['size']} want={info['want']} ok={size_ok} | tris={info['triangles']:4d}/{info['max_triangles']}", flush=True)
+
+    json.dump(stats, open(os.path.join(scratch_dir, 'prop_stats.json'), 'w'), indent=1)
+
+
+def compose_prop_sheet(scratch_dir):
+    """Composes 3840x2160 stages/vigan/prop_sheet.jpg from rendered prop cards."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    stats = json.load(open(os.path.join(scratch_dir, 'prop_stats.json')))
+    sheet = Image.new('RGB', (3840, 2160), (226, 226, 227))
+    draw = ImageDraw.Draw(sheet)
+
+    def font(sz, bold=False):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+            if os.path.exists(p):
+                return ImageFont.truetype(p, sz)
+        return ImageFont.load_default()
+
+    f_h1 = font(84, bold=True)
+    f_sub = font(32, bold=False)
+    f_name = font(28, bold=True)
+    f_meta = font(21, bold=False)
+
+    draw.text((88, 48), 'VIGAN: PROPS & VEHICLES', fill=(30, 32, 36), font=f_h1)
+    draw.text((92, 148), 'Thirteen props and vehicles. Sizes in metres: width x height x depth.', fill=(72, 74, 78), font=f_sub)
+
+    cat_color = {
+        'cover, solid': (62, 108, 152),
+        'breaks': (194, 118, 42),
+        'can explode': (184, 52, 46),
+        'hanging or plant': (68, 128, 66),
+        'scenery': (68, 128, 66),
+    }
+
+    margin_x, top_y = 88, 224
+    gap_x, gap_y = 28, 28
+    cols = 5
+    col_w = (3840 - 2 * margin_x - (cols - 1) * gap_x) // cols
+    row_h = (2160 - top_y - 68 - 2 * gap_y) // 3
+
+    for idx, st in enumerate(stats):
+        r_idx, c_idx = idx // cols, idx % cols
+        cx = margin_x + c_idx * (col_w + gap_x)
+        cy = top_y + r_idx * (row_h + gap_y)
+        draw.rounded_rectangle((cx, cy, cx + col_w, cy + row_h), radius=14, fill=(238, 238, 239), outline=(204, 204, 206), width=2)
+        bar = cat_color.get(st['use'], (90, 95, 100))
+        draw.rectangle((cx + 14, cy + 4, cx + col_w - 14, cy + 12), fill=bar)
+        im = Image.open(os.path.join(scratch_dir, f"{st['name']}.jpg")).convert('RGB')
+        pad = 12
+        img_w, img_h = col_w - 2 * pad, row_h - 98
+        sheet.paste(im.resize((img_w, img_h), Image.Resampling.LANCZOS), (cx + pad, cy + 56))
+        draw.text((cx + 20, cy + 20), st['name'], fill=(32, 34, 38), font=f_name)
+        sw, sh, sd = st['size']
+        draw.text((cx + 20, cy + row_h - 36), f"{sw:.2f} x {sh:.2f} x {sd:.2f} m  |  {st['triangles']} triangles", fill=(85, 88, 92), font=f_meta)
+
+    out_path = os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'prop_sheet.jpg')
+    sheet.save(out_path, quality=94, subsampling=0)
+    print('Saved:', out_path, flush=True)
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if '--' in args:
@@ -1244,3 +1470,7 @@ if __name__ == '__main__':
         render_module_sheet(args[1])
     elif args and args[0] == '--compose-module-sheet':
         compose_module_sheet(args[1])
+    elif args and args[0] == '--prop-sheet':
+        render_prop_sheet(args[1])
+    elif args and args[0] == '--compose-prop-sheet':
+        compose_prop_sheet(args[1])
