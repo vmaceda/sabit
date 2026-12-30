@@ -787,7 +787,7 @@ def compose_module_sheet(scratch_dir):
     draw = ImageDraw.Draw(sheet)
 
     def font(sz, bold=False):
-        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf']):
             if os.path.exists(p):
                 return ImageFont.truetype(p, sz)
         return ImageFont.load_default()
@@ -910,7 +910,7 @@ def compose_prop_sheet(scratch_dir):
     draw = ImageDraw.Draw(sheet)
 
     def font(sz, bold=False):
-        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf']):
             if os.path.exists(p):
                 return ImageFont.truetype(p, sz)
         return ImageFont.load_default()
@@ -1071,7 +1071,7 @@ def compose_env_sheet(scratch_dir):
     draw = ImageDraw.Draw(sheet)
 
     def font(sz, bold=False):
-        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf']):
             if os.path.exists(p):
                 return ImageFont.truetype(p, sz)
         return ImageFont.load_default()
