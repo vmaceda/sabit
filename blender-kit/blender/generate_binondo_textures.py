@@ -1,4 +1,4 @@
-"""Texture sets for Binondo and Escolta: deco_plaster, painted_shutter, canal_mud, glazed_tile.
+"""Texture sets for Binondo and Escolta: deco_plaster, painted_shutter, canal_mud, glazed_tile, sign_board, gate_paint, bridge_steel.
 
     uv run --no-project --with numpy --with scipy --with pillow python blender/generate_binondo_textures.py textures
     blender.exe -b --factory-startup --python blender/generate_binondo_textures.py -- --swatches <scratch_dir>
@@ -224,11 +224,207 @@ def glazed_tile(out):
          'Barrel roof tile, oxblood glaze crazed and lost on the crowns, moss in the valleys.')
 
 
+# ------------------------------------------------------------------ signs, the painted gate and the bridge
+FONTS = os.environ.get('SABIT_FONTS', '')      # a folder with NotoSerifTC_900Black.ttf, NotoSansTC_900Black.ttf (both SIL Open Font License)
+# Invented shops: poetic names and a trade. (name, line underneath, ground, letters, face)
+TALL = [('雲山麵館', '手工拉麵', '#f2e6c4', '#8c1712', 'Serif'), ('青禾藥材', '草本良方', '#1f6b4c', '#f6edcf', 'Serif'), ('海月珍珠', '養珠首飾', '#e9eef0', '#1b3f78', 'Sans'), ('晨星餅家', '新鮮出爐', '#c4231b', '#ffe9b0', 'Sans'),
+        ('細針裁縫', '度身訂做', '#f3efe2', '#22242a', 'Sans'), ('墨海印刷', '名片請柬', '#e8b52c', '#7c1410', 'Sans'), ('長日鐘錶', '修理買賣', '#ece6d4', '#0f5a55', 'Serif'), ('翠石玉器', '天然翡翠', '#0f6d5a', '#f4e3a4', 'Serif'),
+        ('靜夜香燭', '金紙蠟燭', '#a51a16', '#f7d274', 'Serif'), ('山霧茶莊', '烏龍普洱', '#efe3bd', '#1e4a2a', 'Serif'), ('月窗旅館', '冷氣房間', '#dfe8ec', '#b01d1a', 'Sans'), ('流雲綢緞', '布匹批發', '#8e1a3c', '#f6e2c0', 'Serif'),
+        ('小舟餃子', '鮮肉韭菜', '#f0c43a', '#a3160f', 'Sans'), ('鐵牛五金', '工具螺絲', '#1d4a86', '#f4f1e6', 'Sans'), ('金穗米行', '白米雜糧', '#f1ead3', '#7b3a0c', 'Serif'), ('星河燈籠', '節慶裝飾', '#c01f18', '#ffd977', 'Serif')]
+WIDE = [('東風雜貨行', '油鹽醬醋・南北乾貨', '#6d1512', '#e6b84a', 'Serif'), ('百味小吃店', '春捲・粥品・燒賣', '#d8a92c', '#74120e', 'Sans'), ('青瓷碗碟店', '批發零售', '#e6e6da', '#1f4d86', 'Serif'),
+        ('老街咖啡室', '咖啡・奶茶・多士', '#17483b', '#efe0b2', 'Sans'), ('南窗書局', '文具・字典・紙張', '#23262c', '#dcb65c', 'Serif'), ('四季鮮果店', '芒果・香蕉・鳳梨', '#b3201a', '#fbeed0', 'Sans')]
+TALL_CELL, WIDE_CELL, WIDE_TOP = (256, 604), (1024, 268), 1216      # pixels of the 2048 picture: eight tall signs a row, two wide ones
+
+
+def _words(size, lines):
+    """White words on black: (text, face, height of a letter, centre x, centre y, downwards?)."""
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new('L', size)
+    d = ImageDraw.Draw(im)
+    for text, face, px, cx, cy, down in lines:
+        f = ImageFont.truetype(os.path.join(FONTS, f'Noto{face}TC_900Black.ttf'), px)
+        step = px * 1.12
+        for n, ch in enumerate(text):
+            o = (n - (len(text) - 1) / 2) * step
+            d.text((cx, cy + o) if down else (cx + o, cy), ch, 255, font=f, anchor='mm')
+    return np.asarray(im, F) / 255
+
+
+def sign_board(out):
+    """Shop signs of Chinatown, all in one picture: sixteen tall light boxes and six wide painted boards."""
+    _set_tile(1.0)
+    fine, mid, broad = spectral(651, 1.1, 60, 900), spectral(652, 1.8, 8, 160), spectral(653, 2.2, 2, 20)
+    streak = spectral(654, 1.5, 10, 420, (1, 16))
+    col, h, rough = np.zeros((N, N, 3), F) + 0.05, np.zeros((N, N), F), np.full((N, N), 0.35, F)
+
+    def put(x, y, w, hh, entry, lit, n):
+        name, under, ground, ink, face = entry
+        s = (slice(y, y + hh), slice(x, x + w))
+        u, v = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(hh) + 0.5) / hh)
+        u, v = u.astype(F), v.astype(F)
+        if w < hh:
+            big, small = _words((w, hh), [(name, face, 124, w * 0.55, hh * 0.47, True)]), _words((w, hh), [(under, 'Sans', 26, w * 0.135, hh * 0.47, True)])
+            line = ((np.abs(u - 0.225) < 0.006) & (np.abs(v - 0.47) < 0.36)).astype(F)
+        else:
+            px = 158 if len(name) < 5 else 146
+            big, small = _words((w, hh), [(name, face, px, w * 0.5, hh * 0.42, False)]), _words((w, hh), [(under, 'Sans', 36, w * 0.5, hh * 0.86, False)])
+            line = np.zeros_like(u)
+        edge = np.minimum(np.minimum(u, 1 - u) * w, np.minimum(v, 1 - v) * hh)
+        border = ((edge > 9) & (edge < 14)).astype(F)
+        ink_mask = np.clip(big + small + line + border, 0, 1)
+        worn = smooth(0.70, 0.80, 0.6 * mid[s] + 0.4 * fine[s]) * (0.35 if lit else 0.8)
+        base = mix(np.broadcast_to(hexc(ground), (hh, w, 3)).astype(F), hexc(ink), ink_mask * (1 - worn))
+        base = base * (0.86 + 0.20 * broad[s] + 0.06 * fine[s])[..., None]
+        grime = np.clip(smooth(16, 0, edge) * 0.55 + smooth(0.55, 0.9, streak[s]) * (1 - v) * 0.30 + smooth(0.86, 1.0, v) * 0.45, 0, 0.85)
+        if lit:                                                  # tubes behind acrylic: brighter down two lines, dark at the ends, and here and there one that is dying
+            tubes = sum(np.exp(-((u - c) / 0.17) ** 2) for c in (0.30, 0.72))
+            if n % 5 == 3:
+                tubes = np.exp(-((u - 0.30) / 0.17) ** 2) + 0.25 * np.exp(-((u - 0.72) / 0.17) ** 2)
+            base = base * (0.52 + 0.55 * np.clip(tubes, 0, 1) * smooth(0.0, 0.07, v) * smooth(1.0, 0.93, v))[..., None]
+        base = mix(base, hexc('#33291d'), grime * (0.55 if lit else 0.8))
+        col[s], h[s], rough[s] = base, 0.0016 * ink_mask * (1 - worn), np.clip((0.22 if lit else 0.48) + 0.4 * grime + 0.2 * worn, 0, 1)
+
+    for n, e in enumerate(TALL):
+        put(n % 8 * 256, n // 8 * 604, *TALL_CELL, e, True, n)
+    for n, e in enumerate(WIDE):
+        put(n % 2 * 1024, WIDE_TOP + n // 2 * 270, *WIDE_CELL, e, False, n)
+    save(out, 'sign_board', h, np.clip(col, 0, 1), rough, np.zeros_like(h), 'Chinese shop signs with invented names: 16 tall light boxes, 6 wide painted boards. One picture, not a repeating texture.')
+
+
+GATE_ROWS = {'beam': (0, 320), 'second': (320, 576), 'fret': (576, 704), 'petal': (704, 896), 'lattice': (896, 1280), 'red': (1280, 2048)}      # pixels from the top
+
+
+def gate_paint(out):
+    """Painted woodwork of a Chinese gate: bands that repeat along the beam, all under one coat of weather."""
+    _set_tile(3.2)
+    fine, mid, broad = spectral(661, 1.1, 80, 900), spectral(662, 1.8, 10, 200), spectral(663, 2.2, 2, 24)
+    X, Y = xx * N, yy * N                                         # pixels: 640 to a metre
+    col, h, gold = np.zeros((N, N, 3), F), np.zeros((N, N), F), np.zeros((N, N), F)
+    red, blue, green, white, gilt = (hexc(c) for c in ('#8f1d16', '#1f3f82', '#1c6a52', '#e4dcc6', '#c9973a'))
+
+    def ink(where, c, lift=0.0, metal=0.0):
+        nonlocal col
+        where = np.clip(where, 0, 1).astype(F)
+        col = mix(col, c, where)
+        h[:] = h * (1 - where) + lift * where
+        gold[:] = gold * (1 - where) + metal * where
+
+    def row(k):
+        a, b = GATE_ROWS[k]
+        return ((Y >= a) & (Y < b)).astype(F), (Y - a) / (b - a), b - a
+
+    def line(d, w):                                               # a line where the distance d (pixels) is nought
+        return smooth(w + 1.2, w - 1.2, np.abs(d))
+    ink(np.ones((N, N), F), red)
+
+    # -- the big beam: pointed panels, nested in blue and green, with clouds inside and gilded raised lines
+    on, v, H = row('beam')
+    c = np.abs(((xx * 2) % 1) - 0.5) * 1024                       # distance from the middle of a panel, two panels along
+    y = np.abs(v - 0.5) * H
+    tip = c + np.maximum(y - 20, 0) * 0.75                        # its pointed end
+    ink(on, blue)
+    for k, (at, paint) in enumerate(((430, green), (385, white), (376, blue), (330, white), (321, green), (285, white))):
+        ink(on * smooth(at + 1, at - 1, tip), paint)
+    ink(on * smooth(277, 275, tip), hexc('#a8261b'))
+    for at in (430, 376, 321, 277):
+        ink(on * line(tip - at, 3), gilt, 0.0022, 1)
+    s = ((xx * 16) % 1 - 0.5) * 128
+    for sign, off in ((1, 0), (-1, 64)):                         # scrolls of cloud
+        q = ((X + off) % 128) - 64
+        r = np.hypot(q, (v - 0.5) * H - sign * 34)
+        a = np.arctan2((v - 0.5) * H - sign * 34, q * sign)
+        ink(on * smooth(272, 262, tip) * line((r - 8 - (a + np.pi) * 5.2), 3.2) * (r < 46), gilt, 0.0020, 1)
+    r = np.hypot(np.minimum(X % 1024, 1024 - X % 1024) * 1.0, (v - 0.5) * H)      # a flower of rings where two panels meet
+    a = np.arctan2((v - 0.5) * H, ((X + 512) % 1024) - 512)
+    lobes = r * (1 - 0.10 * np.cos(a * 8))
+    for at, paint in ((96, white), (90, green), (64, white), (58, blue), (34, white), (29, hexc('#a8261b'))):
+        ink(on * smooth(at + 1, at - 1, lobes), paint)
+    ink(on * (line(lobes - 90, 2.5) + line(lobes - 58, 2.5) + smooth(13, 11, r)), gilt, 0.0022, 1)
+    ink(on * smooth(H / 2 - 18, H / 2 - 16, y), green)
+    ink(on * line(y - (H / 2 - 18), 3), gilt, 0.0022, 1)
+
+    # -- the second beam: red ground, long key pattern between two lines
+    def key(k, ground, unit):
+        on, v, H = row(k)
+        ink(on, ground)
+        cell = np.floor(((X % unit) / unit) * 8), np.floor(np.clip((v - 0.2) / 0.6, 0, 0.999) * 6)
+        art = ('########', '#......#', '#.####.#', '#.#..#.#', '#.#.##.#', '..#....#')
+        g = np.array([[ch == '#' for ch in line_] for line_ in art], F)[cell[1].astype(int), cell[0].astype(int)]
+        ink(on * g * (np.abs(v - 0.5) < 0.3), gilt, 0.0016, 1)
+        ink(on * (np.abs(np.abs(v - 0.5) - 0.40) < 0.028), gilt, 0.0018, 1)
+    key('second', green, 256)
+    key('fret', red, 128)
+
+    # -- a row of lotus petals
+    on, v, H = row('petal')
+    q = np.abs((X % 128) - 64)
+    petal = q - 58 * np.sqrt(np.clip(1 - (1 - v) ** 3, 0, 1))
+    ink(on, blue)
+    ink(on * smooth(1, -1, petal), white)
+    ink(on * smooth(1, -1, petal + 9), np.where(((X // 128) % 2 > 0)[..., None], green, hexc('#a8261b')))
+    ink(on * line(petal, 3), gilt, 0.0020, 1)
+    ink(on * smooth(1, -1, q - 14 * np.clip(v * 2 - 0.5, 0, 1)), gilt, 0.0016, 1)
+
+    # -- pierced lattice: gilded bars over the dark behind
+    on, v, H = row('lattice')
+    ink(on, hexc('#1a0d0a'), -0.02)
+    y = v * H
+    a1, a2 = (X + y) % 64, (X - y) % 64
+    ink(on * np.maximum(line(a1 - 32, 6), line(a2 - 32, 6)), hexc('#7a1c14'), 0.004)
+    ink(on * smooth(15, 12, np.hypot((X % 64) - 32, ((y + 32) % 64) - 32)), gilt, 0.007, 1)
+    ink(on * (np.abs(v - 0.5) > 0.44), red, 0.008)
+
+    # -- weather over all of it: crazing, flakes down to the primer, faded crowns, soot that ran down
+    d, _ = worley(664, 260, 0.03)
+    craze = smooth(0.03, 0.006, np.abs(d[..., 1] - d[..., 0])) * smooth(0.35, 0.65, mid)
+    flake = smooth(0.665, 0.70, 0.50 * mid + 0.25 * broad + 0.25 * fine)
+    bare = smooth(0.72, 0.76, 0.50 * mid + 0.25 * broad + 0.25 * fine)
+    soot = _run_down(smooth(0.55, 0.85, spectral(665, 1.5, 6, 260, (1, 8))), 0.10) * (0.5 + 0.5 * broad)
+    col = col * (0.80 + 0.30 * broad + 0.10 * (fine - 0.5))[..., None]
+    col = mix(col, hexc('#b8543c'), flake * (1 - bare) * 0.75)
+    col = mix(col, hexc('#6b5641'), bare * 0.9)
+    col = mix(col, hexc('#2a1c15'), np.clip(craze * 0.55 + soot * 0.55, 0, 0.8))
+    worn = np.clip(flake, 0, 1)
+    h2 = h - 0.0010 * flake - 0.0012 * bare - 0.0006 * craze + 0.0003 * fine
+    rough = np.clip(0.36 + 0.12 * mid + 0.30 * worn + 0.25 * soot - 0.06 * gold, 0.25, 0.92).astype(F)
+    save(out, 'gate_paint', h2.astype(F), np.clip(col, 0, 1), rough, np.clip(gold * (1 - worn) * 0.85, 0, 1).astype(F),
+         'Painted beams of a Chinatown gate in bands: panels with gilded raised lines, key patterns, lotus petals, pierced lattice, red lacquer. Crazed, flaked and sooty.')
+
+
+def bridge_steel(out):
+    """Riveted plate of an old steel bridge: many coats of grey-green paint, rust at the rivets and running from them."""
+    _set_tile(2.0)
+    fine, mid, broad = spectral(671, 1.1, 80, 900), spectral(672, 1.8, 10, 220), spectral(673, 2.2, 2, 24)
+    # the top quarter metre holds two rows of rivets, 12.5 cm apart; a plate seam runs under them
+    X, Y = xx * 2.0, yy * 2.0
+    dome, ring = np.zeros((N, N), F), np.zeros((N, N), F)
+    for y0, off in ((0.065, 0.0), (0.185, 0.0625)):
+        r = np.hypot(((X + off) % 0.125) - 0.0625, Y - y0)
+        dome = np.maximum(dome, np.sqrt(np.clip(1 - (r / 0.019) ** 2, 0, 1)))
+        ring = np.maximum(ring, smooth(0.040, 0.018, r))
+    seam = smooth(0.006, 0.001, np.abs(Y - 0.25)) + smooth(0.006, 0.001, np.minimum(Y, 2 - Y))
+    chips = 0.45 * mid + 0.25 * broad + 0.30 * fine
+    rust = np.clip(smooth(0.64, 0.70, chips + 0.10 * ring * smooth(0.4, 0.7, broad) + 0.10 * np.clip(seam, 0, 1)), 0, 1)
+    blister = smooth(0.54, 0.62, chips) * (1 - rust)
+    run = _run_down(np.clip(rust * 0.6 + ring * smooth(0.45, 0.7, mid) * 0.7, 0, 1), 0.11) * (0.35 + 0.65 * spectral(674, 1.4, 20, 500, (1, 12)))
+    h = (0.0105 * dome + 0.0008 * blister - 0.0009 * rust * (1 - dome) - 0.004 * np.clip(seam, 0, 1) + 0.0007 * mid + 0.0003 * fine).astype(F)
+    paint = ramp(np.clip(0.55 * broad + 0.30 * mid + 0.15 * fine, 0, 1), (0.0, '#46555a'), (0.5, '#5a6a6e'), (1.0, '#74827f'))
+    iron = ramp(np.clip(0.5 * fine + 0.5 * mid, 0, 1), (0.0, '#3d1f12'), (0.5, '#6e3518'), (1.0, '#96532a'))
+    col = mix(paint, hexc('#7b5236'), np.clip(run * 0.9, 0, 0.6))
+    col = mix(col, iron, rust)
+    col = mix(col, hexc('#23282a'), np.clip(seam, 0, 1) * 0.6)
+    rough = np.clip(0.44 + 0.10 * mid + 0.38 * rust + 0.22 * np.clip(run, 0, 1), 0.3, 0.95).astype(F)
+    save(out, 'bridge_steel', h, np.clip(col, 0, 1), rough, (0.10 * rust).astype(F), 'Riveted bridge plate under old grey-green paint, rust at chips and rivets with streaks below. Two rivet rows in the top 25 cm of the tile.')
+
+
 SETS = {
     'deco_plaster': deco_plaster,
     'painted_shutter': painted_shutter,
     'canal_mud': canal_mud,
     'glazed_tile': glazed_tile,
+    'sign_board': sign_board,
+    'gate_paint': gate_paint,
+    'bridge_steel': bridge_steel,
 }
 
 
