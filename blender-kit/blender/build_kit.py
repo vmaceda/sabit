@@ -24,12 +24,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sabit_intramuros as si  # noqa: E402
 import sabit_stage as ss  # noqa: E402
+import sabit_vehicles as sv  # noqa: E402
 
 SHARE = (1.0, 0.5, 0.15)                      # of the triangles, near to far
 NEAR, PROP = 25000, 3000
+VEHICLES = {k: 24000 for k in ('supply_truck', 'tour_van', 'delivery_truck', 'canal_barge')}
 # Tints go above 1 in Blender. In the game they may not, so the textures are made brighter by this much and the tints darker.
 GAIN = {'adobe_block': 1.25, 'lime_plaster': 1.0, 'dark_timber': 2.6, 'capiz_shell': 1.0, 'clay_roof_tile': 1.35, 'cobble_wet': 1.0, 'rampart_grass': 1.0, 'leaf_cards': 1.0}
-GAINS = {'binondo': {'deco_plaster': 1.3, 'glazed_tile': 1.1}, 'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
+GAINS = {'binondo': {'deco_plaster': 1.3, 'glazed_tile': 1.1}, 'divisoria': {'viaduct_concrete': 1.0}, 'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
 SETS = list(GAIN)
 SIDE = 'NESW'
 SAME = {'capiz_unlit': 'capiz_shell'}         # materials that differ in Blender and share a texture set in the game
@@ -86,7 +88,9 @@ def plan_of(location):
         m['solids'] = [s for s in m['solids'] if s['hx'] < 80]
         if m['role'] in often:
             m['weight'] = often[m['role']] * (0.7 if m['name'].startswith('crossing') else 1)
-        if not m['lights'] and location in NIGHT:
+        if not m['lights'] and hasattr(P, 'lights'):
+            m['lights'] = P.lights(m)
+        elif not m['lights'] and location in NIGHT:
             m['lights'] = sign_lights(m)
     pool = [m for m in M['modules'] if m['role'] in often]
     times = list(json.load(open(os.path.join(root, location, 'looks.json')))['times'])
@@ -210,10 +214,11 @@ def plain(name):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    rough, metal = {'paint': (0.45, 0.0), 'clay': (0.8, 0.0), si.METAL: (0.42, 1.0), si.CLOTH: (0.88, 0.0), si.DARK: (0.25, 0.0), si.WATER: (0.04, 0.0), si.RUBBER: (0.75, 0.0), si.TOWER: (0.8, 0.0)}.get(name, (1.0, 1.0 if name in SETS else 0.0))
+    rough, metal = {'paint': (0.45, 0.0), 'clay': (0.8, 0.0), si.METAL: (0.42, 1.0), si.CLOTH: (0.88, 0.0), si.DARK: (0.25, 0.0), si.WATER: (0.04, 0.0), si.RUBBER: (0.75, 0.0), si.TOWER: (0.8, 0.0), **{k: v[:2] for k, v in sv.SURFACES.items()}}.get(name, (1.0, 1.0 if name in SETS else 0.0))
     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = rough, metal
     if name in LIT:
         b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = (*LIT[name], 1), 1.0
+    sv.surface(b, name)
     m.use_backface_culling = name not in (si.LEAF, si.CLOTH)
     return m
 
@@ -541,7 +546,7 @@ def props(K, folder):
             m = getattr(P, NAMES[0])()
             build(m)
             return m.objects(n)
-        tris = levels(name, make, 6000 if does == 'explodes' and P is not si else PROP, root)
+        tris = levels(name, make, VEHICLES.get(name, 6000 if does == 'explodes' and P is not si else PROP), root)
         for o in [o for o in root.children if '_LOD' in o.name]:
             join(o)
         o = next(o for o in root.children if o.name.endswith('_LOD0'))
@@ -567,6 +572,7 @@ def textures(folder):
     os.makedirs(os.path.join(folder, 'textures'), exist_ok=True)
     total = 0
     for s in SETS:
+        side = (512, 512) if s in getattr(P, 'SMALL', ()) else (1024, 1024)
         src = os.path.join(HERE, '..', 'textures', s, s)
         out = os.path.join(folder, 'textures', s)
         base = Image.open(f'{src}_basecolor.{"png" if s == si.LEAF else "jpg"}')
@@ -578,16 +584,27 @@ def textures(folder):
             dry = (a * (1 - pool)).sum((0, 1)) / (1 - pool).sum((0, 1))
             wet = (a * pool).sum((0, 1)) / pool.sum((0, 1))
             a = a * (1 + pool * (0.85 * dry / wet - 1))
+        if s in getattr(P, 'NEUTRAL', {}):                                                    # sheets of many colours: only light and dark stay, without the large patches that would show the repeat
+            keep, gain = P.NEUTRAL[s]
+            grey = a.max(-1, keepdims=True)
+            a = (grey + (a - grey) * keep) * gain
+            wide = a.mean(-1)
+            for axis in (0, 1):                                                               # what is left after a wide blur that runs round the edges
+                f = np.fft.fftfreq(1024) * 1024
+                k = np.exp(-(f / 5.0) ** 2)
+                wide = np.fft.ifft(np.fft.fft(wide, axis=axis) * (k[:, None] if axis == 0 else k), axis=axis).real
+            a = a * (0.5 / np.maximum(wide, 0.05))[..., None] ** 0.8 * (0.5 / wide.mean()) ** 0.2
         over = float((a > 1).mean())
         a = np.clip(a, 0, 1)
         a = np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
         im = Image.fromarray((a * 255 + 0.5).astype(np.uint8))
+        im = im.resize(side, Image.LANCZOS)
         if alpha:
-            im.putalpha(alpha.resize((1024, 1024), Image.LANCZOS))
+            im.putalpha(alpha.resize(side, Image.LANCZOS))
         im.save(f'{out}_base.webp', quality=62 if s == si.GRASS else 80, method=6)
         if s != si.LEAF:
-            Image.open(f'{src}_normal_gl.png').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(f'{out}_normal.webp', quality=60 if s == si.GRASS else 76, method=6)
-            Image.open(f'{src}_orm.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(f'{out}_orm.webp', quality=50 if s == si.GRASS else 68, method=6)
+            Image.open(f'{src}_normal_gl.png').convert('RGB').resize(side, Image.LANCZOS).save(f'{out}_normal.webp', quality=60 if s == si.GRASS else 76, method=6)
+            Image.open(f'{src}_orm.jpg').convert('RGB').resize(side, Image.LANCZOS).save(f'{out}_orm.webp', quality=50 if s == si.GRASS else 68, method=6)
         size = sum(os.path.getsize(f'{out}_{k}.webp') for k in ('base', 'normal', 'orm') if os.path.exists(f'{out}_{k}.webp'))
         total += size
         print('KIT', s, size, 'too bright', round(over, 4), flush=True)
@@ -627,7 +644,8 @@ def pack(K, folder, notes):
         modules=mods, pieces=[dict(name=n, file=f'{n}.glb', triangles=f['triangles'], collision_shapes=f['collision'], bytes=f['bytes']) for n, f in facts['pieces'].items()],
         props=[dict(name=n, file=f'props/{n}.glb', does=f['does'], size_m=f['size'], footprint_m=K['footprint'].get(n), triangles=f['triangles'], bytes=f['bytes']) for n, f in facts['props'].items()],
         vehicles=[dict(name=n, file=f'../../vehicles/{n}.glb', size_m=s) for n, s in (('jeepney', [2.0, 2.6, 6.0]), ('tricycle', [1.9, 1.9, 1.9]))] if P is si else
-                 [dict(name=n, file=f'props/{n}.glb', size_m=f['size']) for n, f in facts['props'].items() if f['does'] == 'explodes'],
+                 [dict(name=n, file=f'props/{n}.glb', size_m=f['size']) for n, f in facts['props'].items() if f['does'] == 'explodes'] +
+                 [dict(name='jeepney', file='../../vehicles/jeepney.glb', size_m=[2.0, 2.6, 6.0])] * any(v['kind'] == 'jeepney' and 'jeepney' not in P.PROPS for m in K['modules'] for v in m['vehicles']),
         looks={t: dict(file='looks.json', sky=f'sky/{t}_sky.hdr', **({'grade': f'sky/{t}.cube'} if os.path.exists(os.path.join(folder, 'sky', f'{t}.cube')) else {}), sun_height=p['sky']['sun_height'], sun_from=p['sky']['sun_from'], fog=p.get('fog')) for t, p in looks['times'].items()},
         palette=json.load(open(os.path.join(folder, 'brief.json')))['palette'] if P is not si else {k: [c for c, _ in sorted(v.items(), key=lambda x: -x[1])[:8]] for k, v in colour.items() if k}, checked_seeds=K['proven'],
         rules=dict(openings='Every block has all the openings it can have. Turn it until its roads match, then close what is left over: stopper_path over a path, stopper_road over a road, narrow_road where a road meets a path.',

@@ -22,6 +22,7 @@ import sabit_blast as sb
 import sabit_gear as sg
 import sabit_intramuros as si
 import sabit_kit as sk
+import sabit_vehicles as sv
 
 KIND = {'supply_truck': 'truck', 'genset': 'genset', 'tour_van': 'van', 'timber_stack': 'kiln', 'delivery_truck': 'lorry', 'canal_barge': 'barge'}
 LOOK = {                                                  # the props' own materials, with a burnt twin
@@ -29,6 +30,7 @@ LOOK = {                                                  # the props' own mater
     'rubber': dict(rough=0.8, dark=0.85), 'cloth': dict(rough=0.9, dark=0.9, gone=True), 'glow': dict(rough=0.4, emit=0.3), 'dark_timber': dict(rough=0.75, base='#6b4d33', dark=0.85),
     'glow_red': dict(rough=0.4, emit=0.3), 'viaduct_concrete': dict(rough=0.8),
     'narra_wood': dict(rough=0.65, base='#6e452b', dark=0.85), 'paint': dict(rough=0.40, coat=0.4, grime=0.3), 'clay_roof_tile': dict(rough=0.8),
+    'car_paint': dict(rough=0.32, coat=0.9, grime=0.3), 'chrome': dict(rough=0.18, metal=1.0, grime=0.2), 'car_glass': dict(rough=0.08, dark=0.85, gone=True),
 }
 
 
@@ -46,7 +48,11 @@ def _maker(name):
 
 def target(name, location=(0, 0, 0), turn=0.0):
     """An Intramuros prop that can burn, with its long side along x and its middle on the origin."""
-    p = _maker(name).prop(name)
+    sv.INNER = False
+    try:
+        p = _maker(name).prop(name)
+    finally:
+        sv.INNER = True
     root = bpy.data.objects.new(f'SABIT {name}', None)
     bpy.context.scene.collection.objects.link(root)
     p.parent = root
@@ -60,22 +66,20 @@ def target(name, location=(0, 0, 0), turn=0.0):
         m.box(si.RUBBER, 1.5, 0.55, 0.14, (0, 1.5, 0.75), tint=(0.03, 0.03, 0.03), bevel=0.04)
         m.box(si.METAL, 0.62, 0.55, 0.7, (0, 0.98, 2.0), tint=(0.09, 0.09, 0.09), bevel=0.04)
     elif name == 'tour_van':
-        _windows(p, m)
         p.rotation_euler[2] = -math.pi / 2
         for q in range(4):
             m.tube(si.METAL, [(x, y, -1.75 + q * 0.85) for x, y in ((-0.93, 0.5), (-0.93, 1.2), (-0.82, 1.78), (0, 1.84), (0.82, 1.78), (0.93, 1.2), (0.93, 0.5))], 0.025, 5, (0.05, 0.05, 0.05))
             m.box(si.RUBBER, 1.45, 0.42, 0.40, (0, 0.72, -1.55 + q * 0.85), tint=(0.03, 0.03, 0.03), bevel=0.05)
             m.box(si.RUBBER, 1.45, 0.60, 0.12, (0, 1.15, -1.75 + q * 0.85), tint=(0.03, 0.03, 0.03), bevel=0.04)
     elif name == 'delivery_truck':
-        _tear(p, 'paint', (-1.04, -0.78, 0.88), (1.04, 2.78, 2.88), [(1, -0.05), (1, 0.62), (1, 1.35), (1, 2.05), (2, 1.75), (0, 0.1)])
+        _tear(p, 'car_paint', (-1.08, -0.93, 0.88), (1.08, 2.80, 2.88), [(1, -0.05), (1, 0.62), (1, 1.35), (1, 2.05), (2, 1.75), (0, 0.1)])
         p.rotation_euler[2] = -math.pi / 2
         for q in range(6):                                                  # the box's ribs, the bench and the engine
             m.tube(si.METAL, [(x, y, -2.55 + q * 0.62) for x, y in ((-0.98, 0.95), (-0.98, 2.76), (0.98, 2.76), (0.98, 0.95), (-0.98, 0.95))], 0.03, 5, (0.05, 0.05, 0.05))
         m.box(si.RUBBER, 1.5, 0.45, 0.45, (0, 1.10, 1.35), tint=(0.03, 0.03, 0.03), bevel=0.05)
         m.box(si.METAL, 0.62, 0.55, 0.7, (0, 0.80, 2.1), tint=(0.09, 0.09, 0.09), bevel=0.04)
     elif name == 'canal_barge':
-        _tear(p, 'timber', (-1.3, -3.3, 1.1), (1.3, 2.3, 1.3), [(1, -2.7 + 0.42 * q) for q in range(12)] + [(0, 0.0)])
-        _tear(p, 'paint', (-1.1, 1.8, 0.8), (1.1, 3.9, 1.64), [(1, 2.85), (0, 0.0)])
+        _tear(p, 'car_paint', (-1.1, 2.0, 0.85), (1.1, 4.3, 1.6), [(1, 3.1), (0, 0.0)])
         p.rotation_euler[2] = -math.pi / 2
         for q in range(9):                                                  # frames of the hull
             m.box(si.METAL, 3.0, 0.10, 0.08, (0, 0.30, -4.2 + q * 1.05), tint=(0.05, 0.05, 0.05))
@@ -100,7 +104,7 @@ def target(name, location=(0, 0, 0), turn=0.0):
         for s in getattr(o, 'material_slots', ()):
             k = s.material.name.split()[-1].split('.')[0] if s.material else ''
             if k in LOOK:
-                s.material = sb._burnable('van dark glass', layer='Tint', rough=0.12, dark=0.85, gone=True) if name == 'tour_van' and k == 'dark' else sb._burnable(f'prop {k}', layer='Tint', **LOOK[k])
+                s.material = sb._burnable(f'prop {k}', layer='Tint', **LOOK[k])
     root.location, root.rotation_euler = location, (0, 0, turn)
     return root
 
@@ -133,31 +137,6 @@ def _tear(root, end, lo, hi, cuts):
                 q.co += near.normalized() * 0.0015 if near.length > 0.002 else Vector()
         bm.to_mesh(o.data)
         bm.free()
-
-
-def _windows(root, m):
-    """Opens the van's shell behind its glass, so that the burnt frame shows once the glass is gone. m takes the new panels."""
-    import bmesh
-    ivory = si.lin('#ece8df')
-    for o in root.children_recursive:
-        if o.type != 'MESH' or not o.name.endswith('paint'):
-            continue
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() > 0.7 and f.calc_center_median().z > 1.2 and (abs(f.normal.x) > 0.9 or f.normal.y > 0.9 or f.normal.y < -0.5)], context='FACES')
-        bm.to_mesh(o.data)
-        bm.free()
-    x = lambda y: 0.93 - (y - 0.92) * 0.1038
-
-    def sheet(q):
-        m.add('paint', q, [(0, 1, 2, 3)], tint=ivory)
-    for s in (-1, 1):
-        for y0, y1, z0, z1 in ((0.92, 1.24, -2.34, 1.36), (1.84, 1.98, -2.34, 1.36), (1.24, 1.84, -2.34, -2.14), (1.24, 1.84, -1.11, -0.99), (1.24, 1.84, -0.01, 0.11), (1.24, 1.84, 0.92, 1.04)):
-            sheet([(s * x(y), y, z) for y, z in ((y0, z0), (y0, z1), (y1, z1), (y1, z0))][::s])
-        sheet([(s * a, y, -2.34) for a, y in ((0.68, 0.92), (x(0.92), 0.92), (x(1.94), 1.94), (0.68, 1.94))][::-s])
-        m.tube(si.METAL, [(s * 0.86, 1.24, 1.98), (s * 0.80, 1.92, 1.48)], 0.035, 5, (0.05, 0.05, 0.05))
-    for y0, y1 in ((0.92, 1.26), (1.82, 1.94)):
-        sheet([(-0.68, y0, -2.34), (-0.68, y1, -2.34), (0.68, y1, -2.34), (0.68, y0, -2.34)])
 
 
 def planks(location=(0, 0, 0), turn=0.0, start=1, length=70, power=1.0, floor=0.0, wall=None, seed=12):

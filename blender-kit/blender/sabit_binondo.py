@@ -26,6 +26,7 @@ if _HERE not in sys.path:
 if bpy is not None:
     import sabit_intramuros as si
     import sabit_kit as sk
+    import sabit_vehicles as sv
     import sabit_stage as ss
     si.TILE.update({
         'deco_plaster': 3.0,
@@ -545,56 +546,13 @@ def p_wire_tangle(m):
 
 
 def p_delivery_truck(m):
-    """2.1 x 2.9 x 5.6 m forward-cab Philippine box delivery truck (no brand logos)."""
-    cab = lin('#245674')
-    box_col = lin('#dcd6c8')
-    bumper = (0.03, 0.032, 0.035)
-    chrome = (0.72, 0.74, 0.76)
-    for sx in (-1, 1):
-        m.box(METAL, 0.10, 0.18, 5.20, (sx * 0.42, 0.62, -0.08), tint=IRON)
-        for sz in (-1.52, 1.72):
-            si.tyre(m, 0.42, 0.25, (sx * 0.86, 0.42, sz), I3)
-    # Forward cab extruded side profile
-    cab_p = [(0.82, 0.72), (0.82, 2.28), (1.02, 2.38), (1.92, 2.36), (2.36, 1.56), (2.68, 1.38), (2.74, 0.72)]
-    nc = len(cab_p)
-    v_c = [(x, y, z) for x in (-0.98, 0.98) for z, y in cab_p]
-    f_c = [tuple(range(nc)), tuple(range(nc, 2 * nc))[::-1]] + [(j, nc + j, nc + (j + 1) % nc, (j + 1) % nc) for j in range(nc)]
-    m.add(PAINT, v_c, f_c, tint=cab, smooth=False)
-    m.add(DARK, [(-0.84, 2.26, 1.98), (0.84, 2.26, 1.98), (0.84, 1.62, 2.33), (-0.84, 1.62, 2.33)], [(3, 2, 1, 0)], tint=(0.03, 0.04, 0.05))
-    for sx in (-1, 1):
-        m.box(DARK, 0.04, 0.56, 0.76, (sx * 0.97, 1.92, 1.38), tint=(0.03, 0.04, 0.05))
-        m.tube(METAL, [(sx * 0.98, 1.68, 2.02), (sx * 1.06, 1.74, 2.08)], 0.014, 4, IRON)
-        m.box(RUBBER, 0.07, 0.22, 0.10, (sx * 1.05, 1.82, 2.08), tint=bumper)
-        m.box(GLOW, 0.24, 0.14, 0.05, (sx * 0.70, 0.96, 2.74), tint=(1.0, 0.94, 0.80))
-    m.box(RUBBER, 1.98, 0.18, 0.14, (0, 0.56, 2.76), tint=bumper, bevel=0.02)
-    m.box(METAL, 1.04, 0.28, 0.05, (0, 1.02, 2.74), tint=chrome)
-    # Corrugated insulated cargo box reaching y = 2.88, z = -2.76
-    m.box(PAINT, 2.06, 1.98, 3.52, (0, 1.88, -1.00), tint=box_col, bevel=0.03)
-    m.box(METAL, 2.08, 0.12, 3.54, (0, 0.92, -1.00), tint=STEEL_COL)
-    m.box(RUBBER, 2.02, 0.18, 0.14, (0, 0.60, -2.78), tint=bumper)
-    for sx in (-0.76, 0.76):
-        m.box(GLOW_RED, 0.24, 0.12, 0.05, (sx, 0.76, -2.76), tint=lin('#c8221c'))
+    """2.1 x 2.9 x 5.6 m light delivery truck, cab over the engine, with an aluminium van body. Invented name."""
+    sv.light_truck(m)
 
 
 def p_canal_barge(m):
-    """3.4 x 1.6 x 10.0 m steel/timber casco canal barge with cargo hold and wheelhouse."""
-    hull = lin('#4c5456')
-    rust = lin('#6d3b29')
-    # Tapered flat-bottomed barge hull (total depth 10.0 m, width 3.4 m)
-    m.box(METAL, 3.26, 0.86, 8.20, (0, 0.43, 0.0), tint=hull, bevel=0.04)
-    for sz in (-1, 1):
-        m.box(METAL, 2.90, 0.72, 1.10, (0, 0.52, sz * 4.45), tint=rust, bevel=0.06)
-    # Cargo coaming + timber hatch covers
-    m.box(METAL, 2.68, 0.42, 5.40, (0, 0.98, 0.55), tint=hull * 0.9)
-    m.box(TIMBER, 2.52, 0.10, 5.10, (0, 1.20, 0.55), tint=lin('#6d4429') * WOOD, bevel=0.015)
-    # Rear wheelhouse cabin reaching y = 1.60
-    m.box(PAINT, 2.04, 0.74, 1.85, (0, 1.22, -2.85), tint=lin('#d9cfbb'), bevel=0.03)
-    m.box(PAINT, 2.18, 0.08, 2.02, (0, 1.58, -2.85), tint=lin('#2f6d5f'), bevel=0.02)
-    m.box(DARK, 1.76, 0.36, 1.88, (0, 1.30, -2.85), tint=(0.03, 0.04, 0.05))
-    # Tyre fenders along both sides
-    for sx in (-1.66, 1.66):
-        for sz in (-2.8, 0.0, 2.8):
-            m.box(RUBBER, 0.12, 0.34, 0.34, (sx, 0.56, sz), tint=(0.02, 0.02, 0.024), bevel=0.04)
+    """3.4 x 1.6 x 10.0 m steel canal lighter with hatch boards, a tarpaulin and a wheelhouse."""
+    sv.barge(m, wood=TIMBER)
 
 
 def p_delivery_trike(m):
