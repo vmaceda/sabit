@@ -1,0 +1,7 @@
+{
+ "name": "cobble_scorch_decal",
+ "size_m": 6.0,
+ "height_m": 0.005,
+ "mid": -0.0,
+ "note": "Soot on cobbles, for a 6 m plane. Does not tile. Fades to nothing at the edge."
+}

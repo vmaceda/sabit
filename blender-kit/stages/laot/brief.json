@@ -1,0 +1,587 @@
+{
+ "location": "laot",
+ "name": "Laot stilt village",
+ "branch": "gemini/laot",
+ "module_file": "stages/laot/blockout/modules.json",
+ "look_file": "stages/laot/looks.json",
+ "palette": {
+  "driftwood_plank": "#9b8a72",
+  "nipa_wall": "#a5834e",
+  "nipa_roof": "#7d6238",
+  "sea": "#1f5f86",
+  "barnacle_post": "#5e5648",
+  "sail_striped": "#d0402f",
+  "sail_yellow": "#e2b53a",
+  "timber": "#6d5238",
+  "rope": "#a08f68",
+  "yero": "#8b6a55"
+ },
+ "avoid": "No mosque in the playable blocks. Sail stripes are your own order.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Two-level wooden market on posts",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 10,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Boat shed",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Main walkway",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Walkway with drying racks",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Corner deck",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner with a boat ramp",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee deck",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a tank tower",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing deck",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a mast",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 5,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "House over the walkway",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Fish pens",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Four walkways",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Boat basin",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Mast bridge",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 11,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Open sea and a reef line",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Reef corner",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "water_tank",
+   "size_m_w_h_d": [
+    1.4,
+    1.6,
+    1.4
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "crate_stack",
+   "size_m_w_h_d": [
+    1.4,
+    1.5,
+    1.2
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "boat_hull_upturned",
+   "size_m_w_h_d": [
+    1.2,
+    0.9,
+    3.4
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "plank_stack",
+   "size_m_w_h_d": [
+    2.6,
+    1.0,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "fish_basket",
+   "size_m_w_h_d": [
+    0.8,
+    0.7,
+    0.8
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "clay_jar",
+   "size_m_w_h_d": [
+    0.7,
+    0.9,
+    0.7
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "drying_rack",
+   "size_m_w_h_d": [
+    2.2,
+    1.7,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "bamboo_screen",
+   "size_m_w_h_d": [
+    1.8,
+    1.8,
+    0.15
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_fish",
+   "size_m_w_h_d": [
+    2.4,
+    0.8,
+    0.3
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_net",
+   "size_m_w_h_d": [
+    3.0,
+    2.0,
+    0.2
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "seaweed_line",
+   "size_m_w_h_d": [
+    4.0,
+    0.6,
+    0.3
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "motorboat",
+   "size_m_w_h_d": [
+    2.0,
+    1.4,
+    6.0
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "vinta",
+   "size_m_w_h_d": [
+    4.6,
+    6.0,
+    7.5
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "driftwood_plank",
+   "tile_m": 2.0,
+   "height_m": 0.02,
+   "what": "Silver-grey planks 20 cm wide, raised grain, nail heads with black tears, gaps that show dark",
+   "colors": [
+    "#9b8a72",
+    "#6d6252",
+    "#bfb39c"
+   ],
+   "roughness": [
+    0.6,
+    0.92
+   ]
+  },
+  {
+   "name": "nipa_wall",
+   "tile_m": 1.6,
+   "height_m": 0.03,
+   "what": "Folded nipa leaf panels stitched on bamboo slats, 30 cm overlaps, torn edges",
+   "colors": [
+    "#a5834e",
+    "#7d6238",
+    "#c8aa72"
+   ],
+   "roughness": [
+    0.75,
+    0.92
+   ]
+  },
+  {
+   "name": "sail_striped",
+   "tile_m": 3.0,
+   "height_m": 0.004,
+   "what": "Cotton sail in vertical stripes of red, yellow, blue and green, hand-sewn seams, sun-faded; your own stripe order, not a copy of a real family sail",
+   "colors": [
+    "#d0402f",
+    "#e2b53a",
+    "#2a6ea8"
+   ],
+   "roughness": [
+    0.8,
+    0.92
+   ]
+  },
+  {
+   "name": "barnacle_post",
+   "tile_m": 1.0,
+   "height_m": 0.04,
+   "what": "Round post for a cylinder: bare wood on top, weed line, barnacle crust below; the V direction runs from sea bed to deck and does not tile",
+   "colors": [
+    "#5e5648",
+    "#3f4a35",
+    "#b9b3a0"
+   ],
+   "roughness": [
+    0.3,
+    0.92
+   ],
+   "tiles": "U only"
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "motorboat",
+   "different": "Water column, steam"
+  },
+  {
+   "target": "boat_shed",
+   "different": "Planks lift one after another, burning sail"
+  }
+ ],
+ "times": [
+  "sunrise",
+  "squall"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -27,
+    -13,
+    11
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

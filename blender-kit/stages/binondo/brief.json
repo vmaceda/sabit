@@ -1,0 +1,585 @@
+{
+ "location": "binondo",
+ "name": "Binondo and Escolta",
+ "branch": "gemini/binondo",
+ "module_file": "stages/binondo/blockout/modules.json",
+ "look_file": "stages/binondo/looks.json",
+ "palette": {
+  "deco_plaster": "#b9a58a",
+  "painted_shutter": "#2f6d5f",
+  "asphalt": "#4a4b4e",
+  "steel": "#5a6a72",
+  "canal_water": "#3b4a3c",
+  "canal_mud": "#5b5140",
+  "glazed_tile": "#a3352b",
+  "sign": "#c99a35",
+  "lantern": "#c8322a"
+ },
+ "avoid": "Do not copy real shop signs or temple art.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Steel arch bridge over the estero, painted archway",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 22,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Loading yard",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Shophouse street",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Shophouse street with arcade signs",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Art deco corner",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Bank corner",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Market tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a lantern line",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Escolta crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with traffic island",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Alley under the houses",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Courtyard printers",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Four alleys",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Canal steps",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Pipe bridge",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 13,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Back of the block",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Corner tower",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "fruit_cart",
+   "size_m_w_h_d": [
+    2.0,
+    1.5,
+    1.2
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "concrete_block",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    0.7
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "crate_stack",
+   "size_m_w_h_d": [
+    1.4,
+    1.5,
+    1.2
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "steel_drums",
+   "size_m_w_h_d": [
+    1.4,
+    1.0,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "jar_shelf",
+   "size_m_w_h_d": [
+    1.6,
+    1.7,
+    0.5
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "mirror_stand",
+   "size_m_w_h_d": [
+    1.0,
+    1.8,
+    0.3
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "fish_tub",
+   "size_m_w_h_d": [
+    1.0,
+    0.6,
+    1.0
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "plastic_stools",
+   "size_m_w_h_d": [
+    0.9,
+    1.0,
+    0.9
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "lantern_string",
+   "size_m_w_h_d": [
+    6.0,
+    0.5,
+    0.4
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "wire_tangle",
+   "size_m_w_h_d": [
+    8.0,
+    0.8,
+    0.5
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "delivery_truck",
+   "size_m_w_h_d": [
+    2.1,
+    2.9,
+    5.6
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "canal_barge",
+   "size_m_w_h_d": [
+    3.4,
+    1.6,
+    10.0
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "delivery_trike",
+   "size_m_w_h_d": [
+    1.3,
+    1.7,
+    2.6
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "deco_plaster",
+   "tile_m": 3.0,
+   "height_m": 0.012,
+   "what": "Painted art deco render, 1930s: shallow fluted bands, hairline cracks, soot under ledges, two old paint coats showing at chips",
+   "colors": [
+    "#b9a58a",
+    "#8f7d66",
+    "#d2c3a6"
+   ],
+   "roughness": [
+    0.75,
+    0.92
+   ]
+  },
+  {
+   "name": "painted_shutter",
+   "tile_m": 2.0,
+   "height_m": 0.03,
+   "what": "Roll-down steel shutter, 8 cm slats, jade paint worn to primer at hand height, rust from the bottom rail up",
+   "colors": [
+    "#2f6d5f",
+    "#6f4a38",
+    "#8c8f8d"
+   ],
+   "roughness": [
+    0.45,
+    0.7
+   ]
+  },
+  {
+   "name": "canal_mud",
+   "tile_m": 2.0,
+   "height_m": 0.04,
+   "what": "Tidal silt on the canal wall: slick below the water mark, cracked above it, rill channels, small shells",
+   "colors": [
+    "#5b5140",
+    "#3d3a2e",
+    "#857a5f"
+   ],
+   "roughness": [
+    0.2,
+    0.8
+   ]
+  },
+  {
+   "name": "glazed_tile",
+   "tile_m": 1.6,
+   "height_m": 0.05,
+   "what": "Barrel roof tile, oxblood glaze crazed and lost on the crowns, moss in the valleys",
+   "colors": [
+    "#a3352b",
+    "#6e231d",
+    "#51603a"
+   ],
+   "roughness": [
+    0.1,
+    0.4
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "delivery_truck",
+   "different": "Lanterns swing, wet steam, water shaken from awnings"
+  },
+  {
+   "target": "canal_barge",
+   "different": "Ring wave runs down the canal and breaks on the walls"
+  }
+ ],
+ "times": [
+  "blue_hour",
+  "rainy_night"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -27,
+    -13,
+    11
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

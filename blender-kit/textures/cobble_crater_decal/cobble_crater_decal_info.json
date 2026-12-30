@@ -1,0 +1,7 @@
+{
+ "name": "cobble_crater_decal",
+ "size_m": 6.0,
+ "height_m": 0.3253,
+ "mid": 0.4865,
+ "note": "Crater in a cobbled street, for a 6 m plane. Does not tile. Fades to nothing at the edge."
+}

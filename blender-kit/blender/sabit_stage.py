@@ -7,7 +7,7 @@
     ss.blockout(ss.module(mods, "arcade"))         # one block, centred on the origin
     ss.person((0, -6, 0))                          # 1.8 m, for scale
 
-Make new files with `node blender-kit/blender/export_stage.mjs intramuros <seed> out.json`.
+Make new files with `node blender-kit/blender/export_stage.mjs intramuros <seed> out.json`; `make_plans.py` writes the other seven stages' blocks.
 Metres, Z up, north is +Y. The files keep the game's axes (Y up, north is -Z); this module turns them.
 """
 import json
@@ -36,7 +36,7 @@ def load(path):
 def module(data, name):
     """One block out of a modules file."""
     m = next(m for m in data['modules'] if m['name'] == name)
-    return {**m, 'footprint': data['footprint']}
+    return {**m, **{k: data[k] for k in ('footprint', 'vehicle_size', 'colors') if k in data}}
 
 
 def point(p):
@@ -133,11 +133,16 @@ def clay():
     return m
 
 
+def _hex(h):
+    """'#rrggbb' to linear light."""
+    return [(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4) for c in (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))]
+
+
 def blockout(data, name='Blockout', smallest=0.3, far=False, props=True):
     """Plain shapes for a stage or a block. Leaves out anything thinner than `smallest` metres, and the far city unless asked."""
     root = bpy.data.objects.new(name, None)
     bpy.context.scene.collection.objects.link(root)
-    parts = {}
+    parts, own = {}, data.get('colors', {})
     for n, i in enumerate(data['items']):
         material, _, flag = i['material'].partition('#')
         if (flag == 'nocast' or material.startswith('facade') and i['shape'] == 'box') and not far:
@@ -146,7 +151,7 @@ def blockout(data, name='Blockout', smallest=0.3, far=False, props=True):
             continue
         if sorted((i['w'], i['h'], i['d']))[1] < smallest:
             continue
-        c = np.array(ROLE.get(material, CLAY)) * 0.9 + CLAY * 0.1
+        c = np.array(_hex(own[material]) if material in own else ROLE.get(material, CLAY)) * 0.9 + CLAY * 0.1
         v, f = shape(i)
         # Walls that share a surface would flicker or go black: each shape is a hair smaller than the last.
         v = v * (1 - 0.004 * (n % 23) / 23 / np.maximum(np.abs(v).max(0), 0.004))
@@ -157,7 +162,7 @@ def blockout(data, name='Blockout', smallest=0.3, far=False, props=True):
             w, h, d = data['footprint'].get(p['id'], (1, 1, 1))
             put.add(*_box(w, h, d), (p['x'], p['y'] + h / 2, p['z']), _turn(p['yaw']), PROP.get(p['id'], (0.5, 0.4, 0.3)))
         for p in data['vehicles']:
-            w, h, d = VEHICLE[p['kind']]
+            w, h, d = {**VEHICLE, **data.get('vehicle_size', {})}[p['kind']]
             put.add(*_box(w, h * 0.72, d), (p['x'], h * 0.55, p['z']), _turn(p['yaw']), (0.10, 0.27, 0.50))
     for key, mesh in parts.items():
         if mesh.n:

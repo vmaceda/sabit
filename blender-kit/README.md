@@ -13,7 +13,7 @@ Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` 
 | `loot/` | 4K sheets for the armour, the armour equip animation, the ammunition, and the armour, grenade and ammo drops; clean transparent views, animation `stages/`, moving `previews/`, two in-scene shots and `.glb` models |
 | `effects/` | 4K sheets for the vehicle explosion, train explosion and grenade blast; both explosions in the city; numbered `stages/`; `flipbooks/` and `vdb/` (see below) |
 | `stages/` | One folder per location for the random stages. `intramuros/blockout/` holds step 1 of 8: a sheet of every block, a sheet of one finished stage with routes, bases and hook points, the plan as data (`modules.json`, `stage_2.json`) and `blockout.blend`. `blender/sabit_stage.py` builds the shapes; `blender/export_stage.mjs` writes the plan of any seed from the game itself |
-| `textures/` for Intramuros | `adobe_block`, `cobble_wet`, `clay_roof_tile` (2 m a repeat) and `capiz_shell` (64 cm, 8 by 8 panes). `boards/intramuros_3x3.jpg` shows each one repeated. For the finished blocks there are also `lime_plaster`, `dark_timber`, `rampart_grass` and `leaf_cards` (leaves with alpha, one image). Extra masks: `cobble_wet_puddle_mask` (where water stands), `capiz_shell_light_mask` (multiply a warm lamp color by it for lit windows at night), and `moss_mask` for stone and roof. Made by `blender/generate_intramuros_textures.py` |
+| `textures/` for Intramuros | `adobe_block`, `cobble_wet`, `clay_roof_tile` (2 m a repeat) and `capiz_shell` (64 cm, 8 by 8 panes). `boards/intramuros_3x3.jpg` shows each one repeated. For the finished blocks there are also `lime_plaster`, `dark_timber`, `rampart_grass` and `leaf_cards` (leaves with alpha, one image). Extra masks: `cobble_wet_puddle_mask` (where water stands), `capiz_shell_light_mask` (multiply a warm lamp color by it for lit windows at night), and `moss_mask` for stone and roof. Three decals with alpha: `cobble_crater_decal`, `cobble_scorch_decal` and `wall_spall_decal`. Made by `blender/generate_intramuros_textures.py` |
 | `stages/intramuros/` | Steps 3 and 4 of 8: `module_sheet.jpg` (17 finished blocks), `prop_sheet.jpg` (18 props), `closeups.jpg`, and `blocks_and_props.blend` with all of them ready to use. `blender/sabit_intramuros.py` builds them on the game's plan: `si.block(ss.module(mods, "arcade"))`, `si.prop("kalesa")`, or a whole stage from `stage_2.json` |
 | `stages/intramuros/environment_sheet.jpg`, `looks.json`, `sky/` | The look, for `late_gold` and `after_rain`. Build a stage, then `import sabit_look as sl; sl.look('intramuros', 'late_gold')` sets the sky, sun, haze, moving cloud shadows, wet ground, exposure and 24 fps motion blur from `looks.json`. `sky/` holds, per time: `_sky.hdr` and `_sky.jpg` (4096 x 2048, north in the middle, east to the right; the sun itself is a separate lamp), `_cloud_shadow.png` and `_cloud_map.png` (seamless; the map has thickness, top height and detail in red, green and blue), `_clouds.vdb` (the real volume, `sl.clouds(place, time)`) and `.cube` (32-point grade, used after AgX: `python grade.py apply intramuros late_gold in.png out.png`). `generate_sky.py`, `clouds_to_vdb.py` and `grade.py` in `blender/` make them again after you edit `looks.json`. |
 | `vehicles/` | `jeepney.glb` and `lrt_car.glb`, the two things that blow up |
@@ -21,8 +21,11 @@ Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` 
 | `parallax/` | Five layers with alpha, `plates.json` with their distances, the flat composite and a moving preview |
 | `parallax_vehicle_blast/`, `parallax_train_blast/` | The same for each explosion: foreground, wreck, fire, city and sky on separate plates |
 | `parallax_loot/`, `parallax_equip/` | Dropped loot in the flooded street, and the armour plate held up in first person, each split into plates |
+| `stages/intramuros/explosion_sheet.jpg`, `blast/` | Step 5 of 8: the supply truck and the generator cart blown up beside a house. `blast/` has the eight numbered stages of each, one shot in the finished street, and both wrecks as `.glb` (one hull and five torn panels, lying where they fell). `blender/sabit_stage_blast.py` runs the whole event: see *Explosions* |
+| `handoff/` | Work for Gemini in Antigravity with Blender MCP: `START_HERE.md` (setup on your PC), `RULES.md`, and one prompt for each of the seven stages after Intramuros. |
+| `stages/<location>/` for `vigan`, `binondo`, `divisoria`, `abo`, `laot`, `terraces`, `palawan` | What each prompt builds on: `blockout/modules.json` and `blocks.jpg` (17 blocks), `brief.json` (props, vehicles, textures, palette, cameras, limits), `looks.json` and `sky/` (two times of day). Plans only: the finished blocks, textures and pictures are still to be made. |
 | `sky/` | A 4K panorama as HDR and JPG |
-| `blender/` | `sabit_kit.py` (materials, erosion, waves, atmosphere, parallax), `sabit_fighters.py` (character shaders), `sabit_weapons.py` (gun loader and finishes), `sabit_gear.py` (hook, launcher, ropes, grenades), `sabit_blast.py` (explosions), `sabit_loot.py` (armour, ammunition, falling fighters, drops, equip animation), the matching `.blend` files including one ready-to-play scene per blast, `loot_equip.blend`, `loot_drops.blend`, and the three `generate_` texture scripts |
+| `blender/` | `sabit_kit.py` (materials, erosion, waves, atmosphere, parallax), `sabit_fighters.py` (character shaders), `sabit_weapons.py` (gun loader and finishes), `sabit_gear.py` (hook, launcher, ropes, grenades), `sabit_blast.py` (explosions), `sabit_stage_blast.py` (explosions beside a house in a stage), `sabit_loot.py` (armour, ammunition, falling fighters, drops, equip animation), the matching `.blend` files including one ready-to-play scene per blast, `loot_equip.blend`, `loot_drops.blend`, and the three `generate_` texture scripts `make_plans.py` writes and checks the block plans of the seven later stages; `check_location.py` tests a finished stage before it is handed over. |
 
 ## Maps in each set
 
@@ -65,6 +68,17 @@ sb.flipbook("vehicle", (30, 40, 0), start=10)                # cheap card for th
 ```
 
 `explosion` loads the simulated fire, tears the target into panels, burns its paint and adds sparks, a pressure ring and a scorch mark. Pass `water=` a `sk.flood()` surface and the blast sends a ring wave through it.
+
+For a target beside a house in Intramuros:
+
+```python
+import sabit_stage_blast as sp
+sp.intramuros("supply_truck", (-4.7, -5, 0), house=math.pi / 2, start=4,      # or "genset"
+              eave=((-7.0, -12, 7.56), (-7.0, 1.8, 7.56)))
+sp.export_wreck("supply_truck", "wreck.glb")
+```
+
+`house` is the turn from +Y to the wall, `eave` the roof edge whose tiles slide off. The wall sheds lime dust, chips and debris bounce off it, and scars appear only on flat wall that is really there. The fire for these two (`truck`, `genset`) was simulated against a wall, 3.2 m and 1.9 m from the middle, so keep about that distance.
 
 - `effects/vdb/` holds the fire as OpenVDB sequences at 24 frames a second, with erosion noise already carved in. The `_hires` folders have three sharper frames per blast for stills.
 - `effects/flipbooks/` holds each blast as one image, 8 cells wide: colour with alpha, depth, normal and heat. The `.json` beside it gives cell size, order and speed for a game engine.

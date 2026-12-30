@@ -1,0 +1,590 @@
+{
+ "location": "terraces",
+ "name": "Cordillera rice terraces",
+ "branch": "gemini/terraces",
+ "module_file": "stages/terraces/blockout/modules.json",
+ "look_file": "stages/terraces/looks.json",
+ "palette": {
+  "terrace_stone": "#8b8372",
+  "eroded_mud": "#7a6248",
+  "paddy_water_mud": "#6f8a86",
+  "rice_seedling": "#7fa63f",
+  "thatch_cogon": "#a88a52",
+  "timber": "#6a4c30",
+  "bamboo": "#b7a45a",
+  "rope": "#8d7a55",
+  "stream": "#7fa0a0",
+  "bark": "#4d3a2a",
+  "leaf": "#3f6a35",
+  "boulder_bed": "#6e6a60"
+ },
+ "avoid": "The people here are living communities. No carved house guardians, no burial places, no sacred weaving patterns.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Suspension bridge across the valley",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 20,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Drying yard",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 16,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Lane between paddies",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 23,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Lane under huts",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 23,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Bend with a hut",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 25,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Bend with a spring",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 25,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 25,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a rice store",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 25,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 20,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a log bridge",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 20,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Hut cluster",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 26,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Stepped paddies",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 28,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Four paths",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 24,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Flooded paddy",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 30,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Log walkway",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 28,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Steep slope",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Slope corner",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "stone_wall",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    0.7
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "rice_stack",
+   "size_m_w_h_d": [
+    1.8,
+    1.7,
+    1.8
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "log_pile",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    1.1
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "boulder",
+   "size_m_w_h_d": [
+    2.0,
+    1.4,
+    1.6
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "bamboo_fence",
+   "size_m_w_h_d": [
+    2.4,
+    1.2,
+    0.15
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "clay_pot",
+   "size_m_w_h_d": [
+    0.7,
+    0.8,
+    0.7
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "basket_stack",
+   "size_m_w_h_d": [
+    0.9,
+    1.1,
+    0.9
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "rice_mortar",
+   "size_m_w_h_d": [
+    0.7,
+    0.8,
+    0.7
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "carabao_sled",
+   "size_m_w_h_d": [
+    1.2,
+    0.8,
+    2.4
+   ],
+   "use": "scenery",
+   "max_triangles": 3000
+  },
+  {
+   "name": "drying_rack",
+   "size_m_w_h_d": [
+    2.2,
+    1.9,
+    0.6
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "fern_clump",
+   "size_m_w_h_d": [
+    1.2,
+    0.9,
+    1.2
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "farm_tractor",
+   "size_m_w_h_d": [
+    1.8,
+    2.3,
+    3.4
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "fuel_drums",
+   "size_m_w_h_d": [
+    1.6,
+    1.0,
+    1.6
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "terrace_stone",
+   "tile_m": 2.0,
+   "height_m": 0.09,
+   "what": "Dry-stacked rounded river stone, 15 to 40 cm, moss on top faces, fine ferns in joints, seepage streaks",
+   "colors": [
+    "#8b8372",
+    "#5f6a48",
+    "#a59c88"
+   ],
+   "roughness": [
+    0.35,
+    0.92
+   ]
+  },
+  {
+   "name": "paddy_water_mud",
+   "tile_m": 3.0,
+   "height_m": 0.025,
+   "what": "Flooded paddy bed: soft mud with foot holes and rills, algae film; water mask as an extra",
+   "colors": [
+    "#6f5c44",
+    "#4c4a34",
+    "#8c7a5c"
+   ],
+   "roughness": [
+    0.12,
+    0.8
+   ]
+  },
+  {
+   "name": "thatch_cogon",
+   "tile_m": 2.0,
+   "height_m": 0.05,
+   "what": "Cogon grass thatch in overlapping courses 25 cm deep, bent stems, grey weathered tips",
+   "colors": [
+    "#a88a52",
+    "#7b6640",
+    "#c9b27a"
+   ],
+   "roughness": [
+    0.85,
+    0.95
+   ]
+  },
+  {
+   "name": "rice_seedling",
+   "tile_m": 2.0,
+   "height_m": 0.0,
+   "what": "Leaf cards with alpha: clumps of 20 cm rice seedlings, 8 variants on one 2K image, not tiling",
+   "colors": [
+    "#7fa63f",
+    "#5b8330",
+    "#b5c86a"
+   ],
+   "roughness": [
+    0.5,
+    0.7
+   ],
+   "alpha": true,
+   "tiles": false
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "farm_tractor",
+   "different": "Mud fountain"
+  },
+  {
+   "target": "fuel_drums",
+   "different": "Paddy wall gives way, water spills down a level"
+  }
+ ],
+ "times": [
+  "misty_morning",
+  "storm"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -27,
+    -13,
+    11
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

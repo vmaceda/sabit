@@ -5,8 +5,11 @@
 Uses the noise, erosion and export helpers in generate_textures.py (needs numpy, scipy, pillow).
 Down the picture is down the wall or the roof slope: rain marks run that way.
 """
+import json
+import os
 import sys
 import numpy as np
+from PIL import Image
 from scipy.spatial import cKDTree
 import generate_textures as t
 from generate_textures import F, N, xx, yy, spectral, worley, smooth, blur, warp, erosion, hexc, mix, ramp, save
@@ -381,8 +384,117 @@ def leaf_cards(out):
     print('leaf_cards', 'cover', round(float((a[..., 3] > 127).mean()), 2), flush=True)
 
 
+def _decal(out, name, size, h, col, alpha, rough, note, ember=None):
+    """Writes a decal that does not tile: colour with alpha, normal, 16-bit height, roughness and an ember mask."""
+    d = os.path.join(out, name)
+    os.makedirs(d, exist_ok=True)
+    p = lambda m, e: os.path.join(d, f'{name}_{m}.{e}')
+    Image.fromarray(np.dstack([t.u8(t.srgb(np.clip(col, 0, 1))), t.u8(np.clip(alpha, 0, 1))])).save(p('basecolor_alpha', 'png'))
+    Image.fromarray(t.u8(t.normal(h) * 0.5 + 0.5)).save(p('normal_gl', 'png'))
+    lo, hi = float(h.min()), float(h.max())
+    Image.fromarray(((h - lo) / (hi - lo) * 65535).astype(np.uint16)).save(p('height', 'png'))
+    Image.fromarray(t.u8(np.clip(rough, 0, 1))).save(p('roughness', 'jpg'), quality=95)
+    if ember is not None:
+        Image.fromarray(t.u8(np.clip(ember, 0, 1))).save(p('ember_mask', 'jpg'), quality=95)
+    json.dump({'name': name, 'size_m': size, 'height_m': round(hi - lo, 4), 'mid': round(-lo / (hi - lo), 4), 'note': note}, open(p('info', 'json'), 'w'), indent=1)
+    print(name, 'alpha', round(float(alpha.mean()), 2), 'relief', round(hi - lo, 3), 'm', flush=True)
+
+
+def _burst(seed, count=70):
+    """Distance from the middle and soot thrown outward in tapering rays."""
+    x, y = xx * 2 - 1, yy * 2 - 1
+    rad, ang = np.hypot(x, y), np.arctan2(y, x)
+    rng = np.random.default_rng(seed)
+    ray = np.zeros_like(rad)
+    for _ in range(count):
+        a0, w, l, k = rng.uniform(-np.pi, np.pi), rng.uniform(0.015, 0.08), rng.uniform(0.45, 0.98), rng.uniform(0.3, 1)
+        da = np.abs((ang - a0 + np.pi) % (2 * np.pi) - np.pi)
+        ray = np.maximum(ray, k * np.exp(-(da / (w * (0.4 + rad))) ** 2) * smooth(l, l * 0.4, rad))
+    return rad, ray
+
+
+def cobble_crater_decal(out):
+    """A 6 m blast mark in a cobbled street: stones torn out of the middle, tipped at the rim, soot and lime dust around."""
+    t.small_tile(6.0)
+    rad, ray = _burst(611)
+    count = 1710
+    border, middle, ids, ax, ay = (cells(612, count, 5, 0.006))
+    border, ax, ay = (v * 6.0 for v in (border, ax, ay))
+    r = np.random.default_rng(13).random((count, 6)).astype(F)[ids]
+    n1, mid, fine = spectral(613, 2.2, 2, 160), spectral(614, 1.9, 20, 500), spectral(615, 1.0, 100, 1000)
+    wob = rad + (n1 - 0.5) * 0.26
+    lost = smooth(0.36, 0.30, wob + (r[..., 0] - 0.5) * 0.24)                # whole stones go, not parts of them
+    stone = smooth(0.004, 0.012, border + (mid - 0.5) * 0.008) * (1 - lost)
+    dome = np.sqrt(np.clip(1 - (1 - np.clip(border / 0.045, 0, 1)) ** 2, 0, 1)) * (1 - lost)
+    tipped = smooth(0.62, 0.30, wob)
+    er, _ = erosion(spectral(616, 2.6, 2, 30), 5, 9, 0.4, 617)
+    bowl = -np.exp(-(wob / 0.19) ** 2) * 0.16 + 0.055 * np.exp(-((wob - 0.33) / 0.08) ** 2)
+    c, cid = worley(618, 9000)
+    pr = np.random.default_rng(14).random(9000).astype(F)[cid]
+    rub = smooth(0.10, 0.34, c[..., 1] - c[..., 0] - (mid - 0.5) * 0.25) * (pr > 0.42 + rad * 0.62)       # angular grit
+    b2, bid = worley(621, 900, 0.03)
+    br = np.random.default_rng(16).random(900).astype(F)[bid]
+    lump = smooth(0.16, 0.30, b2[..., 1] - b2[..., 0]) * (br > 0.70 + 0.30 * np.abs(rad - 0.34) * 2)           # and broken stones
+    pr = np.where(lump > rub, 0.45 + 0.5 * (br * 37 % 1), pr)
+    rub = np.maximum(rub, lump)
+    h = bowl + dome * 0.022 + stone * (ax * (r[..., 2] - 0.5) + ay * (r[..., 3] - 0.5)) * (0.12 + 0.75 * tipped) + (er - 0.5) * 0.05 * lost + rub * 0.014 * pr + lump * 0.045 + fine * 0.002
+    fade = smooth(0.98, 0.68, rad)
+    h = (h * fade).astype(F)
+    earth = ramp(er * 0.6 + fine * 0.4, (0, '#2a2119'), (0.6, '#54452f'), (1, '#7d6a4b'))
+    rock = ramp(np.clip(r[..., 4] * 0.75 + mid * 0.25, 0, 1), (0, '#3e4143'), (0.5, '#6d6759'), (1, '#8d8a83'))
+    col = mix(earth, rock, stone)
+    col = mix(col, ramp(pr, (0.35, '#4f473c'), (0.8, '#94866c'), (0.97, '#a99b80'), (1, '#8f4a33')), rub * 0.85)
+    soot = np.clip(smooth(0.60, 0.22, wob) * 0.85 + ray * (0.4 + 0.5 * n1), 0, 1) * smooth(1.0, 0.8, rad)
+    col = mix(col, hexc('#0b0a09'), soot * (0.86 - 0.40 * lost * smooth(0.25, 0.05, wob)) * (1 - 0.35 * rub))
+    lime = smooth(0.52, 0.75, 0.6 * spectral(619, 1.9, 3, 260) + 0.4 * er) * smooth(0.30, 0.62, wob)
+    col = mix(col, ramp(fine, (0, '#a89f8e'), (1, '#d9d0bd')), lime * 0.55)
+    ember = smooth(0.66, 0.86, spectral(620, 1.7, 8, 400)) * smooth(0.38, 0.14, wob)
+    alpha = np.clip(np.maximum(np.maximum(soot * 1.1, smooth(0.66, 0.52, wob)), np.maximum(rub * 1.4, lime * 0.75)), 0, 1) * smooth(1.0, 0.86, rad)
+    _decal(out, 'cobble_crater_decal', 6.0, h, col, alpha, 0.88 + fine * 0.08 - stone * 0.08, 'Crater in a cobbled street, for a 6 m plane. Does not tile. Fades to nothing at the edge.', ember)
+
+
+def cobble_scorch_decal(out):
+    """Soot alone, flat, for a small fire or a blast above the road. The cobbles underneath show through."""
+    t.small_tile(6.0)
+    rad, ray = _burst(631, 110)
+    n1, mid, fine = spectral(632, 2.3, 2, 200), spectral(633, 1.8, 20, 500), spectral(634, 1.0, 100, 1000)
+    er, carve = erosion(n1, 5, 9, 0.36, 635)
+    wob = rad + (n1 - 0.5) * 0.36
+    soot = np.clip(smooth(0.66, 0.16, wob) + ray * (0.35 + 0.6 * n1), 0, 1)
+    ash = smooth(0.60, 0.80, 0.6 * mid + 0.4 * er) * smooth(0.42, 0.10, wob)
+    col = mix(ramp(fine, (0, '#070606'), (1, '#1d1916')), ramp(fine, (0, '#7c766d'), (1, '#bdb6a9')), ash * 0.6)
+    alpha = np.clip(soot * (0.62 + 0.5 * mid) , 0, 0.96) * smooth(1.0, 0.8, rad)
+    h = ((ash * 0.004 + fine * 0.001) * smooth(0.98, 0.7, rad)).astype(F)
+    ember = smooth(0.70, 0.88, spectral(636, 1.6, 8, 400)) * smooth(0.36, 0.10, wob)
+    _decal(out, 'cobble_scorch_decal', 6.0, h, col, alpha, 0.93 + fine * 0.05, 'Soot on cobbles, for a 6 m plane. Does not tile. Fades to nothing at the edge.', ember)
+
+
+def wall_spall_decal(out):
+    """A 1 m patch where the lime has burst off and shows raw adobe stone."""
+    t.small_tile(1.0)
+    x, y = xx * 2 - 1, yy * 2 - 1
+    rad, ang = np.hypot(x, y), np.arctan2(y, x)
+    n1, mid, fine = spectral(641, 2.0, 2, 80), spectral(642, 1.8, 10, 400), spectral(643, 1.0, 80, 1000)
+    d, ids = worley(644, 70, 0.05)
+    q = np.random.default_rng(15).random((70, 3)).astype(F)[ids]
+    edge = rad + (n1 - 0.5) * 0.75 + (q[..., 0] - 0.5) * 0.22                 # breaks along flakes
+    pit = smooth(0.60, 0.53, edge)
+    deep = smooth(0.40, 0.05, edge)
+    er, _ = erosion(n1, 5, 10, 0.4, 645)
+    h = (-pit * 0.010 - deep * 0.018 + pit * ((x * (q[..., 1] - 0.5) + y * (q[..., 2] - 0.5)) * 0.03 + (er - 0.5) * 0.010 + mid * 0.004) + fine * 0.0006 * pit).astype(F)
+    raw = ramp(np.clip(er * 0.5 + mid * 0.35 + q[..., 0] * 0.15, 0, 1), (0, '#8d7752'), (0.5, '#b99f72'), (1, '#d8c39a'))
+    lip = smooth(0.66, 0.60, edge) - pit
+    crack = np.exp(-((d[..., 1] - d[..., 0]) / 0.02) ** 2) * smooth(0.85, 0.6, edge)
+    halo = smooth(0.92, 0.60, edge) * (1 - pit)
+    col = mix(mix(hexc('#2b2621'), hexc('#efe8d8'), np.clip(lip * 1.5, 0, 1)), raw, pit)
+    col = mix(col, hexc('#4c3f2c'), crack * 0.6)
+    alpha = np.clip(np.maximum(np.maximum(pit, lip), np.maximum(crack * 0.8, halo * 0.28 * n1)), 0, 1) * smooth(1.0, 0.9, np.maximum(np.abs(x), np.abs(y)))
+    _decal(out, 'wall_spall_decal', 1.0, h, col, alpha, 0.92 + fine * 0.05, 'Burst lime over raw adobe, for a 1 m plane. Does not tile.')
+
+
 SETS = dict(adobe_block=adobe_block, cobble_wet=cobble_wet, capiz_shell=capiz_shell, clay_roof_tile=clay_roof_tile, lime_plaster=lime_plaster, dark_timber=dark_timber,
-            rampart_grass=rampart_grass, leaf_cards=leaf_cards)
+            rampart_grass=rampart_grass, leaf_cards=leaf_cards,
+            cobble_crater_decal=cobble_crater_decal, cobble_scorch_decal=cobble_scorch_decal, wall_spall_decal=wall_spall_decal)
 
 if __name__ == '__main__':
     target = sys.argv[1] if len(sys.argv) > 1 else 'textures'

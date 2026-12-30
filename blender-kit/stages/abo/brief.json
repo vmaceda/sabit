@@ -1,0 +1,585 @@
+{
+ "location": "abo",
+ "name": "Abo, under the volcano",
+ "branch": "gemini/abo",
+ "module_file": "stages/abo/blockout/modules.json",
+ "look_file": "stages/abo/looks.json",
+ "palette": {
+  "scorched_plaster": "#8a8178",
+  "volcanic_ash": "#6b6763",
+  "ash_dusted_yero": "#7d7772",
+  "lava_rock": "#3a3534",
+  "lava": "#ff6a1c",
+  "tent": "#6f7a5a",
+  "stone": "#77706a",
+  "steel": "#6d6f70",
+  "bark": "#3a332c"
+ },
+ "avoid": "The tower is a civic watch tower, not a church. No people hurt, no graves.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Half-buried stone watch tower in dark ash (a civic tower, not a church)",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 16,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Relief camp",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Ash street",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Street with a lava channel",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Buried corner",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner with a fallen roof",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a cracked road",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a fallen mast",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "School corridor",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Buried yards",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Four alleys",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Bus yard",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Pipe walkway",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 12,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Ash slope",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Ash slope corner",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "sandbags",
+   "size_m_w_h_d": [
+    2.2,
+    1.1,
+    0.9
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "lava_boulder",
+   "size_m_w_h_d": [
+    2.0,
+    1.5,
+    1.7
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "buried_car",
+   "size_m_w_h_d": [
+    1.9,
+    1.1,
+    4.2
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "concrete_block",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    0.7
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "school_desk",
+   "size_m_w_h_d": [
+    0.7,
+    0.8,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "water_drum",
+   "size_m_w_h_d": [
+    0.6,
+    0.9,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "window_frame",
+   "size_m_w_h_d": [
+    1.4,
+    1.4,
+    0.12
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "relief_boxes",
+   "size_m_w_h_d": [
+    1.2,
+    1.0,
+    1.0
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_wire",
+   "size_m_w_h_d": [
+    6.0,
+    0.8,
+    0.4
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "dead_tree",
+   "size_m_w_h_d": [
+    1.6,
+    4.5,
+    1.6
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "bus",
+   "size_m_w_h_d": [
+    2.5,
+    3.1,
+    10.5
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "gas_tank_trailer",
+   "size_m_w_h_d": [
+    2.4,
+    3.0,
+    8.0
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "jeepney",
+   "size_m_w_h_d": [
+    2.0,
+    2.6,
+    6.0
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "volcanic_ash",
+   "tile_m": 3.0,
+   "height_m": 0.05,
+   "what": "Fine grey ash with wind ripples, branching rain gullies and fans of coarse grit at their ends, few footprints",
+   "colors": [
+    "#6b6763",
+    "#4b4845",
+    "#8d8883"
+   ],
+   "roughness": [
+    0.88,
+    0.97
+   ]
+  },
+  {
+   "name": "lava_rock",
+   "tile_m": 3.0,
+   "height_m": 0.3,
+   "what": "Blocky basalt lava: sharp vesicles, cooling cracks; ember mask as an extra for glowing cracks",
+   "colors": [
+    "#3a3534",
+    "#221f1f",
+    "#5a4a42"
+   ],
+   "roughness": [
+    0.75,
+    0.95
+   ]
+  },
+  {
+   "name": "ash_dusted_yero",
+   "tile_m": 2.0,
+   "height_m": 0.02,
+   "what": "Corrugated roof sheet under 1 to 3 cm of ash that has slid off the ridges, rust where it is bare",
+   "colors": [
+    "#7d7772",
+    "#6b3f2a",
+    "#9a948d"
+   ],
+   "roughness": [
+    0.6,
+    0.95
+   ]
+  },
+  {
+   "name": "scorched_plaster",
+   "tile_m": 2.0,
+   "height_m": 0.02,
+   "what": "Heat-crazed plaster, soot fans above openings, blown patches down to block, ash caught on ledges",
+   "colors": [
+    "#8a8178",
+    "#2f2b28",
+    "#a79c8f"
+   ],
+   "roughness": [
+    0.8,
+    0.95
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "bus",
+   "different": "Ground ash rolls out as a cloud"
+  },
+  {
+   "target": "gas_tank_trailer",
+   "different": "Glowing rocks and an ash ring"
+  }
+ ],
+ "times": [
+  "ash_noon",
+  "glowing_night"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -27,
+    -13,
+    11
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

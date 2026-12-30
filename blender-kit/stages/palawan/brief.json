@@ -1,0 +1,588 @@
+{
+ "location": "palawan",
+ "name": "Palawan cove",
+ "branch": "gemini/palawan",
+ "module_file": "stages/palawan/blockout/modules.json",
+ "look_file": "stages/palawan/looks.json",
+ "palette": {
+  "karst_limestone": "#8f938c",
+  "coral_sand": "#e2d3b0",
+  "reef_shallow": "#3fb3ab",
+  "lagoon": "#1f8c96",
+  "bangka_paint": "#d9d3c2",
+  "bamboo": "#b7a45a",
+  "nipa": "#9a7b48",
+  "timber": "#7a5b3c",
+  "rope": "#a08f68",
+  "bark": "#6b5844",
+  "leaf": "#4c7f3a",
+  "shrub": "#3f6a35"
+ },
+ "avoid": "No real resort names. Coral is scenery: nothing in the game breaks it.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Karst arch with a rope route over the lagoon",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 9,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Boat camp",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Sand lane between cliffs",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Beach hut row",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Cliff bend",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Palm bend",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Beach tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a rock stack",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a lone rock",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Cave tunnel",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Hut cluster",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Four gullies",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Lagoon and jetty",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Cliff ledge rope bridge",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 13,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Cliff",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Cliff corner",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "rock",
+   "size_m_w_h_d": [
+    2.0,
+    1.3,
+    1.6
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "driftwood_log",
+   "size_m_w_h_d": [
+    2.8,
+    0.9,
+    0.8
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "beached_hull",
+   "size_m_w_h_d": [
+    1.1,
+    1.0,
+    3.6
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "sandbags",
+   "size_m_w_h_d": [
+    2.2,
+    1.1,
+    0.9
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "fish_crate",
+   "size_m_w_h_d": [
+    1.0,
+    0.8,
+    0.8
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "glass_floats",
+   "size_m_w_h_d": [
+    0.9,
+    0.6,
+    0.9
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "bamboo_rack",
+   "size_m_w_h_d": [
+    2.0,
+    1.7,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "clay_jar",
+   "size_m_w_h_d": [
+    0.7,
+    0.9,
+    0.7
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "net_pile",
+   "size_m_w_h_d": [
+    1.6,
+    0.7,
+    1.4
+   ],
+   "use": "scenery",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_net",
+   "size_m_w_h_d": [
+    3.0,
+    2.0,
+    0.2
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "shrub",
+   "size_m_w_h_d": [
+    1.6,
+    1.2,
+    1.6
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "bangka",
+   "size_m_w_h_d": [
+    4.2,
+    1.6,
+    8.0
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "fuel_drums",
+   "size_m_w_h_d": [
+    1.6,
+    1.0,
+    1.6
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "karst_limestone",
+   "tile_m": 4.0,
+   "height_m": 0.35,
+   "what": "Fluted limestone: vertical solution grooves 5 to 30 cm wide, razor ridges, pits, black algae streaks, ochre drips",
+   "colors": [
+    "#8f938c",
+    "#4d504c",
+    "#c2b594"
+   ],
+   "roughness": [
+    0.7,
+    0.92
+   ]
+  },
+  {
+   "name": "coral_sand",
+   "tile_m": 2.0,
+   "height_m": 0.02,
+   "what": "Coral sand with wind ripples 8 cm apart, broken shell and coral bits, damp darker band as an extra mask",
+   "colors": [
+    "#e2d3b0",
+    "#c7b48c",
+    "#f0e8d2"
+   ],
+   "roughness": [
+    0.7,
+    0.95
+   ]
+  },
+  {
+   "name": "bangka_paint",
+   "tile_m": 2.0,
+   "height_m": 0.003,
+   "what": "Hand-painted marine ply: cream with a coloured stripe, brush marks, chips to grey wood, salt bloom",
+   "colors": [
+    "#d9d3c2",
+    "#2f7f9a",
+    "#8d8474"
+   ],
+   "roughness": [
+    0.4,
+    0.75
+   ]
+  },
+  {
+   "name": "reef_shallow",
+   "tile_m": 4.0,
+   "height_m": 0.25,
+   "what": "Sea bed seen through clear water: sand channels between coral heads, sea grass",
+   "colors": [
+    "#cbbf98",
+    "#6f7f5a",
+    "#9a7b66"
+   ],
+   "roughness": [
+    0.6,
+    0.9
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "bangka",
+   "different": "Water column and spray, floating planks"
+  },
+  {
+   "target": "fuel_drums",
+   "different": "Sand crater, burning drips"
+  }
+ ],
+ "times": [
+  "midday",
+  "sunset"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -27,
+    -13,
+    11
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

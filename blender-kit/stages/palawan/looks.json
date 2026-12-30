@@ -1,0 +1,182 @@
+{
+ "place": "palawan",
+ "note": "Colours are linear light. Angles in degrees, lengths in metres. sun_from is a compass bearing. sun_light and sky_light are the light on a surface facing the sun and on level ground. At night the sun entry is the moon. 'water', 'rain', 'ash', 'lamps' (0 to 1) and 'glow_from' (bearing of the volcano) are notes for the builder: sabit_look.py does not read them.",
+ "times": {
+  "midday": {
+   "name": "Midday",
+   "sky": {
+    "sun_height": 58,
+    "sun_from": 190,
+    "sun_color": [
+     1,
+     0.96,
+     0.88
+    ],
+    "sun_light": 6.4,
+    "sky_light": 1.9,
+    "air": 1.0,
+    "dust": 0.4,
+    "haze": [
+     0.7,
+     0.84,
+     0.95
+    ],
+    "haze_height": 4,
+    "haze_mix": 0.4,
+    "haze_length": 22000,
+    "glow": 0.3
+   },
+   "clouds": {
+    "cover": 0.35,
+    "base": 700,
+    "thickness": 700,
+    "extinction": 0.06,
+    "seed": 71,
+    "shift": [
+     5340,
+     7420
+    ],
+    "ambient": 0.85,
+    "bounce": [
+     0.04,
+     0.045,
+     0.05
+    ],
+    "gain": 2.8
+   },
+   "fog": {
+    "density": 0.004,
+    "height": 16,
+    "toward_sun": 0.55,
+    "color": [
+     0.93,
+     0.98,
+     1
+    ]
+   },
+   "ground": {
+    "wet": 0.0,
+    "waves": 0.002,
+    "wavelength": 0.32,
+    "wind": 0.6
+   },
+   "motion_blur": {
+    "fps": 24,
+    "shutter": 0.5
+   },
+   "grade": {
+    "exposure": -0.3,
+    "contrast": 1.05,
+    "highlights": [
+     1,
+     1,
+     0.98
+    ],
+    "shadows": [
+     0.99,
+     1.01,
+     1.02
+    ],
+    "saturation": 1.05
+   },
+   "water": {
+    "kind": "lagoon",
+    "waves": 0.12,
+    "wavelength": 4.0,
+    "color": "#3fb3ab",
+    "deep": "#0f5f78",
+    "clear_m": 9.0,
+    "foam": 0.5,
+    "caustics": 1.0
+   }
+  },
+  "sunset": {
+   "name": "Sunset",
+   "sky": {
+    "sun_height": 6,
+    "sun_from": 275,
+    "sun_color": [
+     1,
+     0.55,
+     0.26
+    ],
+    "sun_light": 3.0,
+    "sky_light": 0.75,
+    "air": 1.0,
+    "dust": 0.9,
+    "haze": [
+     1,
+     0.6,
+     0.42
+    ],
+    "haze_height": 8,
+    "haze_mix": 0.6,
+    "haze_length": 14000,
+    "glow": 1.0
+   },
+   "clouds": {
+    "cover": 0.35,
+    "base": 700,
+    "thickness": 700,
+    "extinction": 0.06,
+    "seed": 73,
+    "shift": [
+     8164,
+     7796
+    ],
+    "ambient": 0.8,
+    "bounce": [
+     0.04,
+     0.045,
+     0.05
+    ],
+    "gain": 3.0
+   },
+   "fog": {
+    "density": 0.004,
+    "height": 16,
+    "toward_sun": 0.72,
+    "color": [
+     1,
+     0.76,
+     0.55
+    ]
+   },
+   "ground": {
+    "wet": 0.0,
+    "waves": 0.002,
+    "wavelength": 0.32,
+    "wind": 0.6
+   },
+   "motion_blur": {
+    "fps": 24,
+    "shutter": 0.5
+   },
+   "grade": {
+    "exposure": 0.8,
+    "contrast": 1.06,
+    "highlights": [
+     1.05,
+     1,
+     0.94
+    ],
+    "shadows": [
+     0.96,
+     1,
+     1.06
+    ],
+    "saturation": 1.05
+   },
+   "water": {
+    "kind": "lagoon",
+    "waves": 0.12,
+    "wavelength": 4.0,
+    "color": "#4f9f9a",
+    "deep": "#17445c",
+    "clear_m": 7.0,
+    "foam": 0.5,
+    "caustics": 0.3
+   }
+  }
+ }
+}

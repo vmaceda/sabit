@@ -25,13 +25,20 @@ KINDS = {
     'vehicle': dict(frames=72, watts=60000, height=3.2, throw=18.0, scorch=9.0, reach=26.0, sparks=130),
     'train': dict(frames=80, watts=110000, height=4.5, throw=20.0, scorch=0.0, reach=36.0, sparks=220),
     'grenade': dict(frames=48, watts=9000, height=0.8, throw=9.0, scorch=2.6, reach=11.0, sparks=110),
+    # Simulated beside a house: the wall stands on the +Y side, 3.2 m and 1.9 m from the middle, and gives off lime dust.
+    'truck': dict(frames=96, watts=60000, height=3.2, throw=17.0, scorch=8.0, reach=17.0, front=14, vapour=0.8, sparks=130, wall=3.2, big=0.32, settle=(0.45, 0.66), box=(8.2, 7.1, 17.2), dust=('#d8cfbd', '#f1eada')),
+    'genset': dict(frames=76, watts=26000, height=1.7, throw=11.0, scorch=4.2, reach=11.0, front=12, vapour=0.8, sparks=90, wall=1.9, big=0.9, hold=0.25, settle=(0.40, 0.66), box=(5.3, 4.6, 9.6), core=((-0.72, -0.26, 0.4), (0.70, 0.26, 1.12)), dust=('#d8cfbd', '#f1eada')),
 }
+LIKE = {'truck': 'vehicle', 'genset': 'vehicle'}         # which fire a new kind is lit like
 
 
 # ------------------------------------------------------------------ fire and smoke
 def fire_material(kind='vehicle', detail=0.6):
     """Soot and flame for the simulated grids. detail adds a fine octave for close shots; 0 renders fastest."""
     name = f'SABIT fire {kind}'
+    fine = {'genset': 7.5}.get(kind)
+    dusty, box = KINDS[kind].get('dust'), KINDS[kind].get('box')
+    kind = LIKE.get(kind, kind)
     old = bpy.data.materials.get(name)
     if old:
         return old
@@ -40,18 +47,25 @@ def fire_material(kind='vehicle', detail=0.6):
     mat.node_tree.nodes.clear()
     g = sk.Graph(mat.node_tree)
     at = lambda n: g.node('ShaderNodeAttribute', {'attribute_name': n}).outputs['Fac']
+    left = g.node('ShaderNodeAttribute', {'attribute_name': 'left', 'attribute_type': 'OBJECT'}).outputs['Fac']      # 1, less as it clears
     d, t, dust = at('density'), at('temperature'), at('dust')
     whole = g.m('ADD', d, dust)
     cut, hot = whole, t                        # erosion noise is already carved into the grids
     if detail:                                 # one cheap octave for close shots
         p = g.node('ShaderNodeTexCoord').outputs['Object']
-        n = g.noise(p, {'vehicle': 5.0, 'train': 4.0, 'grenade': 14.0}[kind], 2.0, 0.6)
+        n = g.noise(p, fine or {'vehicle': 5.0, 'train': 4.0, 'grenade': 14.0}[kind], 2.0, 0.6)
         cut = g.m('MULTIPLY', whole, g.smooth(n, 0.15, 0.75, 1.0 - 0.75 * detail, 1.0 + 0.6 * detail))
+    if box:                                    # thin out before the end of the simulated space, or it shows a flat side
+        q = g.node('ShaderNodeTexCoord').outputs['Object']
+        s = g.node('ShaderNodeSeparateXYZ', Vector=q).outputs
+        near = g.m('MINIMUM', g.m('MINIMUM', g.m('SUBTRACT', box[0], g.m('ABSOLUTE', s[0])), g.m('SUBTRACT', box[1], g.m('ABSOLUTE', s[1]))), g.m('SUBTRACT', box[2], s[2]))
+        near = g.m('MULTIPLY_ADD', g.noise(q, 6.0 / box[0], 4.0, 0.6), 0.42 * box[0], g.m('SUBTRACT', near, 0.21 * box[0]))
+        cut = g.m('MULTIPLY', cut, g.smooth(near, 0.0, 0.20 * box[0]))
     flame = g.m('POWER', g.smooth(g.m('MULTIPLY', hot, g.smooth(n, 0.2, 0.7, 0.72, 1.12)) if detail else hot, 0.10, 1.3), 2.2)
     kelvin = g.m('MULTIPLY_ADD', hot, 820.0, 1180.0)
-    soot = g.mix(sk.lin('#8d837a'), sk.lin('#c9b79e'), g.m('DIVIDE', dust, g.m('ADD', whole, 0.001), clamp=True))
+    soot = g.mix(sk.lin('#8d837a'), sk.lin(dusty[1] if dusty else '#c9b79e'), g.m('DIVIDE', dust, g.m('ADD', whole, 0.001), clamp=True))
     k = {'vehicle': 15.0, 'train': 11.0, 'grenade': 16.0}[kind]
-    vol = g.node('ShaderNodeVolumePrincipled', Color=soot, Density=g.m('MULTIPLY', cut, k), Anisotropy=0.25,
+    vol = g.node('ShaderNodeVolumePrincipled', Color=soot, Density=g.m('MULTIPLY', g.m('MULTIPLY', cut, left), k), Anisotropy=0.25,
                  Emission_Strength=g.m('MULTIPLY', flame, {'vehicle': 11.0, 'train': 7.5, 'grenade': 45.0}[kind]),
                  Emission_Color=g.node('ShaderNodeBlackbody', Temperature=kelvin).outputs[0])
     for i in vol.inputs:                       # we read the grids ourselves
@@ -72,6 +86,13 @@ def fire(kind='vehicle', location=(0, 0, 0), start=1, folder=None, light=True):
     vol.materials.append(fire_material(kind))
     ob = bpy.data.objects.new(vol.name, vol)
     ob.location = location
+    ob['left'] = 1.0
+    if KINDS[kind].get('dust'):                # the dust settles before the sequence ends
+        n = len(files)
+        a, z = KINDS[kind].get('settle', (0.60, 0.80))
+        for f, v in ((start + n * a, 1.0), (start + n * z, 0.35 if z > 0.7 else 0.15), (start + n - 1, 0.05)):
+            ob['left'] = v
+            ob.keyframe_insert('["left"]', frame=round(f))
     bpy.context.scene.collection.objects.link(ob)
     if light:
         K = KINDS[kind]
@@ -85,6 +106,8 @@ def fire(kind='vehicle', location=(0, 0, 0), start=1, folder=None, light=True):
         for f in range(-1, n, 1 if n < 60 else 2):
             s = f / n
             e = 0 if f < 0 else (min(1, (f + 1) / 3) * math.exp(-max(0, s - 0.08) * (5.5 if kind != 'grenade' else 16)) + (0.07 if kind != 'grenade' else 0)) * rng.uniform(0.82, 1.1)
+            if K.get('dust'):
+                e *= max(0.0, 1 - 1.25 * s) ** 2
             lamp.energy = K['watts'] * e
             lamp.keyframe_insert('energy', frame=start + f)
     return ob
@@ -100,7 +123,7 @@ def _burnable(name, base=None, **kw):
     mat, g, b, _ = sk._material(key)
     p = g.node('ShaderNodeTexCoord').outputs['Object']
     burn = g.node('ShaderNodeAttribute', {'attribute_name': 'burn', 'attribute_type': 'OBJECT'}).outputs['Fac']
-    vcol = g.node('ShaderNodeVertexColor', {'layer_name': 'Color'}).outputs[0]
+    vcol = g.node('ShaderNodeVertexColor', {'layer_name': kw.get('layer', 'Color')}).outputs[0]
 
     def tex(s, m, ext, color=False, scale=1.0):
         tile = json.load(open(os.path.join(sk.TEX, s, f'{s}_info.json')))['tile_m']
@@ -139,6 +162,8 @@ def _burnable(name, base=None, **kw):
     if trans:
         g.feed(b, 'Transmission Weight', lerp(trans, 0.0))
     ember = g.m('MULTIPLY', g.m('MULTIPLY', g.smooth(g.noise(p, 14.0, 8.0, 0.75), 0.56, 0.74), g.smooth(g.noise(p, 1.3, 3.0), 0.50, 0.68)), g.m('MULTIPLY', front, heat))
+    if kw.get('gone'):                         # cloth and canvas burn away
+        g.feed(b, 'Alpha', g.m('SUBTRACT', 1.0, g.smooth(g.m('SUBTRACT', g.m('MULTIPLY_ADD', burn, 1.5, -0.42), g.noise(p, 2.4, 8.0, 0.62)), -0.02, 0.02)))
     if emit:
         g.feed(b, 'Emission Color', g.mix(c, (1.0, 0.16, 0.02, 1), front))
         g.feed(b, 'Emission Strength', g.m('ADD', g.m('MULTIPLY', ember, 14.0), g.m('MULTIPLY', emit, g.m('SUBTRACT', 1.0, front))))
@@ -322,10 +347,10 @@ def _islands(nv, edges):
         lab = new
 
 
-def shatter(root, centres, chunks=48, hold=0.45, seed=1, grid=0.22):
+def shatter(root, centres, chunks=48, hold=0.45, seed=1, grid=0.22, big=0.42, core=None):
     """Joins a vehicle, then splits it into a hull that stays and chunks that fly. Returns (hull objects, chunk objects).
 
-    hold is the share of pieces that stay on the hull. The originals are replaced.
+    hold is the share of pieces that stay on the hull; so does anything longer than big times the whole, or centred in the box core. The originals are replaced.
     """
     rng = np.random.default_rng(seed)
     dg = bpy.context.evaluated_depsgraph_get()
@@ -381,8 +406,9 @@ def shatter(root, centres, chunks=48, hold=0.45, seed=1, grid=0.22):
     stays = np.zeros(chunks, bool)
     stays[np.argsort(-score)[:int(chunks * hold)]] = True
     stay = stays[near] | ((ctr[:, 2] - lo[2]) / (hi[2] - lo[2]) < 0.26)
-    big = ext > 0.42 * (hi - lo).max()
-    stay |= big
+    stay |= ext > big * (hi - lo).max()
+    if core:
+        stay |= ((ctr > core[0]) & (ctr < core[1])).all(1)
     group = np.where(stay, -1, near)
     fl = np.empty(len(whole.loops), np.int32)
     whole.loops.foreach_get('vertex_index', fl)
@@ -452,13 +478,16 @@ def _linear(ob):
 def _curves(action):
     if not action:
         return []
-    if hasattr(action, 'fcurves'):
+    if not len(getattr(action, 'layers', ())):                 # before 4.4
         return list(action.fcurves)
     return [fc for l in action.layers for s in l.strips for b in s.channelbags for fc in b.fcurves]
 
 
-def _fly(ob, p0, vel, spin_axis, spin, start, end, floor, size, drag=0.12, every=2):
-    """Keys a thrown body: gravity, air drag, bounces and a stop."""
+def _fly(ob, p0, vel, spin_axis, spin, start, end, floor, size, drag=0.12, every=2, wall=None):
+    """Keys a thrown body: gravity, air drag, bounces and a stop. floor is a height or a function of the position.
+    wall is (x, y, z, distance): a plane it cannot pass. Returns where and when it first landed."""
+    landed = None
+    ground = floor if callable(floor) else lambda q: floor
     fps = bpy.context.scene.render.fps
     p, v, a = np.array(p0, float), np.array(vel, float), 0.0
     ob.rotation_mode = 'QUATERNION'
@@ -473,8 +502,14 @@ def _fly(ob, p0, vel, spin_axis, spin, start, end, floor, size, drag=0.12, every
             v[2] -= 9.81 * dt
             p = p + v * dt
             a += spin * dt
-            if p[2] < floor + size and v[2] < 0:
-                p[2] = floor + size
+            if wall is not None and p @ wall[:3] > wall[3] - size:
+                n = np.array(wall[:3])
+                p = p - n * (p @ n - wall[3] + size)
+                v = (v - n * (v @ n) * 1.25) * 0.7 if v @ n > 0 else v
+            low = ground(p) + size
+            if p[2] < low and v[2] < 0:
+                landed = landed or (tuple(p), f, tuple(v))
+                p[2] = low
                 v = np.array([v[0] * 0.55, v[1] * 0.55, -v[2] * 0.26 if v[2] < -1.2 else 0.0])
                 spin *= 0.45
         if (f - int(start)) % every == 0 or f == int(end):
@@ -483,10 +518,36 @@ def _fly(ob, p0, vel, spin_axis, spin, start, end, floor, size, drag=0.12, every
             ob.keyframe_insert('location', frame=f)
             ob.keyframe_insert('rotation_quaternion', frame=f)
     _linear(ob)
-    return p
+    return landed or (tuple(p), int(end), (0, 0, 0))
 
 
-def wreck(root, centres=None, power=1.0, start=1, length=72, throw=11.0, floor=None, chunks=48, hold=0.45, delays=None, seed=1):
+def _lie(ob, v, landed, end, floor):
+    """Lets a thrown piece topple onto its flat side once it has landed, instead of standing on a corner."""
+    v = np.asarray(v, float)
+    if landed >= end - 2 or len(v) < 4:
+        return
+    thin = np.linalg.eigh(np.cov((v - v.mean(0)).T))[1][:, 0]
+    sc = bpy.context.scene
+    c = _curves(ob.animation_data.action)
+    get = lambda path, n, f: [next(q for q in c if q.data_path == path and q.array_index == i).evaluate(f) for i in range(n)]
+    q0 = Quaternion(get('rotation_quaternion', 4, landed)).normalized()
+    up = q0 @ Vector(thin)
+    rest = up.rotation_difference(Vector((0, 0, 1 if up.z >= 0 else -1))) @ q0
+    low = lambda q: float((v @ np.array(q.to_matrix())[2]).min())
+    where = {f: get('location', 3, f) for f in range(int(landed), int(end) + 1)}
+    fall = max(4, int(sc.render.fps * 0.4))
+    for f in range(int(landed), int(end) + 1):
+        a = min(1.0, (f - landed) / fall) ** 2
+        q = q0.slerp(rest, a)
+        x, y, z = where[f]
+        ob.location = (x, y, max(z * (1 - a) + (floor - low(rest)) * a, floor - low(q)))
+        ob.rotation_quaternion = q
+        ob.keyframe_insert('location', frame=f)
+        ob.keyframe_insert('rotation_quaternion', frame=f)
+    _linear(ob)
+
+
+def wreck(root, centres=None, power=1.0, start=1, length=72, throw=11.0, floor=None, chunks=48, hold=0.45, delays=None, seed=1, wall=None, big=0.42, core=None):
     """Blows a vehicle apart. centres are blast points in the vehicle's own space; delays are frames after start for each."""
     bpy.context.view_layer.update()
     pts = [root.matrix_world.inverted() @ (o.matrix_world @ Vector(c)) for o in root.children_recursive if o.type == 'MESH' for c in o.bound_box]
@@ -494,7 +555,7 @@ def wreck(root, centres=None, power=1.0, start=1, length=72, throw=11.0, floor=N
     centres = centres or [((lo + hi) / 2 * [1, 1, 0] + [0, 0, lo[2] + 0.35 * (hi[2] - lo[2])]).tolist()]
     delays = delays or [0] * len(centres)
     floor = lo[2] if floor is None else floor
-    hull, bits = shatter(root, centres, chunks, hold, seed)
+    hull, bits = shatter(root, centres, chunks, hold, seed, big=big, core=core)
     rng = np.random.default_rng(seed + 9)
     cs = np.asarray(centres, float)
     for h in hull:
@@ -520,8 +581,10 @@ def wreck(root, centres=None, power=1.0, start=1, length=72, throw=11.0, floor=N
         vel = d * speed
         vel[2] = abs(vel[2]) + 1.5
         o.location = c
-        _crumple(o, [(cs[k] - c).tolist()], 0.55 * power, s, seed + i, 3)
-        _fly(o, c, vel, rng.normal(size=3), rng.uniform(2, 11) / (0.5 + size * 0.5), s, start + length, floor, min(0.12 * size, 0.25))
+        bent = _crumple(o, [(cs[k] - c).tolist()], 0.55 * power, s, seed + i, 3)
+        at = _fly(o, c, vel, rng.normal(size=3), rng.uniform(2, 11) / (0.5 + size * 0.5), s, start + length, floor, min(0.12 * size, 0.25), wall=wall)
+        if wall is not None:
+            _lie(o, bent, at[1], start + length, floor)
         for f, b, t in ((s, 0.0, 0.0), (s + 4, rng.uniform(0.35, 0.9), 1.0), (start + length, 1.0, 0.1)):
             o['burn'], o['heat'] = b, t
             o.keyframe_insert('["burn"]', frame=f)
@@ -541,7 +604,7 @@ def _glow(name, color, strength):
     return m
 
 
-def sparks(location, start=1, count=130, speed=16.0, length=60, floor=0.0, seed=2, shards=True):
+def sparks(location, start=1, count=130, speed=16.0, length=60, floor=0.0, seed=2, shards=True, wall=None):
     """Burning fragments and dark shards. Turn on motion blur and the fragments draw their own streaks."""
     rng = np.random.default_rng(seed)
     hot, dark = _glow('SABIT hot fragment', (1.0, 0.34, 0.05, 1), 60.0), sg.skin('viaduct_concrete', scale=2.0)
@@ -568,15 +631,15 @@ def sparks(location, start=1, count=130, speed=16.0, length=60, floor=0.0, seed=
         a, e = rng.uniform(0, math.tau), rng.uniform(0.1, 1.45)
         u = speed * rng.uniform(0.35, 1.0)
         _fly(o, np.array(location, float) + rng.normal(0, 0.25, 3) + [0, 0, 0.3], (math.cos(a) * math.cos(e) * u, math.sin(a) * math.cos(e) * u, math.sin(e) * u), rng.normal(size=3), rng.uniform(5, 30),
-             start + int(rng.integers(0, 3)), start + min(length, 46), floor, s * 0.5, 0.9 if glow else 0.35)
+             start + int(rng.integers(0, 3)), start + (min(length, 46) if glow else length), floor, s * 0.5, 0.9 if glow else 0.35, wall=wall)
         for f, on in ((start - 1, True), (start, False)) + (((start + int(rng.integers(14, 44)), True),) if glow else ()):
             o.hide_render = on
             o.keyframe_insert('hide_render', frame=f)
     return col
 
 
-def shock(location, radius=14.0, start=1, frames=9):
-    """The pressure front: a thin refracting shell that races outward and fades."""
+def shock(location, radius=14.0, start=1, frames=9, vapour=0.0):
+    """The pressure front: a thin refracting shell that races outward and fades. vapour whitens its rim, as in damp air."""
     bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=1, location=location)
     o = bpy.context.object
     o.name = 'SABIT shock front'
@@ -593,7 +656,13 @@ def shock(location, radius=14.0, start=1, frames=9):
     mx = g.node('ShaderNodeMixShader', Fac=g.m('MULTIPLY', rim, 0.95))
     mat.node_tree.links.new(g.node('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[1])
     mat.node_tree.links.new(ref.outputs[0], mx.inputs[2])
-    mat.node_tree.links.new(mx.outputs[0], g.node('ShaderNodeOutputMaterial').inputs['Surface'])
+    last = mx
+    if vapour:
+        mist = g.m('MULTIPLY', g.m('MULTIPLY', g.smooth(g.node('ShaderNodeLayerWeight', Blend=0.5).outputs['Facing'], 0.62, 0.97), fade), g.m('MULTIPLY', g.noise(g.node('ShaderNodeTexCoord').outputs['Object'], 5.0, 5.0, 0.6), vapour * 2))
+        last = g.node('ShaderNodeMixShader', Fac=g.m('MINIMUM', mist, 0.85))
+        mat.node_tree.links.new(mx.outputs[0], last.inputs[1])
+        mat.node_tree.links.new(g.node('ShaderNodeEmission', Color=(0.86, 0.92, 1.0, 1), Strength=1.1).outputs[0], last.inputs[2])
+    mat.node_tree.links.new(last.outputs[0], g.node('ShaderNodeOutputMaterial').inputs['Surface'])
     o.data.materials.append(mat)
     o.visible_shadow = o.visible_diffuse = False
     for i in range(frames + 1):
@@ -609,24 +678,30 @@ def shock(location, radius=14.0, start=1, frames=9):
     return o
 
 
-def scorch(location, size=9.0, start=1, relief=True):
-    """The crater decal, appearing with the blast and glowing for a second."""
-    d = os.path.join(sk.TEX, 'crater_decal')
-    info = json.load(open(os.path.join(d, 'crater_decal_info.json')))
+def scorch(location, size=9.0, start=1, relief=True, name='crater_decal', turn=0.0):
+    """A crater decal, appearing with the blast and glowing for a second."""
+    d = os.path.join(sk.TEX, name)
+    info = json.load(open(os.path.join(d, f'{name}_info.json')))
     bpy.ops.mesh.primitive_grid_add(x_subdivisions=220, y_subdivisions=220, size=size, location=Vector(location) + Vector((0, 0, 0.012)))
     o = bpy.context.object
     o.name = 'SABIT scorch'
-    mat, g, b, out = sk._material('SABIT scorch')
-    im = lambda m, e, c=False: g.node('ShaderNodeTexImage', {'image': sk._image('crater_decal', m, e, c), 'extension': 'CLIP'})
+    o.rotation_euler[2] = turn
+    mat, g, b, out = sk._material(f'SABIT {name}')
+    im = lambda m, e, c=False: g.node('ShaderNodeTexImage', {'image': sk._image(name, m, e, c), 'extension': 'CLIP'})
     t = im('basecolor_alpha', 'png', True)
     heat = g.node('ShaderNodeAttribute', {'attribute_name': 'heat', 'attribute_type': 'OBJECT'}).outputs['Fac']
     g.feed(b, 'Base Color', t.outputs[0])
-    g.feed(b, 'Alpha', t.outputs[1])
+    g.feed(b, 'Alpha', t.outputs[1] if name == 'crater_decal' else g.m('MINIMUM', g.m('MULTIPLY', t.outputs[1], 1.4), 1.0))
     g.feed(b, 'Roughness', im('roughness', 'jpg').outputs[0])
     g.feed(b, 'Emission Color', (1.0, 0.18, 0.02, 1))
     g.feed(b, 'Emission Strength', g.m('MULTIPLY', im('ember_mask', 'jpg').outputs[0], g.m('MULTIPLY', heat, 9.0)))
     if relief:
-        ds = g.node('ShaderNodeDisplacement', Height=im('height', 'png').outputs[0], Midlevel=info['mid'] * 0.35, Scale=info['height_m'] * size / info['size_m'] * 0.5)
+        h, low, k = im('height', 'png').outputs[0], info['mid'] * 0.35, info['height_m'] * size / info['size_m'] * 0.5
+        if name != 'crater_decal':
+            # Laid on real paving: the rim stands up, the bowl is shaded only, or the road would cover it.
+            h, low, k = g.m('MULTIPLY', g.m('MAXIMUM', g.m('SUBTRACT', h, info['mid']), 0.0), g.smooth(t.outputs[1], 0.0, 0.5)), 0.0, min(k, 0.12)
+            g.feed(b, 'Normal', g.node('ShaderNodeNormalMap', Color=im('normal_gl', 'png').outputs[0], Strength=1.0).outputs[0])
+        ds = g.node('ShaderNodeDisplacement', Height=h, Midlevel=low, Scale=k)
         mat.node_tree.links.new(ds.outputs[0], out.inputs['Displacement'])
         mat.displacement_method = 'BOTH'
     o.data.materials.append(mat)
@@ -661,29 +736,36 @@ def ripple(water, location, start=1, height=0.10, speed=7.0, wavelength=1.1):
     return water
 
 
-def explosion(kind='vehicle', location=(0, 0, 0), start=1, target=None, power=1.0, floor=None, water=None, fragments=True, front=True):
-    """The whole event. target is a vehicle or train root to wreck; water is a sk.flood() object to ripple."""
+def explosion(kind='vehicle', location=(0, 0, 0), start=1, target=None, power=1.0, floor=None, water=None, fragments=True, front=True, decal='crater_decal', turn=None, wall=None):
+    """The whole event. target is a vehicle or train root to wreck; water is a sk.flood() object to ripple.
+    turn is the way the blast faces, taken from the target if left out; wall is how far away the house on its +Y side stands."""
     K = KINDS[kind]
     sc = bpy.context.scene
     loc = Vector(location)
     ground = loc.z if floor is None else floor
     made = {'fire': fire(kind, loc, start)}
-    if target is not None:                     # turn the fire with the vehicle
+    if target is not None and turn is None:    # turn the fire with the vehicle
         bpy.context.view_layer.update()
-        made['fire'].rotation_euler[2] = target.matrix_world.to_euler()[2]
+        turn = target.matrix_world.to_euler()[2]
+    turn = turn or 0.0
+    made['fire'].rotation_euler[2] = turn
+    side = near = None
+    if wall is not None:
+        n = Vector((-math.sin(turn), math.cos(turn), 0))
+        side, near = (*n, n.dot(loc) + wall), (0, 1, 0, wall)
     if K['scorch']:
-        made['scorch'] = scorch(loc, K['scorch'], start)
+        made['scorch'] = scorch(loc, K['scorch'], start, name=decal, turn=turn)
     if front:
-        made['shock'] = shock(loc + Vector((0, 0, K['height'] * 0.5)), K['reach'], start)
+        made['shock'] = shock(loc + Vector((0, 0, K['height'] * 0.5)), K['reach'], start, K.get('front', 9), K.get('vapour', 0.0))
     if fragments:
-        made['fragments'] = sparks(loc + Vector((0, 0, K['height'] * 0.4)), start, int(K['sparks'] * power), 20.0 if kind != 'grenade' else 17.0, K['frames'], ground)
+        made['fragments'] = sparks(loc + Vector((0, 0, K['height'] * 0.4)), start, int(K['sparks'] * power), 20.0 if kind != 'grenade' else 17.0, K['frames'], ground, wall=side)
     if target is not None:
         bpy.context.view_layer.update()
         z = target.matrix_world.translation.z
         if kind == 'train':
             made['hull'], made['chunks'] = wreck(target, [(-8.0, 0, 2.0), (0.2, 0, 2.0), (8.4, 0, 2.0)], power, start, K['frames'], K['throw'], ground - z, 150, 0.42, [0, 8, 17])
         else:
-            made['hull'], made['chunks'] = wreck(target, None, power, start, K['frames'], K['throw'], ground - z)
+            made['hull'], made['chunks'] = wreck(target, None, power, start, K['frames'], K['throw'], ground - z, wall=near, hold=K.get('hold', 0.45), big=K.get('big', 0.42), core=K.get('core'))
     if water is not None:
         ripple(water, loc, start)
     sc.frame_end = max(sc.frame_end, start + K['frames'])

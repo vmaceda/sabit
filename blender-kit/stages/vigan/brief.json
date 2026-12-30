@@ -1,0 +1,585 @@
+{
+ "location": "vigan",
+ "name": "Vigan",
+ "branch": "gemini/vigan",
+ "module_file": "stages/vigan/blockout/modules.json",
+ "look_file": "stages/vigan/looks.json",
+ "palette": {
+  "whitewash_peeling": "#d9cfbb",
+  "cobble_dry": "#8f877a",
+  "vigan_brick": "#9c4f36",
+  "narra_wood": "#5a3521",
+  "roof_tile": "#8f4a33",
+  "capiz": "#d9d3c2",
+  "stone": "#b8a888",
+  "bark": "#4d3a2a",
+  "leaf": "#4e6e34"
+ },
+ "avoid": "The tower is a town watch tower. No cross, altar or bell rope: churches in this game are scenery only.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Town watch tower and plaza (a civic tower, not a church)",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 22,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Stable yard",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Long houses",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Long houses with a carriage door",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Corner house",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner with a garden wall",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a fountain",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with lamps",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Through the carriage door",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Pottery yard and kiln",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 5,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Four courtyards",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 4,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Fountain plaza",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Timber gallery bridge",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Garden wall and houses",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Corner pavilion",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "stone_planter",
+   "size_m_w_h_d": [
+    2.4,
+    1.05,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "brick_wall",
+   "size_m_w_h_d": [
+    2.6,
+    1.1,
+    0.5
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "wood_cart",
+   "size_m_w_h_d": [
+    2.0,
+    1.2,
+    1.3
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "timber_stack",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "burnay_jar",
+   "size_m_w_h_d": [
+    0.8,
+    1.0,
+    0.8
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "jar_row",
+   "size_m_w_h_d": [
+    2.0,
+    0.8,
+    0.7
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "wood_bench",
+   "size_m_w_h_d": [
+    1.6,
+    0.9,
+    0.5
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "capiz_screen",
+   "size_m_w_h_d": [
+    1.6,
+    1.9,
+    0.15
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_plant",
+   "size_m_w_h_d": [
+    0.6,
+    0.8,
+    0.6
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "iron_lamp",
+   "size_m_w_h_d": [
+    0.4,
+    3.2,
+    0.4
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "kalesa",
+   "size_m_w_h_d": [
+    1.6,
+    2.2,
+    2.6
+   ],
+   "use": "scenery",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "tour_van",
+   "size_m_w_h_d": [
+    1.9,
+    2.1,
+    4.8
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "tricycle",
+   "size_m_w_h_d": [
+    1.9,
+    1.9,
+    1.9
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "vigan_brick",
+   "tile_m": 2.0,
+   "height_m": 0.03,
+   "what": "Hand-made brick in lime mortar, 26 x 6 cm faces, salt bloom at the base, rounded by rain",
+   "colors": [
+    "#9c4f36",
+    "#7a3b29",
+    "#cdb99a"
+   ],
+   "roughness": [
+    0.8,
+    0.95
+   ]
+  },
+  {
+   "name": "narra_wood",
+   "tile_m": 1.6,
+   "height_m": 0.006,
+   "what": "Oiled narra boards 18 cm wide, raised grain, split ends, dark water marks",
+   "colors": [
+    "#5a3521",
+    "#3c2316",
+    "#8a5a38"
+   ],
+   "roughness": [
+    0.45,
+    0.75
+   ]
+  },
+  {
+   "name": "whitewash_peeling",
+   "tile_m": 2.0,
+   "height_m": 0.014,
+   "what": "Many coats of lime wash peeling in curled flakes over brick, rain channels under ledges",
+   "colors": [
+    "#d9cfbb",
+    "#efe8d8",
+    "#9c4f36"
+   ],
+   "roughness": [
+    0.8,
+    0.95
+   ]
+  },
+  {
+   "name": "cobble_dry",
+   "tile_m": 2.0,
+   "height_m": 0.045,
+   "what": "River cobbles 12 to 22 cm in sandy joints, polished along the wheel tracks, dry leaves in corners",
+   "colors": [
+    "#8f877a",
+    "#6f685d",
+    "#b3a58b"
+   ],
+   "roughness": [
+    0.6,
+    0.92
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "timber_stack",
+   "different": "Kiln shed: red brick dust, clay shards"
+  },
+  {
+   "target": "tour_van",
+   "different": "Wooden shutters blown off, plaster dust"
+  }
+ ],
+ "times": [
+  "noon",
+  "dusk"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -27,
+    -13,
+    11
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}
