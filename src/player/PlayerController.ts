@@ -240,7 +240,7 @@ export class PlayerController {
         v.z *= k;
       }
       if (!this.sliding) this.accelerate(max, 11, dt);
-      v.y = -2.5;
+      v.y = 0;
     } else {
       // Quake-style air control: a low wish-speed cap with high acceleration lets strafing redirect momentum.
       const h = Math.hypot(v.x, v.z);

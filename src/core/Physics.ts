@@ -190,9 +190,17 @@ export class CharacterBody {
     this.collided = this.controller.numComputedCollisions() > 0;
     feet.x += m.x; feet.y += m.y; feet.z += m.z;
     if (this.collided) {
+      let hitWall = false;
+      const nCol = this.controller.numComputedCollisions();
+      for (let i = 0; i < nCol; i++) {
+        const col = this.controller.computedCollision(i);
+        if (col && col.normal1.y < 0.5) { hitWall = true; break; }
+      }
       const speed = velocity.length();
-      velocity.x = m.x / dt;
-      velocity.z = m.z / dt;
+      if (hitWall) {
+        velocity.x = m.x / dt;
+        velocity.z = m.z / dt;
+      }
       const vy = m.y / dt;
       // Only accept a vertical change that reduces motion; autostep lifts must not launch the character.
       if (Math.abs(vy) < Math.abs(velocity.y)) velocity.y = vy;

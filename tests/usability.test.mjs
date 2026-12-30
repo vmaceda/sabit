@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Euler, Quaternion, Vector3 } from 'three';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -123,6 +125,93 @@ test('body fall, loot landing, grenade pickup, and low-armor audio cues are wire
   const game = fs.readFileSync(path.join(root, 'src', 'game', 'Game.ts'), 'utf8');
   assert.match(game, /audio\.grenadePickup\(\)/);
   assert.match(game, /audio\.armorLow\(\)/);
+});
+
+test('player can walk and sprint up the LRT station stairs without jumping', async () => {
+  await RAPIER.init();
+  for (const maxSpeed of [7.4, 10.6]) {
+    const world = new RAPIER.World({ x: 0, y: -18, z: 0 });
+    world.createCollider(RAPIER.ColliderDesc.cuboid(100, 0.5, 100).setTranslation(0, -0.5, 0));
+
+    const s = 1, Y = 12, x0 = s * 15, run = 23, top = Y + 1.1;
+    const ang = Math.atan2(top, run), len = Math.hypot(top, run);
+    const q = new Quaternion().setFromEuler(new Euler(0, 0, -s * ang));
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(len / 2, 0.15, 1.4)
+        .setTranslation(x0 + (s * run) / 2, top / 2 - 0.17, s * 7.8)
+        .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }),
+    );
+    world.createCollider(RAPIER.ColliderDesc.cuboid(15, 0.75, 2.2).setTranslation(0, Y + 0.35, s * 7.2));
+    for (const f of [0.3, 0.62]) {
+      const h = top * (1 - f);
+      world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, h / 2, 0.8).setTranslation(x0 + s * run * f, h / 2 - 0.3, s * 7.8));
+    }
+    world.step();
+
+    const radius = 0.36, height = 1.78, halfHeight = height / 2 - radius;
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    const collider = world.createCollider(RAPIER.ColliderDesc.capsule(halfHeight, radius), body);
+    const controller = world.createCharacterController(0.02);
+    controller.enableAutostep(0.55, 0.2, false);
+    controller.enableSnapToGround(0.3);
+    controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
+    controller.setSlideEnabled(true);
+
+    const feet = new Vector3(40, 0, 7.8);
+    const v = new Vector3();
+    const dt = 1 / 60;
+    let grounded = true;
+
+    for (let i = 0; i < 600; i++) {
+      if (grounded && v.y <= 0.5) controller.enableSnapToGround(0.3);
+      else controller.disableSnapToGround();
+
+      if (grounded && v.y <= 0.5) {
+        const sp = Math.hypot(v.x, v.z);
+        if (sp > 0) {
+          const k = Math.max(0, sp - Math.max(sp, 2) * 9.5 * dt) / sp;
+          v.x *= k; v.z *= k;
+        }
+        const add = maxSpeed - (-v.x);
+        if (add > 0) v.x += -Math.min(11 * Math.max(maxSpeed, 7.4) * dt, add);
+        v.y = 0;
+      } else {
+        const h = Math.hypot(v.x, v.z);
+        const wish = h > maxSpeed ? 2.4 : maxSpeed * 0.9;
+        const acc = h > maxSpeed ? 16 : 3.2;
+        const add = wish - (-v.x);
+        if (add > 0) v.x += -Math.min(acc * Math.max(wish, 7.4) * dt, add);
+        v.y -= 21 * dt;
+      }
+
+      const want = { x: v.x * dt, y: v.y * dt, z: v.z * dt };
+      collider.setTranslation({ x: feet.x, y: feet.y + height / 2, z: feet.z });
+      controller.computeColliderMovement(collider, want);
+      const m = controller.computedMovement();
+      grounded = controller.computedGrounded();
+      const collided = controller.numComputedCollisions() > 0;
+      feet.x += m.x; feet.y += m.y; feet.z += m.z;
+      if (collided) {
+        let hitWall = false;
+        const nCol = controller.numComputedCollisions();
+        for (let k = 0; k < nCol; k++) {
+          if (controller.computedCollision(k).normal1.y < 0.5) { hitWall = true; break; }
+        }
+        const speed = v.length();
+        if (hitWall) {
+          v.x = m.x / dt; v.z = m.z / dt;
+        }
+        const vy = m.y / dt;
+        if (Math.abs(vy) < Math.abs(v.y)) v.y = vy;
+        const now = v.length();
+        if (now > speed && now > 1e-6) v.multiplyScalar(speed / now);
+      }
+      if (feet.x <= 14.5) break;
+    }
+
+    assert.ok(feet.x <= 15, `failed to climb stairs at speed ${maxSpeed}: stopped at x=${feet.x.toFixed(2)}, y=${feet.y.toFixed(2)}`);
+    assert.ok(feet.y >= 13.0, `failed to reach platform height at speed ${maxSpeed}: y=${feet.y.toFixed(2)}`);
+  }
 });
 
 test('fallen fighters and their drops are heard when they reach the ground', () => {
