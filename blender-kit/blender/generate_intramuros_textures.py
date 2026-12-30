@@ -1,4 +1,4 @@
-"""Seamless PBR sets for Intramuros: tuff block, wet cobbles, shell windows and clay roof tiles.
+"""Texture sets for Intramuros: tuff block, wet cobbles, shell windows, clay roof tiles, lime plaster, dark timber, turf and leaf cards.
 
     python generate_intramuros_textures.py OUT_DIR [set ...]
 
@@ -259,7 +259,130 @@ def clay_roof_tile(out):
          'Half-round clay tiles, pans with covers over the gaps: kiln colours from salmon to burnt, chipped feet, soot, lichen, and moss in the pans.', 1.2, 0.08, {'moss_mask': moss})
 
 
-SETS = dict(adobe_block=adobe_block, cobble_wet=cobble_wet, capiz_shell=capiz_shell, clay_roof_tile=clay_roof_tile)
+def lime_plaster(out):
+    """Hand-trowelled lime wash. Kept pale and even, so models can tint it to any house colour."""
+    broad, mid, fine = spectral(571, 2.4, 1, 20), spectral(572, 1.9, 5, 200), spectral(573, 1.0, 90, 1000)
+    sweep = 0.6 * spectral(574, 1.8, 4, 160, (1, 5)) + 0.4 * spectral(575, 1.8, 4, 160, (5, 1))       # trowel strokes, two ways
+    _, carve = erosion(broad * 0.6 + 0.5 * spectral(576, 2.0, 2, 40, (4, 1)), 5, 9, 0.32, 577)
+    gully = np.clip(-carve * 3, 0, 1)
+    flake = 0.45 * spectral(578, 2.0, 3, 300) + 0.30 * mid + 0.22 * gully + 0.10 * fine
+    lost = smooth(0.660, 0.672, flake)                                                                  # top coat gone
+    rim = smooth(0.630, 0.660, flake) * (1 - lost)
+    w = worley(579, 90, 0.10)[0]
+    crack = np.exp(-((w[..., 1] - w[..., 0]) / 0.012) ** 2) * smooth(0.45, 0.65, broad) * (1 - lost)
+    h = (sweep - 0.5) * 0.0022 + (broad - 0.5) * 0.004 + fine * 0.0004 + rim * 0.0008 - lost * (0.0030 - mid * 0.0014) - crack * 0.0012 - gully * 0.0006
+    col = ramp(np.clip(0.5 * broad + 0.3 * sweep + 0.2 * fine, 0, 1), (0, '#cfcabf'), (0.5, '#dcd8ce'), (1, '#e6e3da'))
+    col = mix(col, ramp(mid, (0, '#a39a89'), (1, '#beb5a2')), lost * 0.85)
+    col = mix(col, hexc('#8d8677'), np.clip(gully * 0.45 * (0.4 + 0.6 * mid), 0, 1))
+    col = mix(col, hexc('#6f685b'), crack * 0.6)
+    save(out, 'lime_plaster', h.astype(F), col, np.clip(0.80 + fine * 0.08 + lost * 0.06 + gully * 0.03, 0.75, 0.95), np.zeros_like(h),
+         'Trowelled lime wash: hairline cracks, small lost flakes and thin rain streaks. Pale on purpose, for tinting to any house colour.', 1.2, 0.02, {'flake_mask': lost})
+
+
+def dark_timber(out):
+    """Oiled hardwood boards. Grain runs up the picture; ten boards to a repeat."""
+    n = 10
+    broad, mid, fine = spectral(581, 2.4, 1, 24), spectral(582, 1.9, 5, 200), spectral(583, 1.0, 90, 1000)
+    x = xx * n + (spectral(584, 2.4, 1, 12, (1, 6)) - 0.5) * 0.02
+    b = np.floor(x).astype(int) % n
+    fx = x - np.floor(x)
+    r = np.random.default_rng(10).random((n, 4)).astype(F)[b]
+    gap = smooth(0.030, 0.008, np.minimum(fx, 1 - fx))
+    wave = spectral(585, 2.2, 2, 60, (1, 10))
+    ring = 0.5 + 0.5 * np.sin(PI2 * ((fx - 0.5) * (5 + 6 * r[..., 0]) + wave * 5 + r[..., 1] * 7))
+    grain = 0.55 * spectral(586, 1.2, 8, 1000, (1, 40)) + 0.45 * ring
+    _, carve = erosion(0.4 * broad + 0.6 * spectral(587, 2.0, 2, 40, (6, 1)), 5, 9, 0.32, 588)
+    gully = np.clip(-carve * 3, 0, 1)                                                                    # rain opens the soft wood
+    split = smooth(0.80, 0.86, spectral(589, 1.5, 6, 500, (1, 34))) * smooth(0.45, 0.75, broad)
+    grey = smooth(0.45, 0.85, 0.6 * broad + 0.4 * gully)
+    h = grain * 0.0011 - gully * 0.0009 - split * 0.0022 - gap * 0.0045 + r[..., 2] * 0.0012 + fine * 0.0002
+    col = ramp(np.clip(grain * 0.55 + r[..., 3] * 0.45, 0, 1), (0, '#4b3321'), (0.5, '#6b4a30'), (1, '#8a6544'))
+    col = mix(col, ramp(grain, (0, '#5f564a'), (1, '#8b8172')), grey * 0.45)
+    col = mix(col, hexc('#2b2019'), np.clip(gap * 0.85 + split * 0.7, 0, 1))
+    save(out, 'dark_timber', h.astype(F), col, np.clip(0.52 + grain * 0.10 + grey * 0.12 + gap * 0.1, 0.45, 0.85), np.zeros_like(h),
+         'Oiled hardwood boards: raised grain, silvering and splits where rain runs, dark gaps between boards.', 1.2, 0.02)
+
+
+def rampart_grass(out):
+    """Mown turf on old earth: thousands of blades, bare patches along the wash lines."""
+    from PIL import Image, ImageDraw
+    broad, mid, fine = spectral(591, 2.3, 1, 20), spectral(592, 1.9, 6, 200), spectral(593, 1.0, 90, 1000)
+    _, carve = erosion(broad, 5, 11, 0.32, 594)
+    gully = np.clip(-carve * 3, 0, 1)
+    bare = smooth(0.62, 0.74, 0.5 * spectral(595, 2.0, 2, 160) + 0.25 * mid + 0.35 * gully)
+    rng = np.random.default_rng(11)
+    top, tone = Image.new('L', (N, N)), Image.new('L', (N, N))
+    a, b = ImageDraw.Draw(top), ImageDraw.Draw(tone)
+    k = 52000
+    X, Y, A, L, T = rng.random(k) * N, rng.random(k) * N, rng.random(k) * PI2, rng.uniform(14, 40, k), rng.integers(20, 256, k)
+    for i in range(k):
+        x, y = X[i], Y[i]
+        if bare[int(y), int(x)] > rng.random():
+            continue
+        p = [(x, y), (x + np.cos(A[i]) * L[i] * 0.5, y + np.sin(A[i]) * L[i] * 0.5), (x + np.cos(A[i] + 0.4) * L[i], y + np.sin(A[i] + 0.4) * L[i])]
+        for ox in ((0, N) if x < 44 else (0, -N) if x > N - 44 else (0,)):
+            for oy in ((0, N) if y < 44 else (0, -N) if y > N - 44 else (0,)):
+                q = [(u + ox, v + oy) for u, v in p]
+                a.line(q, fill=int(60 + 195 * i / k), width=3)
+                b.line(q, fill=int(T[i]), width=3)
+    blade, tint = np.asarray(top).astype(F) / 255, np.asarray(tone).astype(F) / 255
+    on = (blade > 0).astype(F)
+    h = broad * 0.012 + blade * 0.014 + (1 - on) * (mid * 0.005 + fine * 0.002) - gully * 0.004
+    col = ramp(np.clip(tint * 0.7 + broad * 0.3, 0, 1), (0, '#3c4a22'), (0.45, '#5c6b2f'), (0.8, '#7f8443'), (1, '#a39a5f'))
+    col = col * (0.45 + 0.55 * blade)[..., None]
+    col = mix(ramp(mid * 0.6 + fine * 0.4, (0, '#4b3d2b'), (1, '#7a6850')), col, on)
+    save(out, 'rampart_grass', h.astype(F), np.maximum(col, 0.013), np.clip(0.80 + fine * 0.1, 0.75, 0.95), np.zeros_like(h),
+         'Mown turf over old earth: single blades, dry tips, and bare soil where rain washes through.', 1.3, 0.02)
+
+
+def leaf_cards(out):
+    """A spray of leaves with alpha, for trees, pots and hanging plants. Pale, so models can tint it. Not seamless."""
+    import json, os
+    from PIL import Image, ImageDraw
+    S = 2048
+    rng = np.random.default_rng(12)
+    im = Image.new('RGBA', (S, S), (120, 132, 92, 0))
+    d = ImageDraw.Draw(im)
+    twigs = [(S * 0.5, S * 0.98, -np.pi / 2 + a, S * l) for a, l in ((0, 0.82), (-0.50, 0.72), (0.50, 0.72), (-0.95, 0.44), (0.95, 0.44))]
+    leaves = []
+    for x, y, a, l in twigs:
+        px, py = x, y
+        for j in range(1, 13):
+            a2 = a + 0.22 * np.sin(j * 0.6) * np.sign(a + np.pi / 2 + 0.01)
+            nx, ny = px + np.cos(a2) * l / 12, py + np.sin(a2) * l / 12
+            d.line((px, py, nx, ny), fill=(96, 82, 60, 255), width=max(5, 16 - j))
+            for s in (-1, 1):
+                if j > 2:
+                    leaves.append((nx, ny, a2 + s * rng.uniform(0.6, 1.15), rng.uniform(0.09, 0.145) * S))
+            px, py = nx, ny
+        leaves.append((px, py, a, 0.15 * S))
+    order = rng.permutation(len(leaves))
+    for n, i in enumerate(order):
+        x, y, a, l = leaves[i]
+        t0 = np.linspace(0, 1, 18)
+        half = 0.23 * l * np.sin(np.pi * t0 ** 0.8) ** 0.85
+        c, s = np.cos(a), np.sin(a)
+        bend = 0.10 * l * np.sin(np.pi * t0) * rng.uniform(-1, 1)
+        mx, my = x + c * t0 * l - s * bend, y + s * t0 * l + c * bend
+        k = 0.62 + 0.38 * n / len(order)
+        base = np.array([214, 226, 176]) * k * rng.uniform(0.86, 1.06)
+        for side, shade in ((-1, 1.0), (1, 0.84)):
+            edge = [(mx[j] - s * half[j] * side, my[j] + c * half[j] * side) for j in range(18)]
+            d.polygon([(mx[j], my[j]) for j in range(18)] + edge[::-1], fill=tuple(np.clip(base * shade, 30, 240).astype(int)) + (255,))
+        d.line([(mx[j], my[j]) for j in range(18)], fill=tuple(np.clip(base * 1.12, 30, 240).astype(int)) + (255,), width=4)
+    im = im.resize((1024, 1024), Image.LANCZOS)
+    a = np.asarray(im).copy()
+    ok = a[..., 3] > 200
+    from scipy import ndimage as nd
+    idx = nd.distance_transform_edt(~ok, return_distances=False, return_indices=True)
+    a[..., :3] = a[idx[0], idx[1], :3]                                       # bleed colour outwards, so edges have no pale rim
+    os.makedirs(os.path.join(out, 'leaf_cards'), exist_ok=True)
+    Image.fromarray(a).save(os.path.join(out, 'leaf_cards', 'leaf_cards_basecolor.png'))
+    print('leaf_cards', 'cover', round(float((a[..., 3] > 127).mean()), 2), flush=True)
+
+
+SETS = dict(adobe_block=adobe_block, cobble_wet=cobble_wet, capiz_shell=capiz_shell, clay_roof_tile=clay_roof_tile, lime_plaster=lime_plaster, dark_timber=dark_timber,
+            rampart_grass=rampart_grass, leaf_cards=leaf_cards)
 
 if __name__ == '__main__':
     target = sys.argv[1] if len(sys.argv) > 1 else 'textures'
