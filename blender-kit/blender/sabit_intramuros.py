@@ -17,6 +17,7 @@ import bpy
 import numpy as np
 
 import sabit_kit as sk
+import sabit_vehicles as sv
 import sabit_stage as ss
 
 CELL = 32.0
@@ -417,6 +418,7 @@ def material(name):
         b.inputs['Roughness'].default_value = 0.55
         if 'Transmission Weight' in b.inputs:
             b.inputs['Subsurface Weight'].default_value = 0.0
+    sv.surface(b, name)
     look = {METAL: (0.42, 1.0), CLOTH: (0.88, 0.0), DARK: (0.25, 0.0), WATER: (0.04, 0.0), RUBBER: (0.75, 0.0)}.get(name)
     if look:
         b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = look
@@ -894,62 +896,8 @@ def p_genset(m):
 
 
 def p_truck(m):
-    """Supply truck, 5.4 m long. Front points to +z, as the other vehicles do."""
-    blue, cream, black = lin('#2f5f78'), lin('#d8ccb0'), (0.02, 0.02, 0.022)
-    for s in (-1, 1):
-        m.box(METAL, 0.1, 0.18, 5.0, (s * 0.42, 0.62, -0.1), tint=black)
-        for z in (1.62, -1.45):
-            tyre(m, 0.42, 0.26, (s * 0.86, 0.42, z))
-        # Mudguards.
-        arc = [(0.42 + 0.52 * math.sin(a), 1.62 + 0.52 * math.cos(a)) for a in np.linspace(0.15, math.pi - 0.15, 7)]
-        v = [(s * x, y, z) for y, z in arc for x in (0.70, 1.02)]
-        f = [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(6)]
-        m.add(PLASTER, v, f + [q[::-1] for q in f], tint=blue * 0.8, smooth=False)
-    # Cab: one outline, pulled across.
-    cab = [(0.62, 0.72), (0.62, 2.18), (0.78, 2.32), (1.62, 2.30), (1.98, 1.52), (2.50, 1.34), (2.56, 0.72)]
-    v = [(x, y, z) for x in (-0.94, 0.94) for z, y in cab]
-    n = len(cab)
-    m.add(PLASTER, v, [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(j, n + j, n + (j + 1) % n, (j + 1) % n) for j in range(n)], tint=blue)
-    glass = (0.03, 0.045, 0.05)
-    m.add(DARK, [(-0.82, 2.22, 1.675), (0.82, 2.22, 1.675), (0.82, 1.60, 1.955), (-0.82, 1.60, 1.955)], [(3, 2, 1, 0)], tint=glass)
-    for s in (-1, 1):
-        x = s * 0.946
-        w = [(x, 1.52, 0.80), (x, 1.52, 1.82), (x, 2.14, 1.54), (x, 2.14, 0.80)]
-        m.add(DARK, w, [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], tint=glass)
-        m.box(METAL, 0.02, 0.03, 0.13, (s * 0.952, 1.36, 0.92), tint=(0.5, 0.5, 0.5))
-        for z in (0.70, 1.86):
-            m.box(DARK, 0.004, 0.76, 0.012, (s * 0.946, 1.12, z), tint=(0.005, 0.005, 0.005))
-        m.tube(METAL, [(s * 0.94, 1.6, 1.78), (s * 1.10, 1.66, 1.86), (s * 1.12, 1.80, 1.86)], 0.012, 4, black)
-        m.box(METAL, 0.12, 0.26, 0.04, (s * 1.12, 1.88, 1.86), tint=black, bevel=0.015)
-        m.lathe(METAL, [(0.13, 0), (0.13, 0.04), (0.105, 0.05)], 12, (s * 0.68, 1.06, 2.53), np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float), (0.6, 0.6, 0.6))
-        m.lathe(GLOW, [(0.10, 0.045), (0.05, 0.07), (0.001, 0.075)], 10, (s * 0.68, 1.06, 2.53), np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float), np.array([0.12, 0.11, 0.09]), caps=(False, False))
-        m.box(PLASTER, 0.14, 0.09, 0.03, (s * 0.88, 1.06, 2.55), tint=lin('#d9791f'))
-        m.box(PLASTER, 0.12, 0.16, 0.03, (s * 0.92, 0.86, -2.56), tint=lin('#9c1c14'))
-    for q in range(5):
-        m.box(METAL, 0.92, 0.035, 0.03, (0, 0.86 + q * 0.085, 2.555), tint=black)
-    m.box(METAL, 1.96, 0.2, 0.12, (0, 0.62, 2.64), tint=(0.3, 0.3, 0.3), bevel=0.03)
-    m.box(PLASTER, 0.42, 0.14, 0.01, (0, 0.62, 2.705), tint=cream)
-    # Bed with slatted sides, canvas over hoops, and the load.
-    m.box(TIMBER, 2.0, 0.1, 3.1, (0, 0.98, -1.0), tint=(1.2, 1.15, 1.1))
-    for s in (-1, 1):
-        for y in range(3):
-            m.box(PLASTER, 0.035, 0.17, 3.1, (s * 1.0, 1.14 + y * 0.2, -1.0), tint=cream * 0.85)
-        for q in range(4):
-            m.box(TIMBER, 0.06, 0.66, 0.07, (s * 1.035, 1.32, -2.45 + q * 0.97))
-    for y in range(3):
-        m.box(PLASTER, 2.0, 0.17, 0.035, (0, 1.14 + y * 0.2, -2.55), tint=cream * 0.85)
-    arc = [(-1.0, 1.68), (-0.98, 2.1), (-0.8, 2.42), (-0.4, 2.56), (0, 2.6), (0.4, 2.56), (0.8, 2.42), (0.98, 2.1), (1.0, 1.68)]
-    zs = np.linspace(-2.5, 0.5, 7)
-    v = [(x, y - (0.035 if j % 2 else 0) * (1 if y > 2 else 0.4), z) for j, z in enumerate(zs) for x, y in arc]
-    f = [(j * 9 + i, (j + 1) * 9 + i, (j + 1) * 9 + i + 1, j * 9 + i + 1) for j in range(6) for i in range(8)]
-    canvas = lin('#7a7452')
-    m.add(CLOTH, v, f, tint=canvas, smooth=True)
-    m.add(CLOTH, np.array(v) * [0.985, 0.992, 1], [q[::-1] for q in f], tint=canvas * 0.45, smooth=True)
-    m.add(CLOTH, [(x, y, 0.5) for x, y in arc], [tuple(range(9))[::-1]], tint=canvas * 0.9)
-    for q in range(4):
-        m.push(-0.55 + 0.58 * (q % 3), 1.03, -2.1 + 0.62 * (q // 2) * 1.2)
-        m.box(TIMBER, 0.52, 0.46, 0.56, (0, 0.23, 0), tint=(1.4, 1.3, 1.15), bevel=0.012)
-        m.pop()
+    """Old round-nosed supply truck, 5.3 m long. Front points to +z, as the other vehicles do."""
+    sv.canvas_truck(m, wood=TIMBER)
 
 
 def p_well(m):

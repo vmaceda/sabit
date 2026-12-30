@@ -26,6 +26,7 @@ if _HERE not in sys.path:
 if bpy is not None:
     import sabit_intramuros as si
     import sabit_kit as sk
+    import sabit_vehicles as sv
     import sabit_stage as ss
     si.TILE.update({
         'vigan_brick': 2.0,
@@ -781,94 +782,8 @@ def p_tricycle(m):
 
 
 def p_tour_van(m):
-    """1.9 x 2.1 x 4.8 m sleek Philippine commuter / heritage tour van (no brand logos)."""
-    ivory = lin('#ece8df')
-    burgundy = lin('#782e22')
-    bumper = (0.03, 0.032, 0.036)
-    glass = (0.025, 0.035, 0.042)
-    chrome = (0.72, 0.74, 0.76)
-
-    # 1. Four tyres & dark wheel-well backing + curved rubber arch flares
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            wz = sz * 1.42
-            si.tyre(m, 0.36, 0.22, (sx * 0.78, 0.36, wz), I3)
-            m.box(RUBBER, 0.28, 0.44, 0.86, (sx * 0.77, 0.56, wz), tint=(0.012, 0.012, 0.014))
-            _arch_fender(m, RUBBER, 0.42, 0.47, 0.36, wz, sx * 0.86 - 0.06, sx * 0.86 + 0.06, -0.15, math.pi + 0.15, bumper, seg=10)
-
-    # 2. Tapered unibody shell extruded from side silhouette with upper tumblehome
-    # Lower body (burgundy skirt, y = 0.36..0.92)
-    lower = [(-2.34, 0.36), (2.34, 0.36), (2.37, 0.52), (2.37, 0.92), (-2.34, 0.92)]
-    nl = len(lower)
-    v_lo = [(x, y, z) for x in (-0.93, 0.93) for z, y in lower]
-    f_lo = [tuple(range(nl)), tuple(range(nl, 2 * nl))[::-1]] + [(j, nl + j, nl + (j + 1) % nl, (j + 1) % nl) for j in range(nl)]
-    m.add(PAINT, v_lo, f_lo, tint=burgundy, smooth=False)
-
-    # Upper cabin (pearl-ivory metallic, tapering from ±0.93 at y=0.92 to ±0.82 at y=1.96, crowned roof)
-    # Stations along Z: (z, y_bot, y_top, half_w_top)
-    upper = [
-        (-2.34, 0.92, 1.94, 0.82),
-        (-2.22, 0.92, 1.98, 0.82),
-        (1.36, 0.92, 1.98, 0.82),
-        (1.48, 0.92, 1.92, 0.82),
-        (1.98, 0.92, 1.24, 0.89),
-        (2.35, 0.92, 1.04, 0.90),
-        (2.37, 0.92, 0.92, 0.93),
-    ]
-    # Build clean 8-station lofted upper shell (4 corners per Z station: BL, BR, TR, TL)
-    v_up = []
-    for z, yb, yt, wt in upper:
-        v_up.extend([(-0.93, yb, z), (0.93, yb, z), (wt, yt, z), (-wt, yt, z)])
-    f_up = []
-    for k in range(len(upper) - 1):
-        a, b = k * 4, (k + 1) * 4
-        for s in range(4):
-            s2 = (s + 1) % 4
-            f_up.append((a + s, a + s2, b + s2, b + s))
-    f_up.append((0, 3, 2, 1))
-    f_up.append((len(upper) * 4 - 4, len(upper) * 4 - 3, len(upper) * 4 - 2, len(upper) * 4 - 1))
-    m.add(PAINT, v_up, f_up, tint=ivory, smooth=False)
-
-    # 3. Flush raked front windshield + rear tailgate glass + continuous side windows with A/B/C/D pillars
-    m.add(DARK, [(-0.80, 1.27, 1.97), (0.80, 1.27, 1.97), (0.74, 1.88, 1.51), (-0.74, 1.88, 1.51)], [(0, 1, 2, 3)], tint=glass)
-    m.add(DARK, [(-0.68, 1.26, -2.345), (-0.68, 1.82, -2.345), (0.68, 1.82, -2.345), (0.68, 1.26, -2.345)], [(0, 1, 2, 3)], tint=glass)
-    m.box(METAL, 0.36, 0.03, 0.02, (-0.14, 1.29, -2.35), tint=bumper)
-
-    # Side tinted greenhouse panels + black pillars
-    for sx in (-1, 1):
-        xb, xt = sx * 0.916, sx * 0.844
-        if sx > 0:
-            w_quad = [(xb, 1.24, -2.14), (xb, 1.24, 1.84), (xt, 1.84, 1.48), (xt, 1.84, -2.14)]
-        else:
-            w_quad = [(xb, 1.24, 1.84), (xb, 1.24, -2.14), (xt, 1.84, -2.14), (xt, 1.84, 1.48)]
-        m.add(DARK, w_quad, [(0, 1, 2, 3)], tint=glass)
-        # B, C, D window pillars + front door handle + mirror
-        for pz, pw in ((-1.05, 0.12), (0.05, 0.12), (0.98, 0.11)):
-            m.box(PAINT, 0.04, 0.64, pw, (sx * 0.885, 1.54, pz), tint=bumper)
-        m.box(METAL, 0.03, 0.04, 0.14, (sx * 0.94, 1.04, 1.18), tint=chrome)
-        m.tube(METAL, [(sx * 0.92, 1.24, 1.72), (sx * 1.02, 1.28, 1.76)], 0.014, 4, bumper)
-        m.box(RUBBER, 0.06, 0.16, 0.09, (sx * 1.01, 1.32, 1.76), tint=bumper, bevel=0.015)
-
-    # 4. Front & rear wrap-around bumpers, radiator grille, headlights, taillights & license plates
-    for sz in (-2.36, 2.38):
-        m.box(RUBBER, 1.88, 0.18, 0.12, (0, 0.44, sz), tint=bumper, bevel=0.025)
-    m.box(METAL, 1.02, 0.30, 0.04, (0, 0.76, 2.37), tint=(0.04, 0.04, 0.045))
-    for k in range(3):
-        m.box(METAL, 0.96, 0.028, 0.05, (0, 0.66 + k * 0.09, 2.375), tint=chrome)
-    for sx in (-0.70, 0.70):
-        m.box(GLOW, 0.30, 0.16, 0.05, (sx, 0.80, 2.365), tint=(1.0, 0.95, 0.84), bevel=0.012)
-        m.box(GLOW, 0.12, 0.16, 0.05, (sx * 1.20, 0.80, 2.360), tint=lin('#e89224'), bevel=0.01)
-        m.box(GLOW, 0.16, 0.40, 0.05, (sx * 1.14, 0.92, -2.345), tint=lin('#c8221c'), bevel=0.01)
-        m.box(GLOW, 0.16, 0.12, 0.05, (sx * 1.14, 0.66, -2.345), tint=lin('#e08818'), bevel=0.01)
-    for sz in (-2.355, 2.405):
-        m.box(PAINT, 0.38, 0.13, 0.02, (0, 0.56 if sz > 0 else 0.78, sz), tint=(0.92, 0.92, 0.90))
-
-    # 5. Low-profile roof rack & slim roof AC pod
-    m.box(PAINT, 0.92, 0.12, 1.18, (0, 2.02, -0.10), tint=ivory * 0.95, bevel=0.03)
-    for sx in (-0.64, 0.64):
-        m.box(METAL, 0.045, 0.08, 2.85, (sx, 2.02, -0.35), tint=bumper)
-    for sz in (-1.65, -0.85, 0.65, 1.05):
-        m.box(METAL, 1.30, 0.045, 0.045, (0, 2.03, sz), tint=bumper)
+    """1.9 x 2.1 x 4.8 m commuter van in the colours of an invented tour company."""
+    sv.van(m)
 
 
 PROPS = {

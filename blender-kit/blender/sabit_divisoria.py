@@ -60,15 +60,23 @@ TILE = {
     TARP: 2.0,
     SACK: 0.6,
     CONCRETE: 2.0,
-    TIMBER: 2.0,
 }
+SMALL = (SACK,)                       # half the size is enough for these in the game
 
 IRON = (0.032, 0.035, 0.038)
 STEEL_COL = (0.28, 0.30, 0.33)
 I3 = np.eye(3)
 
+COBBLE = FLOOR                        # what build_kit.py treats as the street
+WALL_SETS = (CORRUGATED, CONCRETE)    # the walls that close an opening
+HORIZON = 'city'
+LEAN_FROM = 3                         # every level keeps its windows; the smallest pieces go first
+# These sheets come in many colours: their texture is used without its own, (how much colour stays, brightness), and the tint is the paint.
+NEUTRAL = {CORRUGATED: (0.12, 3.4), TARP: (0.05, 2.3)}
+BULB = np.array([1.0, 0.62, 0.30]) * 2.8      # what the game shines the 'glow' material with at night
+
 WALL_TINTS = ['#8d8a82', '#9b968c', '#7f7d76', '#948e82']
-CORR_TINTS = ['#4f7488', '#5b7f92', '#47687a', '#647d88']
+CORR_TINTS = ['#4f7488', '#5f8792', '#4d6f62', '#8b4d3c', '#b3a88e', '#878f93', '#3f5d78', '#a07a4a']
 
 
 def lin(h):
@@ -92,6 +100,15 @@ def divisoria_material(name):
         weather = {FLOOR: 0.0, TARP: 0.08, SACK: 0.08, CORRUGATED: 0.14, CONCRETE: 0.22}.get(name, 0.15)
         m = sk.pbr(name, relief='bump', weather=weather)
         m.name = name
+        if name in NEUTRAL:
+            keep, gain = NEUTRAL[name]
+            for n in [n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'basecolor' in n.image.filepath]:
+                h = m.node_tree.nodes.new('ShaderNodeHueSaturation')
+                h.inputs['Saturation'].default_value, h.inputs['Value'].default_value = keep, gain
+                ends = [l.to_socket for l in n.outputs['Color'].links]
+                m.node_tree.links.new(n.outputs['Color'], h.inputs['Color'])
+                for e in ends:
+                    m.node_tree.links.new(h.outputs['Color'], e)
     else:
         m = bpy.data.materials.new(name)
         m.use_nodes = True
@@ -142,13 +159,29 @@ def divisoria_material(name):
     elif name == GLOW:
         b.inputs['Roughness'].default_value = 0.22
         b.inputs['Metallic'].default_value = 0.0
-        t.links.new(tint.outputs[0], b.inputs['Emission Color'])
-        b.inputs['Emission Strength'].default_value = 1.0
+        t.links.new(times(tint.outputs[0], (*BULB / 2.8, 1)).outputs[2], b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = 0.9
     return m
 
 
 class DivisoriaModel(si.Model if si else object):
     """si.Model subclass that assigns Divisoria materials."""
+
+    def add(self, mat, v, faces, at=(0, 0, 0), turn=I3, tint=(1, 1, 1), uv='wall', smooth=False, normal=None):
+        """Faces with a back get corner points of their own for it: a mesh may not hold the same face twice."""
+        seen, back, front = set(), [], []
+        for f in faces:
+            k = tuple(sorted(f))
+            (back if k in seen else front).append(tuple(f))
+            seen.add(k)
+        if back and normal is None:
+            v = np.asarray(v, float)
+            n = len(v)
+            front += [tuple(i + n for i in f) for f in back]
+            v, tint = np.vstack([v, v]), np.asarray(tint, float)
+            tint = tint if tint.ndim == 1 else np.vstack([tint, tint])
+            uv = uv if isinstance(uv, str) else list(uv) * 2
+        super().add(mat, v, front if normal is None else faces, at, turn, tint, uv, smooth, normal)
 
     def objects(self, name, parent=None):
         self._part_planes()
@@ -182,323 +215,1169 @@ class DivisoriaModel(si.Model if si else object):
         return root
 
 
-# ------------------------------------------------------------------ block & stall helpers
-def _sagging_tarp(m, i, is_orange=False, lean=False):
-    """Catenary-sagging plastic tarp canopy with hemmed edges and support ropes."""
-    w, h, d = abs(i['w']), abs(i['h']), abs(i['d'])
-    at = np.array([i['x'], i['y'], i['z']], float)
+# ------------------------------------------------------------------ small things
+SIGNS = {
+    'cloth': ['LUCKY CLOTH', 'RIBBON HOUSE', 'GOOD CUT', 'LACE & BUTTONS', 'BOLT & NEEDLE'],
+    'fruit': ['MANGO ROW', 'SWEET CORNER', 'GREEN BASKET', 'SUNRISE FRUIT', 'COCO STAND'],
+    'bread': ['MORNING BREAD', 'WARM OVEN', 'HOT ROLLS', 'SUGAR CRUST'],
+    'sacks': ['BULK RICE', 'TWO STAR RICE', 'GRAIN DEPOT', 'SALT & SUGAR'],
+    'basins': ['BASIN CITY', 'PAIL & TUB', 'BRIGHT PLASTIC', 'HOME WARES'],
+    'bags': ['BAG CORNER', 'EASY LUGGAGE', 'SCHOOL BAGS', 'CARRY ALL'],
+    'shoes': ['SUNNY SLIPPERS', 'HAPPY FEET ROW', 'SHOE LANE'],
+    'lamps': ['STAR LANTERNS', 'BRIGHT NIGHT', 'LIGHTS & WIRE'],
+    'store': ['STORAGE 12', 'WAREHOUSE B', 'BAY 7', 'NORTH DEPOT', 'CARGO DESK', 'FREIGHT 24'],
+}
+BLADES = ['OPEN LATE', 'WHOLESALE', 'BARGAIN', 'TAILOR', 'REPAIRS', 'BUTTONS', 'NOODLES', 'PAWN', 'KEYS CUT', 'TOYS']
+MIXED = ['cloth', 'fruit', 'basins', 'bags', 'shoes', 'sacks', 'lamps', 'bread']
+THEME = {
+    'straight-a': MIXED, 'straight-b': ['store', 'sacks', 'store', 'basins'], 'corner-a': ['basins', 'bags', 'cloth'], 'corner-b': ['bread', 'bread', 'fruit'],
+    'tee-a': ['cloth', 'cloth', 'bags'], 'tee-b': ['fruit', 'fruit', 'sacks'], 'crossing-a': MIXED, 'crossing-b': ['lamps', 'shoes', 'bags', 'bread'],
+    'dense-a': ['cloth', 'bags', 'shoes', 'lamps'], 'dense-b': ['store', 'sacks', 'store'], 'dense-c': MIXED, 'plaza': ['bread', 'bags', 'fruit', 'shoes'],
+    'high': ['shoes', 'lamps', 'cloth', 'basins'], 'base': ['store'], 'edge': ['store', 'sacks'], 'edge-corner': ['store'],
+}
+GOODS = ['#c8322a', '#2560a8', '#e0862c', '#3f8f4a', '#e2bd38', '#e6dfd0', '#8f3f8a', '#2a8f96', '#e07aa0']
+PAINTS = ['#a8322a', '#1f4f8a', '#e2b23a', '#2f7a4a', '#d8d2c4', '#c8672a', '#5a2f6a']
+_letters = {}
+
+
+def pick(seq, *k):
+    return seq[int(_rnd(*k) * 7919) % len(seq)]
+
+
+def sheet_tint(h):
+    """Tint that gives a neutral sheet the colour h: its own mean is about half grey."""
+    return lin(h) / 0.5
+
+
+def shine(h, k):
+    """Tint for the 'glow' material that comes out near the colour h, k times as bright as paper in daylight."""
+    return np.clip(lin(h) * k / BULB, 0, 1)
+
+
+def _letter(ch):
+    """One flat capital, 1 high and centred: (points, triangles, width)."""
+    if ch not in _letters:
+        c = bpy.data.curves.new('letter', 'FONT')
+        c.body, c.align_x, c.align_y, c.resolution_u, c.size, c.offset = ch, 'CENTER', 'CENTER', 1, 1.0, 0.025
+        o = bpy.data.objects.new('letter', c)
+        bpy.context.scene.collection.objects.link(o)
+        bpy.context.view_layer.update()
+        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        me.calc_loop_triangles()
+        v = np.array([p.co[:] for p in me.vertices])
+        lo, hi = v.min(0), v.max(0)
+        v = (v - (lo + hi) / 2) / 0.72
+        _letters[ch] = (v[:, :2], [tuple(q.vertices) for q in me.loop_triangles], (hi[0] - lo[0]) / 0.72)
+        bpy.data.objects.remove(o)
+        bpy.data.curves.remove(c)
+    return _letters[ch]
+
+
+def write(m, mat, words, at, wide, tall, tint, down=False):
+    """Words in the plane of the current frame, looking along +z, as large as they fit."""
+    L = [None if ch == ' ' else _letter(ch) for ch in words]
+    if down:
+        L = [q for q in L if q]
+        step = tall / len(L)
+        size = min(step * 0.8, wide * 0.8)
+        for n, (v, f, _) in enumerate(L):
+            m.add(mat, [(x * size, y * size + ((len(L) - 1) / 2 - n) * step, 0) for x, y in v], f, at, tint=tint)
+        return
+    gap = 0.16
+    run = sum((0.42 if q is None else q[2] + gap) for q in L) - gap
+    size = min(tall, wide / run)
+    x0, v, f = -run * size / 2, [], []
+    for q in L:
+        if q is None:
+            x0 += 0.42 * size
+            continue
+        f += [tuple(i + len(v) for i in t) for t in q[1]]
+        v += [(x0 + (q[2] / 2 + x) * size, y * size, 0) for x, y in q[0]]
+        x0 += (q[2] + gap) * size
+    m.add(mat, v, f, at, tint=tint)
+
+
+def quad(m, mat, x0, x1, y0, y1, z, tint, turn=False, both=False):
+    """An upright panel looking along +z. turn: the texture lies on its side."""
+    v = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+    t = TILE.get(mat, 1.0)
+    uv = [((y if turn else x) / t, (x if turn else y) / t) for x, y, _ in v]
+    m.add(mat, v, [(0, 1, 2, 3)] + ([(3, 2, 1, 0)] if both else []), tint=tint, uv=uv)
+
+
+def flat(m, mat, x0, x1, z0, z1, y, tint, up=True):
+    f = (0, 3, 2, 1) if up else (0, 1, 2, 3)
+    m.add(mat, [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], [f], tint=tint)
+
+
+def ball(m, mat, r, at, tint, sides=5, tall=1.0):
+    """The cheapest thing that still looks round."""
+    m.lathe(mat, [(0.0, -r * tall), (r, 0.0), (0.0, r * tall)] if sides < 6 else [(0.0, -r * tall), (r * 0.8, -r * 0.6 * tall), (r, 0.0), (r * 0.8, r * 0.6 * tall), (0.0, r * tall)], sides, at, I3, tint, caps=(False, False))
+
+
+def rope(m, a, b, sag, n=8, r=0.012, tint=(0.02, 0.02, 0.022)):
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    P = [a + (b - a) * f - np.array([0, sag * 4 * f * (1 - f), 0]) for f in np.linspace(0, 1, n + 1)]
+    m.tube(PAINT, P, r, 3, tint)
+    return lambda f: a + (b - a) * f - np.array([0, sag * 4 * f * (1 - f), 0])
+
+
+def star(m, at, r, hue, yaw=0.0):
+    """A parol: five points and two tails, lit from inside."""
+    pts = [(math.sin(k * math.pi / 5) * (r if k % 2 == 0 else r * 0.42), math.cos(k * math.pi / 5) * (r if k % 2 == 0 else r * 0.42)) for k in range(10)]
+    v = [(x, y, 0) for x, y in pts] + [(0, 0, r * 0.3), (0, 0, -r * 0.3)]
+    c = np.array([shine(hue, 1.6) if k % 2 == 0 else shine('#ffd890', 1.0) for k in range(10)] + [shine(hue, 2.2) * 0.7 + shine('#fff0c8', 0.8) * 0.3] * 2)
+    f = [(10, (k + 1) % 10, k) for k in range(10)] + [(11, k, (k + 1) % 10) for k in range(10)]
+    m.add(GLOW, v, f, at, _turn_y(yaw), c)
+    for s in (-1, 1):
+        for q in range(3):
+            w, y = 0.03 + 0.02 * q, -r * 0.85 - q * r * 0.2
+            tail = [(s * r * 0.55 - w, y, 0), (s * r * 0.55 + w, y, 0), (s * r * 0.55 + w, y - r * 0.17, 0), (s * r * 0.55 - w, y - r * 0.17, 0)]
+            m.add(PAINT, tail, [(0, 3, 2, 1), (0, 1, 2, 3)], at, _turn_y(yaw), lin(hue if q % 2 else '#f0e6c8'))
+
+
+def shirt(m, mat, x, y, z, k, tint, yaw=0.0):
+    p = [(-0.17, 0), (-0.32, -0.13), (-0.24, -0.23), (-0.17, -0.17), (-0.17, -0.6), (0.17, -0.6), (0.17, -0.17), (0.24, -0.23), (0.32, -0.13), (0.17, 0)]
+    f = [(0, 3, 6, 9), (3, 4, 5, 6), (0, 1, 2, 3), (6, 7, 8, 9)]
+    m.add(mat, [(a * k, b * k, 0) for a, b in p], f + [q[::-1] for q in f], (x, y, z), _turn_y(yaw), tint)
+
+
+# ------------------------------------------------------------------ what the shops sell
+def wares(m, kind, w, seed):
+    """Goods in an open front w wide: on a counter, on shelves behind it and hanging above. Local frame: z = 0 is the wall, the back is at -0.5."""
+    g = np.random.default_rng(int(seed * 1e6) % 2 ** 31)
+    hue = lambda k=0.42: shine(GOODS[g.integers(len(GOODS))], k * g.uniform(0.7, 1.2))
+    shelf = lin('#5c4630')
+    levels = (1.16, 1.62, 2.08)
+    if kind in ('cloth', 'basins', 'bread', 'shoes', 'lamps', 'sacks'):
+        for y in levels:
+            m.box(PAINT, w, 0.035, 0.24, (0, y, -0.36), tint=shelf, skip=('-x', '+x', '-z'))
+    # the counter, with a cloth or boards in front
+    front = lin(PAINTS[g.integers(len(PAINTS))]) * 0.8
+    if kind != 'cloth':
+        m.box(PAINT, w, 0.7, 0.34, (0, 0.49, -0.18), tint=front, skip=('-y', '-x', '+x', '-z'))
+        for x in np.arange(-w / 2 + 0.2, w / 2, 0.4):
+            quad(m, PAINT, x - 0.09, x + 0.09, 0.2, 0.8, -0.006, front * 1.5 if kind != 'bread' else lin('#d8c8a8'))
+    n = max(3, int(w / 0.24))
+    xs = (np.arange(n) + 0.5) / n * (w - 0.1) - (w - 0.1) / 2
+    if kind == 'cloth':
+        for x in xs:                                               # bolts standing on end, then folded stacks
+            m.lathe(GLOW, [(0.085, 0.16), (0.085, g.uniform(0.95, 1.12))], 6, (x, 0, -0.17 + g.uniform(-0.03, 0.03)), I3, hue(0.36))
+        for y in levels:
+            for x in xs[::1]:
+                for q in range(g.integers(2, 4)):
+                    m.box(GLOW, 0.2, 0.075, 0.2, (x, y + 0.06 + q * 0.08, -0.35), tint=hue(0.4), skip=('-y', '-z'))
+    elif kind == 'fruit':
+        for k, x in enumerate(np.linspace(-w / 2 + 0.28, w / 2 - 0.28, max(2, int(w / 0.55)))):
+            c = ['#e08a24', '#d8b22c', '#5f9a34', '#c23a26', '#7a2f5a', '#c8c04a'][(k + g.integers(6)) % 6]
+            m.box(SACK, 0.5, 0.12, 0.34, (x, 0.88, -0.18), tint=(0.55, 0.42, 0.3), skip=('-y', '-z'))
+            for i in range(4):
+                for j in range(3):
+                    ball(m, GLOW, 0.066, (x - 0.18 + i * 0.12 + (j % 2) * 0.03, 0.98 + (2 - j) * 0.05, -0.07 - (2 - j) * 0.1), shine(c, 0.55 * g.uniform(0.75, 1.15)))
+        for x in np.linspace(-w / 2 + 0.25, w / 2 - 0.25, max(2, int(w / 0.5))):       # bananas and nets on hooks
+            c = '#d8b22c' if g.random() < 0.6 else '#c23a26'
+            for q in range(3):
+                ball(m, GLOW, 0.09 - q * 0.015, (x + g.uniform(-0.03, 0.03), 2.25 - q * 0.15, -0.3), shine(c, 0.5 * g.uniform(0.8, 1.1)), tall=1.3)
+    elif kind == 'basins':
+        for x in np.linspace(-w / 2 + 0.24, w / 2 - 0.24, max(2, int(w / 0.46))):
+            for q in range(g.integers(3, 6)):
+                m.lathe(GLOW, [(0.13, 0.85 + q * 0.055), (0.2, 0.97 + q * 0.055)], 7, (x, 0, -0.2), I3, hue(0.45), caps=(False, True))
+        for y in levels:
+            for x in xs:
+                t = g.uniform(0.18, 0.32)
+                m.lathe(GLOW, [(0.07, y + 0.02), (0.095, y + t)], 6, (x, 0, -0.35), I3, hue(0.42), caps=(False, True))
+    elif kind == 'bags':
+        for row, (y, z) in enumerate(((2.3, -0.12), (1.75, -0.3), (1.2, -0.38))):
+            for x in xs[row % 2::2]:
+                c, h = hue(0.42), g.uniform(0.3, 0.42)
+                m.box(GLOW, 0.27, h, 0.12, (x, y - h / 2, z), tint=c, bevel=0.03)
+                m.box(GLOW, 0.2, h * 0.4, 0.03, (x, y - h * 0.68, z + 0.07), tint=c * 0.6, skip=('-z',))
+        for x in xs[::2]:
+            m.box(GLOW, 0.34, 0.26, 0.24, (x, 0.98, -0.2), tint=hue(0.4), bevel=0.03)
+    elif kind == 'shoes':
+        for y in (0.85,) + levels:
+            for x in xs:
+                c = hue(0.45)
+                for s in (-0.048, 0.048):
+                    m.box(GLOW, 0.075, 0.05, 0.22, (x + s, y + 0.05, -0.33 if y > 1 else -0.18), tint=c, skip=('-y', '-z'))
+    elif kind == 'bread':
+        for y in (0.85,) + levels:
+            for x in xs:
+                c = ['#c98a42', '#b56f2c', '#d8a860', '#8f5526'][g.integers(4)]
+                m.box(GLOW, 0.19, g.uniform(0.09, 0.15), 0.2, (x, y + 0.08, -0.33 if y > 1 else -0.18), tint=shine(c, 0.62 * g.uniform(0.8, 1.15)), bevel=0.04)
+    elif kind == 'lamps':
+        for y in levels:
+            for x in xs[::2]:
+                m.box(GLOW, 0.24, 0.26, 0.18, (x, y + 0.15, -0.36), tint=hue(0.3), skip=('-y', '-z'))
+        for k, x in enumerate(np.linspace(-w / 2 + 0.35, w / 2 - 0.35, max(2, int(w / 0.75)))):
+            star(m, (x, 2.2 - 0.35 * (k % 2), -0.12), 0.27, GOODS[g.integers(len(GOODS))])
+        for x in xs:
+            ball(m, GLOW, 0.06, (x, 0.92, -0.16), shine('#fff0c8', 2.0))
+    else:                                                          # sacks, opened, with scoops, and full ones behind
+        for x in np.linspace(-w / 2 + 0.3, w / 2 - 0.3, max(2, int(w / 0.58))):
+            m.lathe(SACK, [(0.2, 0.84), (0.24, 1.0), (0.22, 1.1)], 8, (x, 0, -0.2), I3, (0.95, 0.9, 0.85), caps=(False, False))
+            m.lathe(GLOW, [(0.215, 1.07), (0.0, 1.17)], 8, (x, 0, -0.2), I3, shine(['#e8e0cc', '#c89a5a', '#7a3a22', '#d8c890'][g.integers(4)], 0.5), caps=(False, False))
+        for y in levels[1:]:
+            for x in xs[::2]:
+                m.box(SACK, 0.42, 0.2, 0.22, (x, y + 0.12, -0.35), tint=np.array([1, 0.95, 0.88]) * g.uniform(0.7, 1.0), bevel=0.06)
+
+
+def bay(m, w, kind, seed, h=2.72):
+    """One shop front: an opening w wide in a wall whose face is z = 0. The back of the opening is at -0.52."""
+    g = np.random.default_rng(int(seed * 1e6) % 2 ** 31)
+    y0, x = 0.14, w / 2
+    roll = g.random()
+    shut = roll < (0.62 if kind == 'store' else 0.2)
+    half = not shut and roll > 0.86
+    metal = sheet_tint(pick(CORR_TINTS, seed, 5)) * g.uniform(0.8, 1.05)
+    m.box(METAL, w, 0.26, 0.3, (0, h - 0.1, -0.02), tint=STEEL_COL, skip=('-x', '+x', '-z'))         # the box the shutter rolls into
+    for s in (-1, 1):
+        m.box(METAL, 0.06, h - y0, 0.1, (s * (x - 0.03), (h + y0) / 2, -0.02), tint=STEEL_COL * np.array(0.8), skip=('-y', '-z'))
+    if shut:
+        quad(m, CORRUGATED, -x, x, y0, h, -0.05, metal, turn=True)
+        m.box(METAL, w - 0.1, 0.1, 0.06, (0, y0 + 0.06, -0.03), tint=STEEL_COL)
+        m.box(METAL, 0.12, 0.09, 0.05, (0, y0 + 0.16, 0.0), tint=(0.5, 0.42, 0.2))
+        if kind == 'store':
+            word = str(int(g.integers(1, 40)))
+            write(m, PAINT, word, (0, 1.75, -0.042), 1.0, 0.72, lin('#e6dfd0') * 0.8)
+            for q in range(int(w / 0.3)):                          # hazard stripes along the foot
+                a = -x + 0.05 + q * 0.3
+                m.add(PAINT, [(a, y0 + 0.24, -0.044), (a + 0.15, y0 + 0.24, -0.044), (a + 0.3, y0 + 0.44, -0.044), (a + 0.15, y0 + 0.44, -0.044)], [(0, 1, 2, 3)], tint=lin('#e2b23a') * 0.8)
+        elif g.random() < 0.7:                                     # bills pasted on it
+            for q in range(g.integers(1, 5)):
+                a, b2 = g.uniform(-x + 0.2, x - 0.55), g.uniform(0.7, 1.6)
+                c = lin(PAINTS[g.integers(len(PAINTS))])
+                quad(m, PAINT, a, a + 0.36, b2, b2 + 0.5, -0.044, lin('#d8d2c4') * 0.8)
+                quad(m, PAINT, a + 0.04, a + 0.32, b2 + 0.24, b2 + 0.46, -0.040, c)
+        return False
+    warm = shine('#c8a67a', 0.34 * g.uniform(0.8, 1.2))
+    d = -0.52
+    quad(m, GLOW, -x, x, y0, h, d, warm)
+    m.add(GLOW, [(-x, y0, d), (-x, y0, 0), (-x, h, 0), (-x, h, d)], [(3, 2, 1, 0)], tint=warm * 0.8)
+    m.add(GLOW, [(x, y0, d), (x, y0, 0), (x, h, 0), (x, h, d)], [(0, 1, 2, 3)], tint=warm * 0.8)
+    flat(m, GLOW, -x, x, d, 0, h - 0.23, warm * 1.2, up=False)
+    m.box(GLOW, w * 0.62, 0.05, 0.05, (0, h - 0.28, -0.2), tint=shine('#fff2dc', 3.0))
+    if half:
+        quad(m, CORRUGATED, -x, x, 1.7, h, -0.05, metal, turn=True)
+        m.box(METAL, w - 0.1, 0.09, 0.06, (0, 1.7, -0.03), tint=STEEL_COL)
+    if kind == 'store':                                            # an open bay: crates and sacks inside
+        for q in range(max(2, int(w / 0.6))):
+            a = -x + 0.35 + q * 0.6
+            for l in range(g.integers(1, 4)):
+                t = np.array([0.62, 0.5, 0.36]) * g.uniform(0.6, 1.0)
+                m.box(SACK, 0.52, 0.42, 0.36, (a, y0 + 0.22 + l * 0.44, -0.3), tint=t, bevel=0.02 if g.random() < 0.5 else 0.08)
+    else:
+        wares(m, kind, w - 0.12, seed)
+    return True
+
+
+# ------------------------------------------------------------------ houses
+def _inside(boxes, p, skip=None):
+    return any(b is not skip and abs(p[0] - b['x']) < b['w'] / 2 - 0.02 and abs(p[2] - b['z']) < b['d'] / 2 - 0.02 and abs(p[1] - b['y']) < b['h'] / 2 - 0.02 for b in boxes)
+
+
+class Face:
+    """One side of a house, as a frame with x along it, y up and z out."""
+
+    def __init__(self, b, k, limit, boxes):
+        nx, nz = ((0, -1), (1, 0), (0, 1), (-1, 0))[k]
+        self.n, self.b, self.boxes, self.limit = (nx, nz), b, boxes, limit
+        self.yaw = math.atan2(nx, nz)
+        self.at = (b['x'] + nx * b['w'] / 2, 0, b['z'] + nz * b['d'] / 2)
+        self.w = b['d'] if nx else b['w']
+
+    def world(self, x, y, z):
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        return self.at[0] + x * c + z * s, y, self.at[2] - x * s + z * c
+
+    def open(self, x, y, out=0.3):
+        """Whether somebody could see this spot of the wall."""
+        p = self.world(x, y, out)
+        return abs(p[0]) < self.limit[0] - 0.02 and abs(p[2]) < self.limit[1] - 0.02 and not _inside(self.boxes, p, self.b)
+
+    def clear(self, x0, x1, y0, y1):
+        return all(self.open(x, y) for x in (x0, (x0 + x1) / 2, x1) for y in (y0, y1))
+
+
+def panels(m, face, mat, y0, y1, tint, wide=1.9, high=1.8, z=0.0, seed=0, rough=0.16):
+    """A wall of sheets, each a little different, without those nobody sees."""
+    nx, ny = max(1, round(face.w / wide)), max(1, round((y1 - y0) / high))
+    v, f, c, uv = [], [], [], []
+    t = TILE.get(mat, 1.0)
+    for i in range(nx):
+        for j in range(ny):
+            a, b = -face.w / 2 + face.w * i / nx, -face.w / 2 + face.w * (i + 1) / nx
+            p, q = y0 + (y1 - y0) * j / ny, y0 + (y1 - y0) * (j + 1) / ny
+            if not any(face.open(x, y) for x in (a + 0.1, (a + b) / 2, b - 0.1) for y in (p + 0.1, (p + q) / 2, q - 0.1)):
+                continue
+            k = len(v)
+            v += [(a, p, z), (b, p, z), (b, q, z), (a, q, z)]
+            f.append((k, k + 1, k + 2, k + 3))
+            r = _rnd(face.at[0] + i, face.at[2] + j, seed)
+            hue = np.asarray(tint, float) * (1 - rough + 2 * rough * r)
+            if mat == CORRUGATED and r > 0.9:
+                hue = sheet_tint('#7d5138') * (0.6 + 0.4 * _rnd(i, j, seed))                     # a rusty one
+            low = 0.62 if y0 < 0.5 and j == 0 else 1.0                                          # splashed foot
+            c += [hue * low * 0.8, hue * low * 0.8, hue, hue]
+            su, sv = _rnd(i, j, face.at[0]), _rnd(j, i, face.at[2])
+            step = 0.456 if mat == CORRUGATED else 1.0                                          # whole ribs, so sheets meet
+            uv += [((x + round(su * 6) * step) / t, (y + sv * 2) / t) for x, y in ((a, p), (b, p), (b, q), (a, q))]
+    if v:
+        m.add(mat, v, f, tint=np.array(c), uv=uv)
+
+
+def window(m, x, y, w, h, lit, seed):
+    """A steel window with a sill, in a wall at z = 0."""
+    quad(m, GLOW if lit else PAINT, x - w / 2, x + w / 2, y, y + h, 0.012, shine('#d8a86a', 0.55 + 0.5 * _rnd(seed, 1)) if lit else np.array([0.018, 0.024, 0.03]))
+    if lit and _rnd(seed, 3) > 0.4:                                # a curtain half drawn
+        a = x - w / 2 if _rnd(seed, 4) > 0.5 else x + w * 0.08
+        quad(m, GLOW, a, a + w * 0.42, y, y + h, 0.016, shine(pick(GOODS, seed, 7), 0.4))
+    c = lin(pick(['#8b9296', '#4a5a5e', '#c8c0ae', '#3a4a40'], seed, 9))
+    for s in (-1, 1):
+        m.box(PAINT, 0.07, h + 0.1, 0.09, (x + s * w / 2, y + h / 2, 0.03), tint=c, skip=('-z',))
+    m.box(PAINT, w, 0.07, 0.09, (x, y + h, 0.03), tint=c, skip=('-z', '-x', '+x'))
+    m.box(PAINT, w + 0.2, 0.08, 0.2, (x, y - 0.03, 0.09), tint=c * 0.8, skip=('-z',))
+    for q in (1 / 3, 2 / 3):
+        m.box(PAINT, 0.035, h, 0.04, (x - w / 2 + w * q, y + h / 2, 0.02), tint=c, skip=('-z', '-y', '+y'))
+    m.box(PAINT, w, 0.035, 0.04, (x, y + h * 0.62, 0.02), tint=c, skip=('-z', '-x', '+x'))
+
+
+def aircon(m, x, y):
+    m.box(PAINT, 0.72, 0.46, 0.38, (x, y, 0.2), tint=lin('#b8b5a8'), skip=('-z',), bevel=0.02)
+    quad(m, PAINT, x - 0.28, x + 0.1, y - 0.17, y + 0.17, 0.396, np.array([0.03, 0.03, 0.032]))
+    for q in range(4):
+        m.box(PAINT, 0.38, 0.012, 0.012, (x - 0.09, y - 0.13 + q * 0.085, 0.4), tint=lin('#8f8c80'), skip=('-z',))
+    for s in (-0.28, 0.28):
+        m.box(METAL, 0.04, 0.04, 0.4, (x + s, y - 0.25, 0.2), tint=IRON, skip=('-z',))
+
+
+def upper(m, face, y0, y1, seed, main, bright):
+    """Windows, coolers, washing and pipes on the sheet metal, wherever there is room."""
+    floors = max(1, round((y1 - y0) / 3.6))
+    n = max(1, round(face.w / 2.5))
+    for fl in range(floors):
+        base = y0 + (y1 - y0) * fl / floors
+        if fl:
+            m.box(METAL, face.w, 0.12, 0.1, (0, base, 0.02), tint=STEEL_COL, skip=('-z',)) if face.clear(-face.w / 2 + 0.2, face.w / 2 - 0.2, base, base) else None
+        for i in range(n):
+            x = -face.w / 2 + face.w * (i + 0.5) / n
+            r = _rnd(face.at[0] + x, base + face.at[2], seed + 1)
+            if not face.clear(x - 0.95, x + 0.95, base + 0.5, base + 2.9):
+                continue
+            if r < (0.66 if main else 0.4):
+                window(m, x, base + 1.15, 1.3, 1.25, _rnd(x, base, seed + 2) < bright, r)
+                if _rnd(x, base, seed + 3) > 0.62:
+                    aircon(m, x + 0.1, base + 0.72)
+                elif main and _rnd(x, base, seed + 4) > 0.72:          # washing on a pole
+                    m.tube(METAL, [(x - 0.9, base + 1.0, 0.45), (x + 0.9, base + 1.0, 0.45)], 0.014, 3, STEEL_COL)
+                    for s in (-0.8, 0.8):
+                        m.box(METAL, 0.03, 0.03, 0.46, (x + s, base + 1.0, 0.23), tint=IRON, skip=('-z',))
+                    for q in range(4):
+                        shirt(m, PAINT, x - 0.62 + q * 0.42, base + 0.99, 0.45, 0.62, lin(pick(GOODS, x, q, seed)) * 0.8)
+            elif r < 0.74:                                          # louvres
+                m.box(METAL, 1.2, 0.9, 0.06, (x, base + 1.8, 0.03), tint=IRON, skip=('-z',))
+                for q in range(6):
+                    m.box(METAL, 1.1, 0.05, 0.08, (x, base + 1.45 + q * 0.14, 0.07), tint=STEEL_COL, skip=('-z', '-x', '+x'))
+    if face.clear(face.w / 2 - 0.4, face.w / 2 - 0.2, 1.0, y1 - 0.4):
+        m.box(METAL, 0.11, y1 - 0.2, 0.11, (face.w / 2 - 0.3, (y1 + 0.2) / 2, 0.07), tint=STEEL_COL * np.array(0.9), skip=('-z', '-y'))
+
+
+def awning(m, i, hue, seed, stand):
+    """A tarp on a frame, sagging between its posts, with a hem in front and bulbs under it."""
+    n = np.array([-math.sin(i['rz']), 0, math.sin(i['rx'])])       # which way is down is the way out
+    n = n / max(np.linalg.norm(n), 1e-9)
+    yaw = math.atan2(n[0], n[2])
+    L, D = (i['d'], i['w']) if abs(n[0]) > 0.5 else (i['w'], i['d'])
+    m.push(i['x'], i['y'], i['z'], yaw)
+    L -= 0.12
+    drop = math.tan(0.16) * D / 2
+    strips, posts = max(4, round(L / 0.5)), max(1, round(L / 2.5))
+    stripes = _rnd(seed, 21) < 0.5
+    pale = sheet_tint('#d8d2c4')
+    v, c, uv = [], [], []
+    for a in range(strips):
+        t = hue if a % 2 or not stripes else pale
+        for j in range(5):
+            for s in (a / strips, (a + 1) / strips):
+                k = j / 4
+                sag = 0.13 * math.sin(math.pi * k) * (0.6 + 0.4 * math.sin(5 * s * L + seed * 9)) + 0.07 * abs(math.sin(math.pi * s * posts)) * k
+                v.append(((s - 0.5) * L, drop - 2 * drop * k - sag, -D / 2 + D * k))
+                c.append(t * (1 - 0.2 * k))
+                uv.append((s * L / 2, k * D / 2))
+        e = [np.array(v[-2]), np.array(v[-1])]
+        low = 0.2 + 0.07 * (a % 2)
+        v += [e[0], e[1], e[1] - (0, low, -0.02), e[0] - (0, low, -0.02)]
+    sheet, hem = [], []
+    for a in range(strips):
+        sheet += v[a * 14:a * 14 + 10]
+        hem += v[a * 14 + 10:a * 14 + 14]
+    m.add(TARP, sheet, [(a * 10 + j * 2, a * 10 + j * 2 + 2, a * 10 + j * 2 + 3, a * 10 + j * 2 + 1) for a in range(strips) for j in range(4)], tint=np.array(c), uv=uv, smooth=True)
+    hc = np.repeat(np.array([(hue if a % 2 or not stripes else pale) * 0.85 for a in range(strips)]), 4, 0)
+    m.add(TARP, hem, [(a * 4 + 3, a * 4 + 2, a * 4 + 1, a * 4) for a in range(strips)], tint=hc, uv=[(p[0] / 2, p[1] / 2) for p in hem])
+    for q in range(posts + 1):
+        x = -L / 2 + 0.05 + (L - 0.1) * q / posts
+        m.tube(METAL, [(x, drop - 0.02, -D / 2), (x, -drop - 0.02, D / 2)], 0.02, 4, STEEL_COL)
+        if stand:                                                  # in an alley they would be in the way: there the frame hangs from the wall
+            m.box(METAL, 0.05, i['y'] - drop, 0.05, (x, -(i['y'] + drop) / 2, D / 2 - 0.02), tint=STEEL_COL, skip=('-y',))
+    m.tube(METAL, [(-L / 2, -drop, D / 2 - 0.02), (L / 2, -drop, D / 2 - 0.02)], 0.022, 4, STEEL_COL)
+    P = rope(m, (-L / 2, -drop - 0.16, D / 2 - 0.12), (L / 2, -drop - 0.16, D / 2 - 0.12), 0.1, 6, 0.008)
+    for q in range(max(2, round(L / 1.05))):
+        ball(m, GLOW, 0.055, P((q + 0.5) / max(2, round(L / 1.05))) - (0, 0.05, 0), shine('#ffe2b0', 3.2), tall=1.2)
+    m.pop()
+
+
+def house(m, low, high, front, tarp, name, boxes, limit):
+    """A shop with goods in front, sheet metal rooms above, and what hangs on them."""
+    x, z = low['x'], low['z']
+    seed = round(_rnd(x, z, 1.7), 4)
+    top = high['y'] + high['h'] / 2
+    whole = {**low, 'y': top / 2, 'h': top}
+    away = [b for b in boxes if (b['x'], b['z']) != (x, z)] + [whole]
+    paint = sheet_tint(pick(CORR_TINTS, x, z, 3)) * (0.85 + 0.25 * seed)
+    wall = lin(pick(['#c9c0ae', '#b6b2a6', '#9fb0a8', '#c8b48e', '#a9a49a'], x, z, 5)) / lin('#c9c4b8')
+    kinds = THEME.get(name, MIXED)
+    kind = kinds[int(_rnd(x, z, 8) * 997) % len(kinds)]
+    lit_up = 0.45
+    side = int(np.argmin([math.hypot(front['x'] - (x + nx * low['w'] / 2), front['z'] - (z + nz * low['d'] / 2)) for nx, nz in ((0, -1), (1, 0), (0, 1), (-1, 0))]))
+    for k in range(4):
+        F = Face(whole, k, limit, away)
+        m.push(*F.at, F.yaw)
+        panels(m, F, CORRUGATED, 4.0, top, paint, seed=seed)
+        if k == side:
+            n = max(1, round(F.w / 2.55))
+            bw, pillar = F.w / n, 0.34
+            m.box(CONCRETE, F.w, 1.28, 0.55, (0, 3.36, -0.275), tint=wall, skip=('-x', '+x', '-z', '+y'))
+            for q in range(n + 1):
+                a = -F.w / 2 + q * bw
+                a += pillar / 2 if q == 0 else -pillar / 2 if q == n else 0
+                m.box(CONCRETE, pillar, 2.72, 0.62, (a, 1.36, -0.25), tint=wall * (0.8 + 0.2 * _rnd(a, x, z)), skip=('-y', '-z'))
+                m.box(CONCRETE, pillar + 0.04, 0.42, 0.66, (a, 0.35, -0.24), tint=wall * 0.45, skip=('-y', '-z'))
+            for q in range(n):
+                a = -F.w / 2 + (q + 0.5) * bw
+                m.push(a, 0, 0.04)
+                bay(m, bw - pillar - (pillar / 2 if n == 1 else 0), kind, round(_rnd(x + a, z, q + 2), 4) + 1e-4)
+                m.pop()
+            # the name above the awning
+            words = pick(SIGNS[kind], x, z, 11)
+            sw, back = min(F.w - 0.5, 0.42 * len(words) + 0.8), pick(PAINTS, x, z, 12)
+            bright = _rnd(x, z, 13) < 0.55 and lin(back).mean() < 0.2
+            m.box(METAL, sw + 0.1, 0.78, 0.14, (0, 3.98, 0.1), tint=IRON, skip=('-z',))
+            quad(m, GLOW if bright else PAINT, -sw / 2, sw / 2, 3.64, 4.32, 0.178, shine('#f0dcb0', 1.1) if bright else lin(back))
+            write(m, PAINT if bright else GLOW, words, (0, 3.98, 0.19), sw - 0.35, 0.42, lin(back) * 0.6 if bright else shine('#ffe6b8', 1.6))
+            for q in range(3):                                     # cables along the front
+                y = 4.62 + q * 0.09
+                rope(m, (-F.w / 2, y, 0.1 + q * 0.03), (F.w / 2, y + 0.05, 0.1 + q * 0.03), 0.12 + 0.07 * q, 6, 0.014)
+            m.box(METAL, 0.3, 0.42, 0.16, (F.w / 2 - 0.8, 4.75, 0.08), tint=STEEL_COL, skip=('-z',))
+            if top > 9 and _rnd(x, z, 14) < 0.8:                   # a tall sign that sticks out over the walk
+                s = -1 if _rnd(x, z, 15) < 0.5 else 1
+                if F.open(s * (F.w / 2 - 0.5), 7, 1.0):
+                    word, hue = pick(BLADES, x, z, 16), pick(['#c8322a', '#2a8f96', '#e2bd38', '#e07aa0'], x, z, 17)
+                    m.push(s * (F.w / 2 - 0.5), 7.3, 0.62)
+                    m.box(METAL, 0.2, 3.3, 0.86, tint=IRON)
+                    for t in (-1, 1):
+                        m.push(t * 0.105, 0, 0, t * math.pi / 2)
+                        quad(m, GLOW, -0.39, 0.39, -1.6, 1.6, 0, shine(hue, 0.75))
+                        write(m, GLOW, word, (0, 0, 0.012), 0.62, 3.0, shine('#fff4dc', 2.6), down=True)
+                        m.pop()
+                    for y in (-1.2, 1.2):
+                        m.box(METAL, 0.05, 0.05, 0.4, (0, y, -0.5), tint=IRON)
+                    m.pop()
+            upper(m, F, 4.0, top, seed + k, True, lit_up)
+        else:
+            panels(m, F, CONCRETE, 0.0, 4.0, wall, 2.6, 4.0, seed=seed + 1, rough=0.08)
+            upper(m, F, 4.0, top, seed + k, False, lit_up * 0.7)
+            if F.clear(-1.2, 1.2, 0.4, 3.4):                       # a plain side: posters, a meter, a pipe
+                for q in range(int(F.w / 1.5)):
+                    a = -F.w / 2 + 0.8 + q * 1.5
+                    if F.clear(a - 0.4, a + 0.4, 1.0, 2.2) and _rnd(a, x, z) > 0.45:
+                        c = lin(pick(PAINTS, a, x, z)) * 0.8
+                        quad(m, PAINT, a - 0.3, a + 0.3, 1.15, 2.0, 0.008, lin('#cfc8b6') * 0.75)
+                        quad(m, PAINT, a - 0.26, a + 0.26, 1.5, 1.96, 0.012, c)
+                        write(m, PAINT, pick(['SALE', 'FIESTA', 'RAFFLE', 'WANTED: HELP', 'BASKETBALL'], a, z), (a, 1.33, 0.012), 0.5, 0.11, c * 0.5)
+        if any(F.open(a, top - 0.2) for a in (-F.w / 2 + 0.2, 0, F.w / 2 - 0.2)):
+            m.box(METAL, F.w + 0.16, 0.22, 0.16, (0, top - 0.02, 0.02), tint=STEEL_COL * np.array(0.85))
+        m.pop()
+    # the roof: sheets, a tank, vents
+    w, d = low['w'], low['d']
+    nx, nz = max(1, round(w / 1.9)), max(1, round(d / 1.9))
+    v, f, c = [], [], []
+    for a in range(nx):
+        for b in range(nz):
+            k = len(v)
+            t = sheet_tint('#7d5138') * 0.7 if _rnd(x + a, z + b, 4) > 0.86 else sheet_tint('#878f93') * (0.55 + 0.3 * _rnd(x + a, z + b, 5))
+            for p, q in ((0, 0), (0, 1), (1, 1), (1, 0)):
+                v.append((x - w / 2 + w * (a + p) / nx, top, z - d / 2 + d * (b + q) / nz))
+                c.append(t)
+            f.append((k, k + 1, k + 2, k + 3))
+    m.add(CORRUGATED, v, f, tint=np.array(c))
+    ox, oz = (-1 if _rnd(x, z, 31) < 0.5 else 1) * (w / 2 - 1.0), (-1 if _rnd(x, z, 32) < 0.5 else 1) * (d / 2 - 1.0)
+    if _rnd(x, z, 33) < 0.65:
+        for s in (-0.35, 0.35):
+            m.box(METAL, 0.08, 0.5, 0.9, (x + ox + s, top + 0.25, z + oz), tint=IRON)
+        m.lathe(PAINT, [(0.5, 0.5), (0.52, 0.8), (0.5, 1.1), (0.52, 1.4), (0.5, 1.6), (0.18, 1.78), (0.16, 1.86)], 12, (x + ox, top, z + oz), I3, lin(pick(['#1f4f8a', '#20262a', '#b8b5a8'], x, z, 34)), caps=(False, True))
+    m.lathe(METAL, [(0.12, 0), (0.12, 0.5), (0.24, 0.52), (0.26, 0.62), (0.05, 0.8)], 8, (x - ox * 0.8, top, z + oz * 0.7), I3, STEEL_COL, caps=(False, True))
+    m.tube(METAL, [(x - ox, top, z - oz), (x - ox, top + 2.2, z - oz)], 0.02, 3, STEEL_COL)
+    for q in range(4):
+        m.box(METAL, 0.9 - q * 0.16, 0.02, 0.02, (x - ox, top + 2.1 - q * 0.16, z - oz), tint=STEEL_COL)
+    awning(m, tarp, sheet_tint('#c8672a' if 'orange' in tarp['material'] else pick(['#2560a8', '#2560a8', '#2a7a5a', '#b8322a'], x, z, 22)), seed, abs(front['x']) > 5 if front['w'] < front['d'] else abs(front['z']) > 5 or name.startswith('edge'))
+
+
+# ------------------------------------------------------------------ over the street
+def garland(m, a, b, sag, kind, seed):
+    long = math.dist(a, b)
+    P = rope(m, a, b, sag, max(6, round(long / 1.6)), 0.01)
+    yaw = math.atan2(-(b[2] - a[2]), b[0] - a[0])
+    if kind == 'bulbs':
+        n = round(long / 0.85)
+        for q in range(1, n):
+            ball(m, GLOW, 0.06, P(q / n) - (0, 0.07, 0), shine(['#ffe2b0', '#ffe2b0', '#ff9a5a', '#a8e0c0'][q % 4], 3.0), tall=1.25)
+    elif kind == 'flags':
+        n = round(long / 0.5)
+        v, f, c = [], [], []
+        for q in range(1, n):
+            p, t = P(q / n), 0.5 * (_rnd(q, *a[:2]) - 0.5)
+            u, k = np.array([math.cos(yaw), 0, -math.sin(yaw)]) * 0.16, len(v)
+            v += [p - u, p + u, p + (t * math.sin(yaw) * 0.4, -0.42, t * math.cos(yaw) * 0.4)]
+            f += [(k, k + 2, k + 1), (k, k + 1, k + 2)]
+            c += [lin(GOODS[q % len(GOODS)])] * 3
+        m.add(PAINT, v, f, tint=np.array(c))
+    else:
+        n = max(2, round(long / 3.2))
+        for q in range(1, n):
+            p = P(q / n)
+            star(m, p - (0, 0.72, 0), 0.52, GOODS[(q + int(seed * 50)) % len(GOODS)], yaw)
+            m.box(PAINT, 0.012, 0.24, 0.012, p - (0, 0.12, 0), tint=IRON)
+
+
+def overhead(m, name, fronts, poles):
+    """Strings between fronts that look at each other, and from pole to pole."""
+    n = 0
+    for a in fronts:
+        for b in fronts:
+            if a['n'][0] + b['n'][0] or a['n'][1] + b['n'][1] or (a['n'][0] or a['n'][1]) < 0:
+                continue
+            k = 2 if a['n'][0] else 0
+            gap = abs(a['at'][2 - k] - b['at'][2 - k])
+            lo, hi = max(a['lo'], b['lo']) + 0.6, min(a['hi'], b['hi']) - 0.6
+            if hi - lo < 0.6 or gap < 3 or gap > 20:
+                continue
+            for q in np.linspace(lo + 0.4, hi - 0.4, 2 if hi - lo > 4 else 1):
+                y = 6.5 + 0.7 * _rnd(q, a['at'][0], n)
+                p, r = [0, y, 0], [0, y + 0.3, 0]
+                p[k], r[k] = q, q + 0.8 * (_rnd(q, 3) - 0.5)
+                p[2 - k], r[2 - k] = a['at'][2 - k], b['at'][2 - k]
+                kind = ['bulbs', 'flags', 'bulbs', 'stars'][n % 4]
+                garland(m, p, r, min(0.9, gap * 0.06), kind, _rnd(q, n))
+                n += 1
+    for p, r in zip(poles, poles[1:]):
+        garland(m, (p['x'], 6.95, p['z']), (r['x'], 6.95, r['z']), 0.9, 'bulbs', 0.5)
+        garland(m, (p['x'], 6.3, p['z']), (r['x'], 6.3, r['z']), 0.8, 'stars', 0.3)
+    for p in poles:                                                # service wires from the pole to the nearest houses
+        near = sorted(fronts, key=lambda q: math.hypot(q['at'][0] - p['x'], q['at'][2] - p['z']))[:3]
+        for q, f in enumerate(near):
+            for s in (0, 0.25):
+                rope(m, (p['x'], 6.6 - s, p['z']), (f['at'][0], 5.5 + 0.3 * q - s, f['at'][2]), 0.45 + s, 6, 0.013)
+
+
+def pole(m, i, name):
+    x, z, h = i['x'], i['z'], i['y'] + i['h'] / 2
+    m.lathe(CONCRETE, [(0.17, -0.02), (0.12, h)], 10, (x, 0, z), I3, lin('#8a8880') / lin('#c9c4b8') * 1.2, caps=(False, True))
+    m.box(PAINT, 0.36, 0.5, 0.012, (x, 1.7, z + 0.165), tint=lin('#e2b23a'))
+    if name == 'crossing-b':                                       # the light mast: a frame of floodlights, turned to the middle
+        m.push(x, h, z, math.atan2(-x, -z))
+        for y in (-0.25, 0.35):
+            m.box(METAL, 2.3, 0.08, 0.08, (0, y, 0.1), tint=STEEL_COL)
+            for q in (-0.85, 0, 0.85):
+                R = np.array([[1, 0, 0], [0, math.cos(0.6), -math.sin(0.6)], [0, math.sin(0.6), math.cos(0.6)]])
+                m.box(METAL, 0.62, 0.44, 0.18, (q, y, 0.3), R, IRON, bevel=0.03)
+                m.box(GLOW, 0.52, 0.34, 0.02, np.array((q, y, 0.3)) + R @ np.array([0, 0, 0.095]), R, np.clip(shine('#f4f0e8', 5), 0, 1))
+        m.pop()
+        return
+    m.box(METAL, 1.9, 0.1, 0.1, (x, h - 0.35, z), tint=IRON)
+    m.box(METAL, 1.3, 0.1, 0.1, (x, h - 0.85, z), tint=IRON)
+    for q in (-0.85, -0.45, 0.45, 0.85):
+        m.lathe(PAINT, [(0.05, 0), (0.07, 0.05), (0.04, 0.1), (0.06, 0.15), (0.03, 0.2)], 6, (x + q, h - 0.3, z), I3, lin('#6a3a2a'))
+    m.lathe(METAL, [(0.24, 0), (0.26, 0.05), (0.26, 0.72), (0.2, 0.8)], 10, (x + 0.42, h - 1.95, z), I3, STEEL_COL)
+    m.box(METAL, 0.3, 0.06, 0.06, (x + 0.2, h - 1.5, z), tint=IRON)
+    for q in range(3):                                             # a coil of spare cable
+        a = np.linspace(0, 2 * math.pi, 9)
+        m.tube(PAINT, [(x + math.sin(t) * (0.3 + 0.03 * q), h - 2.5 + math.cos(t) * (0.3 + 0.03 * q), z + 0.15 + 0.03 * q) for t in a], 0.014, 3, (0.02, 0.02, 0.022))
+
+
+def litter(m, data):
+    """Flattened boxes, leaves and bags, and the covers of the drain. All flat: nothing to trip over."""
+    g = np.random.default_rng(sum(map(ord, data['name'])))
+    X, Z = data['size'][0] / 2 - 0.6, data['size'][1] / 2 - 0.6
+    walls = [i for i in data['items'] if i['h'] > 0.5 and i['y'] - i['h'] / 2 < 1]
+    walks = [i for i in data['items'] if i['material'] == FLOOR and i['y'] > 0]
+    for _ in range(46 * data['cells']):
+        x, z = g.uniform(-X, X), g.uniform(-Z, Z)
+        if _inside([{**w, 'y': 0, 'h': 9, 'w': w['w'] + 0.9, 'd': w['d'] + 0.9} for w in walls], (x, 0, z)):
+            continue
+        y = 0.012 + max([w['y'] + w['h'] / 2 for w in walks if abs(x - w['x']) < w['w'] / 2 and abs(z - w['z']) < w['d'] / 2] or [0])
+        if any(abs(abs(x - w['x']) - w['w'] / 2) < 0.5 or abs(abs(z - w['z']) - w['d'] / 2) < 0.5 for w in walks):
+            continue
+        k, R = g.random(), _turn_y(g.uniform(0, 6.28))
+        s, t, c, mat = (g.uniform(0.25, 0.45), g.uniform(0.2, 0.35), np.array([0.7, 0.55, 0.38]) * g.uniform(0.5, 0.9), SACK) if k < 0.4 else (0.09, 0.06, lin('#5f8a34') * g.uniform(0.5, 1), PAINT) if k < 0.8 else (0.12, 0.1, lin(GOODS[g.integers(9)]) * 0.7, PAINT)
+        m.add(mat, [(-s, 0, -t), (-s * 0.9, 0, t), (s, 0, t * 0.9), (s * 0.85, 0, -t)], [(0, 1, 2, 3)], (x, y, z), R, c)
+
+
+def street(m, i, walk):
+    """The floor as a 2 m grid, so its wear can vary, and a kerb round the raised parts."""
+    x0, x1, z0, z1, y = i['x'] - i['w'] / 2, i['x'] + i['w'] / 2, i['z'] - i['d'] / 2, i['z'] + i['d'] / 2, i['y'] + i['h'] / 2
+    nx, nz = max(1, round((x1 - x0) / 2)), max(1, round((z1 - z0) / 2))
+    t = np.array([1.0, 0.98, 0.94]) if walk else np.array([0.6, 0.6, 0.62])
+    v = [(x0 + (x1 - x0) * a / nx, y, z0 + (z1 - z0) * b / nz) for b in range(nz + 1) for a in range(nx + 1)]
+    m.add(FLOOR, v, [(b * (nx + 1) + a, (b + 1) * (nx + 1) + a, (b + 1) * (nx + 1) + a + 1, b * (nx + 1) + a + 1) for b in range(nz) for a in range(nx)], tint=t)
+    if walk:
+        for w, d, x, z in ((x1 - x0, 0.16, i['x'], z0 + 0.08), (x1 - x0, 0.16, i['x'], z1 - 0.08), (0.16, z1 - z0, x0 + 0.08, i['z']), (0.16, z1 - z0, x1 - 0.08, i['z'])):
+            if max(abs(x), abs(z)) < 15.8 or min(w, d) > 0.2:
+                m.box(CONCRETE, w, y + 0.012, d, (x, (y + 0.012) / 2, z), tint=(0.85, 0.85, 0.82), skip=('-y',))
+
+
+def hung(m, i, seed):
+    """A tarp stretched over an alley, tied at its corners."""
+    w, d, n = i['w'], i['d'], 6
+    hue = sheet_tint(pick(['#2560a8', '#c8672a', '#2a7a5a', '#d8b040', '#b8322a'], i['x'], i['z'], 41))
     R = ss._turn(i['yaw'], i['rx'], i['rz'])
-    mat = CLOTH if is_orange else TARP
-    tint = lin('#c8672a') if is_orange else (1.0, 1.0, 1.0)
-    if lean:
-        m.box(mat, w, max(h, 0.04), d, at, R, tint)
-        return
-    nx, nz = (5, 4) if max(w, d) >= 3.0 else (3, 3)
-    sag = min(0.22, min(w, d) * 0.08)
-    at_sheet = at + R @ np.array([0.0, 0.0, -d / 2.0])
-    m.sheet(mat, w, d, nx, nz, lambda s, t: np.array([0.0, 0.0, -sag * 4.0 * s * (1.0 - s) * 0.7 - sag * 0.3 * math.sin(math.pi * t)]), at_sheet, R @ np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float), tint)
-    # Corner tie ropes
-    for sx in (-w / 2, w / 2):
-        m.box(METAL, 0.025, 0.025, d, at + R @ np.array([sx, 0.0, 0.0]), R, IRON)
+    v, uv = [], []
+    for b in range(5):
+        for a in range(n + 1):
+            s, t = a / n - 0.5, b / 4 - 0.5
+            v.append((s * w, -0.32 * (1 - 4 * s * s) * (1 - 0.6 * (2 * t) ** 2) + 0.04 * math.sin(9 * s + 7 * t), t * d * (1 - 0.1 * (1 - 4 * s * s))))
+            uv.append((s * w / 2, t * d / 2))
+    f = [(b * (n + 1) + a, (b + 1) * (n + 1) + a, (b + 1) * (n + 1) + a + 1, b * (n + 1) + a + 1) for b in range(4) for a in range(n)]
+    m.add(TARP, v, f, (i['x'], i['y'], i['z']), R, hue, uv, smooth=True)
+    P = rope(m, (i['x'] - w / 2, i['y'] - 0.1, i['z'] + d / 2), (i['x'] + w / 2, i['y'] - 0.1, i['z'] + d / 2), 0.35, 6, 0.01)
+    for q in range(5):
+        ball(m, GLOW, 0.055, P((q + 0.5) / 5) - (0, 0.06, 0), shine('#ffe2b0', 3.2), tall=1.2)
 
 
-def _corrugated_upper(m, i, lean=False):
-    """Upper warehouse / market hall corrugated steel cladding with sign boards & vents."""
-    w, h, d = abs(i['w']), abs(i['h']), abs(i['d'])
-    at = np.array([i['x'], i['y'], i['z']], float)
+def railing(m, i):
+    """A waist-high guard: sheet between posts, a rail on top, cloths and a sign over it."""
+    along_x = i['w'] >= i['d']
+    L, h = (i['w'], i['h']) if along_x else (i['d'], i['h'])
+    m.push(i['x'], i['y'] - h / 2, i['z'], 0 if along_x else math.pi / 2)
+    n = max(2, round(L / 2))
+    for s in (0, math.pi):
+        m.push(0, 0, 0, s)
+        for q in range(n):
+            a = -L / 2 + L * q / n
+            t = sheet_tint(pick(['#4f7488', '#5f8792', '#878f93'], i['x'] + q, i['z'], i['y'])) * (0.75 + 0.3 * _rnd(q, i['y'], s))
+            quad(m, CORRUGATED, a + 0.05, a + L / n - 0.05, 0.1, h - 0.12, 0.018, t)
+        for q in range(max(1, int(L / 5))):
+            r = _rnd(q, i['x'] + i['y'], i['z'] + s)
+            a = -L / 2 + 1.5 + q * 5 + r * 2
+            if a < L / 2 - 1.2 and r > 0.3:                        # cloth thrown over the rail
+                quad(m, PAINT, a - 0.45, a + 0.45, h - 0.62 - 0.2 * r, h + 0.03, 0.06, lin(pick(GOODS, r, q, 2)) * 0.85)
+        m.pop()
+    for q in range(n + 1):
+        m.box(METAL, 0.06, h, 0.06, (-L / 2 + L * q / n, h / 2, 0), tint=STEEL_COL, skip=('-y',))
+    m.box(METAL, L, 0.06, 0.09, (0, h, 0), tint=STEEL_COL * np.array(1.2))
+    m.pop()
+
+
+def stairs(m, i):
+    """Steps on two strings, on the slope the plan has."""
+    w, d = i['w'], i['d']
     R = ss._turn(i['yaw'], i['rx'], i['rz'])
-    tint = lin(CORR_TINTS[int(_rnd(i['x'], i['z'], 3) * 31) % len(CORR_TINTS)]) / lin('#4f7488')
-    m.box(CORRUGATED, w, h, d, at, R, tint, bevel=0.02 if min(w, d) > 0.4 else 0.0)
-    if lean or h < 3.0 or min(w, d) < 2.0:
-        return
-    # Add painted steel roof edge trim + English market signboard on street face
-    m.box(METAL, w + 0.08, 0.16, d + 0.08, at + R @ np.array([0.0, h / 2.0, 0.0]), R, STEEL_COL)
-    if max(w, d) >= 5.0 and _rnd(i['x'], i['z'], 11) > 0.40:
-        along_z = d > w
-        ssign = -1.0 if (i['x'] > 0 if along_z else i['z'] > 0) else 1.0
-        n_off = (w / 2.0 + 0.08) if along_z else (d / 2.0 + 0.08)
-        pos = at + R @ np.array([ssign * n_off if along_z else 0.0, -h * 0.25, 0.0 if along_z else ssign * n_off])
-        sw, sd = (0.10, min(3.4, d * 0.5)) if along_z else (min(3.4, w * 0.5), 0.10)
-        m.box(GLOW, sw, 0.72, sd, pos, R, lin('#ffcf7a'))
+    a, b = np.array((i['x'], i['y'], i['z'])) + R @ np.array([-w / 2, i['h'] / 2, 0]), np.array((i['x'], i['y'], i['z'])) + R @ np.array([w / 2, i['h'] / 2, 0])
+    n = max(4, round(abs(b[1] - a[1]) / 0.19))
+    for q in range(n):
+        p = a + (b - a) * (q + 0.5) / n
+        m.box(CONCRETE, abs(b[0] - a[0]) / n + 0.03, 0.2, d - 0.2, p - (0, 0.09, 0), tint=(0.8, 0.79, 0.76))
+        m.box(METAL, 0.04, 0.03, d - 0.2, p + (math.copysign(abs(b[0] - a[0]) / n / 2, a[1] - b[1]), 0.012, 0), tint=STEEL_COL, skip=('-y',))
+    for s in (-1, 1):
+        m.box(PAINT, w, 0.34, 0.1, np.array((i['x'], i['y'], i['z'])) + (0, 0, s * (d / 2 - 0.05)), R, lin('#8b4d3c'))
+        P = lambda f, y: a + (b - a) * f + (0, y, s * (d / 2 - 0.05))
+        m.tube(METAL, [P(0, 0.95), P(1, 0.95)], 0.03, 5, STEEL_COL)
+        for q in np.linspace(0.02, 0.98, 7):
+            m.tube(METAL, [P(q, 0), P(q, 0.95)], 0.018, 4, STEEL_COL)
 
 
-def _bulb_positions(data):
-    """Deterministic bare-bulb wire positions (game coords) along road/path stalls at 2.9–3.3 m."""
-    bname = data.get('name', '')
-    pts = list(data.get('lights', []))
-    if pts:
-        return pts
-    role = data.get('role', '')
-    if role == 'edge':
-        return []
-    if bname == 'landmark':
-        return [
-            {'x': -14.0, 'y': 3.2, 'z': -4.0}, {'x': 0.0, 'y': 3.2, 'z': -4.0}, {'x': 14.0, 'y': 3.2, 'z': -4.0},
-            {'x': -14.0, 'y': 3.2, 'z': 4.0}, {'x': 0.0, 'y': 3.2, 'z': 4.0}, {'x': 14.0, 'y': 3.2, 'z': 4.0},
-        ]
-    return [{'x': -6.2, 'y': 3.05, 'z': -7.5}, {'x': 6.2, 'y': 3.05, 'z': 7.5}, {'x': -6.2, 'y': 3.05, 'z': 7.5}, {'x': 6.2, 'y': 3.05, 'z': -7.5}]
+def container(m, i, seed):
+    """The screens in front of a base: freight boxes, as wide as the plan has them."""
+    w, h, d = i['w'], i['h'], i['d']
+    hue = sheet_tint(pick(['#8b4d3c', '#3f5d78', '#4d6f62', '#a07a4a'], i['x'], i['z'], 51))
+    m.push(i['x'], 0, i['z'])
+    m.box(METAL, w - 0.06, 0.05, d - 0.06, (0, h - 0.04, 0), tint=STEEL_COL, skip=('-y',))
+    for k, (L, D) in enumerate(((w, d), (d, w), (w, d), (d, w))):
+        m.push(0, 0, 0, k * math.pi / 2)
+        n = max(1, round(L / 2.4))
+        for q in range(n):
+            a = -L / 2 + L * q / n
+            quad(m, CORRUGATED, a, a + L / n, 0.05, h, D / 2 - 0.05, hue * (0.8 + 0.25 * _rnd(q, k, i['x'])))
+        for y in (0.12, h - 0.1):
+            m.box(METAL, L, 0.2, 0.1, (0, y, D / 2 - 0.05), tint=hue * 0.35, skip=('-z',))
+        for s in (-1, 1):
+            m.box(METAL, 0.16, h, 0.12, (s * (L / 2 - 0.08), h / 2, D / 2 - 0.06), tint=hue * 0.35, skip=('-z', '-y'))
+        if L > 2:
+            word = pick(['NIGHT FREIGHT', 'PORT 9 CARGO', 'BLUE WAVE LINE'], i['x'], i['z'], k)
+            write(m, PAINT, word, (0, h * 0.62, D / 2 - 0.044), L * 0.66, 0.5, lin('#d8d2c4') * 0.8)
+        m.pop()
+    m.pop()
 
 
-def _block_extras(m, data, lean=False):
-    """Bare hanging bulbs on wires at 2.8–3.5 m."""
-    if lean:
-        return
-    for pt in _bulb_positions(data):
-        px, py, pz = pt['x'], pt['y'], pt['z']
-        m.box(METAL, 0.02, 0.55, 0.02, (px, py + 0.28, pz), I3, IRON)
-        m.lathe(GLOW, [(0.03, -0.05), (0.06, 0.0), (0.04, 0.06), (0.02, 0.08)], 8, (px, py, pz), I3, lin('#ffcf7a'), caps=(True, True))
+def canopy(m, i, name):
+    """A sheet roof on beams with lamps under it."""
+    w, h, d = i['w'], i['h'], i['d']
+    x, y, z = i['x'], i['y'], i['z']
+    F = [('#4f7488', 0), ('#5f8792', 1), ('#878f93', 2)]
+    n = max(2, round(max(w, d) / 1.9))
+    for up in (True, False):
+        for q in range(n):
+            t = sheet_tint(F[int(_rnd(q, x, up) * 30) % 3][0]) * 0.85
+            a, b = (q / n - 0.5) * max(w, d), ((q + 1) / n - 0.5) * max(w, d)
+            r = (a + x, b + x, z - d / 2, z + d / 2) if w > d else (x - w / 2, x + w / 2, a + z, b + z)
+            flat(m, CORRUGATED, *r, y + (h / 2 if up else -h / 2), t * (1 if up else 0.6), up)
+    m.box(METAL, w + 0.08, h + 0.06, 0.08, (x, y, z - d / 2), tint=STEEL_COL)
+    m.box(METAL, w + 0.08, h + 0.06, 0.08, (x, y, z + d / 2), tint=STEEL_COL)
+    m.box(METAL, 0.08, h + 0.06, d, (x - w / 2, y, z), tint=STEEL_COL)
+    m.box(METAL, 0.08, h + 0.06, d, (x + w / 2, y, z), tint=STEEL_COL)
+    k = max(2, round(max(w, d) / 3))
+    for q in range(k + 1):
+        t = (q / k - 0.5) * (max(w, d) - 0.3)
+        m.box(METAL, *((0.1, 0.2, d) if w > d else (w, 0.2, 0.1)), ((x + t, y - h / 2 - 0.1, z) if w > d else (x, y - h / 2 - 0.1, z + t)), tint=IRON, skip=('+y',))
+    for q in range(k):
+        t = ((q + 0.5) / k - 0.5) * (max(w, d) - 0.3)
+        p = (x + t, y - h / 2 - 0.16, z) if w > d else (x, y - h / 2 - 0.16, z + t)
+        m.box(GLOW, *((0.12, 0.05, 1.3) if w > d else (1.3, 0.05, 0.12)), p, tint=shine('#fff2dc', 3.4))
+    if name == 'plaza':
+        for s in (-1, 1):
+            m.push(x, y + 0.42, z + s * (d / 2 + 0.03), 0 if s > 0 else math.pi)
+            m.box(METAL, 3.6, 0.7, 0.1, tint=IRON)
+            quad(m, GLOW, -1.74, 1.74, -0.3, 0.3, 0.056, shine('#2a62a8', 0.9))
+            write(m, GLOW, 'BUS BAY', (0, 0, 0.064), 3.0, 0.4, shine('#fff4dc', 2.6))
+            m.pop()
+        for s in (-1, 1):                                          # route boards on both sides
+            m.push(x + s * (w / 2 + 0.05), y - 0.02, z, s * math.pi / 2)
+            for q, word in enumerate(('NORTH LOOP', 'PORT ROAD', 'HILL STATION')):
+                quad(m, PAINT, -5.4 + q * 3.7, -2 + q * 3.7, -0.02, 0.46, 0.03, lin('#1f2a30'))
+                write(m, GLOW, word, (-3.7 + q * 3.7, 0.22, 0.038), 3.0, 0.27, shine('#ffd070', 1.8))
+            m.pop()
 
 
-def _item(m, i, bname, lean=False):
-    mat = i['material'].partition('#')[0]
-    shape = i['shape']
-    w, h, d = abs(i['w']), abs(i['h']), abs(i['d'])
-    if min(w, h, d) < 1e-4:
-        return
-    at = (i['x'], i['y'], i['z'])
-    R = ss._turn(i['yaw'], i['rx'], i['rz'])
-    c = lin(i['color'])
-
-    if shape == 'cylinder':
-        top = abs(i.get('top', w))
-        bmat = METAL if mat == 'steel' else (TIMBER if mat == 'timber' else CONCRETE)
-        m.lathe(bmat, [(w / 2, -h / 2), (top / 2, h / 2)], 10 if lean else 14, at, R, c, caps=(True, True))
-        return
-
-    if shape == 'prism':
-        # Open-atrium market hall roof truss / gable
-        hw, hh, hd = w / 2, h / 2, d / 2
-        v = [(-hw, -hh, -hd), (-hw, -hh, hd), (-hw, hh, 0), (hw, -hh, -hd), (hw, -hh, hd), (hw, hh, 0)]
-        f = [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (0, 2, 5, 3)]
-        m.add(CORRUGATED, v, f, at, R, (1.0, 1.0, 1.0))
-        return
-
-    if mat == 'market_floor_wet':
-        m.box(FLOOR, w, h, d, at, R, (0.95, 0.95, 0.96), bevel=0.012 if h > 0.1 else 0.0, skip=('-y',))
-        return
-    if mat in ('tarp_blue', 'tarp_orange'):
-        _sagging_tarp(m, i, is_orange=(mat == 'tarp_orange'), lean=lean)
-        return
-    if mat == 'corrugated_painted':
-        _corrugated_upper(m, i, lean)
-        return
-    if mat == 'concrete':
-        tint = lin(WALL_TINTS[int(_rnd(i['x'], i['z'], 5) * 29) % len(WALL_TINTS)]) / lin('#8d8a82')
-        m.box(CONCRETE, w, h, d, at, R, tint, bevel=0.018 if min(w, d) > 0.4 else 0.0)
-        return
-    if mat == 'steel':
-        m.box(METAL, w, h, d, at, R, STEEL_COL, bevel=0.01 if min(w, h, d) > 0.08 else 0.0)
-        return
-    if mat == 'timber':
-        m.box(TIMBER, w, h, d, at, R, lin('#6b462c'), bevel=0.01)
-        return
-    m.box(CONCRETE, w, h, d, at, R, c)
+def footbridge(m, deck, name):
+    w, d, y = deck['w'], deck['d'], deck['y']
+    m.box(METAL, w, deck['h'], d, (deck['x'], y, deck['z']), tint=STEEL_COL)
+    n = max(2, round(w / 2))
+    for q in range(n):
+        x = deck['x'] - w / 2 + w * (q + 0.5) / n
+        m.box(METAL, 0.12, 0.26, d - 0.1, (x, y - 0.27, deck['z']), tint=IRON, skip=('+y',))
+        flat(m, CONCRETE, x - w / n / 2 + 0.02, x + w / n / 2 - 0.02, deck['z'] - d / 2 + 0.06, deck['z'] + d / 2 - 0.06, y + deck['h'] / 2 + 0.006, np.array([0.8, 0.8, 0.78]) * (0.85 + 0.15 * _rnd(q, 2)))
+    for s in (-1, 1):
+        m.box(METAL, w, 0.42, 0.1, (deck['x'], y - 0.02, deck['z'] + s * d / 2), tint=lin('#4d6f62'))
+        P = rope(m, (deck['x'] - w / 2, y - 0.25, deck['z'] + s * (d / 2 + 0.05)), (deck['x'] + w / 2, y - 0.25, deck['z'] + s * (d / 2 + 0.05)), 0.0, 2, 0.008)
+        for q in range(round(w / 0.9)):
+            ball(m, GLOW, 0.055, P((q + 0.5) / round(w / 0.9)) - (0, 0.06, 0), shine('#ffe2b0', 3.0), tall=1.2)
+        if name == 'high':
+            m.push(deck['x'], y + 0.72, deck['z'] + s * 1.56, 0 if s > 0 else math.pi)
+            m.box(METAL, 7.6, 0.95, 0.12, tint=IRON)
+            quad(m, GLOW, -3.7, 3.7, -0.42, 0.42, 0.066, shine('#c8322a', 0.8))
+            write(m, GLOW, 'NIGHT MARKET THIS WAY', (0, 0, 0.074), 7.0, 0.5, shine('#fff0c8', 2.6))
+            m.pop()
 
 
-# ------------------------------------------------------------------ props & vehicles (12)
+# ------------------------------------------------------------------ the market hall
+def hall(m, data):
+    items = data['items']
+    for i in items:
+        mat, w, h, d = i['material'], i['w'], i['h'], i['d']
+        x, y, z = i['x'], i['y'], i['z']
+        if mat == FLOOR:
+            street(m, i, False)
+        elif i['shape'] == 'prism':
+            hall_roof(m, i)
+        elif i['rz']:
+            stairs(m, i)
+        elif mat == 'steel':
+            railing(m, i)
+        elif mat == 'corrugated_painted':                          # shop walls between the gates: fronts on both sides
+            for s in (0, math.pi):
+                m.push(x, 0, z + (d / 2 if s == 0 else -d / 2), s)
+                n = max(1, round(w / 2.6))
+                for q in range(n):
+                    a, bw = -w / 2 + w * (q + 0.5) / n, w / n
+                    k = _rnd(x + a, z, s)
+                    quad(m, CORRUGATED, a - bw / 2 + 0.12, a + bw / 2 - 0.12, 0.05, 2.7, 0.0, sheet_tint(pick(CORR_TINTS, a, z, s)) * (0.8 + 0.3 * k), turn=True)
+                    m.box(METAL, 0.24, 4.2, 0.12, (a - bw / 2, 2.1, 0.02), tint=STEEL_COL, skip=('-z', '-y'))
+                    m.box(METAL, bw - 0.24, 0.26, 0.2, (a, 2.8, 0.06), tint=STEEL_COL, skip=('-z', '-x', '+x'))
+                    m.box(METAL, bw - 0.3, 0.09, 0.06, (a, 0.1, 0.02), tint=IRON, skip=('-z',))
+                    lit = k > 0.35
+                    quad(m, GLOW if lit else PAINT, a - bw / 2 + 0.16, a + bw / 2 - 0.16, 3.05, 3.75, 0.05, shine(pick(['#f0dcb0', '#e2bd38', '#c8322a', '#2a8f96'], a, z, 6), 0.9) if lit else lin(pick(PAINTS, a, z, 7)))
+                    words = pick(sum((SIGNS[t] for t in MIXED), []), a, z, 8 + s)
+                    write(m, PAINT, words, (a, 3.4, 0.058), bw - 0.6, 0.36, np.array([0.03, 0.02, 0.02]) if lit else lin('#e6dfd0'))
+                    quad(m, CORRUGATED, a - bw / 2 + 0.12, a + bw / 2 - 0.12, 3.8, 4.2, 0.0, sheet_tint('#878f93') * 0.7)
+                    if k > 0.6:                                    # shirts hung out in front
+                        for t in range(4):
+                            shirt(m, PAINT, a - 0.75 + t * 0.5, 2.62, 0.2, 0.8, lin(pick(GOODS, a, t, z)) * 0.9)
+                m.box(METAL, 0.24, 4.2, 0.12, (w / 2 - 0.12, 2.1, 0.02), tint=STEEL_COL, skip=('-z', '-y'))
+                m.pop()
+        elif h > 5:                                                # pillars: painted foot, collar, a number
+            t = lin(pick(['#c9c0ae', '#b6b2a6'], x, z)) / lin('#c9c4b8')
+            m.box(CONCRETE, w, h, d, (x, y, z), tint=t, bevel=0.03, skip=('-y', '+y'))
+            m.box(PAINT, w + 0.02, 1.2, d + 0.02, (x, 0.6, z), tint=lin('#2a6a5a') * 0.8, bevel=0.03, skip=('-y', '+y'))
+            m.box(PAINT, w + 0.03, 0.08, d + 0.03, (x, 1.24, z), tint=lin('#e2b23a'), skip=('-y', '+y'))
+            for k in range(4):
+                m.push(x, 0, z, k * math.pi / 2)
+                write(m, PAINT, pick('ABCDEFGH', x) + str(1 + int(_rnd(z, x) * 8)), (0, 1.75, w / 2 + 0.006), 0.42, 0.3, lin('#a8322a'))
+                m.pop()
+            for y2 in (4.55, 8.75, 12.2):
+                m.box(CONCRETE, w + 0.24, 0.16, d + 0.24, (x, y2 - 0.45, z), tint=t * 0.9)
+        else:                                                      # the galleries: a slab on beams
+            m.box(CONCRETE, w, h, d, (x, y, z), tint=(0.82, 0.8, 0.77), skip=('-y',))
+            flat(m, CONCRETE, x - w / 2, x + w / 2, z - d / 2, z + d / 2, y - h / 2, (0.6, 0.58, 0.55), up=False)
+            if w > 20:
+                for q in range(12):
+                    a = x - w / 2 + w * (q + 0.5) / 12
+                    m.box(CONCRETE, 0.26, 0.28, d - 0.1, (a, y - h / 2 - 0.13, z), tint=(0.66, 0.64, 0.61), skip=('+y',))
+                    m.box(GLOW, 0.1, 0.05, 1.3, (a + w / 24, y - h / 2 - 0.06, z), tint=shine('#fff2dc', 3.2 if _rnd(a, y, z) > 0.2 else 0.3))
+                s = 1 if z > 0 else -1                             # a hem of tarp and bulbs along the outer edge
+                n = round(w / 0.9)
+                hue = [sheet_tint(q) for q in ('#2560a8', '#d8d2c4', '#c8672a', '#d8d2c4')]
+                v, f, c = [], [], []
+                for q in range(n):
+                    a, b, k = x - w / 2 + w * q / n, x - w / 2 + w * (q + 1) / n, len(v)
+                    low = 0.55 + 0.14 * (q % 2)
+                    v += [(a, y - h / 2, z + s * (d / 2 + 0.03)), (b, y - h / 2, z + s * (d / 2 + 0.03)), (b, y - h / 2 - low, z + s * (d / 2 + 0.08)), (a, y - h / 2 - low, z + s * (d / 2 + 0.08))]
+                    f.append((k, k + 1, k + 2, k + 3) if s < 0 else (k + 3, k + 2, k + 1, k))
+                    c += [hue[q % 4] * 0.9] * 4
+                m.add(TARP, v, f, tint=np.array(c), uv=[(p[0] / 2, p[1] / 2) for p in v])
+                m.box(METAL, w, 0.1, 0.06, (x, y + h / 2 + 0.95, z + s * (d / 2 - 0.05)), tint=STEEL_COL)
+                for q in range(round(w / 2.4) + 1):
+                    m.box(METAL, 0.05, 1.0, 0.05, (x - w / 2 + 0.05 + (w - 0.1) * q / round(w / 2.4), y + h / 2 + 0.5, z + s * (d / 2 - 0.05)), tint=STEEL_COL, skip=('-y',))
+    for x0, words, wide in ((-16, 'DIVISORIA NIGHT MARKET', 10.4), (16, 'EAST GATE', 6.4)):      # the names over the gates
+        for s in (-1, 1):
+            m.push(x0, 5.35, s * 11.72, 0 if s > 0 else math.pi)
+            m.box(METAL, wide, 1.25, 0.2, tint=IRON)
+            quad(m, GLOW, -wide / 2 + 0.08, wide / 2 - 0.08, -0.55, 0.55, 0.106, shine('#1f4f8a', 0.55))
+            write(m, GLOW, words, (0, 0, 0.12), wide - 0.7, 0.78, shine('#fff0c8', 3.0))
+            for q in range(round(wide / 0.5)):
+                for y in (-0.62, 0.62):
+                    ball(m, GLOW, 0.05, (-wide / 2 + 0.25 + q * 0.5, y, 0.13), shine('#ffd890', 3.2))
+            m.pop()
+    for k, x in enumerate(np.arange(-18, 19, 6.0)):                # strings across the open middle
+        garland(m, (x, 8.15, -5.6), (x, 8.15, 5.6), 0.7, ['bulbs', 'flags', 'stars'][k % 3], 0.2 * k)
+        garland(m, (x + 3, 12.2, -5.6), (x + 3, 12.2, 5.6), 1.0, 'bulbs' if k % 2 else 'flags', 0.1 * k) if x < 17 else None
+    star(m, (0, 10.4, 0), 1.5, '#c8322a', math.pi / 2)
+    m.box(METAL, 0.03, 2.2, 0.03, (0, 12.9, 0), tint=IRON)
+    for k in range(8):                                             # long cloth banners from the upper rail
+        x, s = -17.5 + k * 5, -1 if k % 2 else 1
+        if True:
+            v = [(x + a * 0.55, 8.7 - 2.1 * t, s * (5.62 - 0.1 * math.sin(3 * t))) for t in (0, 0.5, 1) for a in (-1, 1)]
+            f = [(0, 2, 3, 1), (2, 4, 5, 3)]
+            m.add(PAINT, v, f + [q[::-1] for q in f], tint=lin(pick(GOODS, x, 3)) * 0.9)
+
+
+def hall_roof(m, i):
+    """Two slopes of sheet with clear strips, seen from both sides, on steel trusses."""
+    W, H, D, x0, y0 = i['w'], i['h'], i['d'] / 2, i['x'], i['y'] - i['h'] / 2
+    n, k = round(W / 1.9), 4
+    v, f, c = [], [], []
+    clear_v, clear_f = [], []
+    for s in (-1, 1):
+        for a in range(n):
+            for b in range(k):
+                p = [(x0 - W / 2 + W * (a + u) / n, y0 + H * (1 - (b + t) / k), s * D * (b + t) / k) for u, t in ((0, 0), (0, 1), (1, 1), (1, 0))]
+                if s < 0:
+                    p = p[::-1]
+                r = _rnd(a, b, s)
+                if a % 5 == 2 and b in (1, 2):
+                    j = len(clear_v)
+                    clear_v += p + [(q[0], q[1] - 0.05, q[2]) for q in p]
+                    clear_f += [(j, j + 1, j + 2, j + 3), (j + 7, j + 6, j + 5, j + 4)]
+                    continue
+                j = len(v)
+                v += p + [(q[0], q[1] - 0.05, q[2]) for q in p]
+                f += [(j, j + 1, j + 2, j + 3), (j + 7, j + 6, j + 5, j + 4)]
+                t = sheet_tint('#7d5138') * 0.8 if r > 0.9 else sheet_tint('#4f7488') * (0.75 + 0.35 * r)
+                c += [t] * 4 + [t * 0.55] * 4
+    m.add(CORRUGATED, v, f, tint=np.array(c), uv=[(p[0] / 2, p[2] / 2) for p in v])
+    m.add(PAINT, clear_v, clear_f, tint=lin('#b8c4bc') * 0.8)
+    m.box(METAL, W, 0.12, 0.7, (x0, y0 + H + 0.05, 0), tint=STEEL_COL)
+    m.box(METAL, W - 4, 0.5, 1.2, (x0, y0 + H + 0.4, 0), tint=sheet_tint('#5f8792') * 0.3, skip=('-y',))
+    m.box(METAL, W - 3.4, 0.08, 1.8, (x0, y0 + H + 0.7, 0), tint=STEEL_COL)
+    for s in (-1, 1):
+        m.box(METAL, W, 0.22, 0.22, (x0, y0 - 0.04, s * (D + 0.06)), tint=STEEL_COL * np.array(0.8))
+        for e in (0.35, 0.7):                                      # purlins
+            m.box(METAL, W - 0.4, 0.12, 0.08, (x0, y0 + H * (1 - e) - 0.14, s * D * e), tint=IRON)
+        # gable: sheet above the beam
+        x = x0 + s * (W / 2 - 0.35)
+        tri = [(x, y0, -D * 0.98), (x, y0, D * 0.98), (x, y0 + H * 0.98, 0)]
+        m.add(CORRUGATED, tri, [(0, 1, 2), (2, 1, 0)], tint=sheet_tint('#5f8792') * 0.8, uv=[(p[2] / 2, p[1] / 2) for p in tri])
+    for x in (-26.6, -21.6, -16, -10.4, -5, 0, 5, 10.4, 16, 21.6, 26.6):
+        m.box(METAL, 0.12, 0.16, 2 * D - 1, (x, y0 - 0.05, 0), tint=STEEL_COL)
+        for s in (-1, 1):
+            m.tube(METAL, [(x, y0 + H - 0.2, 0), (x, y0 + 0.08, s * (D - 0.4))], 0.06, 4, STEEL_COL)
+            for a, b in ((0.0, 0.3), (0.3, 0.3), (0.3, 0.6), (0.6, 0.6)):
+                m.tube(METAL, [(x, y0, s * D * a), (x, y0 + H * (1 - b) - 0.2, s * D * b)], 0.035, 3, STEEL_COL)
+        for z in (-8.4, 8.4):                                      # hall lamps
+            m.box(METAL, 0.02, 0.8, 0.02, (x, y0 - 0.45, z), tint=IRON)
+            m.lathe(METAL, [(0.42, -1.12), (0.12, -0.82), (0.1, -0.7)], 10, (x, y0, z), I3, STEEL_COL, caps=(False, True))
+            m.lathe(GLOW, [(0.36, -1.1), (0.37, -1.09)], 10, (x, y0, z), I3, np.clip(shine('#fff2dc', 4), 0, 1))
+
+
+# ------------------------------------------------------------------ props
+WOOD = np.array([0.62, 0.46, 0.32])                # boards and cardboard, on the jute texture
+
+
+def goods_on(m, w, d, y, seed, n=26, glow=False):
+    g = np.random.default_rng(seed)
+    for k in range(n):
+        x, z = g.uniform(-w / 2 + 0.12, w / 2 - 0.12), g.uniform(-d / 2 + 0.1, d / 2 - 0.1)
+        c, R = lin(GOODS[g.integers(len(GOODS))]), _turn_y(g.uniform(-0.4, 0.4))
+        r = g.random()
+        if r < 0.45:
+            for q in range(g.integers(2, 5)):
+                m.box(PAINT, 0.24, 0.035, 0.18, (x, y + 0.02 + q * 0.038, z), R, lin(GOODS[g.integers(len(GOODS))]) * 0.9, skip=('-y',))
+        elif r < 0.75:
+            for s in (-0.05, 0.05):
+                m.box(PAINT, 0.085, 0.04, 0.23, (x + s, y + 0.02, z), R, c, skip=('-y',))
+        else:
+            m.lathe(PAINT, [(0.08, y), (0.12, y + 0.13)], 8, (x, 0, z), I3, c, caps=(False, True))
+
+
 def p_stall_table(m):
-    """2.4 x 1.0 x 1.2 m Divisoria market stall table packed with ~25 seeded small goods."""
-    wood = lin('#6b462c')
-    # Timber & steel frame legs + tabletop (y = 0.72)
-    m.box(TIMBER, 2.38, 0.06, 1.18, (0, 0.72, 0), tint=wood, bevel=0.01)
-    m.box(CLOTH, 2.34, 0.46, 1.14, (0, 0.46, 0), tint=lin('#2560a8'))
+    """A market table under a cloth, piled with goods in trays."""
+    m.box(SACK, 2.4, 0.05, 1.18, (0, 0.76, 0), tint=WOOD * 0.8, bevel=0.01)
     for sx in (-1.12, 1.12):
         for sz in (-0.52, 0.52):
-            m.box(METAL, 0.05, 0.72, 0.05, (sx, 0.36, sz), tint=IRON)
-    # 25 seeded small goods: basins, folded cloth bolts, slippers, fruit piles, buckets
-    rng = np.random.default_rng(168)
-    cols = ['#c8322a', '#2560a8', '#c8672a', '#4e8a38', '#d8b236', '#d8d2c4', '#7a3b7a']
-    for k in range(25):
-        gx = -0.98 + (k % 5) * 0.48 + rng.uniform(-0.05, 0.05)
-        gz = -0.40 + (k // 5) * 0.20 + rng.uniform(-0.03, 0.03)
-        c = lin(cols[k % len(cols)])
-        kind = k % 4
-        if kind == 0:
-            # Plastic basin / bucket
-            m.lathe(PAINT, [(0.11, 0.75), (0.15, 0.87), (0.13, 0.88)], 8, (gx, 0.0, gz), I3, c, caps=(True, True))
-        elif kind == 1:
-            # Folded cloth stack
-            for s in range(3):
-                m.box(CLOTH, 0.24, 0.05, 0.16, (gx, 0.775 + s * 0.052, gz), _turn_y(rng.uniform(-0.2, 0.2)), c * (0.9 + s * 0.08), bevel=0.008)
-        elif kind == 2:
-            # Slippers / packaged goods
-            for side in (-0.05, 0.05):
-                m.box(RUBBER, 0.08, 0.03, 0.20, (gx + side, 0.765, gz), _turn_y(rng.uniform(-0.3, 0.3)), c, bevel=0.008)
-        else:
-            # Fruit / vegetable mound
-            m.box(PAINT, 0.22, 0.12, 0.18, (gx, 0.81, gz), _turn_y(rng.uniform(-0.2, 0.2)), c, bevel=0.03)
+            m.box(METAL, 0.05, 0.74, 0.05, (sx, 0.37, sz), tint=IRON, skip=('-y', '+y'))
+        m.box(METAL, 0.04, 0.04, 1.04, (sx, 0.16, 0), tint=IRON)
+    n = 24                                                          # the cloth hangs in folds
+    path = [(-1.21, 0.6), (1.21, 0.6), (1.21, -0.6), (-1.21, -0.6)]
+    for k in range(4):
+        a, b = np.array(path[k]), np.array(path[(k + 1) % 4])
+        out = np.array([b[1] - a[1], a[0] - b[0]]) * -1
+        out = out / np.linalg.norm(out)
+        c = n if k % 2 == 0 else n // 2
+        v, t = [], []
+        for q in range(c + 1):
+            p = a + (b - a) * q / c
+            f = p + out * 0.022 * (1 + math.sin(q * 2.1 + k))
+            v += [(p[0], 0.79, p[1]), (f[0], 0.17 + 0.03 * math.sin(q * 1.3), f[1])]
+            t += [sheet_tint('#2560a8') * 0.95, sheet_tint('#2560a8') * (0.62 + 0.14 * math.sin(q * 2.1 + k))]
+        m.add(TARP, v, [(q * 2, q * 2 + 1, q * 2 + 3, q * 2 + 2) for q in range(c)], tint=np.array(t), uv=[(p[0] / 2 + p[2] / 2, p[1] / 2) for p in v], smooth=True)
+    for x in (-0.8, 0, 0.8):
+        m.box(PAINT, 0.74, 0.03, 1.06, (x, 0.80, 0), tint=lin('#d8d2c4'), skip=('-y',))
+        for s in (-1, 1):
+            m.box(PAINT, 0.74, 0.09, 0.025, (x, 0.83, s * 0.53), tint=lin('#b8322a'), skip=('-y',))
+        m.push(x, 0, 0)
+        goods_on(m, 0.72, 1.0, 0.815, int(x * 10) + 20, 9)
+        m.pop()
+    m.box(PAINT, 0.4, 0.2, 0.015, (0.3, 0.93, 0.56), tint=lin('#e2bd38'))
+    write(m, PAINT, 'SALE', (0.3, 0.93, 0.569), 0.32, 0.12, lin('#8a1c14'))
+
+
+def pillow(m, w, h, d, at, yaw, tint):
+    """A full sack: fat in the middle, pinched at the ends, tied ears at the corners."""
+    v, nx, a = [], 6, 8
+    for i in range(nx + 1):
+        s = i / nx * 2 - 1
+        k = (1 - abs(s) ** 4) * 0.72 + 0.28
+        for j in range(a):
+            t = j / a * 2 * math.pi
+            c, q = math.cos(t), math.sin(t)
+            v.append((s * w / 2, math.copysign(abs(q) ** 0.7, q) * h / 2 * k, math.copysign(abs(c) ** 0.6, c) * d / 2 * (0.86 + 0.14 * k)))
+    f = [(i * a + j, i * a + (j + 1) % a, (i + 1) * a + (j + 1) % a, (i + 1) * a + j) for i in range(nx) for j in range(a)]
+    f += [tuple(range(a))[::-1], tuple(nx * a + j for j in range(a))]
+    m.add(SACK, v, f, at, _turn_y(yaw), tint, smooth=True)
+    R = _turn_y(yaw)
+    for sx in (-1, 1):
+        m.box(SACK, 0.05, 0.07, d * 0.8, np.array(at) + R @ np.array([sx * (w / 2 + 0.005), 0, 0]), R, np.array(tint) * 0.7)
 
 
 def p_sack_pile(m):
-    """1.8 x 1.1 x 1.2 m stacked plump jute rice/flour sacks on a wooden pallet."""
-    m.box(TIMBER, 1.78, 0.10, 1.18, (0, 0.05, 0), tint=lin('#6b462c'), bevel=0.01)
-    sacks = [
-        (-0.42, 0.24, -0.26, 0.84, 0.28, 0.56, 0.04),
-        (0.44, 0.24, -0.24, 0.82, 0.28, 0.56, -0.05),
-        (-0.40, 0.24, 0.28, 0.84, 0.28, 0.56, -0.03),
-        (0.42, 0.24, 0.26, 0.82, 0.28, 0.56, 0.06),
-        (-0.38, 0.52, 0.0, 0.82, 0.28, 0.62, 0.10),
-        (0.40, 0.52, 0.02, 0.80, 0.28, 0.60, -0.08),
-        (0.0, 0.80, 0.0, 0.86, 0.28, 0.64, 0.03),
-        (0.02, 1.00, 0.04, 0.72, 0.20, 0.50, -0.14),
-    ]
-    for sx, sy, sz, sw, sh, sd, yaw in sacks:
-        m.box(SACK, sw, sh, sd, (sx, sy, sz), _turn_y(yaw), (1.0 - _rnd(sx, sy) * 0.15, 0.96, 0.92), bevel=0.07)
+    """Rice and flour sacks on a pallet, the top one stencilled."""
+    for z in (-0.5, 0, 0.5):
+        m.box(SACK, 1.78, 0.07, 0.12, (0, 0.035, z), tint=WOOD * 0.6)
+    for k in range(7):
+        m.box(SACK, 0.2, 0.03, 1.18, (-0.78 + k * 0.26, 0.085, 0), tint=WOOD * (0.65 + 0.2 * _rnd(k)))
+    rows = [(0.24, [(-0.44, -0.3, 0), (0.44, -0.3, 0.05), (-0.44, 0.3, -0.04), (0.44, 0.3, 0)]), (0.5, [(-0.3, -0.28, 1.5), (0.32, -0.28, 1.6), (-0.42, 0.28, 0.03), (0.42, 0.26, -0.06)]), (0.75, [(-0.2, -0.05, 0.12), (0.46, 0.05, 1.45)]), (0.98, [(-0.02, 0.0, -0.1)])]
+    for y, l in rows:
+        for k, (x, z, yaw) in enumerate(l):
+            s = 0.62 if yaw > 1 else 0.86
+            pillow(m, s, 0.29, 0.56 if yaw < 1 else 0.5, (x, y, z), yaw, np.array([1, 0.96, 0.9]) * (0.78 + 0.22 * _rnd(x, y, z)))
+    m.push(-0.02, 1.128, 0, -0.1)
+    for q, ch in enumerate('RICE'):
+        v, f, _ = _letter(ch)
+        m.add(PAINT, [(x * 0.13 - 0.21 + q * 0.14, 0.002, -y * 0.13) for x, y in v], f, tint=lin('#1f3f6a'))
+    m.pop()
+
+
+def slatted(m, w, h, d, at, yaw, tint, n=4):
+    """A crate of boards with gaps, and something dark inside."""
+    m.push(*at, yaw)
+    m.box(PAINT, w - 0.06, h - 0.04, d - 0.06, tint=np.array([0.03, 0.022, 0.016]))
+    for q in range(n):
+        y = -h / 2 + h * (q + 0.5) / n
+        for s in (-1, 1):
+            c = np.array(tint) * (0.8 + 0.3 * _rnd(q, s, at[0]))
+            m.box(SACK, w, h / n * 0.76, 0.022, (0, y, s * (d / 2 - 0.011)), tint=c)
+            m.box(SACK, 0.022, h / n * 0.76, d - 0.04, (s * (w / 2 - 0.011), y, 0), tint=c * 0.92)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.box(SACK, 0.05, h, 0.05, (sx * (w / 2 - 0.03), 0, sz * (d / 2 + 0.008)), tint=np.array(tint) * 0.7)
+    for q in range(4):
+        m.box(SACK, w / 4 - 0.02, 0.022, d, (-w / 2 + w * (q + 0.5) / 4, h / 2, 0), tint=np.array(tint) * (0.85 + 0.25 * _rnd(q, at[2])))
+    m.pop()
+
+
+def plastic_crate(m, w, h, d, at, yaw, hue):
+    m.push(*at, yaw)
+    c = lin(hue)
+    m.box(PAINT, w - 0.05, h - 0.02, d - 0.05, tint=c * 0.35)
+    for y, t in ((-h / 2 + 0.05, 0.1), (h / 2 - 0.04, 0.08), (0, 0.05)):
+        m.box(PAINT, w, t, d, (0, y, 0), tint=c, skip=() if y > 0.05 else ('+y', '-y'))
+    for k, (L, D) in enumerate(((w, d), (d, w), (w, d), (d, w))):
+        m.push(0, 0, 0, k * math.pi / 2)
+        for q in range(6):
+            m.box(PAINT, 0.03, h - 0.1, 0.03, (-L / 2 + 0.03 + (L - 0.06) * q / 5, 0, D / 2 - 0.015), tint=c * 0.9, skip=('-y', '+y', '-z'))
+        m.pop()
+    m.pop()
 
 
 def p_crate_stack(m):
-    """1.4 x 1.5 x 1.2 m stacked timber & plastic wholesale crates."""
-    wood = lin('#7a5132')
-    m.box(TIMBER, 1.38, 0.10, 1.18, (0, 0.05, 0), tint=wood * 0.85)
-    for cx, cy, cz, cw, ch, cd, yaw, col in (
-        (-0.32, 0.44, -0.22, 0.72, 0.68, 0.68, 0.03, '#7a5132'),
-        (0.36, 0.40, 0.20, 0.64, 0.60, 0.64, -0.05, '#2560a8'),
-        (-0.22, 1.08, -0.10, 0.68, 0.60, 0.62, 0.08, '#7a5132'),
-        (0.30, 0.98, 0.14, 0.56, 0.56, 0.56, -0.04, '#c8672a'),
-    ):
-        mat = TIMBER if col == '#7a5132' else PAINT
-        m.box(mat, cw, ch, cd, (cx, cy, cz), _turn_y(yaw), lin(col), bevel=0.015)
+    """Fruit crates of board and of plastic on a pallet."""
+    for z in (-0.5, 0, 0.5):
+        m.box(SACK, 1.38, 0.07, 0.12, (0, 0.035, z), tint=WOOD * 0.6)
+    for k in range(6):
+        m.box(SACK, 0.18, 0.03, 1.18, (-0.6 + k * 0.24, 0.085, 0), tint=WOOD * 0.7)
+    slatted(m, 0.7, 0.44, 0.56, (-0.33, 0.33, -0.28), 0.03, WOOD * 1.3)
+    slatted(m, 0.7, 0.44, 0.52, (-0.32, 0.33, 0.29), -0.04, WOOD * 1.1)
+    slatted(m, 0.68, 0.44, 0.56, (-0.3, 0.79, -0.2), 0.1, WOOD * 1.2)
+    for q, hue in enumerate(('#1f4f8a', '#1f4f8a', '#c8672a', '#2f7a4a')):
+        plastic_crate(m, 0.58, 0.3, 0.44, (0.37, 0.25 + q * 0.31, -0.28 + 0.02 * (q % 2)), 0.05 * (q % 2 - 0.5), hue)
+    for q, hue in enumerate(('#a8322a', '#c8672a', '#1f4f8a')):
+        plastic_crate(m, 0.58, 0.3, 0.44, (0.36, 0.25 + q * 0.31, 0.3), -0.06 * (q % 2), hue)
+    slatted(m, 0.62, 0.4, 0.5, (-0.28, 1.22, -0.16), -0.12, WOOD * 1.3)
+    slatted(m, 0.6, 0.36, 0.46, (-0.3, 0.75, 0.32), 0.06, WOOD * 1.25)
+    for k in range(9):
+        ball(m, PAINT, 0.075, (0.18 + (k % 3) * 0.17, 1.13, 0.16 + (k // 3) * 0.14), lin('#d88924') * (0.8 + 0.3 * _rnd(k)), 7)
 
 
 def p_concrete_block(m):
-    """2.4 x 1.1 x 0.7 m Jersey-profile precast concrete road barrier."""
-    prof = [(-0.35, 0.0), (0.35, 0.0), (0.35, 0.18), (0.16, 0.42), (0.12, 1.08), (-0.12, 1.08), (-0.16, 0.42), (-0.35, 0.18)]
-    npf = len(prof)
-    v = [(x, y, z) for x in (-1.20, 1.20) for z, y in prof]
-    f = [tuple(range(npf))[::-1], tuple(range(npf, 2 * npf))] + [(j, (j + 1) % npf, npf + (j + 1) % npf, npf + j) for j in range(npf)]
-    m.add(CONCRETE, v, f, tint=lin('#949088'), smooth=False)
-    for sx in (-0.85, 0.0, 0.85):
-        m.box(PAINT, 0.28, 0.16, 0.26, (sx, 0.92, 0.0), tint=lin('#d8a62a'))
+    """A road barrier with worn stripes and lifting eyes."""
+    prof = [(-0.35, 0.0), (0.35, 0.0), (0.35, 0.18), (0.16, 0.42), (0.12, 1.06), (0.09, 1.09), (-0.09, 1.09), (-0.12, 1.06), (-0.16, 0.42), (-0.35, 0.18)]
+    k = len(prof)
+    v = [(x, y, z) for x in (-1.2, 1.2) for z, y in prof]
+    m.add(CONCRETE, v, [tuple(range(k))[::-1], tuple(range(k, 2 * k))] + [(j, (j + 1) % k, k + (j + 1) % k, k + j) for j in range(k)], tint=(0.95, 0.94, 0.9))
+    for s in (-1, 1):                                              # slanted stripes on both faces, lying on the slope
+        for q in range(6):
+            a = -1.12 + q * 0.38
+            p = [(a, 0.5), (a + 0.19, 0.5), (a + 0.37, 0.94), (a + 0.18, 0.94)]
+            z = lambda y: 0.16 - (y - 0.42) / 0.64 * 0.04 + 0.004
+            w = [(x, y, s * z(y)) for x, y in p]
+            m.add(PAINT, w, [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], tint=lin('#d8a62a' if q % 2 else '#1c1c1c') * (0.7 + 0.3 * _rnd(q, s)))
+    for x in (-0.7, 0.7):
+        a = np.linspace(0, math.pi, 7)
+        m.tube(METAL, [(x + math.cos(t) * 0.08, 1.07 + math.sin(t) * 0.09, 0) for t in a], 0.014, 5, IRON)
 
 
 def p_egg_trays(m):
-    """0.9 x 1.1 x 0.7 m stacked pulp egg trays on a wooden crate."""
-    m.box(TIMBER, 0.88, 0.46, 0.68, (0, 0.23, 0), tint=lin('#6b462c'), bevel=0.01)
-    for k in range(6):
-        y = 0.50 + k * 0.095
-        m.box(SACK, 0.72, 0.05, 0.56, (0, y, 0), _turn_y(0.03 * (k % 2 - 0.5)), lin('#9e927a'), bevel=0.01)
-        for ex in (-0.22, 0.0, 0.22):
-            m.box(PAINT, 0.16, 0.04, 0.46, (ex, y + 0.035, 0), tint=lin('#ede4d2'), bevel=0.015)
+    """Trays of eggs, stacked and tied, on a crate."""
+    slatted(m, 0.86, 0.42, 0.64, (0, 0.22, 0), 0, WOOD * 1.2)
+    for s in (-0.21, 0.21):
+        for k in range(8):
+            y = 0.47 + k * 0.066
+            R = _turn_y(0.05 * (_rnd(k, s) - 0.5))
+            m.box(PAINT, 0.38, 0.05, 0.56, (s, y, 0), R, lin('#9a8f7c') * (0.8 + 0.25 * _rnd(k, s, 2)), bevel=0.012)
+        for a in range(5):
+            for b in range(7):
+                ball(m, PAINT, 0.031, (s - 0.144 + a * 0.072, 0.975, -0.225 + b * 0.075), lin('#e6d8c2' if _rnd(a, b, s) > 0.4 else '#c89a6a'), 6, tall=1.3)
+        m.box(PAINT, 0.012, 0.56, 0.58, (s, 0.74, 0), tint=lin('#c8322a'), skip=('-y',))
 
 
 def p_glass_case(m):
-    """1.3 x 1.1 x 0.6 m vendor glass display cabinet with aluminium frame & wares."""
-    m.box(METAL, 1.28, 0.34, 0.58, (0, 0.17, 0), tint=STEEL_COL, bevel=0.01)
-    m.box(DARK, 1.24, 0.72, 0.54, (0, 0.70, 0), tint=(0.45, 0.55, 0.58))
+    """A lit counter case with watches and trinkets."""
+    m.box(PAINT, 1.26, 0.4, 0.56, (0, 0.22, 0), tint=lin('#6a2f22'), bevel=0.015)
+    m.box(METAL, 1.3, 0.05, 0.6, (0, 0.44, 0), tint=STEEL_COL)
     for sx in (-0.63, 0.63):
         for sz in (-0.28, 0.28):
-            m.box(METAL, 0.035, 1.08, 0.035, (sx, 0.54, sz), tint=IRON)
-    m.box(METAL, 1.28, 0.04, 0.58, (0, 1.08, 0), tint=STEEL_COL)
-    for dx in (-0.36, 0.0, 0.36):
-        m.box(PAINT, 0.24, 0.14, 0.28, (dx, 0.42, 0), tint=lin('#c8672a'), bevel=0.01)
+            m.box(METAL, 0.03, 0.62, 0.03, (sx, 0.77, sz), tint=STEEL_COL)
+    m.box(METAL, 1.3, 0.035, 0.03, (0, 1.08, 0.285), tint=STEEL_COL)
+    m.box(METAL, 1.3, 0.035, 0.03, (0, 1.08, -0.285), tint=STEEL_COL)
+    for sx in (-0.635, 0.635):
+        m.box(METAL, 0.03, 0.035, 0.6, (sx, 1.08, 0), tint=STEEL_COL)
+    m.box(GLOW, 1.22, 0.02, 0.54, (0, 0.475, 0), tint=shine('#e8dcc4', 0.7))
+    m.box(GLOW, 1.16, 0.02, 0.02, (0, 1.05, 0.26), tint=shine('#fff4e4', 3.2))
+    m.box(PAINT, 1.22, 0.016, 0.34, (0, 0.76, -0.08), tint=(0.5, 0.56, 0.56))
+    g = np.random.default_rng(5)
+    for y, z0, n in ((0.49, 0.18, 2), (0.49, 0.0, 2), (0.49, -0.18, 2), (0.775, 0.0, 1), (0.775, -0.17, 1)):
+        for k in range(8):
+            c, x = GOODS[g.integers(9)], -0.53 + k * 0.15
+            if g.random() < 0.5:
+                m.box(GLOW, 0.1, 0.055, 0.09, (x, y + 0.03, z0), tint=shine(c, 0.6), skip=('-y',))
+            else:
+                m.lathe(GLOW, [(0.03, y), (0.036, y + 0.05), (0.02, y + 0.1)], 7, (x, 0, z0), I3, shine(c if g.random() < 0.5 else '#e2bd38', 0.7), caps=(False, True))
 
 
 def p_basin_stack(m):
-    """0.8 x 0.9 x 0.8 m nested stack of colourful plastic batya laundry basins."""
-    cols = ['#2560a8', '#c8322a', '#2f8a58', '#d8a62a', '#c8672a']
-    for k, hue in enumerate(cols):
-        y = k * 0.13
-        m.lathe(PAINT, [(0.26, y), (0.39, y + 0.24), (0.40, y + 0.26), (0.36, y + 0.26), (0.34, y + 0.18), (0.04, y + 0.18)], 12, (0, 0, 0), I3, lin(hue), caps=(True, True))
+    """Plastic basins one in the other, a pail and ladles beside them."""
+    for k, hue in enumerate(('#2560a8', '#c8322a', '#2f8a58', '#e2bd38', '#e07aa0', '#c8672a')):
+        y = k * 0.09
+        m.lathe(PAINT, [(0.24, y), (0.35, y + 0.23), (0.385, y + 0.24), (0.385, y + 0.262), (0.34, y + 0.262)] + ([(0.24, y + 0.05), (0.0, y + 0.05)] if k == 5 else []), 20, (0, 0, 0), I3, lin(hue), caps=(k == 0, False))
+    for q, hue in enumerate(('#2a8f96', '#8f3f8a')):
+        m.lathe(PAINT, [(0.12, 0.52 + q * 0.07), (0.16, 0.8 + q * 0.07), (0.17, 0.81 + q * 0.07), (0.15, 0.81 + q * 0.07), (0.115, 0.56 + q * 0.07), (0.0, 0.56 + q * 0.07)], 14, (0.02, 0, -0.02), I3, lin(hue), caps=(True, False))
 
 
 def p_gas_stove(m):
-    """1.1 x 1.0 x 0.7 m street carinderia stove cart with LPG cylinder and wok."""
-    m.box(METAL, 1.08, 0.76, 0.68, (0, 0.38, 0), tint=STEEL_COL, bevel=0.01)
-    m.lathe(PAINT, [(0.16, 0.12), (0.17, 0.62), (0.09, 0.68)], 10, (-0.28, 0, 0), I3, lin('#c8322a'), caps=(True, True))
-    m.lathe(METAL, [(0.08, 0.76), (0.28, 0.94), (0.29, 0.96), (0.25, 0.96), (0.06, 0.80)], 12, (0.22, 0, 0), I3, IRON, caps=(True, True))
+    """A street kitchen: steel cart, two burners, a wok and a pot, and the cylinder underneath."""
+    for sx in (-0.52, 0.52):
+        for sz in (-0.31, 0.31):
+            m.box(METAL, 0.04, 0.78, 0.04, (sx, 0.39, sz), tint=STEEL_COL, skip=('-y', '+y'))
+    m.box(METAL, 1.1, 0.04, 0.68, (0, 0.8, 0), tint=STEEL_COL * np.array(1.6), bevel=0.01)
+    m.box(METAL, 1.06, 0.03, 0.64, (0, 0.14, 0), tint=STEEL_COL)
+    quad(m, CORRUGATED, -0.5, 0.5, 0.2, 0.76, 0.325, sheet_tint('#b8322a') * 0.8, turn=True, both=True)
+    m.box(METAL, 1.1, 0.2, 0.02, (0, 0.92, -0.33), tint=STEEL_COL * np.array(1.4))
+    m.lathe(PAINT, [(0.13, 0.16), (0.155, 0.2), (0.155, 0.5), (0.12, 0.58), (0.05, 0.6)], 14, (-0.3, 0, -0.08), I3, lin('#2a6aa8'))
+    m.lathe(METAL, [(0.09, 0.6), (0.09, 0.67)], 10, (-0.3, 0, -0.08), I3, STEEL_COL)
+    m.tube(PAINT, [(-0.3, 0.66, -0.08), (-0.1, 0.55, 0), (0.05, 0.6, 0), (0.1, 0.77, 0)], 0.012, 5, lin('#c8672a'))
+    for x in (-0.27, 0.27):
+        m.lathe(METAL, [(0.13, 0.82), (0.14, 0.85), (0.1, 0.86)], 12, (x, 0, 0), I3, IRON, caps=(False, False))
+        m.lathe(GLOW, [(0.1, 0.835), (0.085, 0.87)], 10, (x, 0, 0), I3, np.array([0.05, 0.3, 1.0]), caps=(False, False))
+    m.lathe(METAL, [(0.08, 0.86), (0.2, 0.92), (0.26, 0.985), (0.25, 0.985), (0.19, 0.935), (0.0, 0.89)], 18, (0.27, 0, 0), I3, IRON, caps=(True, False))
+    m.lathe(PAINT, [(0.19, 0.945), (0.0, 0.955)], 12, (0.27, 0, 0), I3, lin('#a8621c'), caps=(False, False))
+    m.tube(SACK, [(0.44, 0.98, 0.1), (0.53, 1.0, 0.18)], 0.018, 5, WOOD)
+    m.lathe(METAL, [(0.17, 0.86), (0.18, 0.88), (0.18, 0.98), (0.19, 0.99), (0.17, 0.99), (0.0, 1.0)], 16, (-0.27, 0, 0), I3, STEEL_COL * np.array(1.8), caps=(True, False))
 
 
 def p_clothes_rail(m):
-    """2.0 x 1.8 x 0.6 m rolling steel garment rack hung with colourful market shirts."""
-    for sx in (-0.98, 0.98):
-        m.box(METAL, 0.05, 0.06, 0.58, (sx, 0.06, 0), tint=IRON)
-        m.box(METAL, 0.04, 1.68, 0.04, (sx, 0.90, 0), tint=STEEL_COL)
-    m.box(METAL, 1.98, 0.04, 0.04, (0, 1.74, 0), tint=STEEL_COL)
-    cols = ['#c8322a', '#2560a8', '#d8b236', '#3d8a50', '#c8672a', '#e2dcd0', '#8f347a', '#2a7b8c']
-    for k in range(8):
-        gx = -0.78 + k * 0.22
-        m.box(CLOTH, 0.12, 0.74, 0.44, (gx, 1.32, 0), _turn_y(0.08 * (k % 2 - 0.5)), lin(cols[k]), bevel=0.02)
+    """A rail on wheels full of shirts and dresses."""
+    for sx in (-0.97, 0.97):
+        m.box(METAL, 0.04, 0.04, 0.56, (sx, 0.1, 0), tint=STEEL_COL)
+        m.tube(METAL, [(sx, 0.1, 0), (sx, 1.74, 0)], 0.018, 6, STEEL_COL * np.array(1.6))
+        for sz in (-0.25, 0.25):
+            m.lathe(PAINT, [(0.04, -0.015), (0.04, 0.015)], 8, (sx, 0.045, sz), np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.0]]), (0.02, 0.02, 0.02))
+    m.tube(METAL, [(-0.97, 1.74, 0), (0.97, 1.74, 0)], 0.018, 6, STEEL_COL * np.array(1.6))
+    m.box(METAL, 1.94, 0.03, 0.03, (0, 0.14, 0), tint=STEEL_COL)
+    g = np.random.default_rng(3)
+    for k in range(20):
+        x, c = -0.88 + k * 0.093, lin(GOODS[g.integers(9)]) * g.uniform(0.7, 1.0)
+        long, wide, yaw = g.uniform(0.62, 1.15), g.uniform(0.2, 0.25), math.pi / 2 + g.uniform(-0.25, 0.25)
+        m.tube(METAL, [(x, 1.76, 0), (x, 1.69, 0)], 0.006, 3, STEEL_COL)
+        out = [(-0.07, 0), (-wide, -0.07), (-wide - 0.03, -0.27), (-wide + 0.05, -0.28), (-wide + 0.04, -long), (wide - 0.04, -long), (wide - 0.05, -0.28), (wide + 0.03, -0.27), (wide, -0.07), (0.07, 0)]
+        v = [(a, b, s * 0.022) for s in (-1, 1) for a, b in out]
+        n = len(out)
+        f = [(0, 1, 2, 3), (0, 3, 6, 9), (3, 4, 5, 6), (6, 7, 8, 9)]
+        F = [tuple(n + q for q in r) for r in f]
+        f = [r[::-1] for r in f]
+        rim = [(q, (q + 1) % n, n + (q + 1) % n, n + q) for q in range(n)]
+        m.add(PAINT, v, f[::1] + F + rim, (x, 1.7, 0), _turn_y(yaw), c, smooth=False)
 
 
 def p_parol(m):
-    """0.9 x 0.9 x 0.3 m Philippine bamboo-frame 5-pointed star lantern."""
-    pts = []
-    for k in range(10):
-        ang = k * math.pi / 5.0 + math.pi / 2.0
-        r = 0.45 if k % 2 == 0 else 0.19
-        pts.append((r * math.cos(ang), 0.45 + r * math.sin(ang)))
-    v = [(x, y, z) for z in (-0.11, 0.11) for x, y in pts]
-    v.extend([(0.0, 0.45, -0.15), (0.0, 0.45, 0.15)])
-    c0, c1 = 20, 21
-    f = []
-    for k in range(10):
-        kn = (k + 1) % 10
-        f.append((c0, kn, k))
-        f.append((c1, 10 + k, 10 + kn))
-        f.append((k, kn, 10 + kn, 10 + k))
-    m.add(GLOW, v, f, tint=lin('#ffcf7a'), smooth=False)
-    for k in range(10):
-        kn = (k + 1) % 10
-        m.tube(TIMBER, [(pts[k][0], pts[k][1], 0.0), (pts[kn][0], pts[kn][1], 0.0)], 0.012, 4, lin('#6b462c'))
-
-
-def p_jeepney(m):
-    """2.0 x 2.6 x 6.0 m iconic Philippine passenger jeepney (no real brands)."""
-    body = lin('#2560a8')
-    stripe = lin('#c8672a')
-    chrome = (0.76, 0.78, 0.80)
-    bumper = (0.04, 0.04, 0.045)
-    for sx in (-1, 1):
-        for sz in (-1.75, 1.85):
-            si.tyre(m, 0.40, 0.24, (sx * 0.84, 0.40, sz), I3)
-    # Long engine hood & front cab + open passenger rear body
-    m.box(PAINT, 1.84, 0.86, 1.75, (0, 0.96, 2.02), tint=body, bevel=0.05)
-    m.box(PAINT, 1.96, 0.82, 3.85, (0, 0.94, -0.78), tint=body, bevel=0.04)
-    m.box(PAINT, 1.98, 0.16, 5.65, (0, 1.18, 0.05), tint=stripe)
-    # Chrome front grille, bumper, twin headlights & hood ornament
-    m.box(METAL, 1.98, 0.18, 0.14, (0, 0.48, 2.94), tint=chrome, bevel=0.02)
-    m.box(METAL, 1.24, 0.38, 0.06, (0, 0.96, 2.90), tint=chrome)
-    for sx in (-0.70, 0.70):
-        m.box(GLOW, 0.22, 0.16, 0.05, (sx, 0.96, 2.90), tint=(1.0, 0.94, 0.80))
-        m.box(GLOW, 0.16, 0.22, 0.05, (sx * 1.12, 0.84, -2.72), tint=lin('#c8221c'))
-    # Raked split windshield + open side pillars + roof canopy & luggage rack
-    m.add(DARK, [(-0.84, 1.38, 1.24), (0.84, 1.38, 1.24), (0.80, 2.18, 0.96), (-0.80, 2.18, 0.96)], [(0, 1, 2, 3)], tint=(0.03, 0.04, 0.05))
-    for sx in (-0.90, 0.90):
-        for sz in (-2.55, -1.25, 0.05, 1.05):
-            m.box(METAL, 0.06, 0.96, 0.06, (sx, 1.84, sz), tint=chrome)
-        m.box(CLOTH, 0.44, 0.12, 3.30, (sx * 0.74, 0.86, -0.80), tint=lin('#6d2922'))
-    m.box(PAINT, 1.96, 0.14, 3.90, (0, 2.38, -0.82), tint=lin('#e4dfd2'), bevel=0.04)
-    m.box(METAL, 1.56, 0.14, 3.10, (0, 2.52, -0.82), tint=chrome)
+    """A star lantern of bamboo and paper, with tails."""
+    star(m, (0, 0.52, 0), 0.4, '#c8322a')
+    pts = [(math.sin(k * math.pi / 5) * (0.41 if k % 2 == 0 else 0.172), 0.52 + math.cos(k * math.pi / 5) * (0.41 if k % 2 == 0 else 0.172), 0) for k in range(11)]
+    m.tube(SACK, pts, 0.012, 4, WOOD)
+    a = np.linspace(0, 2 * math.pi, 21)
+    m.tube(SACK, [(math.sin(t) * 0.43, 0.52 + math.cos(t) * 0.43, 0) for t in a], 0.01, 4, WOOD)
 
 
 def p_delivery_truck(m):
-    """2.1 x 2.9 x 5.6 m forward-cab Philippine box delivery truck (no brand logos)."""
-    cab = lin('#245674')
-    box_col = lin('#dcd6c8')
-    bumper = (0.03, 0.032, 0.035)
-    chrome = (0.72, 0.74, 0.76)
-    for sx in (-1, 1):
-        m.box(METAL, 0.10, 0.18, 5.20, (sx * 0.42, 0.62, -0.08), tint=IRON)
-        for sz in (-1.52, 1.72):
-            si.tyre(m, 0.42, 0.25, (sx * 0.86, 0.42, sz), I3)
-    cab_p = [(0.82, 0.72), (0.82, 2.28), (1.02, 2.38), (1.92, 2.36), (2.36, 1.56), (2.68, 1.38), (2.74, 0.72)]
-    nc = len(cab_p)
-    v_c = [(x, y, z) for x in (-0.98, 0.98) for z, y in cab_p]
-    f_c = [tuple(range(nc)), tuple(range(nc, 2 * nc))[::-1]] + [(j, nc + j, nc + (j + 1) % nc, (j + 1) % nc) for j in range(nc)]
-    m.add(PAINT, v_c, f_c, tint=cab, smooth=False)
-    m.add(DARK, [(-0.84, 2.26, 1.98), (0.84, 2.26, 1.98), (0.84, 1.62, 2.33), (-0.84, 1.62, 2.33)], [(3, 2, 1, 0)], tint=(0.03, 0.04, 0.05))
-    for sx in (-1, 1):
-        m.box(DARK, 0.04, 0.56, 0.76, (sx * 0.97, 1.92, 1.38), tint=(0.03, 0.04, 0.05))
-        m.tube(METAL, [(sx * 0.98, 1.68, 2.02), (sx * 1.06, 1.74, 2.08)], 0.014, 4, IRON)
-        m.box(RUBBER, 0.07, 0.22, 0.10, (sx * 1.05, 1.82, 2.08), tint=bumper)
-        m.box(GLOW, 0.24, 0.14, 0.05, (sx * 0.70, 0.96, 2.74), tint=(1.0, 0.94, 0.80))
-    m.box(RUBBER, 1.98, 0.18, 0.14, (0, 0.56, 2.76), tint=bumper, bevel=0.02)
-    m.box(METAL, 1.04, 0.28, 0.05, (0, 1.02, 2.74), tint=chrome)
-    m.box(PAINT, 2.06, 1.98, 3.52, (0, 1.88, -1.00), tint=box_col, bevel=0.03)
-    m.box(METAL, 2.08, 0.12, 3.54, (0, 0.92, -1.00), tint=STEEL_COL)
-    m.box(RUBBER, 2.02, 0.18, 0.14, (0, 0.60, -2.78), tint=bumper)
-    for sx in (-0.76, 0.76):
-        m.box(GLOW, 0.24, 0.12, 0.05, (sx, 0.76, -2.76), tint=lin('#c8221c'))
+    import sabit_binondo
+    sabit_binondo.p_delivery_truck(m)
 
 
 PROPS = {
@@ -512,45 +1391,140 @@ PROPS = {
     'gas_stove': ('breaks', p_gas_stove),
     'clothes_rail': ('hangs', p_clothes_rail),
     'parol': ('hangs', p_parol),
-    'jeepney': ('explodes', p_jeepney),
     'delivery_truck': ('explodes', p_delivery_truck),
 }
+# The jeepney is the one the game already has: vehicles/jeepney.glb.
 
 
 def prop(name, location=(0, 0, 0), turn=0.0):
-    m = DivisoriaModel()
-    PROPS[name][1](m)
-    o = m.objects(name)
+    if name == 'jeepney':
+        o = _jeepney()
+    else:
+        m = DivisoriaModel()
+        PROPS[name][1](m)
+        o = m.objects(name)
+        o['triangles'] = m.triangles()
     o.location, o.rotation_euler = location, (0, 0, turn)
-    o['triangles'] = m.triangles()
     return o
+
+
+def _jeepney():
+    was = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(_HERE, '..', 'vehicles', 'jeepney.glb'))
+    new = [o for o in bpy.data.objects if o not in was]
+    root = bpy.data.objects.new('jeepney', None)
+    bpy.context.scene.collection.objects.link(root)
+    for o in new:
+        if o.parent is None:
+            o.parent = root
+    root['triangles'] = sum(len(o.data.loop_triangles) or sum(len(p.vertices) - 2 for p in o.data.polygons) for o in new if o.type == 'MESH')
+    return root
+
+
+def lights(data):
+    """Where bulbs light the street: a few per block, well apart. Power is in candela. build_kit.py asks for them."""
+    if data['role'] == 'edge':
+        return []
+    if data['name'] == 'landmark':
+        return [dict(x=x, y=y, z=z, color=[1.0, 0.7, 0.4], power=70 if y < 9 else 90, reach=18 if y < 9 else 22) for x, y, z in ((-16, 3.7, -8), (-16, 3.7, 8), (0, 3.7, -7), (0, 3.7, 7), (16, 3.7, 0), (-24, 7.6, 0), (24, 7.6, 0), (0, 10.4, 0))]
+    at = []
+    for i in data['items']:
+        if i['material'].startswith('tarp') and abs(i['w'] - 4.6) > 0.01:
+            nx, nz = -math.sin(i['rz']), math.sin(i['rx'])
+            k = math.hypot(nx, nz)
+            at.append((i['x'] + nx / k * 1.1, 2.75, i['z'] + nz / k * 1.1))
+    out = []
+    while at and len(out) < 4:
+        far = lambda q: min([math.dist(q, o) for o in out] or [100 - abs(q[0]) - abs(q[2])])
+        q = max(at, key=far)
+        if far(q) < 7:
+            break
+        out.append(q)
+    return [dict(x=x, y=y, z=z, color=[1.0, 0.68, 0.36] if k % 3 else [1.0, 0.8, 0.58], power=46, reach=15) for k, (x, y, z) in enumerate(out)]
+
+
+# ------------------------------------------------------------------ a whole block
+def groups(items):
+    """The plan's shapes as houses (base, rooms, front, awning) and the rest."""
+    out, rest, k = [], [], 0
+    while k < len(items):
+        q = items[k:k + 4]
+        names = [i['material'] for i in q]
+        if len(q) == 4 and names[:3] == ['concrete', 'corrugated_painted', 'steel'] and names[3].startswith('tarp') and q[0]['x'] == q[1]['x'] and q[0]['z'] == q[1]['z'] and abs(q[1]['y'] - q[1]['h'] / 2 - 4) < 0.01:
+            out.append(q)
+            k += 4
+        else:
+            rest.append(items[k])
+            k += 1
+    return out, rest
+
+
+def _rest(m, i, name):
+    mat, big = i['material'], max(i['w'], i['d'])
+    if mat == FLOOR:
+        street(m, i, i['y'] > 0)
+    elif mat.startswith('tarp'):
+        hung(m, i, 1)
+    elif mat == 'timber':
+        pole(m, i, name)
+    elif i['shape'] == 'cylinder':
+        m.lathe(METAL, [(i['w'], -i['h'] / 2), (i['w'], i['h'] / 2)], 12, (i['x'], i['y'], i['z']), I3, STEEL_COL)
+        m.lathe(CONCRETE, [(i['w'] + 0.16, 0), (i['w'] + 0.12, 0.3)], 10, (i['x'], i['y'] - i['h'] / 2, i['z']), I3, (0.9, 0.9, 0.86))
+        m.lathe(PAINT, [(i['w'] + 0.006, 0.4), (i['w'] + 0.006, 1.1)], 12, (i['x'], i['y'] - i['h'] / 2, i['z']), I3, lin('#e2b23a') * 0.85, caps=(False, False))
+    elif mat == 'steel' and min(i['w'], i['d']) < 0.2:
+        railing(m, i)
+    elif mat == 'steel':
+        footbridge(m, i, name)
+    elif mat == 'corrugated_painted' and i['h'] < 0.5:
+        canopy(m, i, name)
+    elif mat == 'corrugated_painted' and big > 1:
+        container(m, i, 1)
+    elif mat == 'corrugated_painted':
+        m.box(METAL, 0.3, i['h'], 0.3, (i['x'], i['y'], i['z']), tint=STEEL_COL)
+        m.box(CONCRETE, i['w'], 1.0, i['d'], (i['x'], 0.5, i['z']), tint=(0.9, 0.9, 0.86), bevel=0.03)
+        for q in range(3):
+            m.box(PAINT, i['w'] + 0.01, 0.14, i['d'] + 0.01, (i['x'], 0.24 + q * 0.28, i['z']), tint=lin('#e2b23a' if q % 2 == 0 else '#1c1c1c'), skip=('-y', '+y'))
+    else:                                                          # the platform of the bus bay
+        m.box(CONCRETE, i['w'], i['h'], i['d'], (i['x'], i['y'], i['z']), tint=(0.95, 0.94, 0.9), bevel=0.02, skip=('-y',))
+        for s in (-1, 1):
+            m.box(PAINT, 0.14, 0.012, i['d'] - 0.2, (i['x'] + s * (i['w'] / 2 - 0.1), i['y'] + i['h'] / 2, i['z']), tint=lin('#e2b23a') * 0.85, skip=('-y',))
 
 
 def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=False):
     name = name or data.get('name', 'Block')
-    items = [i for i in data['items'] if far or not (i['material'].startswith('facade') or max(abs(i['x']), abs(i['z'])) > 92)]
+    plan = data.get('name', name)
     m = DivisoriaModel()
-    for i in items:
-        _item(m, i, name, lean)
-    _block_extras(m, data, lean)
-
-    if data.get('cells') and m.triangles() > (50000 if data.get('cells', 1) > 1 else LIMIT) and not lean:
-        return block(data, name, props, floor, far, detail, True)
-
+    if plan == 'landmark':
+        hall(m, data)
+    else:
+        items = [i for i in data['items'] if i['w'] < 80]
+        houses, rest = groups(items)
+        boxes = [{**l, 'y': (h['y'] + h['h'] / 2) / 2, 'h': h['y'] + h['h'] / 2} for l, h, _, _ in houses]
+        limit = (data['size'][0] / 2, data['size'][1] / 2) if data.get('role') != 'edge' else (data['size'][0] / 2, 99)
+        fronts = []
+        for l, h, f, t in houses:
+            house(m, l, h, f, t, plan, boxes, limit)
+            nx, nz = np.sign(round(f['x'] - l['x'], 2)), np.sign(round(f['z'] - l['z'], 2))
+            c, half = (l['z'], l['d'] / 2) if nx else (l['x'], l['w'] / 2)
+            fronts.append(dict(n=(nx, nz), at=(l['x'] + nx * l['w'] / 2, 0, l['z'] + nz * l['d'] / 2), lo=c - half, hi=c + half))
+        for i in rest:
+            _rest(m, i, plan)
+        if data.get('role') != 'edge':
+            overhead(m, plan, fronts, [i for i in rest if i['material'] == 'timber'])
+    if data.get('role') != 'edge':
+        litter(m, data)
     root = m.objects(name)
     root['triangles'] = m.triangles()
     if props:
         q = DivisoriaModel()
-        for p in data.get('props', []):
+        for p in data.get('props', []) + [dict(v, id=v['kind']) for v in data.get('vehicles', [])]:
             if p['id'] in PROPS:
                 q.push(p['x'], p['y'], p['z'], p['yaw'])
                 PROPS[p['id']][1](q)
                 q.pop()
-        for v in data.get('vehicles', []):
-            if v['kind'] in PROPS:
-                q.push(v['x'], v['y'], v['z'], v['yaw'])
-                PROPS[v['kind']][1](q)
-                q.pop()
+            elif p['id'] == 'jeepney':
+                o = _jeepney()
+                o.parent, o.location, o.rotation_euler = root, (p['x'], -p['z'], p['y']), (0, 0, p['yaw'])
         if q.parts:
             q.objects(f'{name} props', root)
     return root
@@ -573,7 +1547,7 @@ def _clear_scene():
             bpy.data.images.remove(img)
 
 
-def _setup_cycles_gpu(samples=64, width=1920, height=1080):
+def _setup_cycles_gpu(samples=32, width=1920, height=1080):
     sk.cycles(samples=samples, width=width, height=height)
     sc = bpy.context.scene
     prefs = bpy.context.preferences.addons['cycles'].preferences
@@ -590,14 +1564,14 @@ def _setup_cycles_gpu(samples=64, width=1920, height=1080):
             pass
 
 
-def render_module_sheet(scratch_dir):
+def render_module_sheet(scratch_dir, only=None):
     import sabit_look as sl
     from mathutils import Vector
 
     os.makedirs(scratch_dir, exist_ok=True)
     mods = ss.load('stages/divisoria/blockout/modules.json')['modules']
     stats = []
-    for m_data in mods:
+    for m_data in [m for m in mods if not only or m['name'] in only.split(',')]:
         _clear_scene()
         bname = m_data['name']
         is_edge = m_data['role'] == 'edge'
@@ -622,7 +1596,7 @@ def render_module_sheet(scratch_dir):
         bpy.context.scene.view_settings.exposure = 0.0
 
         rw, rh = (1200, 620) if bname == 'landmark' else (600, 620)
-        _setup_cycles_gpu(samples=64, width=rw, height=rh)
+        _setup_cycles_gpu(samples=32, width=rw, height=rh)
         sc = bpy.context.scene
         cam_data = bpy.data.cameras.new('CardCam')
         cam_data.lens = 35
@@ -652,7 +1626,7 @@ def render_module_sheet(scratch_dir):
             'triangles': int(root['triangles']),
         })
         print(f"{bname:12s} | tris={root['triangles']:5d}", flush=True)
-    json.dump(stats, open(os.path.join(scratch_dir, 'stats.json'), 'w'), indent=1)
+    json.dump(stats, open(os.path.join(scratch_dir, f"stats{'_' + only if only else ''}.json"), 'w'), indent=1)
 
 
 def compose_module_sheet(scratch_dir):
@@ -700,7 +1674,7 @@ def compose_module_sheet(scratch_dir):
     print('Saved:', out_path, flush=True)
 
 
-def render_prop_sheet(scratch_dir):
+def render_prop_sheet(scratch_dir, only=None):
     import sabit_look as sl
     from mathutils import Vector
 
@@ -708,14 +1682,14 @@ def render_prop_sheet(scratch_dir):
     brief = json.load(open(os.path.join(os.path.dirname(_HERE), 'stages', 'divisoria', 'brief.json')))
     items = brief['props'] + brief['vehicles']
     stats = []
-    for item in items:
+    for item in [i for i in items if not only or i['name'] in only.split(',')]:
         _clear_scene()
         pname = item['name']
         root = prop(pname, location=(0, 0, 0), turn=0.0)
         lo = np.array([np.inf, np.inf, np.inf])
         hi = np.array([-np.inf, -np.inf, -np.inf])
         for o in bpy.data.objects:
-            if o.type == 'MESH' and o.parent == root:
+            if o.type == 'MESH' and o in root.children_recursive:
                 for v in o.data.vertices:
                     co = o.matrix_world @ v.co
                     lo = np.minimum(lo, [co.x, co.z, -co.y])
@@ -748,7 +1722,7 @@ def render_prop_sheet(scratch_dir):
                 bg.inputs['Strength'].default_value = 1.0
         bpy.context.scene.view_settings.exposure = 0.0
 
-        _setup_cycles_gpu(samples=64, width=720, height=620)
+        _setup_cycles_gpu(samples=32, width=720, height=620)
         sc = bpy.context.scene
         cam_data = bpy.data.cameras.new('PropCam')
         cam_data.lens = 42
@@ -776,7 +1750,7 @@ def render_prop_sheet(scratch_dir):
         }
         stats.append(info)
         print(f"{pname:14s} | size={info['size']} want={info['want']} ok={size_ok} | tris={info['triangles']:4d}/{info['max_triangles']}", flush=True)
-    json.dump(stats, open(os.path.join(scratch_dir, 'prop_stats.json'), 'w'), indent=1)
+    json.dump(stats, open(os.path.join(scratch_dir, f"prop_stats{'_' + only if only else ''}.json"), 'w'), indent=1)
 
 
 def compose_prop_sheet(scratch_dir):
@@ -826,14 +1800,14 @@ def _set_divisoria_lamps(placed_blocks, strength):
     if glow and glow.use_nodes:
         bsdf = next((n for n in glow.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
         if bsdf:
-            bsdf.inputs['Emission Strength'].default_value = 3.6 * strength
+            bsdf.inputs['Emission Strength'].default_value = 1.0 * strength
 
     idx = 0
     for bdata, bx, by in placed_blocks:
-        for pt in _bulb_positions(bdata):
+        for pt in lights(bdata):
             ld = bpy.data.lights.new(f'DIVISORIA_LAMP_{idx}', 'POINT')
-            ld.color = (1.0, 0.78, 0.42)
-            ld.energy = 380.0 * strength
+            ld.color = pt['color']
+            ld.energy = 7.0 * pt['power'] * strength
             ld.shadow_soft_size = 0.25
             lo = bpy.data.objects.new(f'DIVISORIA_LAMP_{idx}', ld)
             lo.location = (bx + pt['x'], by - pt['z'], pt['y'])
@@ -841,7 +1815,7 @@ def _set_divisoria_lamps(placed_blocks, strength):
             idx += 1
 
 
-def render_look(scratch_dir):
+def render_look(scratch_dir, only=None):
     import sabit_look as sl
     from mathutils import Vector
 
@@ -874,14 +1848,14 @@ def render_look(scratch_dir):
     sc.camera = cam
 
     cams = brief['cameras_for_landmark_blender_axes']
-    for time_name in ('night', 'dawn'):
+    for time_name in [only] if only else ('night', 'dawn'):
         sl.look('divisoria', time_name)
         horizon = bpy.data.objects.get('SABIT Look Horizon')
         if horizon:
             horizon.hide_render = True
             horizon.hide_viewport = True
         _set_divisoria_lamps(placed, looks['times'][time_name].get('lamps', 1.0))
-        _setup_cycles_gpu(samples=64, width=1920, height=1080)
+        _setup_cycles_gpu(samples=32, width=1920, height=1080)
         sc.render.image_settings.file_format = 'JPEG'
         sc.render.image_settings.quality = 94
 
@@ -903,7 +1877,7 @@ def render_look(scratch_dir):
         horizon.hide_render = True
         horizon.hide_viewport = True
     _set_divisoria_lamps(placed, 0.5)
-    _setup_cycles_gpu(samples=64, width=960, height=640)
+    _setup_cycles_gpu(samples=32, width=960, height=640)
     closeups = [
         ('close_tarp.jpg', Vector((-17.5, 22.0, 3.6)), Vector((-24.5, 28.0, 3.2)), 42),
         ('close_floor.jpg', Vector((-15.0, 24.0, 1.3)), Vector((-19.0, 30.0, 0.2)), 40),
@@ -1074,7 +2048,7 @@ def _add_lod0_metadata(m_data, root):
         for p in team:
             add_empty(f'SPAWN_{sp_idx}', p)
             sp_idx += 1
-    for idx, p in enumerate(_bulb_positions(m_data)):
+    for idx, p in enumerate(lights(m_data)):
         add_empty(f'LIGHT_{idx}', p)
     for idx, v in enumerate(m_data.get('vehicles', [])):
         add_empty(f"VEHICLE_{v['kind']}_{idx}", v, yaw=v.get('yaw', 0.0))
@@ -1245,7 +2219,7 @@ def verify_glbs(scratch_dir):
         horizon.hide_render = True
         horizon.hide_viewport = True
     bpy.context.scene.view_settings.exposure = 1.0
-    _setup_cycles_gpu(samples=64, width=1600, height=900)
+    _setup_cycles_gpu(samples=32, width=1600, height=900)
     sc = bpy.context.scene
     cam_data = bpy.data.cameras.new('VerifyCam')
     cam_data.lens = 28
@@ -1268,7 +2242,7 @@ def verify_glbs(scratch_dir):
         horizon.hide_render = True
         horizon.hide_viewport = True
     bpy.context.scene.view_settings.exposure = 1.0
-    _setup_cycles_gpu(samples=64, width=1600, height=900)
+    _setup_cycles_gpu(samples=32, width=1600, height=900)
     cam_data = bpy.data.cameras.new('JointCam')
     cam_data.lens = 32
     cam = bpy.data.objects.new('JointCam', cam_data)
@@ -1285,15 +2259,15 @@ if __name__ == '__main__':
     if '--' in args:
         args = args[args.index('--') + 1:]
     if args and args[0] == '--module-sheet':
-        render_module_sheet(args[1])
+        render_module_sheet(*args[1:3])
     elif args and args[0] == '--compose-module-sheet':
         compose_module_sheet(args[1])
     elif args and args[0] == '--prop-sheet':
-        render_prop_sheet(args[1])
+        render_prop_sheet(*args[1:3])
     elif args and args[0] == '--compose-prop-sheet':
         compose_prop_sheet(args[1])
     elif args and args[0] == '--render-look':
-        render_look(args[1])
+        render_look(*args[1:3])
     elif args and args[0] == '--compose-env-sheet':
         compose_env_sheet(args[1])
     elif args and args[0] == '--export-glbs':

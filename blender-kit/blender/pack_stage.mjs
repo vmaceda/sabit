@@ -142,7 +142,7 @@ const UV_SPAN = 32;
 for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
   const uv = p.getAttribute('TEXCOORD_0');
   if (!uv) continue;
-  if (/^(metal|paint|glow|glow_red|dark|rubber|cloth|clay|tower|water)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
+  if (/^(metal|paint|glow|glow_red|dark|rubber|cloth|clay|tower|water|car_paint|chrome|car_glass)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
   const a = uv.getArray();
   // Whole repeats can go: only the fraction shows.
   const low = [Math.floor(uv.getMinNormalized([])[0]), Math.floor(uv.getMinNormalized([])[1])];
