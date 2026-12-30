@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {
   BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Material, Matrix4, Mesh, Quaternion, Vector3,
 } from 'three';
+import { PLAYER } from '../game/Match';
 import type { EventBus, SurfaceKind } from '../core/EventBus';
 import { Layer, groups, type Physics } from '../core/Physics';
 import { clamp, rand } from '../core/math';
@@ -71,6 +72,8 @@ export interface Explosion {
   position: Vector3;
   radius: number;
   damage: number;
+  /** Fighter who set it off. */
+  by: number;
 }
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
@@ -86,7 +89,7 @@ export class DestructionSystem {
   private readonly archetypes = new Map<string, Archetype>();
   /** Oldest first: when the cap is hit, the head is recycled. */
   private debris: Debris[] = [];
-  private pendingBlasts: { at: Vector3; radius: number; delay: number; damage: number }[] = [];
+  private pendingBlasts: { at: Vector3; radius: number; delay: number; damage: number; by: number }[] = [];
   private cap = 100;
 
   constructor(private readonly physics: Physics, private readonly events: EventBus) {}
@@ -165,12 +168,12 @@ export class DestructionSystem {
   }
 
   /** Returns true if this hit destroyed the prop. */
-  damage(propId: number, amount: number, impulse: Vector3, at: Vector3): boolean {
+  damage(propId: number, amount: number, impulse: Vector3, at: Vector3, by = PLAYER): boolean {
     const p = this.props[propId];
     if (!p?.alive) return false;
     p.hp -= amount;
     if (p.hp <= 0) {
-      this.shatter(p, impulse, at);
+      this.shatter(p, impulse, at, by);
       return true;
     }
     this.tint(p);
@@ -179,7 +182,7 @@ export class DestructionSystem {
   }
 
   /** Radial damage to props plus an outward shove to loose debris. */
-  blast(at: Vector3, radius: number, damage: number): void {
+  blast(at: Vector3, radius: number, damage: number, by = PLAYER): void {
     const d = new Vector3();
     for (const p of this.props) {
       if (!p.alive) continue;
@@ -188,12 +191,12 @@ export class DestructionSystem {
       const k = 1 - dist / radius;
       if (p.arch.explosive && p.hp > 0) {
         // Chain reactions ripple outward instead of going off in one frame.
-        if (dist > 0.01) this.pendingBlasts.push({ at: p.position.clone(), radius: 0.5, delay: 0.08 + dist * 0.035, damage: 999 });
+        if (dist > 0.01) this.pendingBlasts.push({ at: p.position.clone(), radius: 0.5, delay: 0.08 + dist * 0.035, damage: 999, by });
         continue;
       }
       d.normalize();
       d.y += 0.4;
-      this.damage(p.id, damage * k, d.clone().multiplyScalar(12 * k + 4), at);
+      this.damage(p.id, damage * k, d.clone().multiplyScalar(12 * k + 4), at, by);
     }
     for (const b of this.debris) {
       const t = b.body.translation();
@@ -214,7 +217,7 @@ export class DestructionSystem {
       this.pendingBlasts = this.pendingBlasts.filter((b) => b.delay > 0);
       for (const b of due) {
         for (const p of this.props) {
-          if (p.alive && p.arch.explosive && p.position.distanceToSquared(b.at) < 0.25) this.damage(p.id, b.damage, new Vector3(0, 6, 0), b.at);
+          if (p.alive && p.arch.explosive && p.position.distanceToSquared(b.at) < 0.25) this.damage(p.id, b.damage, new Vector3(0, 6, 0), b.at, b.by);
         }
       }
     }
@@ -258,7 +261,7 @@ export class DestructionSystem {
     }
   }
 
-  private shatter(p: Prop, impulse: Vector3, at: Vector3): void {
+  private shatter(p: Prop, impulse: Vector3, at: Vector3, by: number): void {
     p.alive = false;
     for (const c of p.colliders) this.physics.removeCollider(c);
     p.colliders = [];
@@ -278,8 +281,8 @@ export class DestructionSystem {
     }
     this.events.emit('propBroken', { position: p.position.clone(), surface: p.arch.surface, explosive: !!p.arch.explosive });
     if (p.arch.explosive) {
-      const boom: Explosion = { position: p.position.clone(), radius: p.arch.explosive.radius, damage: p.arch.explosive.damage };
-      this.blast(boom.position, boom.radius, boom.damage * 1.5);
+      const boom: Explosion = { position: p.position.clone(), radius: p.arch.explosive.radius, damage: p.arch.explosive.damage, by };
+      this.blast(boom.position, boom.radius, boom.damage * 1.5, by);
       this.onExplosion?.(boom);
     }
   }

@@ -54,11 +54,25 @@ const LINES = {
   died: ['Down goes the challenger!', 'That is the end of the line!'],
   over: ['Time! What a run!', 'Final whistle! Check that scoreboard!'],
   marksman: ['Laser on the rooftops! Zip up and shut it down!'],
+  dmStart: ['Eight fighters, no friends! Go!', 'Every fighter for themselves! Hooks hot!'],
+  tdmStart: ['Eagles against Crocs! Pick your side of the street!', 'Two teams, one stage. Fight on!'],
+  leadTaken: ['We have a new leader!', 'And they take the lead!'],
+  leadLost: ['The lead is gone! Get it back!', 'They have slipped behind!'],
+  tied: ['All square! Nothing in it!', 'Dead level!'],
+  tenToGo: ['Ten kills from victory!', 'Ten more and it is over!'],
+  lastMinute: ['Sixty seconds! Leave nothing behind!', 'Final minute!'],
+  suddenDeath: ['Sudden death! Next kill wins!', 'One kill decides it all!'],
+  victory: ['Victory! The crowd is on its feet!', 'That is the match! What a team!'],
+  defeat: ['Not today! Rematch, anyone?', 'Beaten, but what a fight!'],
+  teamWipe: ['The whole team is down!', 'Clean sweep of the street!'],
+  savedMate: ['Saved a teammate! That is how you do it!', 'Right on time for a friend!'],
 } as const;
 
 export type Cue = keyof typeof LINES;
 
-const PRIORITY: Partial<Record<Cue, number>> = { matchStart: 9, died: 10, over: 10, firstBlood: 7, waveClear: 8, waveStart: 7, low: 8, multi: 7, triple: 6, focusStreak: 7 };
+const PRIORITY: Partial<Record<Cue, number>> = { matchStart: 9, died: 10, over: 10, firstBlood: 7, waveClear: 8, waveStart: 7, low: 8, multi: 7, triple: 6, focusStreak: 7,
+  dmStart: 9, tdmStart: 9, leadTaken: 7, leadLost: 7, tied: 6, tenToGo: 8, lastMinute: 9, suddenDeath: 10, victory: 10, defeat: 10, teamWipe: 8, savedMate: 6,
+};
 
 const PLAYER_TAUNTS = [
   'Catch the next train, boss.', 'Next stop! That is your exit.', 'You call that a barricade?', 'Too slow! Try keeping up!', 'Keep the change.', 'Too slow. Stuck in rush hour traffic.',

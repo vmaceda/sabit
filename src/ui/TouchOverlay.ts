@@ -29,6 +29,7 @@ const BUTTONS: ButtonSpec[] = [
   { action: 'melee', label: 'Strike', x: 132, y: 238, side: 'left' },
   { action: 'taunt', label: 'Taunt', x: 204, y: 238, side: 'left' },
   { action: 'armor', label: 'Armor', x: 276, y: 238, side: 'left', cls: 'plateb' },
+  { action: 'scores', label: 'Scores', x: 348, y: 238, side: 'left', cls: 'scoresb' },
   { action: 'grenade', label: 'Hold throw', x: 306, y: 118, cls: 'nade' },
   { action: 'grenadeType', label: 'Next type', x: 306, y: 48 },
 ];
@@ -106,6 +107,11 @@ export class TouchOverlay {
     for (const b of BUTTONS) this.addButton(b);
     parent.append(this.root);
     this.show(false);
+  }
+
+  /** The scoreboard button is only there when there is a scoreboard. */
+  setScores(on: boolean): void {
+    this.root.classList.toggle('versus-on', on);
   }
 
   show(on: boolean): void {

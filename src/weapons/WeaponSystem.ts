@@ -2,6 +2,7 @@ import {
   DirectionalLight, Group, HalfFloatType, HemisphereLight, Matrix4, type Mesh, type Object3D, PerspectiveCamera, PointLight, Quaternion, type ShaderMaterial, Vector2, Vector3,
   WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
+import { PLAYER } from '../game/Match';
 import type { Engine } from '../core/Engine';
 import type { EventBus } from '../core/EventBus';
 import type { SettingsManager } from '../core/SettingsManager';
@@ -284,7 +285,7 @@ export class WeaponSystem {
     const dir = jitterDirection(player.forward(), this.spread);
     const muzzle = this.muzzleWorld();
     this.projectiles.fire({
-      origin: player.eyePosition, direction: dir, speed: d.projectileSpeed, damage: d.damage, owner: -1, weapon: d.id, headMultiplier: d.headMultiplier,
+      origin: player.eyePosition, direction: dir, speed: d.projectileSpeed, damage: d.damage, owner: PLAYER, side: 0, weapon: d.id, headMultiplier: d.headMultiplier,
       falloffStart: d.falloffStart, falloffPerMetre: d.falloffPerMetre, impulse: d.impulse, propDamage: d.propDamage, penetration: d.penetration,
       color: d.tracer, width: d.id === 'summit' ? 0.035 : 0.017, visualFrom: muzzle,
     });

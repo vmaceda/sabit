@@ -3,7 +3,7 @@ import { clamp } from '../core/math';
 
 export const ACTIONS = [
   'fire', 'ads', 'hookL', 'hookR', 'jump', 'slide', 'sprint', 'reload', 'swap', 'prevWeapon', 'focus', 'taunt',
-  'melee', 'fireMode', 'grenade', 'grenadeType', 'armor', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'pause',
+  'melee', 'fireMode', 'grenade', 'grenadeType', 'armor', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'pause', 'scores',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export type InputDevice = 'kbm' | 'gamepad' | 'touch';
@@ -11,7 +11,7 @@ export type InputDevice = 'kbm' | 'gamepad' | 'touch';
 const KEYMAP: Record<string, Action> = {
   KeyQ: 'hookL', KeyE: 'hookR', Space: 'jump', ControlLeft: 'slide', KeyC: 'slide', ShiftLeft: 'sprint',
   KeyR: 'reload', KeyX: 'swap', KeyF: 'focus', KeyT: 'taunt', KeyV: 'melee', KeyB: 'fireMode', KeyG: 'grenade', KeyH: 'grenadeType', KeyZ: 'armor',
-  Digit1: 'weapon1', Digit2: 'weapon2', Digit3: 'weapon3', Digit4: 'weapon4', Escape: 'pause', KeyP: 'pause',
+  Digit1: 'weapon1', Digit2: 'weapon2', Digit3: 'weapon3', Digit4: 'weapon4', Escape: 'pause', KeyP: 'pause', Tab: 'scores',
 };
 
 /** Standard-mapping button index -> action. */
@@ -23,6 +23,9 @@ const PADMAP: Partial<Record<number, Action>> = {
 /** Y on the pad has two jobs, so it waits to see which one is meant. */
 const SWAP_BUTTON = 3;
 const HOLD_SECONDS = 0.28;
+/** View on the pad: in a deathmatch a tap shows the scores, and holding it still readies a grenade. */
+const BACK_BUTTON = 8;
+const BACK_HOLD = 0.2;
 
 export type MenuCommand = 'up' | 'down' | 'left' | 'right' | 'accept' | 'back';
 
@@ -52,6 +55,8 @@ export class InputManager {
   /** Zoom multiplier (1 = hip). */
   aimScale = 1;
   enabled = false;
+  /** Set in a deathmatch, where View on the pad also opens the scoreboard. */
+  scoreboard = false;
   readonly touch: TouchState = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, held: new Set() };
 
   private readonly keys = new Set<string>();
@@ -64,6 +69,7 @@ export class InputManager {
   private prev = new Set<Action>();
   /** Seconds the Y button has been down: a tap swaps, a hold puts on armor. */
   private padSwap = 0;
+  private padBack = 0;
   private menuPrev: boolean[] = [];
   private menuRepeat = 0;
   private stickRamp = 0;
@@ -76,7 +82,7 @@ export class InputManager {
     addEventListener('keydown', (e) => {
       if (this.enabled) {
         // Stop browser shortcuts such as Ctrl+S, Ctrl+D and Space-to-scroll from firing mid-fight.
-        if (e.code in KEYMAP || e.ctrlKey || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
+        if (e.code in KEYMAP || e.ctrlKey || e.code.startsWith('Arrow')) e.preventDefault();
         this.setDevice('kbm');
       }
       if (!e.repeat) this.keys.add(e.code);
@@ -213,7 +219,7 @@ export class InputManager {
       }
       pad.buttons.forEach((b, i) => {
         const a = PADMAP[i];
-        if (a && i !== SWAP_BUTTON && (b.pressed || b.value > 0.35)) this.now.add(a);
+        if (a && i !== SWAP_BUTTON && !(i === BACK_BUTTON && this.scoreboard) && (b.pressed || b.value > 0.35)) this.now.add(a);
       });
       if (pad.buttons[SWAP_BUTTON]?.pressed) {
         this.padSwap += dt;
@@ -221,6 +227,13 @@ export class InputManager {
       } else {
         if (this.padSwap > 0 && this.padSwap < HOLD_SECONDS) this.now.add('swap');
         this.padSwap = 0;
+      }
+      if (this.scoreboard && pad.buttons[BACK_BUTTON]?.pressed) {
+        this.padBack += dt;
+        if (this.padBack >= BACK_HOLD) this.now.add('grenade');
+      } else {
+        if (this.padBack > 0 && this.padBack < BACK_HOLD) this.now.add('scores');
+        this.padBack = 0;
       }
       this.menuPrev = pad.buttons.map((b) => b.pressed);
     }

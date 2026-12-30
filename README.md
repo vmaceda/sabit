@@ -22,7 +22,11 @@ Then open the address Vite prints. For a static build, `npm run build` type-chec
 ## Modes
 
 - **Wave Survival**: endless waves, one life.
+- **Team Deathmatch**: Eagles against Crocs, 6 v 6. First team to 50 kills, or most after ten minutes.
+- **Deathmatch**: you against seven others. First to 25 kills, or most after eight minutes.
 - **Score Attack**: five minutes, unlimited respawns.
+
+Every other fighter is a computer-controlled bot; there is no online play.
 
 ## Controls
 
@@ -35,7 +39,8 @@ Then open the address Vite prints. For a static build, `npm run build` type-chec
 | Jump, or gas burst in the air | Space | A | Jump gas |
 | Slide, or cut both lines | C or Ctrl | B | Slide cut |
 | Bullet Time | F | D-pad up | Focus |
-| Grenade: hold to aim, let go to throw | G | View | Hold throw |
+| Grenade: hold to aim, let go to throw | G | Hold View | Hold throw |
+| Scoreboard, in a deathmatch | Hold Tab | Tap View | Hold Scores |
 | Change grenade | H, or wheel while holding | Y while holding | Next type |
 | Tactical strike | V or middle click | R3 | Strike |
 | Reload | R | X | Reload |

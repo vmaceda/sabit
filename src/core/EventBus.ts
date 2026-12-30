@@ -1,6 +1,7 @@
 import type { Vector3 } from 'three';
 import type { WeaponId } from '../weapons/WeaponDefs';
 import type { PickupKind } from '../game/Pickups';
+import type { GameMode } from '../ui/PauseMenu';
 import type { BotKind } from '../ai/BotManager';
 
 export type SurfaceKind = 'concrete' | 'metal' | 'glass' | 'wood' | 'asphalt';
@@ -15,7 +16,7 @@ export interface KillInfo {
 }
 
 export interface GameEvents {
-  matchStart: { mode: 'survival' | 'deathmatch' };
+  matchStart: { mode: GameMode };
   waveStart: { wave: number };
   waveClear: { wave: number };
   botDamaged: { position: Vector3; amount: number; headshot: boolean; killed: boolean };

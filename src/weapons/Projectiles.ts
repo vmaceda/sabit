@@ -13,8 +13,10 @@ export interface ShotSpec {
   direction: Vector3;
   speed: number;
   damage: number;
-  /** -1 for the player, otherwise the firing bot's id. */
+  /** -1 for the player, otherwise the firing bot's fighter number. */
   owner: number;
+  /** Rounds pass through everybody on the same side. The player is always on side 0. */
+  side: number;
   weapon: WeaponId;
   headMultiplier: number;
   falloffStart: number;
@@ -55,6 +57,8 @@ export class Projectiles {
   onBotHit: ((h: ShotHit, botId: number, head: boolean) => void) | null = null;
   onPlayerHit: ((h: ShotHit) => void) | null = null;
   onVehicleHit: ((h: ShotHit, vehicleId: number, amount: number) => void) | null = null;
+  /** Which side a bot is on. */
+  sideOf: (botId: number) => number = () => 1;
   onWhiz: ((at: Vector3) => void) | null = null;
   onSurface: ((h: ShotHit) => void) | null = null;
   readonly listener = new Vector3();
@@ -123,7 +127,7 @@ export class Projectiles {
       s.vel.y -= 3.5 * dt;
       let remaining = s.vel.length() * dt;
       dir.copy(s.vel).normalize();
-      const mask = s.owner < 0 ? SOLID | Layer.BOT : SOLID | Layer.PLAYER;
+      const mask = s.side === 0 ? SOLID | Layer.BOT : SOLID | Layer.PLAYER | Layer.BOT;
       if (s.owner >= 0 && !s.whizzed) {
         const rel = this.listener.clone().sub(s.pos);
         const along = rel.dot(dir);
@@ -166,6 +170,11 @@ export class Projectiles {
     for (const a of this.attrs) a.needsUpdate = true;
   }
 
+  /** Lets a round through a whole body: head and torso are separate colliders. */
+  private skip(s: Shot, botId: number): void {
+    for (const [h, t] of this.physics.tags) if (t.type === 'bot' && t.botId === botId) s.ignore.add(h);
+  }
+
   /** Returns true if the round carries on. */
   private resolve(s: Shot, hit: RayHit, dir: Vector3): boolean {
     const drop = Math.max(0, s.travelled - s.falloffStart) * s.falloffPerMetre;
@@ -173,17 +182,20 @@ export class Projectiles {
     const info: ShotHit = { shot: s, hit, damage, throughCover: s.throughCover };
     switch (hit.tag.type) {
       case 'bot':
+        if (this.sideOf(hit.tag.botId) === s.side) {
+          this.skip(s, hit.tag.botId);
+          return true;
+        }
         this.onBotHit?.({ ...info, damage: hit.tag.head ? damage * s.headMultiplier : damage }, hit.tag.botId, hit.tag.head);
         if (s.penetration <= 0) return false;
         s.penetration--;
-        // Skip the rest of this body: its head and torso are separate colliders.
-        for (const [h, t] of this.physics.tags) if (t.type === 'bot' && t.botId === hit.tag.botId) s.ignore.add(h);
+        this.skip(s, hit.tag.botId);
         return true;
       case 'player':
         this.onPlayerHit?.(info);
         return false;
       case 'prop': {
-        const broke = this.destruction.damage(hit.tag.propId, s.propDamage, dir.clone().multiplyScalar(s.impulse), hit.point);
+        const broke = this.destruction.damage(hit.tag.propId, s.propDamage, dir.clone().multiplyScalar(s.impulse), hit.point, s.owner);
         this.fx.impact(hit.point, hit.normal, hit.tag.surface, broke ? 1.4 : 1);
         const vehicle = this.destruction.props[hit.tag.propId]?.vehicle;
         if (vehicle !== undefined) this.onVehicleHit?.(info, vehicle, damage);

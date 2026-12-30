@@ -42,6 +42,28 @@ export class NavGrid {
     return this.blocked[this.cell(x, z)] === 0;
   }
 
+  /** Middle of every open cell that can be walked to from most of the street. */
+  open(): Vector3[] {
+    const seen = new Uint8Array(N * N);
+    let best: number[] = [];
+    for (let i = 0; i < N * N; i++) {
+      if (seen[i] || this.blocked[i]) continue;
+      const area = [i];
+      seen[i] = 1;
+      for (let k = 0; k < area.length; k++) {
+        const c = area[k] as number;
+        const x = c % N;
+        for (const n of [x > 0 ? c - 1 : -1, x < N - 1 ? c + 1 : -1, c - N, c + N]) {
+          if (n < 0 || n >= N * N || seen[n] || this.blocked[n]) continue;
+          seen[n] = 1;
+          area.push(n);
+        }
+      }
+      if (area.length > best.length) best = area;
+    }
+    return best.map((i) => new Vector3(((i % N) + 0.5) * CELL - HALF, 0.2, (Math.floor(i / N) + 0.5) * CELL - HALF));
+  }
+
   /** Nearest open cell centre, searched in growing rings. */
   nearest(x: number, z: number): Vector3 | null {
     const c = this.cell(x, z);

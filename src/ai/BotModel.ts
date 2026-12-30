@@ -1,9 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { type BufferGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { type BufferGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, SpriteMaterial, Vector3 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, groups } from '../core/Physics';
 import { clamp, damp, rand } from '../core/math';
 import { fighterJointGeometry, fighterMaterial, gearMaterial, launcherPair } from '../fx/BlastAssets';
+import { TEAMS } from '../game/Match';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 import type { BotKind } from './BotManager';
 
@@ -53,6 +54,37 @@ const visorMaterials: Record<BotKind, MeshStandardMaterial> = {
   raider: new MeshStandardMaterial({ color: '#000', emissive: PALETTE.raider.visor, emissiveIntensity: 4 }),
 };
 
+const KINDS: BotKind[] = ['enforcer', 'marksman', 'raider'];
+
+export interface TeamLook {
+  color: string;
+  shape: 'circle' | 'diamond';
+}
+
+const badges = new Map<string, SpriteMaterial>();
+/** The shape that floats above a team's fighters. `through` keeps it in view behind walls. */
+export function badgeMaterial(look: TeamLook, through: boolean): SpriteMaterial {
+  const key = `${look.color}${through}`;
+  let m = badges.get(key);
+  if (!m) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d') as CanvasRenderingContext2D;
+    x.beginPath();
+    if (look.shape === 'circle') x.arc(32, 32, 20, 0, Math.PI * 2);
+    else { x.moveTo(32, 6); x.lineTo(58, 32); x.lineTo(32, 58); x.lineTo(6, 32); x.closePath(); }
+    x.fillStyle = look.color;
+    x.fill();
+    x.lineWidth = 5;
+    x.strokeStyle = '#ffffff';
+    x.stroke();
+    m = new SpriteMaterial({ map: new CanvasTexture(c), depthTest: !through, depthWrite: false, transparent: true });
+    (m.map as CanvasTexture).colorSpace = SRGBColorSpace;
+    badges.set(key, m);
+  }
+  return m;
+}
+
 const weaponGeo = new Map<string, BufferGeometry>();
 
 export interface BotPose {
@@ -74,8 +106,8 @@ export class BotModel {
   private flinch = 0;
   private readonly smooth = { crouch: 0, air: 0, pitch: 0 };
 
-  constructor(readonly kind: BotKind) {
-    const mat = fighterMaterial(kind);
+  constructor(readonly kind: BotKind, look?: TeamLook) {
+    const mat = fighterMaterial(kind, look?.color);
     for (const name of JOINT_NAMES) {
       const def = JOINTS[name];
       const node = new Group();
@@ -107,7 +139,7 @@ export class BotModel {
   }
 
   static materials(): MeshStandardMaterial[] {
-    return [botArmorMaterial, fighterMaterial('enforcer'), fighterMaterial('marksman'), fighterMaterial('raider'), gearMaterial('rig', 'world'), ...Object.values(visorMaterials)];
+    return [botArmorMaterial, fighterMaterial('enforcer'), fighterMaterial('marksman'), fighterMaterial('raider'), ...TEAMS.flatMap((t) => KINDS.map((k) => fighterMaterial(k, t.color))), gearMaterial('rig', 'world'), ...Object.values(visorMaterials)];
   }
 
   hit(): void {

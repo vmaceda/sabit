@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Group, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Physics } from '../core/Physics';
 import { clamp, rand } from '../core/math';
+import { PLAYER } from '../game/Match';
 import { blastAssets, burntMaterial } from '../fx/BlastAssets';
 import type { DestructionSystem, Explosion } from './DestructionSystem';
 
@@ -56,9 +57,13 @@ interface Vehicle extends VehicleSpec {
   inverse: Matrix4;
   burnt: number;
   emit: number;
+  /** Fighter who damaged it last. */
+  by: number;
 }
 
-export interface VehicleBlast extends Explosion { kind: VehicleKind; first: boolean; middle: Vector3; along: Vector3 }
+export interface VehicleBlast extends Explosion { kind: VehicleKind; first: boolean; middle: Vector3; along: Vector3   /** Fighter who did the most recent damage. */
+  by: number;
+}
 
 /** Jeepneys, tricycles and train cars: they take damage, burn, blow up and stay behind as wrecks. */
 export class VehicleSystem {
@@ -98,7 +103,7 @@ export class VehicleSystem {
     wreck.visible = false;
     this.group.add(wreck);
     const v: Vehicle = {
-      ...s, id: this.list.length, rules: RULES[s.kind], hp: RULES[s.kind].hp, alive: true, wreck, skin, matrix, inverse: matrix.clone().invert(), burnt: 0, emit: 0,
+      ...s, id: this.list.length, rules: RULES[s.kind], hp: RULES[s.kind].hp, alive: true, wreck, skin, matrix, inverse: matrix.clone().invert(), burnt: 0, emit: 0, by: PLAYER,
     };
     this.list.push(v);
     for (const c of s.colliders) this.physics.tags.set(c.handle, { type: 'vehicle', surface: 'metal', vehicleId: v.id });
@@ -108,15 +113,16 @@ export class VehicleSystem {
     }
   }
 
-  damage(id: number, amount: number): void {
+  damage(id: number, amount: number, by?: number): void {
     const v = this.list[id];
     if (!v?.alive || amount <= 0) return;
+    if (by !== undefined) v.by = by;
     v.hp -= amount;
     if (v.hp <= 0) this.ignite(v, 0);
   }
 
   /** Radial damage, measured to the nearest point of each body. */
-  blast(at: Vector3, radius: number, damage: number): void {
+  blast(at: Vector3, radius: number, damage: number, by = PLAYER): void {
     const p = new Vector3();
     for (const v of this.list) {
       if (!v.alive) continue;
@@ -124,6 +130,7 @@ export class VehicleSystem {
       const h = v.rules.half;
       const d = Math.hypot(Math.max(0, Math.abs(p.x) - h.x), Math.max(0, Math.abs(p.y) - h.y), Math.max(0, Math.abs(p.z) - h.z));
       if (d > radius) continue;
+      v.by = by;
       v.hp -= damage * BLAST_FACTOR * (1 - d / radius);
       // Neighbours go up one after another, not in the same frame.
       if (v.hp <= 0) this.ignite(v, 0.1 + d * 0.05);
@@ -173,11 +180,11 @@ export class VehicleSystem {
       v.intact.visible = false;
       v.wreck.visible = true;
       v.burnt = WRECK_BURNS;
-      for (const p of v.panels) this.destruction.damage(p, 9999, new Vector3(0, 7, 0), at);
+      for (const p of v.panels) this.destruction.damage(p, 9999, new Vector3(0, 7, 0), at, v.by);
     }
     if (v.kind !== 'tricycle') this.throwPieces(v, at, index);
     this.onExplosion?.({
-      position: at.setY(at.y + 0.9), radius: v.rules.radius, damage: v.rules.damage, kind: v.kind, first: index === 0,
+      position: at.setY(at.y + 0.9), radius: v.rules.radius, damage: v.rules.damage, kind: v.kind, first: index === 0, by: v.by,
       middle: v.origin.clone(), along: new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), v.yaw),
     });
   }

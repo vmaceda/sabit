@@ -1,5 +1,5 @@
-import type { Vector3 } from 'three';
-import { BOT_NAMES, type BotKind, BotManager } from '../ai/BotManager';
+import { Vector3 } from 'three';
+import { BOT_NAMES, type BotKind, BotManager, type Down, PROTECTION } from '../ai/BotManager';
 import { BotModel } from '../ai/BotModel';
 import { CommentatorSystem } from '../audio/CommentatorSystem';
 import { MusicPlayer } from '../audio/MusicPlayer';
@@ -29,6 +29,8 @@ import { DestructionSystem } from '../world/DestructionSystem';
 import { type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBuilder';
 import { VehicleSystem } from '../world/VehicleSystem';
 import { MaterialLibrary } from '../world/MaterialLibrary';
+import { Match, type MatchCue, PLAYER, TEAMS } from './Match';
+import { pickSpawn } from './Spawns';
 import { Accolades } from './Accolades';
 import { PICKUP_COLOR, type PickupKind, Pickups, isGrenade } from './Pickups';
 
@@ -38,6 +40,11 @@ const MATCH_SECONDS = 300;
 const INTERMISSION = 7;
 const RESPAWN = 2.6;
 const MELEE_RANGE = 3.6;
+/** Bots hit the player's armor and health just hard enough to be fair; against each other they hit harder, so matches move along. */
+const BOT_ON_BOT = 1.25;
+const ASSIST_POINTS = 50;
+/** Seconds the scoreboard stays up after a tap on the pad. */
+const BOARD_SECONDS = 4;
 /** One plate from the ground. */
 const TRIM_DISTANCE = 42;
 
@@ -73,6 +80,14 @@ export class Game {
   mode: GameMode = 'survival';
   wave = 0;
   private readonly pauseButton: HTMLButtonElement;
+  /** Running deathmatch, or null in the solo modes. */
+  match: Match | null = null;
+  private streets: Vector3[] = [];
+  private readonly lastSpawn = new Map<number, Vector3>();
+  private spawnedAt: Vector3 | undefined;
+  private boardFor = 0;
+  /** Fighter behind the damage the player is about to take, and what with. */
+  private attacker: { id: number; weapon: KillInfo['weapon'] } = { id: PLAYER, weapon: 'explosion' };
   private spawnQueue: BotKind[] = [];
   private spawnTimer = 0;
   private intermission = 0;
@@ -170,8 +185,15 @@ export class Game {
     this.intermission = 3.5;
     this.spawnTimer = 3;
     this.lastKill = this.lastTaunt = -99;
-    this.bots.difficulty = mode === 'deathmatch' ? 3 : 0;
-    this.respawn(0);
+    this.match = mode === 'deathmatch' || mode === 'teams' ? new Match(mode) : null;
+    this.bots.difficulty = mode === 'survival' ? 0 : 3;
+    this.input.scoreboard = !!this.match;
+    this.touch.setScores(!!this.match);
+    this.boardFor = 0;
+    this.lastSpawn.clear();
+    this.spawnedAt = undefined;
+    if (this.match) this.lineUp(this.match);
+    else this.respawn(0);
     this.enterPlay();
     this.events.emit('matchStart', { mode });
   }
@@ -206,6 +228,7 @@ export class Game {
 
   private quit(): void {
     this.state = 'title';
+    this.match = null;
     this.leavePlay();
     this.bots.clear();
     this.projectiles.clear();
@@ -232,7 +255,9 @@ export class Game {
 
   private finish(title: string): void {
     this.state = 'results';
-    const key = `sabit.best.${this.mode}`;
+    // The fight goes on behind the results, but no longer hurts.
+    if (this.match) this.player.protect = Infinity;
+    const key = `sabit.best.${this.match ? 'versus.' : ''}${this.mode}`;
     let best = 0;
     try {
       best = Math.max(Number(localStorage.getItem(key)) || 0, this.accolades.score);
@@ -246,7 +271,7 @@ export class Game {
     this.hud.root.hidden = true;
     const a = this.accolades;
     const summary: RunSummary = {
-      mode: this.mode, title, score: a.score, best, kills: a.kills, headshots: a.headshots, bestStreak: a.bestStreak, wave: this.wave, medals: a.medals,
+      mode: this.mode, title, score: a.score, best, kills: a.kills, headshots: a.headshots, bestStreak: a.bestStreak, wave: this.wave, medals: a.medals, match: this.match ?? undefined,
     };
     this.menu.show('results', summary);
   }
@@ -255,11 +280,46 @@ export class Game {
     const spots = this.district.playerSpawns;
     const s = index !== undefined ? spots[index] : pick(spots);
     if (!s) return;
-    this.player.spawn(s.position, s.yaw);
+    this.place(s.position, s.yaw);
+  }
+
+  private place(at: Vector3, yaw: number): void {
+    this.player.spawn(at, yaw);
     this.weapons.resetAmmo();
     this.grenades.reset();
     this.armor.reset();
     this.deadFor = 0;
+  }
+
+  private lineUp(m: Match): void {
+    if (!this.streets.length) this.streets = this.district.nav.open();
+    for (const f of m.fighters) this.enter(m, f.id);
+  }
+
+  /** Puts a fighter in the match, away from everybody who wants to shoot them. */
+  private enter(m: Match, id: number): void {
+    const f = m.get(id);
+    const { physics } = this;
+    const eye = (s: { x: number; y: number; z: number }): Vector3 => new Vector3(s.x, s.y + 1.4, s.z);
+    const at = pickSpawn(this.streets, {
+      enemies: this.bots.rivalEyes(f.side),
+      seen: (s, e) => physics.lineOfSight(eye(s), e as Vector3),
+      avoid: [this.lastSpawn.get(id), this.spawnedAt],
+      // The train line splits the district: Eagles hold the south, Crocs the north.
+      ...(m.rules.teams ? { home: (s) => (f.side === 0 ? s.z > 14 : s.z < -14) } : {}),
+      clear: (s) => (physics.groundBelow(s.x, 2.4, s.z, 4)?.point.y ?? 9) < 0.5,
+    });
+    this.lastSpawn.set(id, at);
+    this.spawnedAt = at;
+    f.alive = true;
+    f.wait = 0;
+    if (f.kind === null) {
+      this.place(at, Math.atan2(at.x, at.z));
+      this.player.protect = PROTECTION;
+      return;
+    }
+    const team = m.rules.teams ? TEAMS[f.side as 0 | 1] : undefined;
+    this.bots.spawn(f.kind, { seat: id, side: f.side, at, ...(team ? { look: team } : {}) });
   }
 
   // ------------------------------------------------------------------ loops
@@ -274,6 +334,7 @@ export class Game {
     const body = dt * this.focus.playerScale;
     this.engine.timeScale = this.focus.scale;
     if (this.player.alive) this.player.fixedUpdate(body);
+    this.player.protect = Math.max(0, this.player.protect - dt);
     this.weapons.fixedUpdate(body);
     this.projectiles.listener.copy(this.player.eyePosition);
     this.bots.fixedUpdate(world);
@@ -347,6 +408,7 @@ export class Game {
       focusDepth: live ? focus.depth : 0, health: player.alive ? player.health : 0, playing,
     });
     if (playing) {
+      this.versusHud(dt);
       this.hud.setLockHint(this.input.device === 'kbm' && !this.input.locked && this.input.canLock);
       this.hud.update(dt, {
         camera: engine.camera, player, weapons: this.weapons, grenades: this.grenades, armor: this.armor, zip: this.zip, focus, threats: this.bots.threats(), score: this.accolades.score, kills: this.accolades.kills,
@@ -389,14 +451,15 @@ export class Game {
     const { player } = this;
     if (!player.alive) {
       this.deadFor += real;
-      if (this.deadFor > RESPAWN) {
+      if (!this.match && this.deadFor > RESPAWN) {
         if (this.mode === 'survival') this.finish('END OF THE LINE');
         else this.respawn();
       }
       if (this.state !== 'playing') return;
     }
-    if (this.mode === 'survival') this.survival(world);
-    else this.deathmatch(world, real);
+    if (this.match) this.versus(this.match, world, real);
+    else if (this.mode === 'survival') this.survival(world);
+    else this.scoreAttack(world, real);
   }
 
   private survival(dt: number): void {
@@ -442,7 +505,63 @@ export class Game {
     this.events.emit('waveStart', { wave: w });
   }
 
-  private deathmatch(world: number, real: number): void {
+  private versus(m: Match, world: number, real: number): void {
+    const { due, cues } = m.tick(real, world);
+    this.call(cues);
+    if (m.over) {
+      const won = m.winner === 0;
+      this.commentator.cue(m.winner === null ? 'over' : won ? 'victory' : 'defeat');
+      this.finish(m.winner === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT');
+      return;
+    }
+    // One at a time, so nobody lands on a spot chosen in the same moment.
+    const [next] = due;
+    if (next !== undefined) this.enter(m, next);
+  }
+
+  private call(cues: MatchCue[]): void {
+    const { hud, commentator } = this;
+    for (const c of cues) commentator.cue(c);
+    if (cues.includes('suddenDeath')) hud.announce('NEXT KILL WINS');
+    else if (cues.includes('lastMinute')) hud.announce('LAST MINUTE');
+  }
+
+  private versusHud(dt: number): void {
+    const m = this.match;
+    const { input, player } = this;
+    this.boardFor -= dt;
+    if (m && input.device === 'gamepad' && input.pressed('scores')) this.boardFor = this.boardFor > 0 ? 0 : BOARD_SECONDS;
+    const note = !m ? '' : !player.alive ? `Back in ${Math.max(1, Math.ceil(m.you.wait))}` : player.protect > 0 ? 'Protected' : m.sudden ? 'Next kill wins' : `First to ${m.rules.target}`;
+    this.hud.match(m, note, this.boardFor > 0 || (input.device !== 'gamepad' && input.held('scores')));
+  }
+
+  /** Scores a death in a deathmatch and tells everybody. */
+  private down(by: number, victim: number, weapon: KillInfo['weapon'], headshot: boolean): void {
+    const m = this.match;
+    if (!m || m.over) return;
+    const { assists, cues } = m.kill(by, victim);
+    this.hud.versusFeed(m, by, this.how(weapon, headshot), victim);
+    if (assists.includes(PLAYER)) {
+      this.accolades.award(ASSIST_POINTS);
+      this.hud.points(ASSIST_POINTS, ['Assist']);
+    }
+    this.call(cues);
+  }
+
+  private botDown(d: Down): void {
+    const m = this.match;
+    if (!m || m.over) return;
+    this.down(d.by, d.victim, d.weapon, d.headshot);
+    // The player's own kills drop their loot in onKill.
+    if (d.by !== PLAYER) this.release(d.position);
+    else if (d.target >= 0 && m.friends(PLAYER, d.target) && this.bots.healthOf(d.target) < 0.5) this.commentator.cue('savedMate');
+  }
+
+  private how(weapon: KillInfo['weapon'], headshot: boolean): string {
+    return weapon === 'melee' ? 'struck down' : weapon === 'explosion' ? 'blew up' : `${WEAPONS[weapon].name}${headshot ? ', headshot' : ''}`;
+  }
+
+  private scoreAttack(world: number, real: number): void {
     this.timeLeft -= real;
     const t = Math.max(0, Math.ceil(this.timeLeft));
     this.hud.setObjective(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, 'Score Attack');
@@ -474,6 +593,7 @@ export class Game {
 
   private melee(): void {
     const { player } = this;
+    player.protect = 0;
     const dir = player.forward();
     const speed = player.speed;
     // Sweep a longer window at speed so a fly-by strike connects.
@@ -557,8 +677,8 @@ export class Game {
     if (k.headshot) focus.gain(13);
     if (focus.active) focus.streak++;
     this.hud.points(s.points, s.notes);
-    const how = k.weapon === 'melee' ? 'struck down' : k.weapon === 'explosion' ? 'blown up' : `${WEAPONS[k.weapon].name}${k.headshot ? ', headshot' : ''}`;
-    this.hud.killFeed(BOT_NAMES[k.kind], how);
+    const how = k.weapon === 'explosion' ? 'blown up' : this.how(k.weapon, k.headshot);
+    if (!this.match) this.hud.killFeed(BOT_NAMES[k.kind], how);
     this.audio.killChing(k.headshot);
 
     // One callout per kill, most impressive first.
@@ -573,8 +693,12 @@ export class Game {
     else if (s.demolition && Math.random() < 0.7) c.cue('demolition');
     else if (s.time && Math.random() < 0.6) c.cue('time');
 
-    const kind = this.pickups.drop(this.loot(), k.position);
-    this.audio.lootRelease(isGrenade(kind) ? 'grenades' : kind === 'armor' || kind === 'ammo' ? kind : null, k.position);
+    this.release(k.position);
+  }
+
+  private release(at: Vector3): void {
+    const kind = this.pickups.drop(this.loot(), at);
+    this.audio.lootRelease(isGrenade(kind) ? 'grenades' : kind === 'armor' || kind === 'ammo' ? kind : null, at);
   }
 
   // ------------------------------------------------------------------ wiring
@@ -582,7 +706,7 @@ export class Game {
   private wire(): void {
     const { events, audio, hud, fx, input, player, commentator } = this;
 
-    events.on('weaponFired', ({ weapon }) => audio.gun(weapon, null));
+    events.on('weaponFired', ({ weapon }) => { audio.gun(weapon, null); player.protect = 0; });
     events.on('botDamaged', ({ position, amount, headshot, killed }) => {
       hud.damageNumber(position, amount, headshot);
       hud.hitMarker(headshot, killed);
@@ -605,7 +729,8 @@ export class Game {
       this.accolades.death();
       this.focus.stop();
       hud.announce('DOWN!');
-      hud.killFeed('You', `taken out by ${this.killer}`);
+      if (this.match) this.down(this.attacker.id, PLAYER, this.attacker.weapon, false);
+      else hud.killFeed('You', `taken out by ${this.killer}`);
       commentator.cue('died');
       events.emit('botAlert', { reason: 'kill', kind: 'enforcer', position: player.position.clone() });
     });
@@ -623,7 +748,11 @@ export class Game {
       audio.shatter(surface, position);
       fx.crumble(position, surface);
     });
-    events.on('matchStart', () => { hud.announce('GAME ON!'); audio.horn(); commentator.cue('matchStart'); });
+    events.on('matchStart', ({ mode }) => {
+      hud.announce(mode === 'teams' ? `${TEAMS[0].name} vs ${TEAMS[1].name}`.toUpperCase() : mode === 'deathmatch' ? 'FREE FOR ALL' : 'GAME ON!');
+      audio.horn();
+      commentator.cue(mode === 'teams' ? 'tdmStart' : mode === 'deathmatch' ? 'dmStart' : 'matchStart');
+    });
     events.on('waveStart', ({ wave }) => { hud.announce(`WAVE ${wave}`); if (wave > 1) commentator.cue('waveStart'); });
     events.on('waveClear', ({ wave }) => { hud.announce(`WAVE ${wave} CLEAR`); commentator.cue('waveClear'); });
     commentator.onSubtitle = (l) => hud.say(l);
@@ -631,27 +760,31 @@ export class Game {
     this.projectiles.onBotHit = (h, id, head) => {
       const dir = h.hit.point.clone().sub(h.shot.origin).normalize();
       fx.hitBurst(h.hit.point, dir, head);
-      this.bots.damage(id, h.damage, { headshot: head, at: h.hit.point, dir, weapon: h.shot.weapon, throughCover: h.throughCover, force: h.shot.impulse * 0.55 });
+      const { owner } = h.shot;
+      this.bots.damage(id, owner < 0 ? h.damage : h.damage * BOT_ON_BOT, { by: owner, headshot: head, at: h.hit.point, dir, weapon: h.shot.weapon, throughCover: h.throughCover, force: h.shot.impulse * 0.55 });
     };
     this.projectiles.onPlayerHit = (h) => {
       const kind: BotKind = h.shot.weapon === 'summit' ? 'marksman' : h.shot.color === '#5fe6ff' ? 'raider' : 'enforcer';
-      player.hurt(h.damage, h.shot.origin, `a ${BOT_NAMES[kind]}`);
+      this.attacker = { id: h.shot.owner, weapon: h.shot.weapon };
+      player.hurt(h.damage, h.shot.origin, this.match ? this.match.get(h.shot.owner).name : `a ${BOT_NAMES[kind]}`);
       if (player.alive && Math.random() < 0.3) events.emit('botAlert', { reason: 'hit', kind, position: h.shot.origin });
     };
     this.projectiles.onWhiz = (at) => audio.whiz(at);
     this.projectiles.onVehicleHit = (h, id, amount) => {
       // Crossfire chips at vehicles, but it is mostly the player who gets to blow them up.
-      this.vehicles.damage(id, h.shot.owner < 0 ? amount : amount * 0.3);
+      this.vehicles.damage(id, h.shot.owner < 0 ? amount : amount * 0.3, h.shot.owner);
     };
-    this.destruction.onExplosion = ({ position, radius, damage }) => {
-      this.vehicles.blast(position, radius, damage);
-      this.shock('lpg', position, radius, damage, 'an exploding LPG tank');
+    this.bots.onDown = (d) => this.botDown(d);
+    this.bots.onHurt = (by, victim, amount) => this.match?.hurt(by, victim, amount);
+    this.destruction.onExplosion = ({ position, radius, damage, by }) => {
+      this.vehicles.blast(position, radius, damage, by);
+      this.shock('lpg', position, radius, damage, 'an exploding LPG tank', by);
     };
     this.vehicles.onExplosion = (e) => {
-      const { position, radius, damage, kind } = e;
-      this.destruction.blast(position, radius, damage * 1.5);
-      this.vehicles.blast(position, radius, damage);
-      this.shock(kind, position, radius, damage, `an exploding ${kind}`, e);
+      const { position, radius, damage, kind, by } = e;
+      this.destruction.blast(position, radius, damage * 1.5, by);
+      this.vehicles.blast(position, radius, damage, by);
+      this.shock(kind, position, radius, damage, `an exploding ${kind}`, by, e);
     };
     this.vehicles.onFire = (at, size, heat) => fx.burn(at, size, heat);
     this.bots.hidden = (a, b) => this.grenades.blocks(a, b);
@@ -660,14 +793,14 @@ export class Game {
       if (cue === 'home') { input.rumble(0.7, 0.4, 110); player.addShake(0.12); }
       if (cue === 'pat') input.rumble(0.25, 0.2, 50);
     };
-    this.grenades.onCue = (cue) => { audio.grenade(cue); if (cue === 'throw') input.rumble(0.35, 0.3, 90); };
+    this.grenades.onCue = (cue) => { audio.grenade(cue); if (cue === 'throw') player.protect = 0; if (cue === 'throw') input.rumble(0.35, 0.3, 90); };
     this.grenades.onBounce = (kind, at, speed) => { audio.grenadeBounce(kind, at, speed); if (kind === 'sabog') this.bots.alarm(at, 6); };
     this.grenades.onBurst = (kind, at) => {
       const g = GRENADES[kind];
       if (kind === 'sabog') {
         this.destruction.blast(at, g.radius, g.damage * 1.5);
         this.vehicles.blast(at, g.radius, g.damage);
-        this.shock('grenade', at, g.radius, g.damage, 'your own Sabog');
+        this.shock('grenade', at, g.radius, g.damage, 'your own Sabog', PLAYER);
       } else if (kind === 'usok') audio.smoke(at, 9);
       else this.flashbang(at, g.radius);
     };
@@ -714,11 +847,14 @@ export class Game {
   }
 
   /** What every explosion does to people, the camera and the ears. Props and vehicles are handled by their own systems. */
-  private shock(kind: BlastKind, position: Vector3, radius: number, damage: number, by: string, car?: CarBlast): void {
+  private shock(kind: BlastKind, position: Vector3, radius: number, damage: number, what: string, by: number, car?: CarBlast): void {
     const { player } = this;
     this.fx.explosion(position, radius, kind, car);
     this.audio.explosion(position, kind);
-    this.bots.blast(position, radius, damage);
+    const m = this.match;
+    // The solo modes credit every explosion to the player.
+    if (m) this.bots.blast(position, radius, damage, by, m.get(by).side);
+    else this.bots.blast(position, radius, damage);
     const to = player.chest.sub(position);
     const d = to.length();
     const felt = radius * (kind === 'jeepney' || kind === 'train' ? 3.4 : 1.7);
@@ -727,7 +863,9 @@ export class Game {
     const k = 1 - d / radius;
     // Rocket-jump friendly: more shove than sting.
     player.velocity.addScaledVector(to.normalize(), 17 * k).y += 6 * k;
-    player.hurt(damage * 0.3 * k, position, by);
+    if (m?.friends(by, PLAYER)) return;
+    this.attacker = { id: by, weapon: 'explosion' };
+    player.hurt(damage * 0.3 * k, position, what);
     this.input.rumble(1, 1, 320);
   }
 

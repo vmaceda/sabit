@@ -1,9 +1,11 @@
 import type { Quality, Settings, SettingsManager } from '../core/SettingsManager';
 import type { ProceduralAudio } from '../audio/ProceduralAudio';
 import type { MenuCommand } from '../input/InputManager';
+import { type Match, TEAMS, type VersusMode } from '../game/Match';
+import { ordinal, scoreTables } from './Scoreboard';
 import { el, medalIcon } from './dom';
 
-export type GameMode = 'survival' | 'deathmatch';
+export type GameMode = 'survival' | 'scoreattack' | VersusMode;
 
 export interface RunSummary {
   mode: GameMode;
@@ -15,6 +17,8 @@ export interface RunSummary {
   bestStreak: number;
   wave: number;
   medals: ReadonlyMap<string, number>;
+  /** Set after a deathmatch. */
+  match?: Match | undefined;
 }
 
 export interface MenuActions {
@@ -38,11 +42,12 @@ const CONTROLS: [string, string, string, string][] = [
   ['Bullet Time', 'F', 'D-pad up', 'Focus'],
   ['Tactical strike', 'V or middle click', 'R3', 'Strike'],
   ['Reload / swap weapon', 'R, X or wheel or 1-4', 'X, Y', 'Reload, Swap'],
-  ['Grenade: hold to aim, let go to throw', 'G', 'View', 'Hold throw'],
+  ['Grenade: hold to aim, let go to throw', 'G', 'Hold View', 'Hold throw'],
   ['Change grenade', 'H, or wheel while holding', 'Y while holding', 'Next type'],
   ['Put on an armor plate (keep holding for more)', 'Z', 'Hold Y', 'Armor'],
   ['Fire mode', 'B', 'D-pad left', 'Not mapped'],
   ['Taunt', 'T', 'D-pad down', 'Taunt'],
+  ['Scoreboard, in a deathmatch', 'Hold Tab', 'Tap View', 'Hold Scores'],
   ['Pause', 'Esc or P', 'Start', 'Pause icon'],
 ];
 
@@ -146,7 +151,7 @@ export class PauseMenu {
   private render(): void {
     const keep = this.index;
     const col = el('div', 'col');
-    this.root.classList.toggle('wide', this.screen === 'controls');
+    this.root.classList.toggle('wide', this.screen === 'controls' || (this.screen === 'results' && !!this.summary?.match));
     ({ title: () => this.title(col), pause: () => this.pause(col), settings: () => this.settingsScreen(col), controls: () => this.controls(col), results: () => this.results(col) })[this.screen]();
     this.root.replaceChildren(col);
     this.items = [...col.querySelectorAll<HTMLElement>('[data-item]')];
@@ -169,7 +174,9 @@ export class PauseMenu {
     el('p', 'lede', { parent: col, text: 'Two hooks, four guns, one LRT line. Swing off the viaduct, bend time, and leave nothing standing between you and them.' });
     const list = el('div', 'list', { parent: col });
     this.button(list, 'Wave Survival', 'Endless waves, one life. Street, rooftop and sky.', () => { void toggleFullscreen(true); this.actions.start('survival'); });
-    this.button(list, 'Score Attack', 'Five minutes, unlimited respawns, highest score wins.', () => { void toggleFullscreen(true); this.actions.start('deathmatch'); });
+    this.button(list, 'Team Deathmatch', 'Eagles against Crocs, 6 v 6. First team to 50 kills.', () => { void toggleFullscreen(true); this.actions.start('teams'); });
+    this.button(list, 'Deathmatch', 'You against seven others. First to 25 kills.', () => { void toggleFullscreen(true); this.actions.start('deathmatch'); });
+    this.button(list, 'Score Attack', 'Five minutes, unlimited respawns, highest score wins.', () => { void toggleFullscreen(true); this.actions.start('scoreattack'); });
     this.button(list, 'Settings', '', () => this.go('settings'));
     this.button(list, 'Controls', '', () => this.go('controls'));
   }
@@ -187,6 +194,7 @@ export class PauseMenu {
   private results(col: Element): void {
     const s = this.summary;
     if (!s) return;
+    if (s.match) { this.matchResults(col, s, s.match); return; }
     this.board(col, s.title, s.score >= s.best && s.score > 0 ? 'New personal best' : `Personal best ${s.best.toLocaleString('en-US')}`);
     const dl = el('dl', 'stats', { parent: col });
     const stat = (k: string, v: string | number): void => { el('div', '', { parent: dl }, el('dt', '', { text: k }), el('dd', '', { text: String(v) })); };
@@ -202,6 +210,24 @@ export class PauseMenu {
     const list = el('div', 'list', { parent: col });
     this.button(list, 'Play again', '', () => this.actions.restart());
     this.button(list, 'Quit to title', '', () => this.actions.quit());
+  }
+
+  private matchResults(col: Element, s: RunSummary, m: Match): void {
+    const you = m.you;
+    const place = m.ranking().indexOf(you) + 1;
+    const [best] = m.ranking();
+    this.board(col, s.title, m.rules.teams ? `${TEAMS[0].name} ${m.scores[0]}, ${TEAMS[1].name} ${m.scores[1]}` : `You finished ${ordinal(place)} of ${m.fighters.length}`);
+    const dl = el('dl', 'stats', { parent: col });
+    const stat = (k: string, v: string | number): void => { el('div', '', { parent: dl }, el('dt', '', { text: k }), el('dd', '', { text: String(v) })); };
+    stat('Kills', you.kills);
+    stat('Deaths', you.deaths);
+    stat('Assists', you.assists);
+    stat('Best fighter', best?.name ?? '');
+    stat('Score', s.score.toLocaleString('en-US'));
+    const list = el('div', 'list', { parent: col });
+    this.button(list, 'Next match', '', () => this.actions.restart());
+    this.button(list, 'Quit to title', '', () => this.actions.quit());
+    col.append(scoreTables(m));
   }
 
   private controls(col: Element): void {

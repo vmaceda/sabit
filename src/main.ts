@@ -34,11 +34,26 @@ function adoptOldSaves(): void {
   }
 }
 
+/** Score Attack used to be saved as "deathmatch", which is now a mode of its own. */
+function adoptScoreAttackBest(): void {
+  const old = 'sabit.best.deathmatch';
+  const key = 'sabit.best.scoreattack';
+  try {
+    const saved = localStorage.getItem(old);
+    if (saved === null) return;
+    localStorage.setItem(key, String(Math.max(Number(saved) || 0, Number(localStorage.getItem(key)) || 0)));
+    localStorage.removeItem(old);
+  } catch {
+    // Storage is blocked: nothing to carry over.
+  }
+}
+
 async function boot(): Promise<void> {
   const screen = byId('boot');
   const label = byId('boot-text');
   try {
     adoptOldSaves();
+    adoptScoreAttackBest();
     const [physics] = await Promise.all([Physics.create(), loadHands(), loadBlastAssets()]);
     label.textContent = 'Building Metro Manila';
     // Let the label paint before the synchronous world build.

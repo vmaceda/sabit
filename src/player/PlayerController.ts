@@ -32,6 +32,8 @@ export class PlayerController {
   health = MAX_HEALTH;
   armor = 0;
   alive = true;
+  /** Seconds of protection left after a respawn. */
+  protect = 0;
   gas = GAS_CHARGES;
   sliding = false;
   sprinting = false;
@@ -93,6 +95,7 @@ export class PlayerController {
     this.health = MAX_HEALTH;
     this.armor = 0;
     this.alive = true;
+    this.protect = 0;
     this.gas = GAS_CHARGES;
     this.sliding = false;
     this.lowWarned = false;
@@ -121,7 +124,7 @@ export class PlayerController {
   }
 
   hurt(amount: number, from: Vector3, by: string): void {
-    if (!this.alive) return;
+    if (!this.alive || this.protect > 0) return;
     const soaked = Math.min(this.armor, amount * ARMOR_SHARE);
     this.armor -= soaked;
     if (soaked > 0) this.events.emit('armorHit', { amount: soaked, broken: this.armor <= 0 });

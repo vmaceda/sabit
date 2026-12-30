@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DoubleSide, FrontSide, type Group, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, type Texture,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DoubleSide, FrontSide, type Group, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, type Texture,
   TextureLoader,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -334,10 +334,11 @@ export function buildVest(): Object3D {
   return root;
 }
 
-const fighterMats = new Map<FighterKind, MeshStandardMaterial>();
-/** Baked Cycles PBR finish for one of the three enemy fighter types. */
-export function fighterMaterial(kind: FighterKind): MeshStandardMaterial {
-  let m = fighterMats.get(kind);
+const fighterMats = new Map<string, MeshStandardMaterial>();
+/** Baked Cycles PBR finish for one of the three fighter types. `team` recolors the armor and lights the outline. */
+export function fighterMaterial(kind: FighterKind, team?: string): MeshStandardMaterial {
+  const key = `${kind}${team ?? ''}`;
+  let m = fighterMats.get(key);
   if (!m) {
     const { map, normalMap, orm } = blastAssets().fighterSkins[kind];
     m = new MeshStandardMaterial({
@@ -345,7 +346,20 @@ export function fighterMaterial(kind: FighterKind): MeshStandardMaterial {
       side: kind === 'marksman' ? DoubleSide : FrontSide,
     });
     m.normalScale.set(1, -1);
-    fighterMats.set(kind, m);
+    if (team) {
+      const color = new Color(team);
+      m.userData.shaderPatch = (shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }): void => {
+        shader.uniforms.uTeam = { value: color };
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uTeam;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            float teamLight = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+            diffuseColor.rgb = mix(diffuseColor.rgb, uTeam * (0.3 + 1.6 * teamLight), 0.68 * smoothstep(0.02, 0.12, teamLight));`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            totalEmissiveRadiance += uTeam * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.6) * 1.35;`);
+      };
+    }
+    fighterMats.set(key, m);
   }
   return m;
 }

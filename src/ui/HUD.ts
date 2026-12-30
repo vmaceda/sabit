@@ -10,6 +10,8 @@ import { GRENADE_KINDS } from '../fx/BlastAssets';
 import { type ArmorSystem, MAX_PLATES } from '../weapons/ArmorSystem';
 import { GRENADES, type GrenadeSystem } from '../weapons/GrenadeSystem';
 import { WEAPONS, WEAPON_ORDER } from '../weapons/WeaponDefs';
+import { type Match, TEAMS } from '../game/Match';
+import { clockText, ordinal, scoreTables, teamMark } from './Scoreboard';
 import { el, medalIcon, svg } from './dom';
 
 const arc = (from: number, to: number, r = 112): string => {
@@ -63,6 +65,11 @@ export class HUD {
   private readonly reloadFill = el('i', '', { parent: this.reload });
   private readonly topMain = el('div', 'main');
   private readonly topSub = el('div', 'sub');
+  private readonly versus = el('div', 'versus', { parent: this.root, attrs: { hidden: '' } });
+  private readonly sides = [0, 1].map(() => ({ mark: el('span', 'who'), score: el('b'), bar: el('i') }));
+  private readonly matchClock = el('div', 'clock');
+  private readonly matchNote = el('div', 'note');
+  private readonly standings = el('div', 'standings', { parent: this.root, attrs: { hidden: '' } });
   private readonly score = el('div', 'score', { parent: this.root });
   private readonly feed = el('div', 'feed', { parent: this.root });
   private readonly gain = el('div', 'gain', { parent: this.root });
@@ -109,6 +116,12 @@ export class HUD {
     ammo.append(this.nadeRow);
     for (const k of GRENADE_KINDS) this.nades.push(el('span', '', { parent: this.nadeRow, text: GRENADES[k].name }));
     el('div', 'top', { parent: this.root }, this.topMain, this.topSub);
+    const [ours, theirs] = this.sides as [HUD['sides'][number], HUD['sides'][number]];
+    this.versus.append(
+      el('div', 'side a', {}, el('div', 'line', {}, ours.mark, ours.score), el('div', 'bar', {}, ours.bar)),
+      el('div', 'mid', {}, this.matchClock, this.matchNote),
+      el('div', 'side b', {}, el('div', 'line', {}, theirs.score, theirs.mark), el('div', 'bar', {}, theirs.bar)),
+    );
     for (let i = 0; i < 6; i++) {
       const c = el('div', 'chev', { parent: this.root, attrs: { hidden: '' } });
       c.append(svg('<svg viewBox="0 0 46 26"><path d="M23 1 45 18 38 24 23 12 8 24 1 18z"/></svg>'));
@@ -150,6 +163,45 @@ export class HUD {
     setTimeout(() => row.remove(), 5200);
   }
 
+  /** Who took out whom, and with what. Names are colored by side; the player's own always stand out. */
+  versusFeed(m: Match, by: number, how: string, victim: number): void {
+    const name = (id: number): HTMLElement => {
+      const f = m.get(id);
+      return el('b', `${id < 0 ? 'you' : m.rules.teams ? (f.side ? 'crocs' : 'eagles') : 'other'}`, { text: f.name });
+    };
+    const row = by === victim ? el('div', '', {}, name(victim), document.createTextNode('  went down')) : el('div', '', {}, name(by), el('span', '', { text: how }), name(victim));
+    if (by < 0 || victim < 0) row.classList.add('mine');
+    this.feed.prepend(row);
+    while (this.feed.children.length > 5) this.feed.lastElementChild?.remove();
+    setTimeout(() => row.remove(), 5200);
+  }
+
+  /** Scores, clock and scoreboard of a deathmatch; null in the solo modes. */
+  match(m: Match | null, note: string, showBoard: boolean): void {
+    this.versus.hidden = !m;
+    this.root.classList.toggle('versus-on', !!m);
+    this.standings.hidden = !m || !showBoard;
+    if (!m) return;
+    const rival = m.rivalSide();
+    const rank = m.ranking().findIndex((f) => f.id < 0) + 1;
+    [0, rival].forEach((side, i) => {
+      const ui = this.sides[i] as HUD['sides'][number];
+      const score = m.scores[side] as number;
+      const name = m.rules.teams ? '' : side === 0 ? `You, ${ordinal(rank)}` : (m.fighters[side]?.name ?? '');
+      if (this.changed(ui.mark, `${m.mode}${name}`)) {
+        const team = TEAMS[i as 0 | 1];
+        ui.mark.replaceChildren(...(m.rules.teams ? [teamMark(team), document.createTextNode(team.name)] : [document.createTextNode(name)]));
+        this.versus.classList.toggle('teams', m.rules.teams);
+      }
+      this.set(ui.score, String(score));
+      ui.bar.style.transform = `scaleX(${clamp(score / m.rules.target, 0, 1)})`;
+    });
+    this.set(this.matchClock, clockText(m.timeLeft));
+    this.matchClock.classList.toggle('late', m.sudden || m.timeLeft < 60);
+    this.set(this.matchNote, note);
+    if (showBoard && this.changed(this.standings, m.fighters.map((f) => `${f.kills}/${f.deaths}/${f.assists}/${f.alive}`).join())) this.standings.replaceChildren(scoreTables(m));
+  }
+
   points(points: number, notes: string[]): void {
     this.gain.replaceChildren(el('b', '', { text: `+${points}` }), document.createTextNode(notes.join(', ')));
     this.gainT = 1.7;
@@ -187,6 +239,7 @@ export class HUD {
     this.medalBox.hidden = true;
     this.banner.classList.remove('in');
     this.feed.replaceChildren();
+    this.text.delete(this.standings);
     this.gainT = this.subtitleT = 0;
     for (const h of this.hurts) h.node.remove();
     this.hurts.length = 0;
