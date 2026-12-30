@@ -1,0 +1,268 @@
+"""Seamless PBR sets for Intramuros: tuff block, wet cobbles, shell windows and clay roof tiles.
+
+    python generate_intramuros_textures.py OUT_DIR [set ...]
+
+Uses the noise, erosion and export helpers in generate_textures.py (needs numpy, scipy, pillow).
+Down the picture is down the wall or the roof slope: rain marks run that way.
+"""
+import sys
+import numpy as np
+from scipy.spatial import cKDTree
+import generate_textures as t
+from generate_textures import F, N, xx, yy, spectral, worley, smooth, blur, warp, erosion, hexc, mix, ramp, save
+
+PI2 = 2 * np.pi
+
+
+def run_down(src, length):
+    """Lets a mark run down the picture from wherever `src` is set, fading over `length` of a tile."""
+    k = np.exp(-np.arange(N) / (length * N)).astype(F)
+    a = np.fft.irfft(np.fft.rfft(src, axis=0) * np.fft.rfft(k)[:, None], n=N, axis=0)
+    return (a / (0.02 * N)).astype(F)
+
+
+def bonded(seed, rows, across, wobble):
+    """Blocks laid in bond. Returns signed metres to the nearest joint, block id, and place in the block (-1..1 across and down)."""
+    r = np.random.default_rng(seed)
+    cut = np.cumsum(r.uniform(0.82, 1.18, rows)); cut = np.r_[0, cut / cut[-1]]
+    x = (xx + (spectral(seed + 1, 2.4, 2, 60) - 0.5) * wobble) % 1
+    y = (yy + (spectral(seed + 2, 2.4, 2, 60) - 0.5) * wobble) % 1
+    row = np.clip(np.searchsorted(cut, y, 'right') - 1, 0, rows - 1)
+    fy = (y - cut[row]) / (cut[row + 1] - cut[row])
+    dy = np.minimum(y - cut[row], cut[row + 1] - y)
+    dx, fx, bid = np.zeros_like(xx), np.zeros_like(xx), np.zeros_like(row)
+    for j in range(rows):
+        e = np.cumsum(r.uniform(0.7, 1.3, across)); e = np.r_[0, e / e[-1]]
+        s = (x + (j % 2) * 0.5 / across + r.uniform(-0.05, 0.05)) % 1
+        c = np.clip(np.searchsorted(e, s, 'right') - 1, 0, across - 1)
+        m = row == j
+        dx[m] = np.minimum(s - e[c], e[c + 1] - s)[m]
+        fx[m] = ((s - e[c]) / (e[c + 1] - e[c]))[m]
+        bid[m] = (j * across + c)[m]
+    return dx * t.TILE, dy * t.TILE, bid, fx * 2 - 1, fy * 2 - 1
+
+
+def adobe_block(out):
+    """Volcanic tuff, which Manila masons call adobe: soft, pitted, laid with lime."""
+    rows, across = 5, 3
+    dx, dy, bid, fx, fy = bonded(501, rows, across, 0.012)
+    r = np.random.default_rng(5).random((rows * across, 5)).astype(F)[bid]
+    broad, mid, fine = spectral(503, 2.4, 1, 24), spectral(504, 1.9, 6, 200), spectral(505, 1.0, 90, 1000)
+    # Corners go first: distance to the joint is rounded off more where two joints meet, and more on weak blocks.
+    q = 0.030 + 0.05 * r[..., 0]
+    corner = q - np.hypot(np.clip(q - dx, 0, None), np.clip(q - dy, 0, None))
+    edge = np.minimum(np.minimum(dx, dy), corner) + (mid - 0.5) * 0.022 + (fine - 0.5) * 0.003
+    block = smooth(0.005, 0.017, edge)
+    spall = smooth(0.62, 0.70, 0.55 * spectral(506, 2.2, 2, 90) + 0.30 * mid + 0.22 * (1 - np.clip(edge / 0.09, 0, 1)) + 0.10 * r[..., 1])
+    # Rain comes off each ledge and cuts channels that fork as they go down.
+    _, carve = erosion(broad * 0.7 + 0.5 * spectral(507, 2.0, 2, 40, (3, 1)), 5, 9, 0.34, 508)
+    gully = np.clip(-carve * 3.2, 0, 1)
+    ledge = smooth(0.030, 0.004, dy) * smooth(0.42, 0.75, spectral(509, 1.6, 4, 200, (1, 14)))
+    drip = np.clip(run_down(ledge, 0.10), 0, 1) * (0.35 + 0.65 * spectral(510, 1.4, 6, 400, (1, 18)))
+    d, ids = worley(511, 5200, 0.012)
+    keep = np.random.default_rng(6).random((5200, 2)).astype(F)[ids]
+    size = 0.16 + 0.34 * keep[..., 1] ** 2
+    pit = smooth(size, size * 0.45, d[..., 0]) * (keep[..., 0] < 0.38)                # gas pockets and lost pumice
+    lump = smooth(size * 1.1, size * 0.7, d[..., 0]) * (keep[..., 0] > 0.86)          # pumice still in place
+    tool = (0.5 + 0.5 * np.cos(PI2 * (xx * 74 + yy * 50 + (mid - 0.5) * 3))) * smooth(0.45, 0.7, r[..., 2]) * (1 - spall)
+    h = block * (0.024 + r[..., 3] * 0.010 + fx * (r[..., 4] - 0.5) * 0.006 + fy * (r[..., 1] - 0.5) * 0.005)
+    h = h - spall * block * (0.008 + 0.008 * mid) - gully * 0.006 * block - drip * 0.0025 * block + broad * 0.004
+    h = h - pit * 0.0036 * block + lump * 0.0012 * block + fine * 0.0014 + tool * 0.0009 * block
+    mortar = smooth(0.75, 0.25, block)
+    shade = smooth(0.030, 0.008, edge) * block                                        # dirt gathers against the joint
+    h = h + mortar * (0.004 + 0.005 * mid)
+    col = ramp(np.clip(r[..., 0] * 0.55 + mid * 0.30 + fine * 0.15, 0, 1), (0, '#6f6656'), (0.35, '#8f836d'), (0.7, '#a89a80'), (1, '#b9aa8c'))
+    col = mix(col, ramp(fine, (0, '#a5977b'), (1, '#bdaf92')), spall * 0.42)
+    col = mix(col, hexc('#5d5446'), pit * 0.7)
+    col = mix(col, hexc('#cfc6b0'), lump * 0.7)
+    col = mix(col, ramp(mid, (0, '#8f8674'), (1, '#c2b8a2')), mortar * 0.8)
+    col = mix(col, hexc('#4b4437'), shade * (0.25 + 0.45 * mid))
+    salt = smooth(0.55, 0.85, 0.6 * spectral(512, 2.0, 2, 120) + 0.4 * (fy * 0.5 + 0.5)) * (0.5 + 0.5 * fine)
+    col = mix(col, hexc('#ddd8cb'), salt * 0.30)
+    soot = np.clip(drip * 0.9 + gully * 0.45, 0, 1) * (1 - spall * 0.6)
+    col = mix(col, hexc('#2e2c27'), soot * 0.62)
+    moss = smooth(0.62, 0.80, 0.5 * spectral(513, 2.0, 2, 200) + 0.3 * mortar + 0.3 * soot)
+    col = mix(col, ramp(fine, (0, '#394225'), (1, '#66703c')), moss * 0.7)
+    save(out, 'adobe_block', h.astype(F), col, np.clip(0.84 + fine * 0.10 - soot * 0.04 + moss * 0.05, 0.75, 0.97), np.zeros_like(h),
+         'Volcanic tuff blocks in lime mortar: pumice pits, spalled corners, rain channels running off each ledge, salt bloom and a little moss.', 1.3, 0.05, {'moss_mask': moss})
+
+
+def cells(seed, count, relax=6, wobble=0.0):
+    """Evenly spread cells on a torus. Returns distance to the border, distance to the middle, and id, all in tiles."""
+    r = np.random.default_rng(seed)
+    p = r.random((count, 2))
+    s = np.stack(np.meshgrid(np.arange(256), np.arange(256)), -1).reshape(-1, 2) / 256 + 0.002
+    for _ in range(relax):
+        _, i = cKDTree(p, boxsize=1.0).query(s % 1)
+        off = (s - p[i] + 0.5) % 1 - 0.5
+        n = np.maximum(np.bincount(i, minlength=count), 1)
+        p = (p + np.stack([np.bincount(i, off[:, k], count) / n for k in (0, 1)], 1)) % 1
+    q = np.stack([xx, yy], -1).reshape(-1, 2).astype(np.float64)
+    if wobble:
+        q = q + np.stack([spectral(seed + 1, 2.2, 3, 120), spectral(seed + 2, 2.2, 3, 120)], -1).reshape(-1, 2) * wobble
+    q %= 1.0
+    d, i = cKDTree(p, boxsize=1.0).query(q, k=4, workers=-1)
+    wrap = lambda a: (a + 0.5) % 1 - 0.5
+    a = wrap(p[i[:, 0]] - q)
+    best = np.full(len(q), 9.0)
+    for k in (1, 2, 3):
+        b = wrap(p[i[:, k]] - q)
+        n = b - a
+        best = np.minimum(best, ((a + b) / 2 * n).sum(1) / np.maximum(np.linalg.norm(n, axis=1), 1e-9))
+    shp = lambda v: v.reshape(N, N).astype(F)
+    return shp(best), shp(d[:, 0]), i[:, 0].reshape(N, N), shp(a[:, 0]), shp(a[:, 1])
+
+
+def cobble_wet(out):
+    """River stones set by hand, worn flat on top, after rain. Water stands in the low joints."""
+    count = 190
+    border, middle, ids, ax, ay = cells(521, count, 5, 0.018)
+    border, middle, ax, ay = (v * t.TILE for v in (border, middle, ax, ay))
+    r = np.random.default_rng(7).random((count, 6)).astype(F)[ids]
+    broad, mid, fine = spectral(523, 2.4, 1, 14), spectral(524, 1.9, 8, 220), spectral(525, 1.0, 90, 1000)
+    e = border + (mid - 0.5) * 0.008
+    dome = np.sqrt(np.clip(1 - (1 - np.clip((e - 0.005) / 0.040, 0, 1)) ** 2, 0, 1))
+    stone = smooth(0.003, 0.009, e)
+    _, carve = erosion(broad, 5, 11, 0.32, 526)
+    gully = np.clip(-carve * 3, 0, 1)
+    crack = np.exp(-(((lambda w: w[..., 1] - w[..., 0])(worley(527, 420, 0.06)[0])) / 0.03) ** 2) * (r[..., 0] > 0.80) * stone
+    chip = smooth(0.72, 0.78, 0.6 * mid + 0.4 * spectral(528, 1.8, 10, 300)) * stone * smooth(0.05, 0.015, e)
+    h = dome * (0.017 + 0.006 * r[..., 1]) + stone * (ax * (r[..., 2] - 0.5) + ay * (r[..., 3] - 0.5)) * 0.10
+    h = h + (broad - 0.5) * 0.034 + stone * (mid - 0.5) * 0.0032 + fine * 0.0009 - crack * 0.003 - chip * 0.004 - gully * 0.003
+    grit = (1 - stone) * (0.004 * mid + 0.003 * fine)
+    h = (h + grit).astype(F)
+    level = np.percentile(h, 33)
+    ripple = (spectral(529, 1.8, 6, 60) - 0.5) * 0.0004
+    pool = smooth(0.0012, -0.0012, h - level)
+    damp = np.clip(smooth(0.012, 0.0, h - level) + 0.25 * gully, 0, 1)
+    kind = r[..., 4]
+    col = ramp(np.clip(kind * 0.75 + mid * 0.17 + fine * 0.08, 0, 1), (0, '#3e4143'), (0.3, '#565654'), (0.55, '#6d6759'), (0.8, '#7d7568'), (1, '#8d8a83'))
+    speck = smooth(0.72, 0.80, fine) * stone
+    col = mix(col, hexc('#a7a299'), speck * 0.35)
+    col = mix(col, hexc('#a39d90'), smooth(0.7, 1.0, dome) * 0.18)                    # feet and wheels polish the tops
+    col = mix(col, ramp(mid * 0.6 + fine * 0.4, (0, '#2a251d'), (1, '#5b4f3d')), (1 - stone) * 0.9)
+    moss = smooth(0.58, 0.74, 0.7 * spectral(530, 2.0, 2, 120) + 0.3 * fine) * smooth(0.016, 0.004, e)
+    col = mix(col, ramp(fine, (0, '#2c3a1a'), (1, '#5a6b30')), moss * 0.8)
+    col = mix(col, hexc('#24262a'), crack * 0.7)
+    col = col * (1 - 0.42 * damp)[..., None]                                          # wet stone is darker
+    col = mix(col, hexc('#27251f'), pool * 0.60)
+    rough = 0.34 + fine * 0.10 + (1 - stone) * 0.25 + moss * 0.2 - smooth(0.7, 1.0, dome) * 0.05 - damp * 0.14
+    rough = np.where(pool > 0, rough * (1 - pool) + 0.05 * pool, rough)
+    h = np.where(h < level, level + ripple * pool, h).astype(F)
+    save(out, 'cobble_wet', h, col, np.clip(rough, 0.05, 0.9), np.zeros_like(h),
+         'Hand-set river stones after rain: worn tops, sand and moss in the joints, standing water in the low spots.', 1.5, 0.05, {'puddle_mask': pool})
+
+
+def capiz_shell(out):
+    """Sliding window sash: squares of windowpane oyster shell in a narrow wooden lattice."""
+    t.small_tile(0.64)
+    n = 8
+    ix, iy = np.floor(xx * n).astype(int), np.floor(yy * n).astype(int)
+    u, v = (xx * n) % 1 - 0.5, (yy * n) % 1 - 0.5
+    r = np.random.default_rng(8).random((n * n, 8)).astype(F)[iy * n + ix]
+    broad, mid, fine = spectral(541, 2.4, 1, 24), spectral(542, 1.9, 6, 240), spectral(543, 1.0, 90, 1000)
+    cell = 0.64 / n
+    wob = (spectral(544, 2.0, 2, 50) - 0.5) * 0.0012
+    ex, ey = (0.5 - np.abs(u)) * cell + wob * 0.8, (0.5 - np.abs(v)) * cell + wob           # metres to the middle of each bar
+    half = 0.0058
+    upright = smooth(half + 0.0005, half - 0.0005, ex)
+    rail = smooth(half + 0.0005, half - 0.0005, ey) * (1 - upright)
+    wood = np.clip(upright + rail, 0, 1)
+    lip = np.clip(np.where(upright > 0.5, 1 - (ex / half) ** 4, 1 - (ey / half) ** 4), 0, 1)
+    # Shell: growth rings about a hinge off one corner, thin radial flaws, and a cloudy pearl layer.
+    hx = np.where(r[..., 0] < 0.5, -1, 1) * (0.45 + 0.5 * r[..., 1]); hy = np.where(r[..., 2] < 0.5, -1, 1) * (0.45 + 0.5 * r[..., 3])
+    rad, ang = np.hypot(u - hx, v - hy), np.arctan2(v - hy, u - hx)
+    ring = 0.5 + 0.5 * np.sin(PI2 * ((rad ** 1.35) * (6 + 5 * r[..., 4]) + (broad - 0.5) * 1.2 + (mid - 0.5) * 0.5))
+    ring = ring * (0.35 + 0.65 * smooth(0.3, 0.7, spectral(551, 1.8, 6, 90)))
+    ray = 0.5 + 0.5 * np.sin(ang * (70 + 40 * r[..., 5]) + (mid - 0.5) * 8)
+    cloud = np.clip(0.5 * mid + 0.3 * broad + 0.2 * ring, 0, 1)
+    w = worley(545, 260, 0.05)[0]
+    crack = np.exp(-((w[..., 1] - w[..., 0]) / 0.022) ** 2) * (r[..., 6] > 0.90) * (1 - wood)
+    _, carve = erosion(broad * 0.6 + 0.4 * spectral(546, 2.0, 2, 40, (4, 1)), 5, 9, 0.32, 547)
+    gully = np.clip(-carve * 3, 0, 1)
+    grain_v, grain_h = spectral(548, 1.3, 8, 900, (1, 26)), spectral(549, 1.3, 8, 900, (26, 1))
+    grain = np.where(upright > 0.5, grain_v, grain_h)
+    paint = smooth(0.50, 0.58, 0.5 * spectral(550, 1.9, 4, 400) + 0.3 * grain + 0.25 * (1 - gully))
+    h = wood * (0.0052 + lip * 0.0010 + upright * 0.0003 + paint * 0.0002 - (1 - paint) * grain * 0.0005)
+    h = h + (1 - wood) * (0.0006 + (r[..., 7] - 0.5) * 0.0005 + (u * (r[..., 1] - 0.5) + v * (r[..., 3] - 0.5)) * 0.0010 + ring * 0.00010 + ray * 0.00004 + mid * 0.0003 - crack * 0.0004)
+    shell = ramp(np.clip(cloud * 0.75 + r[..., 4] * 0.35 - 0.05, 0, 1), (0, '#b5a88a'), (0.4, '#cfc6ad'), (0.75, '#dedaca'), (1, '#e6e6dd'))
+    shell = mix(shell, ramp(ring, (0, '#c9b48f'), (0.5, '#d5d9d2'), (1, '#dccfd0')), 0.08 + 0.18 * mid + 0.08 * ray)          # pearl shifts pink to green
+    old = smooth(0.74, 0.95, r[..., 5])
+    shell = mix(shell, hexc('#a98f60'), old * 0.45)
+    seam = smooth(0.0135, 0.006, np.minimum(ex, ey)) * (1 - wood)
+    shell = mix(shell, hexc('#5a4c37'), np.clip(seam * 0.55 + gully * 0.35 * (0.4 + 0.6 * mid), 0, 0.8))
+    shell = mix(shell, hexc('#5f5340'), crack * 0.8)
+    timber = mix(ramp(grain, (0, '#43301f'), (1, '#8a6b49')), ramp(grain * 0.4 + mid * 0.6, (0, '#33251a'), (1, '#513a28')), paint)
+    col = mix(shell, timber, wood)
+    rough = np.where(wood > 0.5, 0.52 + (1 - paint) * 0.24 + grain * 0.08, 0.22 + mid * 0.12 + ring * 0.04 + seam * 0.35 + gully * 0.15 + crack * 0.2)
+    light = np.clip((1 - wood) * (0.62 + 0.30 * cloud - 0.22 * old - 0.55 * seam - 0.30 * gully - crack * 0.4), 0, 1)
+    save(out, 'capiz_shell', h.astype(F), col, np.clip(rough, 0.15, 0.9), np.zeros_like(h),
+         'Windowpane oyster in a wooden lattice: growth rings, pearl sheen, a few cracked and yellowed panes, rain grime at the seams.', 1.4, 0.012, {'light_mask': light})
+
+
+def clay_roof_tile(out):
+    """Half-round clay tiles, laid as pans with covers over the gaps. The slope runs down the picture."""
+    cols, rows = 9, 6
+    broad, mid, fine = spectral(561, 2.4, 1, 20), spectral(562, 1.9, 6, 220), spectral(563, 1.0, 90, 1000)
+    rng = np.random.default_rng(9)
+    R = rng.random((2, cols, rows, 7)).astype(F)
+
+    def course(kind, shift):
+        """One layer: surface height, tile numbers, place along and across. Each tile laps over the one below it."""
+        x = xx * cols + shift
+        c = np.floor(x).astype(int) % cols
+        slide = rng.uniform(-0.05, 0.05, (cols, rows)).astype(F)
+        y = yy * rows + (0.5 if kind else 0)
+        k = np.floor(y).astype(int) % rows
+        fy = y - np.floor(y)
+        over = fy < slide[c, k] + 0.05 + (warped - 0.5) * 0.05                         # the foot of the tile above still covers this strip
+        k, fy = np.where(over, (k - 1) % rows, k), np.where(over, fy + 1, fy)
+        r = R[kind, c, k]
+        a = (x - np.floor(x) - 0.5) + (r[..., 0] - 0.5) * 0.05 + (r[..., 1] - 0.5) * 0.06 * (fy - 0.5)
+        return a, fy, r, c * rows + k + kind * cols * rows
+
+    warped = spectral(564, 1.6, 10, 400)
+    pitch = t.TILE / cols                                                               # 22 cm from cover to cover
+    a0, f0, r0, i0 = course(0, 0.0)
+    a1, f1, r1, i1 = course(1, 0.5)
+    pan = 0.028 * (np.clip(np.abs(a0) / 0.5, 0, 1) ** 2) + 0.016 * f0 + r0[..., 2] * 0.005
+    wide = 0.36 + 0.035 * f1                                                            # covers are wider at the foot
+    arch = np.sqrt(np.clip(1 - (a1 / wide) ** 2, 0, 1))
+    cover = np.where(np.abs(a1) < wide, 0.022 + arch * 0.056 + 0.016 * f1 + r1[..., 2] * 0.006, -1)
+    top = cover > pan
+    pick = lambda p, q: np.where(top, p, q)
+    fy, ids = pick(f1, f0), pick(i1, i0)
+    r = np.where(top[..., None], r1, r0)
+    foot = smooth(0.90, 1.03, fy)
+    _, carve = erosion(broad * 0.6 + 0.5 * spectral(565, 2.0, 2, 40, (4, 1)), 5, 9, 0.32, 566)
+    gully = np.clip(-carve * 3, 0, 1)
+    chip = smooth(0.66, 0.73, 0.45 * mid + 0.30 * warped + 0.38 * foot + 0.12 * r[..., 3] - 0.03)
+    ridge = 0.5 + 0.5 * np.sin(PI2 * fy * 16 + (mid - 0.5) * 3)                        # finger marks across the wet clay
+    h = np.maximum(cover, pan) - chip * 0.0045 - gully * 0.002 + mid * 0.0022 + fine * 0.0009 + ridge * 0.0004
+    h = blur(h.astype(F), 0.8)
+    tone = np.clip(r[..., 4] * 0.62 + mid * 0.24 + broad * 0.14, 0, 1)
+    col = ramp(tone, (0, '#6d4538'), (0.3, '#875544'), (0.6, '#9f6a53'), (0.85, '#b18068'), (1, '#b9977f'))
+    burnt = smooth(0.80, 0.95, r[..., 5])
+    col = mix(col, hexc('#4c3a35'), burnt * 0.6)
+    col = mix(col, hexc('#4a443c'), smooth(0.45, 0.85, broad * 0.6 + mid * 0.4) * 0.38)  # a hundred years of city soot
+    col = mix(col, ramp(fine, (0, '#a87057'), (1, '#c4937a')), chip * 0.6)
+    side = np.where(top, 0, smooth(0.30, 0.08, np.abs(a0)))                            # water and leaves collect in the pans
+    under = run_down((foot * (fine > 0.35)).astype(F), 0.05)
+    grime = np.clip(gully * 0.55 + side * 0.45 * smooth(0.35, 0.65, broad + (mid - 0.5) * 0.5) + np.clip(under, 0, 1) * 0.35, 0, 0.9)
+    col = mix(col, ramp(fine, (0, '#231f1b'), (1, '#4a4239')), grime * 0.75)
+    lichen = smooth(0.66, 0.76, 0.50 * spectral(567, 1.3, 14, 420) + 0.32 * spectral(568, 2.2, 1, 20) + 0.18 * r[..., 6]) * (0.35 + 0.65 * fine)
+    col = mix(col, ramp(fine, (0, '#8d8f7a'), (1, '#c3c3ad')), lichen * 0.6)
+    moss = smooth(0.60, 0.72, 0.5 * spectral(569, 2.0, 2, 160) + 0.35 * side + 0.25 * foot * (1 - top)) * (1 - chip)
+    col = mix(col, ramp(fine, (0, '#2e331f'), (1, '#5d6340')), moss * 0.75)
+    h = h + moss * 0.003 * (0.5 + fine) + lichen * 0.0006
+    save(out, 'clay_roof_tile', h.astype(F), col, np.clip(0.74 + fine * 0.12 + grime * 0.05 + moss * 0.08 - burnt * 0.12, 0.5, 0.97), np.zeros_like(h),
+         'Half-round clay tiles, pans with covers over the gaps: kiln colours from salmon to burnt, chipped feet, soot, lichen, and moss in the pans.', 1.2, 0.08, {'moss_mask': moss})
+
+
+SETS = dict(adobe_block=adobe_block, cobble_wet=cobble_wet, capiz_shell=capiz_shell, clay_roof_tile=clay_roof_tile)
+
+if __name__ == '__main__':
+    target = sys.argv[1] if len(sys.argv) > 1 else 'textures'
+    for s in sys.argv[2:] or SETS:
+        t.small_tile(2.0)
+        SETS[s](target)

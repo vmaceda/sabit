@@ -233,7 +233,7 @@ def pbr(name, coords='UV', scale=1.0, relief='displace', weather=0.35, relief_sc
         g.feed(b, 'Coat Roughness', 0.06)
     if name == 'ripstop_fabric':
         g.feed(b, 'Sheen Weight', 0.3)
-    if name in ('flood_water', 'rain_asphalt'):
+    if name in ('flood_water', 'rain_asphalt', 'cobble_wet'):
         g.feed(b, 'IOR', 1.33)
     if relief == 'displace':
         d = g.node('ShaderNodeDisplacement', Height=tex('height', 'png'), Midlevel=info['mid'], Scale=info['height_m'] * relief_scale)
