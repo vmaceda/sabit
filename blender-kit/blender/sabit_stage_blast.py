@@ -1,5 +1,6 @@
 """SABIT explosions that belong to a place. Intramuros: a generator cart and a supply truck beside a house of adobe and lime.
 Vigan: a tour van beside a brick and whitewash house, and a timber stack in the pottery yard (see `vigan`).
+Binondo: a delivery truck beside a wet shophouse, and a barge in the canal (see `binondo`).
 
     import sabit_stage as ss, sabit_intramuros as si, sabit_stage_blast as sp
     si.block(ss.module(ss.load('stages/intramuros/blockout/modules.json'), 'street'))
@@ -22,10 +23,11 @@ import sabit_gear as sg
 import sabit_intramuros as si
 import sabit_kit as sk
 
-KIND = {'supply_truck': 'truck', 'genset': 'genset', 'tour_van': 'van', 'timber_stack': 'kiln'}
+KIND = {'supply_truck': 'truck', 'genset': 'genset', 'tour_van': 'van', 'timber_stack': 'kiln', 'delivery_truck': 'lorry', 'canal_barge': 'barge'}
 LOOK = {                                                  # the props' own materials, with a burnt twin
     'metal': dict(rough=0.45, metal=0.7), 'lime_plaster': dict(rough=0.42, coat=0.35, grime=0.35), 'dark': dict(rough=0.18, grime=0.1, dark=0.85),
     'rubber': dict(rough=0.8, dark=0.85), 'cloth': dict(rough=0.9, dark=0.9, gone=True), 'glow': dict(rough=0.4, emit=0.3), 'dark_timber': dict(rough=0.75, base='#6b4d33', dark=0.85),
+    'glow_red': dict(rough=0.4, emit=0.3), 'viaduct_concrete': dict(rough=0.8),
     'narra_wood': dict(rough=0.65, base='#6e452b', dark=0.85), 'paint': dict(rough=0.40, coat=0.4, grime=0.3), 'clay_roof_tile': dict(rough=0.8),
 }
 
@@ -34,8 +36,12 @@ def _maker(name):
     """The module that builds this prop."""
     if name in si.PROPS:
         return si
-    import sabit_vigan as sv
-    return sv
+    import importlib
+    for place in ('vigan', 'binondo'):
+        m = importlib.import_module(f'sabit_{place}')
+        if name in m.PROPS:
+            return m
+    raise KeyError(name)
 
 
 def target(name, location=(0, 0, 0), turn=0.0):
@@ -45,7 +51,7 @@ def target(name, location=(0, 0, 0), turn=0.0):
     bpy.context.scene.collection.objects.link(root)
     p.parent = root
     maker = _maker(name)
-    m = si.Model() if maker is si else maker.ViganModel()   # what shows once the skin is off
+    m = si.Model() if maker is si else maker.ViganModel() if hasattr(maker, 'ViganModel') else maker.BinondoModel()   # what shows once the skin is off
     if name == 'supply_truck':
         p.rotation_euler[2] = -math.pi / 2
         for q in range(5):
@@ -60,6 +66,19 @@ def target(name, location=(0, 0, 0), turn=0.0):
             m.tube(si.METAL, [(x, y, -1.75 + q * 0.85) for x, y in ((-0.93, 0.5), (-0.93, 1.2), (-0.82, 1.78), (0, 1.84), (0.82, 1.78), (0.93, 1.2), (0.93, 0.5))], 0.025, 5, (0.05, 0.05, 0.05))
             m.box(si.RUBBER, 1.45, 0.42, 0.40, (0, 0.72, -1.55 + q * 0.85), tint=(0.03, 0.03, 0.03), bevel=0.05)
             m.box(si.RUBBER, 1.45, 0.60, 0.12, (0, 1.15, -1.75 + q * 0.85), tint=(0.03, 0.03, 0.03), bevel=0.04)
+    elif name == 'delivery_truck':
+        _tear(p, 'paint', (-1.04, -0.78, 0.88), (1.04, 2.78, 2.88), [(1, -0.05), (1, 0.62), (1, 1.35), (1, 2.05), (2, 1.75), (0, 0.1)])
+        p.rotation_euler[2] = -math.pi / 2
+        for q in range(6):                                                  # the box's ribs, the bench and the engine
+            m.tube(si.METAL, [(x, y, -2.55 + q * 0.62) for x, y in ((-0.98, 0.95), (-0.98, 2.76), (0.98, 2.76), (0.98, 0.95), (-0.98, 0.95))], 0.03, 5, (0.05, 0.05, 0.05))
+        m.box(si.RUBBER, 1.5, 0.45, 0.45, (0, 1.10, 1.35), tint=(0.03, 0.03, 0.03), bevel=0.05)
+        m.box(si.METAL, 0.62, 0.55, 0.7, (0, 0.80, 2.1), tint=(0.09, 0.09, 0.09), bevel=0.04)
+    elif name == 'canal_barge':
+        _tear(p, 'timber', (-1.3, -3.3, 1.1), (1.3, 2.3, 1.3), [(1, -2.7 + 0.42 * q) for q in range(12)] + [(0, 0.0)])
+        _tear(p, 'paint', (-1.1, 1.8, 0.8), (1.1, 3.9, 1.64), [(1, 2.85), (0, 0.0)])
+        p.rotation_euler[2] = -math.pi / 2
+        for q in range(9):                                                  # frames of the hull
+            m.box(si.METAL, 3.0, 0.10, 0.08, (0, 0.30, -4.2 + q * 1.05), tint=(0.05, 0.05, 0.05))
     elif name == 'timber_stack':
         pass
     else:
@@ -84,6 +103,36 @@ def target(name, location=(0, 0, 0), turn=0.0):
                 s.material = sb._burnable('van dark glass', layer='Tint', rough=0.12, dark=0.85, gone=True) if name == 'tour_van' and k == 'dark' else sb._burnable(f'prop {k}', layer='Tint', **LOOK[k])
     root.location, root.rotation_euler = location, (0, 0, turn)
     return root
+
+
+def _tear(root, end, lo, hi, cuts):
+    """Cuts the faces of one part, those inside the box lo to hi in the prop's space, into loose sheets that a blast can throw.
+    end is the end of the object's name, cuts the planes as (axis, place)."""
+    import bmesh
+    for o in root.children_recursive:
+        if o.type != 'MESH' or not o.name.split('.')[0].endswith(end):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        inside = lambda f: all(lo[a] - 0.01 < q.co[a] < hi[a] + 0.01 for q in f.verts for a in range(3))
+        for axis, at in cuts:
+            f = [q for q in bm.faces if inside(q)]
+            n = Vector([float(a == axis) for a in range(3)])
+            bmesh.ops.bisect_plane(bm, geom=list({x for q in f for x in (q, *q.edges, *q.verts)}), dist=0.001, plane_co=n * at, plane_no=n)
+        cell = lambda f: tuple(sum(f.calc_center_median()[a] > at for a_, at in cuts if a_ == a) for a in range(3)) + (tuple(round(q) for q in f.normal),)
+        part = {f: cell(f) for f in bm.faces if inside(f)}
+        edges = [e for e in bm.edges if len({part.get(f) for f in e.link_faces}) > 1]
+        bmesh.ops.split_edges(bm, edges=edges)
+        done = set()
+        for f in part:                                                      # 1.5 mm in from every edge, or they are welded again
+            for q in f.verts:
+                if q in done:
+                    continue
+                done.add(q)
+                near = sum((g.calc_center_median() for g in q.link_faces), Vector()) / len(q.link_faces) - q.co
+                q.co += near.normalized() * 0.0015 if near.length > 0.002 else Vector()
+        bm.to_mesh(o.data)
+        bm.free()
 
 
 def _windows(root, m):
@@ -560,6 +609,90 @@ def vigan(name='tour_van', location=(0, 0, 0), house=0.0, start=1, eave=None, sl
     return made
 
 
+def swing(lanterns, blast, start=1, length=90, seed=3):
+    """Hanging things kick away from the blast and swing back, slower each time. Each turns about its own top line (its local x)."""
+    rng = np.random.default_rng(seed)
+    for o in lanterns:
+        o.rotation_mode = 'XYZ'
+        turn = o.rotation_euler[2]
+        d = o.matrix_world.translation - Vector(blast)
+        push = -math.sin(turn) * d.x + math.cos(turn) * d.y                 # along its local y
+        far = max(d.length, 2.0)
+        late, size, period = d.length / 60.0, min(1.25, 7.0 / far) * (1 if push >= 0 else -1), rng.uniform(1.25, 1.6)
+        for f in range(0, length + 1, 2):
+            s = max(0.0, f / 24 - late)
+            o.rotation_euler[0] = size * math.exp(-0.75 * s) * math.sin(math.tau * s / period) + 0.02 * math.sin(0.11 * f + turn)
+            o.keyframe_insert('rotation_euler', index=0, frame=start + f)
+        sb._linear(o)
+
+
+def drips(line, start=1, count=140, length=60, floor=0.0, out=(1, 0, 0), seed=5, up=(-0.4, 2.2), spread=0.5, size=0.010, wait=7, foam=0.0):
+    """Rainwater shaken off an awning: line is its outer edge, (a, b). Falls as streaks and is gone when it lands."""
+    rng = np.random.default_rng(seed)
+    a, b, out = Vector(line[0]), Vector(line[1]), Vector(out)
+    mat = bpy.data.materials.get(f'SABIT drip {foam}') or bpy.data.materials.new(f'SABIT drip {foam}')
+    mat.use_nodes = True
+    n = next(q for q in mat.node_tree.nodes if q.type == 'BSDF_PRINCIPLED')
+    n.inputs['Base Color'].default_value, n.inputs['Roughness'].default_value, n.inputs['Transmission Weight'].default_value, n.inputs['IOR'].default_value = (0.9, 0.95, 1, 1), 0.02 + 0.4 * foam, 1.0 - foam, 1.33
+    v, f = [], []
+    for y, r in ((-1.0, 0.0), (-0.7, 0.7), (0.1, 1.0), (0.8, 0.7), (1.2, 0.0)):
+        v += [(math.cos(q * math.tau / 6) * r, math.sin(q * math.tau / 6) * r, y) for q in range(6)]
+    f = [(j * 6 + q, j * 6 + (q + 1) % 6, j * 6 + 6 + (q + 1) % 6, j * 6 + 6 + q) for j in range(4) for q in range(6)]
+    drop = _mesh('SABIT drip', v, f, mat, True)
+    made = []
+    for i in range(count):
+        o = bpy.data.objects.new('SABIT drip', drop)
+        bpy.context.scene.collection.objects.link(o)
+        p = a.lerp(b, rng.random()) - out * rng.uniform(0, 0.5)
+        vel = out * rng.uniform(0.3, 3.2) + Vector((*rng.normal(0, spread, 2), rng.uniform(*up)))
+        go = start + 2 + int(rng.exponential(wait))
+        o.scale = (size * min(3.5, rng.lognormal(0, 0.55)),) * 3
+        _show(o, go)
+        for k in range(0, length, 2):
+            s = k / 24
+            q = p + vel * s + Vector((0, 0, -4.905 * s * s))
+            o.location = q
+            o.keyframe_insert('location', frame=go + k)
+            if q.z < floor:
+                o.hide_render = o.hide_viewport = True
+                o.keyframe_insert('hide_render', frame=go + k)
+                break
+        sb._linear(o)
+        made.append(o)
+    return made
+
+
+def binondo(name='delivery_truck', location=(0, 0, 0), house=0.0, start=1, floor=None, wall=None, front=True, awning=None, lanterns=(), water=None):
+    """Blows up the delivery truck beside a shophouse, or the barge in the canal.
+    awning is the outer edge its rain falls from, lanterns the hanging strings that swing, water the canal, from sk.flood()."""
+    kind = KIND[name]
+    K = sb.KINDS[kind]
+    loc = Vector(location)
+    ground = floor if floor is not None else loc.z
+    flat = min(ground(np.array(loc)), loc.z) if callable(ground) else ground
+    t = target(name, loc, house)
+    made = {'target': t}
+    if name == 'canal_barge':
+        made.update(sb.explosion(kind, loc, start, t, power=0.9, floor=flat, front=front, turn=house))
+        if water is not None:                                               # the ring runs down the canal, and spray goes up round the hull
+            sb.ripple(water, loc, start, height=0.42, speed=6.0, wavelength=2.4)
+        c, s = math.cos(house + math.pi / 2), math.sin(house + math.pi / 2)
+        made['spray'] = [q for e in (-1, 1) for q in drips(((loc.x - 4.5 * s - e * 1.8 * c, loc.y + 4.5 * c - e * 1.8 * s, loc.z + 0.1), (loc.x + 4.5 * s - e * 1.8 * c, loc.y - 4.5 * c - e * 1.8 * s, loc.z + 0.1)),
+                                                           start, 1100, 70, loc.z, (-e * c, -e * s, 0), 6 + e, (3.0, 11.5), 1.3, 0.016, 2, 0.6)]
+    else:
+        wall = wall or K['wall']
+        out = Vector((math.sin(house), -math.cos(house), 0))
+        foot = loc - out * wall
+        side = (-out.x, -out.y, 0, (-out).dot(foot))
+        made.update(sb.explosion(kind, loc, start, t, power=0.8, floor=flat, wall=wall, front=front, decal='crater_decal', turn=house))
+        made['chips'] = chips((foot.x, foot.y, flat), out, start, 200, 11.0, 4.0, ground, K['frames'] - 6, wall=side, sets=('deco_plaster', 'deco_plaster', 'viaduct_concrete'))
+        if awning:
+            made['drips'] = drips(awning, start, floor=flat, out=out)
+    if lanterns:
+        swing(lanterns, loc, start, K['frames'])
+    return made
+
+
 # ------------------------------------------------------------------ what is left, for a game
 def export_wreck(name, path, triangles=9000, pieces=5, image=1024):
     """Writes the burnt-out hull and its biggest torn panels, lying where they fell, as one .glb with a single material."""
@@ -568,7 +701,7 @@ def export_wreck(name, path, triangles=9000, pieces=5, image=1024):
     K = sb.KINDS[kind]
     loose = planks(length=K['frames'], wall=(0, 1, 0, K['wall'])) if name == 'timber_stack' else []
     root = target(name)
-    hull, bits = ([], []) if loose else sb.wreck(root, None, 0.8 if name == 'tour_van' else 1.0, 1, K['frames'], K['throw'] * 0.3, 0.0, wall=(0, 1, 0, K['wall']), hold=K.get('hold', 0.45), big=K.get('big', 0.42), core=K.get('core'))
+    hull, bits = ([], []) if loose else sb.wreck(root, None, 0.8 if name in ('tour_van', 'delivery_truck') else 1.0, 1, K['frames'], K['throw'] * 0.3, 0.0, wall=(0, 1, 0, K['wall']) if K.get('wall') else None, hold=K.get('hold', 0.45), big=K.get('big', 0.42), core=K.get('core'))
     bpy.context.scene.frame_set(1 + K['frames'])
     dg = bpy.context.evaluated_depsgraph_get()
 

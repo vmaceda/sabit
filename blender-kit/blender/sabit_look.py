@@ -43,7 +43,7 @@ def look(place, time, shadow_shift=None, fog=True, extent=1000.0, center=(0, 0))
     sky(place, time)
     sun(p)
     cloud_shadows(place, time, shadow_shift)
-    horizon()
+    horizon(z=-2.7 if place == 'binondo' else -0.2)                          # under the bed of the canal
     if fog:
         air(p, extent, center)
     wet(p)
@@ -181,6 +181,10 @@ def wet(p):
     """Rain on every surface that faces up, and puddles with small waves on the cobbles."""
     w = p['ground']['wet']
     for m in bpy.data.materials:
+        if 'rain_asphalt' in m.name and m.use_nodes and not m.get('look') and 'burn' not in m.name:
+            _asphalt(m, p)
+            m['look'] = True
+            continue
         if not m.name.startswith('SABIT Intramuros ') or not m.use_nodes:
             continue
         kind = m.name.split()[-1].split('.')[0]
@@ -199,6 +203,28 @@ def wet(p):
             g.feed(b, 'Base Color', g.mix(base.links[0].from_socket, (0.62, 0.62, 0.64, 1), damp, 'MULTIPLY'))
             g.feed(b, 'Roughness', g.m('MULTIPLY', rough.links[0].from_socket, g.m('SUBTRACT', 1.0, g.m('MULTIPLY', damp, 0.62))))
         m['look'] = True
+
+
+def _asphalt(m, p):
+    """The asphalt's puddles are painted into a 2 m tile. Drains some and joins others into street-sized pools, so that no rows show."""
+    b = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if b is None or not b.inputs['Roughness'].links or not b.inputs['Normal'].links:
+        return
+    g, q = sk.Graph(m.node_tree), p['ground']
+    pos = g.node('ShaderNodeNewGeometry').outputs['Position']
+    r, n = b.inputs['Roughness'].links[0].from_socket, b.inputs['Normal'].links[0].from_socket
+    drained = g.smooth(g.noise(g.v('ADD', pos, (11.0, 3.0, 0)), 0.21, 4.0), 0.36, 0.50)
+    pool = g.smooth(g.noise(g.v('ADD', pos, (31.0, 7.0, 0)), 0.27, 5.0, 0.55), 0.60 - 0.09 * q['wet'], 0.64 - 0.09 * q['wet'])
+    flat = g.smooth(g.split(g.node('ShaderNodeNewGeometry').outputs['True Normal'])[2], 0.8, 0.95)
+    pool = g.m('MULTIPLY', pool, flat)
+    rough = g.m('MAXIMUM', r, g.m('MULTIPLY', drained, g.m('MULTIPLY_ADD', g.noise(pos, 3.1, 4.0), 0.22, 0.24)))
+    waves = g.group(sk.wave_group(), Vector=pos, Time=sk._clock(m.node_tree), Amplitude=q['waves'], Wavelength=q['wavelength'], Steepness=0.6, Wind_Angle=q['wind'])
+    up = g.node('ShaderNodeBump', Height=waves.outputs['Height'], Distance=1.0, Strength=0.12, Normal=(0, 0, 1)).outputs[0]
+    mix = g.node('ShaderNodeMix', {'data_type': 'VECTOR'})
+    for k, v in (('Factor_Float', pool), ('A_Vector', n), ('B_Vector', up)):
+        g.feed(mix, k, v)
+    g.feed(b, 'Normal', next(o for o in mix.outputs if o.identifier == 'Result_Vector'))
+    g.feed(b, 'Roughness', g.m('ADD', g.m('MULTIPLY', rough, g.m('SUBTRACT', 1.0, pool)), g.m('MULTIPLY', pool, 0.025)))
 
 
 def _puddles(m, g, b, p):
