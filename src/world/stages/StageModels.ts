@@ -197,6 +197,12 @@ export class ModelPainter {
       m.normalScale.multiplyScalar(0.4);
       m.userData.shaderPatch = this.mats.puddlesInPlace();
     }
+    if (name === 'sign_board') {
+      // Light boxes: the picture shines by itself, the painted boards among it hardly at all, being dark.
+      m.emissiveMap = map;
+      m.emissive.set('#ffffff');
+      m.emissiveIntensity = 0.25 + 0.95 * lamps;
+    }
     if (name === 'capiz_shell' && lamps > 0) {
       m.emissiveMap = map;
       m.emissive.set('#ffa850');
