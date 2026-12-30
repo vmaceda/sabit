@@ -86,6 +86,7 @@ export class ProceduralAudio {
   private earYaw = 0;
   private beat = 0;
   private lastShatter = 0;
+  private lastArmorLow = 0;
 
   constructor(private readonly settings: SettingsManager) {
     settings.onChange((s, k) => {
@@ -724,6 +725,7 @@ export class ProceduralAudio {
   lootDrop(kind: 'armor' | 'ammo' | 'health' | 'mega', at: Vector3, ground: Ground): void {
     const out = this.spot(at, 34);
     if (!out) return;
+    this.sample('loot_ring_on', out, 0.35, 20);
     const key = { armor: `loot_armor_drop_${ground}`, ammo: `loot_ammo_can_${ground}`, health: `loot_health_drop_${ground}`, mega: `loot_health_drop_${ground}` }[kind];
     if (this.sample(key, out, 0.9, 30)) return;
     const hits = kind === 'armor' ? [[0, 1], [0.35, 0.45], [0.47, 0.55]] : [[0, 1], [0.3, 0.42], [0.4, 0.4]];
@@ -753,8 +755,12 @@ export class ProceduralAudio {
   /** One grenade lands, pin in. `bounce` counts from 0. */
   grenadeDrop(kind: GrenadeKind, at: Vector3, ground: Ground, bounce: number): void {
     const size = [1, 0.5, 0.25][bounce] ?? 0.2;
-    const out = ground === 'concrete' ? null : this.spot(at, 32);
-    if (out) this.underneath(out, ground, 0.4 * size);
+    const out = ground === 'concrete' && bounce > 0 ? null : this.spot(at, 32);
+    if (out && bounce === 0) {
+      this.sample('loot_ring_on', out, 0.35, 20);
+      if (ground === 'concrete' && this.sample('loot_grenades_spill_concrete', out, 0.65, 30)) return;
+    }
+    if (out && ground !== 'concrete') this.underneath(out, ground, 0.4 * size);
     this.grenadeBounce(kind, at, 7 * size);
   }
 
@@ -791,6 +797,12 @@ export class ProceduralAudio {
     this.tone(660, 0.1, { type: 'triangle', gain: 0.12, delay: 0.05 });
   }
 
+  grenadePickup(): void {
+    const out = this.spot(null);
+    if (out && this.sample('pickup_grenade', out, 0.75, 25)) return;
+    this.grenade('draw');
+  }
+
   /** Putting a plate in the vest, one sound for each thing the hand does. */
   armorCue(cue: ArmorCue | 'cancel' | 'empty'): void {
     const out = this.spot(null);
@@ -799,6 +811,7 @@ export class ProceduralAudio {
       aside: 'armor_gun_aside', draw: 'armor_plate_draw', grip: 'armor_plate_grip', seat: 'armor_plate_seat', slide: 'armor_plate_slide', home: 'armor_plate_home', pat: 'armor_chest_pat',
       back: 'armor_hand_back', cancel: 'armor_equip_cancel', empty: 'armor_empty_deny',
     }[cue];
+    if (cue === 'home') this.sample('armor_bar_fill', out, 0.45);
     if (this.sample(key, out, 0.85, 25)) return;
     const cloth = (freq: number, to: number, dur: number, gain: number, delay = 0): void => this.burst(out, 'bandpass', freq, 0.7, dur, gain, { to, attack: dur * 0.3, delay });
     const knock = (freq: number, gain: number, delay = 0): void => {
@@ -858,6 +871,14 @@ export class ProceduralAudio {
     if (this.sample('armor_hit_plate', out, gain * 0.8, 30)) return;
     this.tone(820, 0.05, { type: 'triangle', to: 600, gain: gain * 0.2, out });
     this.burst(out, 'bandpass', 2900, 2, 0.05, gain * 0.35);
+  }
+
+  armorLow(): void {
+    const now = performance.now() / 1000;
+    if (now - this.lastArmorLow < 2.2) return;
+    this.lastArmorLow = now;
+    const out = this.spot(null);
+    if (out) this.sample('armor_low', out, 0.65);
   }
 
   /** Picking a plate up: webbing, then a dull knock. */

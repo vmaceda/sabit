@@ -382,5 +382,96 @@
   "train_blast_single": [
     "train_blast_single_1.ogg",
     "train_blast_single_2.ogg"
+  ],
+  "armor_gun_aside": [
+    "armor_gun_aside_1.ogg",
+    "armor_gun_aside_2.ogg"
+  ],
+  "armor_plate_draw": [
+    "armor_plate_draw_1.ogg",
+    "armor_plate_draw_2.ogg"
+  ],
+  "armor_plate_grip": [
+    "armor_plate_grip_1.ogg",
+    "armor_plate_grip_2.ogg"
+  ],
+  "armor_plate_seat": [
+    "armor_plate_seat_1.ogg",
+    "armor_plate_seat_2.ogg"
+  ],
+  "armor_plate_slide": [
+    "armor_plate_slide_1.ogg",
+    "armor_plate_slide_2.ogg"
+  ],
+  "armor_plate_home": [
+    "armor_plate_home_1.ogg",
+    "armor_plate_home_2.ogg"
+  ],
+  "armor_chest_pat": [
+    "armor_chest_pat_1.ogg",
+    "armor_chest_pat_2.ogg"
+  ],
+  "armor_hand_back": [
+    "armor_hand_back_1.ogg",
+    "armor_hand_back_2.ogg"
+  ],
+  "armor_equip_cancel": [
+    "armor_equip_cancel_1.ogg",
+    "armor_equip_cancel_2.ogg"
+  ],
+  "armor_empty_deny": [
+    "armor_empty_deny_1.ogg"
+  ],
+  "armor_hit_plate": [
+    "armor_hit_plate_1.ogg",
+    "armor_hit_plate_2.ogg"
+  ],
+  "armor_break": [
+    "armor_break_1.ogg",
+    "armor_break_2.ogg"
+  ],
+  "pickup_armor": [
+    "pickup_armor_1.ogg",
+    "pickup_armor_2.ogg"
+  ],
+  "fall_enforcer_concrete": [
+    "fall_enforcer_concrete_1.ogg",
+    "fall_enforcer_concrete_2.ogg"
+  ],
+  "fall_raider_concrete": [
+    "fall_raider_concrete_1.ogg",
+    "fall_raider_concrete_2.ogg"
+  ],
+  "fall_marksman_concrete": [
+    "fall_marksman_concrete_1.ogg",
+    "fall_marksman_concrete_2.ogg"
+  ],
+  "loot_armor_drop_concrete": [
+    "loot_armor_drop_concrete_1.ogg",
+    "loot_armor_drop_concrete_2.ogg"
+  ],
+  "loot_grenades_spill_concrete": [
+    "loot_grenades_spill_concrete_1.ogg",
+    "loot_grenades_spill_concrete_2.ogg"
+  ],
+  "loot_ammo_can_concrete": [
+    "loot_ammo_can_concrete_1.ogg",
+    "loot_ammo_can_concrete_2.ogg"
+  ],
+  "loot_ring_on": [
+    "loot_ring_on_1.ogg",
+    "loot_ring_on_2.ogg"
+  ],
+  "pickup_grenade": [
+    "pickup_grenade_1.ogg",
+    "pickup_grenade_2.ogg"
+  ],
+  "armor_bar_fill": [
+    "armor_bar_fill_1.ogg",
+    "armor_bar_fill_2.ogg"
+  ],
+  "armor_low": [
+    "armor_low_1.ogg",
+    "armor_low_2.ogg"
   ]
 }

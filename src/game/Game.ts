@@ -509,7 +509,7 @@ export class Game {
     const { player, audio, hud } = this;
     if (isGrenade(kind)) {
       this.grenades.add(kind);
-      audio.grenade('draw');
+      audio.grenadePickup();
       hud.killFeed(`${GRENADES[kind].name} grenade`, 'picked up');
     } else if (kind === 'ammo') {
       this.weapons.addAmmo();
@@ -595,7 +595,10 @@ export class Game {
       audio.hurt(amount);
       input.rumble(clamp(amount / 35, 0.35, 1), 0.4, 160);
     });
-    events.on('armorHit', ({ amount, broken }) => audio.armorHit(amount, broken));
+    events.on('armorHit', ({ amount, broken }) => {
+      audio.armorHit(amount, broken);
+      if (!broken && player.armor > 0 && player.armor <= 25) audio.armorLow();
+    });
     events.on('lowHealth', () => commentator.cue('low'));
     events.on('playerDied', ({ killer }) => {
       this.killer = killer;

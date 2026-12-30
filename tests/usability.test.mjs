@@ -110,6 +110,21 @@ test('armor plates can be put on from every input device, and the controls list 
   assert.match(read('ui', 'PauseMenu.ts'), /'Put on an armor plate[^']*',\s*'Z',\s*'Hold Y',\s*'Armor'/);
 });
 
+test('body fall, loot landing, grenade pickup, and low-armor audio cues are wired', () => {
+  const audio = fs.readFileSync(path.join(root, 'src', 'audio', 'ProceduralAudio.ts'), 'utf8');
+  assert.match(audio, /bodyFall\(/);
+  assert.match(audio, /lootDrop\(/);
+  assert.match(audio, /grenadePickup\(/);
+  assert.match(audio, /armorLow\(/);
+
+  const pickups = fs.readFileSync(path.join(root, 'src', 'game', 'Pickups.ts'), 'utf8');
+  assert.match(pickups, /onLand:/);
+
+  const game = fs.readFileSync(path.join(root, 'src', 'game', 'Game.ts'), 'utf8');
+  assert.match(game, /audio\.grenadePickup\(\)/);
+  assert.match(game, /audio\.armorLow\(\)/);
+});
+
 test('fallen fighters and their drops are heard when they reach the ground', () => {
   const read = (...p) => fs.readFileSync(path.join(root, 'src', ...p), 'utf8');
   const game = read('game', 'Game.ts');

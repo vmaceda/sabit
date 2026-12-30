@@ -64,7 +64,7 @@ test('SFX manifest and OGG files are present in public and dist within size budg
 
   const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'));
   const keys = Object.keys(manifest);
-  assert.ok(keys.length >= 120, `expected at least 120 SFX cues, got ${keys.length}`);
+  assert.ok(keys.length >= 143, `expected at least 143 SFX cues, got ${keys.length}`);
 
   const gearKeys = [
     'hook_claws_open', 'hook_bite_concrete', 'hook_bite_steel',
@@ -74,8 +74,16 @@ test('SFX manifest and OGG files are present in public and dist within size budg
     'kidlat_bang_close', 'kidlat_bang_far', 'kidlat_ear_ring',
     'vehicle_blast_close', 'vehicle_blast_far', 'train_blast_single',
   ];
-  for (const gk of gearKeys) {
-    assert.ok(Array.isArray(manifest[gk]) && manifest[gk].length > 0, `missing gear SFX cue ${gk} in manifest`);
+  const lootKeys = [
+    'armor_gun_aside', 'armor_plate_draw', 'armor_plate_grip', 'armor_plate_seat', 'armor_plate_slide',
+    'armor_plate_home', 'armor_chest_pat', 'armor_hand_back', 'armor_equip_cancel', 'armor_empty_deny',
+    'armor_hit_plate', 'armor_break', 'pickup_armor',
+    'fall_enforcer_concrete', 'fall_raider_concrete', 'fall_marksman_concrete',
+    'loot_armor_drop_concrete', 'loot_grenades_spill_concrete', 'loot_ammo_can_concrete',
+    'loot_ring_on', 'pickup_grenade', 'armor_bar_fill', 'armor_low',
+  ];
+  for (const k of [...gearKeys, ...lootKeys]) {
+    assert.ok(Array.isArray(manifest[k]) && manifest[k].length > 0, `missing SFX cue ${k} in manifest`);
   }
 
   let totalBytes = 0;
