@@ -260,6 +260,9 @@ export function buildGrenade(kind: GrenadeKind, layer: Layer): GrenadeModel {
   const root = part('grenades', kind, layer);
   const pin = part('grenades', `${kind}_pin`, layer);
   const lever = part('grenades', `${kind}_lever`, layer);
+  // They are modelled around the grenade's middle, so any placement left over from the file is dropped.
+  pin.position.set(0, 0, 0);
+  lever.position.set(0, 0, 0);
   root.add(pin, lever);
   return { root, pin, lever };
 }

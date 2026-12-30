@@ -10,7 +10,7 @@ import type { Effects } from '../fx/Effects';
 import type { InputManager } from '../input/InputManager';
 import type { PlayerController } from '../player/PlayerController';
 import type { Projectiles } from './Projectiles';
-import { GRENADE_GRIP } from './HandGrips';
+import type { HandGrip } from './HandGrips';
 import { ReloadAnimator } from './ReloadAnimator';
 import { RELOADS, type ReloadClip, type ReloadCue } from './ReloadClips';
 import { type FireMode, WEAPONS, WEAPON_ORDER, type WeaponDef, type WeaponId } from './WeaponDefs';
@@ -26,6 +26,17 @@ interface Slot {
 }
 
 const SCOPE_FOV = 11;
+
+/** How the left hand holds an item, and what the gun does meanwhile. */
+export interface OffhandHold {
+  grip: HandGrip;
+  /** In first-person space. */
+  elbow: Vector3;
+  /** 0 fingers closed, 1 let go. */
+  open: number;
+  /** Shift and turn of the gun: x, y, z, pitch, yaw, roll. */
+  gun: readonly [number, number, number, number, number, number];
+}
 
 export class WeaponSystem {
   readonly factory = new WeaponModelFactory();
@@ -65,6 +76,7 @@ export class WeaponSystem {
   private sprintPose = 0;
   /** What the left hand holds while it is off the gun, and how far it has got there. */
   private offhand: Object3D | null = null;
+  private offhandHold: OffhandHold | null = null;
   private offhandWeight = 0;
   private readonly scopeCam = new PerspectiveCamera(SCOPE_FOV, 1, 0.3, 620);
   private readonly scopeTarget = new WebGLRenderTarget(768, 768, { type: HalfFloatType });
@@ -140,12 +152,13 @@ export class WeaponSystem {
   }
 
   /** `item` sits in first-person space and is held by the left hand. */
-  setOffhand(item: Object3D | null, weight: number): void {
+  setOffhand(item: Object3D | null, weight: number, hold: OffhandHold | null = null): void {
     if (this.offhand !== item) {
       this.offhand?.removeFromParent();
       if (item) this.holder.add(item);
       this.offhand = item;
     }
+    this.offhandHold = item ? hold : null;
     this.offhandWeight = item ? weight : 0;
   }
 
@@ -467,18 +480,26 @@ export class WeaponSystem {
       rx += d.id === 'kestrel' || d.id === 'volk' ? smoothstep(0.1, 0.85, q) * Math.PI * 2 : 0.55 * s;
       rz += 0.9 * s;
     }
-    // One hand on the gun: it drops, leans out and hangs a little.
+    // One hand on the gun: it follows what the other hand is doing.
     const off = smoothstep(0, 1, this.offhandWeight);
-    p.x += off * 0.045;
-    p.y -= off * 0.05;
-    rx += off * 0.1;
-    ry -= off * 0.12;
-    rz -= off * 0.2;
+    const hold = this.offhandHold;
+    if (hold) {
+      const [gx, gy, gz, grx, gry, grz] = hold.gun;
+      p.x += off * gx;
+      p.y += off * gy;
+      p.z += off * gz;
+      rx += off * grx;
+      ry += off * gry;
+      rz += off * grz;
+    }
     m.root.position.copy(p);
     m.root.rotation.set(rx, ry, rz);
-    if (this.offhand && this.offhandWeight > 0.001) {
+    if (this.offhand && hold && this.offhandWeight > 0.001) {
       const back = m.root.quaternion.clone().invert();
-      h.overrideLeft(m, GRENADE_GRIP, this.offhand.position.clone().sub(p).applyQuaternion(back), back.clone().multiply(this.offhand.quaternion), this.offhandWeight);
+      h.overrideLeft(
+        m, hold.grip, this.offhand.position.clone().sub(p).applyQuaternion(back), back.clone().multiply(this.offhand.quaternion), hold.elbow.clone().sub(p).applyQuaternion(back),
+        hold.open, this.offhandWeight,
+      );
     }
     this.holder.visible = player.alive;
 

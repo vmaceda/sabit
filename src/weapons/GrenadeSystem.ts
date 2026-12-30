@@ -7,6 +7,8 @@ import { GRENADE_KINDS, type GrenadeKind, type GrenadeModel, buildGrenade } from
 import type { Effects } from '../fx/Effects';
 import type { InputManager } from '../input/InputManager';
 import type { PlayerController } from '../player/PlayerController';
+import { GRENADE_GRIPS } from './HandGrips';
+import { PIN_AT, READY_AT, RELEASE_AT, THROW_END, ThrowMotion } from './ThrowMotion';
 import type { WeaponSystem } from './WeaponSystem';
 
 export interface GrenadeDef { name: string; what: string; start: number; max: number; fuse: number; radius: number; damage: number }
@@ -20,11 +22,10 @@ export const GRENADES: Record<GrenadeKind, GrenadeDef> = {
 const THROW_SPEED = 21;
 const THROW_LIFT = 3.4;
 const GRAVITY = 18;
-/** Pin out, earliest throw, and the release point and end of the throw itself, in seconds. */
-const PIN_AT = 0.2;
-const READY_AT = 0.4;
-const RELEASE_AT = 0.11;
-const THROW_END = 0.42;
+/** Middle of each pull ring, relative to the grenade's middle. */
+const RING: Record<GrenadeKind, Vector3> = { sabog: new Vector3(0.011, 0.03, 0.006), usok: new Vector3(0.011, 0.048, 0.006), kidlat: new Vector3(0.011, 0.046, 0.006) };
+/** Where the gun hand's thumb takes the pin, in first-person space. */
+const PIN_TO = new Vector3(0.075, -0.15, -0.3);
 const SMOKE_SECONDS = 13;
 const DOTS = 26;
 
@@ -60,6 +61,8 @@ export class GrenadeSystem {
   private weight = 0;
   private pinned = true;
   private released = false;
+  private readonly motion = new ThrowMotion();
+  private readonly pinFrom = new Vector3();
   private readonly dots: InstancedMesh;
   private readonly mark: Mesh;
 
@@ -145,6 +148,7 @@ export class GrenadeSystem {
       if (this.t >= READY_AT && !input.held('grenade')) {
         this.state = 'throw';
         this.t = 0;
+        this.motion.start(false);
         this.released = false;
         this.onCue?.('throw');
       }
@@ -152,8 +156,8 @@ export class GrenadeSystem {
       if (!this.released && this.t >= RELEASE_AT) { this.released = true; this.launch(); }
       if (this.t >= THROW_END) this.state = 'idle';
     }
-    const up = this.state === 'ready' || (this.state === 'throw' && this.t < 0.24);
-    this.weight = damp(this.weight, up ? 1 : 0, up ? 16 : 11, dt);
+    const up = this.state === 'ready' || (this.state === 'throw' && this.t < 0.33);
+    this.weight = damp(this.weight, up ? 1 : 0, up ? 24 : 13, dt);
     if (this.state === 'idle' && this.weight < 0.01) this.weapons.setOffhand(null, 0);
     else this.pose();
     this.arc();
@@ -165,8 +169,9 @@ export class GrenadeSystem {
       this.cycle(dir);
       if (this.count[this.selected] > 0) break;
     }
-    this.t = 0.05;
+    this.t = 0;
     this.pinned = true;
+    this.motion.start(false);
   }
 
   private draw(): void {
@@ -180,35 +185,44 @@ export class GrenadeSystem {
     this.state = 'ready';
     this.t = 0;
     this.pinned = true;
+    this.released = false;
+    this.motion.start(true);
     this.onCue?.('draw');
   }
 
-  /** Moves the grenade in the hand: up beside the gun, back, then over and forward. */
+  /** Moves the hand and the grenade in it, and the pin that stays behind with the gun hand. */
   private pose(): void {
-    const m = this.view[this.selected];
+    const kind = this.selected;
+    const m = this.view[kind];
+    const grip = GRENADE_GRIPS[kind];
+    const drawn = this.state === 'ready';
+    const p = this.motion.at(drawn ? 'ready' : 'throw', drawn ? this.t : this.state === 'throw' ? this.t : THROW_END);
     const time = performance.now() / 1000;
-    const p = m.root.position.set(-0.135, -0.1 + Math.sin(time * 1.7) * 0.0015, -0.4);
-    const e = new Vector3(0.1, 0.25, -0.12);
-    m.root.visible = true;
-    if (this.state === 'throw') {
-      const back = smoothstep(0, 0.05, this.t) * (1 - smoothstep(0.05, RELEASE_AT, this.t));
-      const go = smoothstep(0.05, 0.2, this.t);
-      p.x += go * 0.06;
-      p.y += back * 0.05 + go * 0.03;
-      p.z += back * 0.09 - go * 0.24;
-      e.x += back * 0.4 - go * 0.5;
-      m.root.visible = !this.released;
-    } else if (this.state === 'idle') {
-      p.set(-0.09, -0.2, -0.5);
-      m.root.visible = false;
+    m.root.position.copy(p.position);
+    if (drawn) {
+      m.root.position.y += Math.sin(time * 1.9) * 0.002;
+      m.root.position.x += Math.sin(time * 1.1) * 0.0015;
     }
-    // The ring slides out sideways, then the lever springs away once the hand lets go of it.
-    const out = this.state === 'ready' ? clamp((this.t - PIN_AT) / 0.3, 0, 1) : 1;
-    m.pin.visible = out < 1;
-    m.pin.position.set(out * 0.03, -out * out * 0.16, out * 0.1);
-    m.pin.rotation.set(out * 0.9, out * 0.4, out * 1.2);
-    m.root.rotation.set(e.x, e.y, e.z);
-    this.weapons.setOffhand(m.root, this.weight);
+    // The grip says how the hand sits on the grenade; here the hand leads and the grenade follows.
+    m.root.quaternion.copy(p.hand).multiply(new Quaternion().fromArray(grip.q).invert());
+    // Out of the pouch at the bottom of the reach.
+    m.root.visible = drawn ? this.t > 0.08 : this.state === 'throw' && !this.released;
+    const since = drawn ? this.t - PIN_AT : 1;
+    if (drawn && since < 0) this.pinFrom.copy(RING[kind]).applyQuaternion(m.root.quaternion).add(m.root.position);
+    m.pin.visible = since < 0.42;
+    m.pin.position.set(0, 0, 0);
+    m.pin.rotation.set(0, 0, 0);
+    if (since > 0 && m.pin.visible) {
+      // Hooked on the thumb of the gun hand, pulled clear, then dropped.
+      const pull = smoothstep(0, 0.11, since);
+      const drop = Math.max(0, since - 0.12);
+      const at = this.pinFrom.clone().lerp(PIN_TO, pull);
+      at.y -= 5 * drop * drop;
+      at.sub(m.root.position).applyQuaternion(m.root.quaternion.clone().invert());
+      m.pin.rotation.set(drop * 9, pull * 0.6, drop * 6);
+      m.pin.position.copy(at).sub(RING[kind].clone().applyEuler(m.pin.rotation));
+    }
+    this.weapons.setOffhand(m.root, this.weight, { grip, elbow: p.elbow, open: this.released ? smoothstep(0, 0.05, this.t - RELEASE_AT) * 0.75 : 0, gun: p.gun });
   }
 
   private aim(): { from: Vector3; velocity: Vector3 } {
@@ -216,8 +230,8 @@ export class GrenadeSystem {
     const eye = player.eyePosition;
     const dir = player.forward();
     const right = new Vector3(1, 0, 0).applyQuaternion(this.engine.camera.quaternion);
-    const from = eye.clone().addScaledVector(dir, 0.55).addScaledVector(right, -0.22);
-    from.y -= 0.06;
+    const from = eye.clone().addScaledVector(dir, 0.6).addScaledVector(right, -0.1);
+    from.y += 0.1;
     // Never start on the far side of a wall.
     if (!this.physics.lineOfSight(eye, from)) from.copy(eye).addScaledVector(dir, 0.05);
     const velocity = dir.multiplyScalar(THROW_SPEED).addScaledVector(player.velocity, 0.8);

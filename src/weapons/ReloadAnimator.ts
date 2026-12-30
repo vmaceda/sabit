@@ -112,6 +112,7 @@ class HandState {
 
 const POSES: HandPose[] = ['rest', 'grip', 'flat'];
 const ZERO = new Vector3();
+const SLACK_THUMB = [0.1, 0.25, 0.1, 0.45, 0.4];
 /** Palm down over a bolt knob, relative to the knob. Mirrored, like the other right-hand grips. */
 const BOLT_GRIP: HandGrip = {
   p: [-0.0725, 0.0456, 0.0679], q: [-0.096, -0.3196, 0.0947, 0.9379], e: [-0.202, -0.124, 0.338],
@@ -278,11 +279,14 @@ export class ReloadAnimator {
   }
 
   /** Lays another pose over the left hand, in the weapon root's space. `weight` 1 replaces it. */
-  overrideLeft(model: WeaponModel, grip: HandGrip, at: Vector3, rot: Quaternion, weight: number): void {
+  overrideLeft(model: WeaponModel, grip: HandGrip, at: Vector3, rot: Quaternion, elbow: Vector3, open: number, weight: number): void {
     const s = this.left;
     const o = this.other;
     o.begin();
-    o.add(grip, at, rot, 1, 0);
+    o.add(grip, at, rot, 1, open);
+    o.elbow.copy(elbow);
+    // An opened hand is relaxed, so the thumb falls in beside the fingers instead of sticking out.
+    for (let i = 0; i < 5; i++) o.angles[i] = lerp(o.angles[i] as number, SLACK_THUMB[i] as number, open);
     // Shapes blend faster than the path, so the fingers have closed by the time the hand arrives.
     const k = smoothstep(0, 1, weight);
     s.position.lerp(o.position, k);

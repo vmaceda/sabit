@@ -1,3 +1,4 @@
+import type { GrenadeKind } from '../fx/BlastAssets';
 import type { WeaponId } from './WeaponDefs';
 
 /** Bend of every joint, radians. Thumb: base x, y, z, middle, tip. Fingers, index to little: knuckle, spread, middle, tip. */
@@ -54,8 +55,9 @@ export const GRIPS: Record<WeaponId, GunGrips> = {
   },
 };
 
-/** Left hand closed around a grenade, relative to the grenade's middle. */
-export const GRENADE_GRIP: HandGrip = {
-  p: [-0.079, -0.012, 0.066], q: [-0.223, -0.0699, 0.7307, 0.6415], e: [-0.2, -0.27, 0.26],
-  a: [0.1, -0.3, 0.12, 0.42, 0.5, 0.42, 0.1, 0.98, 0.62, 0.5, 0.03, 1.02, 0.66, 0.6, -0.03, 1.04, 0.66, 0.7, -0.09, 1.02, 0.62],
+/** Left hand closed around each grenade, thumb over the lever, relative to the grenade's middle. Solved against the models like the gun grips. */
+export const GRENADE_GRIPS: Record<GrenadeKind, HandGrip> = {
+  sabog: { p: [0.0033, -0.0383, 0.1003], q: [0.2586, 0.1634, 0.6745, 0.672], e: [0.174, -0.076, 0.344], a: [0.364, -0.323, -0.45, 0.569, -0.057, 0.705, 0.036, 0.891, 0.596, 0.775, 0.025, 0.952, 0.436, 0.805, 0.08, 0.864, 0.525, 0.868, 0.059, 0.762, 0.61] },
+  usok: { p: [0.0029, -0.035, 0.0976], q: [0.3278, 0.124, 0.6067, 0.7135], e: [0.175, -0.13, 0.324], a: [0.508, -0.487, -0.362, 0.863, 0.041, 0.649, 0.076, 0.916, 0.474, 0.836, 0.002, 0.883, 0.485, 0.791, 0.036, 0.808, 0.44, 0.623, 0.054, 0.672, 0.217] },
+  kidlat: { p: [-0.0095, -0.0309, 0.0935], q: [0.2448, 0.0835, 0.6662, 0.6995], e: [0.123, -0.1, 0.353], a: [0.424, -0.273, 0.102, 0.513, 0.629, 0.888, 0.071, 1.032, 0.437, 1.013, 0.029, 0.954, 0.49, 0.874, 0.081, 1.057, 0.468, 0.871, 0.092, 0.816, 0.609] },
 };
