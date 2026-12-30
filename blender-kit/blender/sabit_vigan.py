@@ -51,6 +51,7 @@ NARRA = 'narra_wood'
 COBBLE = 'cobble_dry'
 ROOF = 'clay_roof_tile'
 SHELL = 'capiz_shell'
+CAPIZ_UNLIT = 'capiz_unlit'
 PLASTER = 'lime_plaster'
 LEAF = 'leaf_cards'
 METAL = 'metal'
@@ -105,6 +106,9 @@ def vigan_material(name):
         weather = {SHELL: 0.0, COBBLE: 0.0, BRICK: 0.28, WHITEWASH: 0.24, NARRA: 0.14}.get(name, 0.20)
         m = sk.pbr(name, relief='bump', weather=weather)
         m.name = name
+    elif name == CAPIZ_UNLIT:
+        m = sk.pbr(SHELL, relief='bump', weather=0.0)
+        m.name = CAPIZ_UNLIT
     else:
         m = bpy.data.materials.new(name)
         m.use_nodes = True
@@ -570,7 +574,7 @@ def p_capiz_screen(m):
         m.box(NARRA, 0.74, 0.48, 0.04, (0, 0.30, 0), tint=wood * 0.9)
         for sx in (-0.37, 0.37):
             m.box(NARRA, 0.05, 1.88, 0.05, (sx, 0.94, 0), tint=wood)
-        si._panes(m, (0, 0.56, 0), I3, 0.68, 1.28)
+        m.box(CAPIZ_UNLIT, 0.68, 1.28, 0.014, (0, 1.20, 0), tint=(1.0, 0.98, 0.92))
         m.pop()
     for hy in (0.35, 1.55):
         m.box(METAL, 0.04, 0.08, 0.06, (0, hy, 0), tint=IRON)
@@ -1677,8 +1681,8 @@ def _set_vigan_lamps(placed_blocks, strength):
         bsdf = next((n for n in capiz.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
         if bsdf:
             if strength > 0:
-                bsdf.inputs['Emission Color'].default_value = (1.0, 0.76, 0.42, 1.0)
-                bsdf.inputs['Emission Strength'].default_value = 1.6 * strength
+                bsdf.inputs['Emission Color'].default_value = (1.0, 0.68, 0.30, 1.0)
+                bsdf.inputs['Emission Strength'].default_value = 0.55 * strength
             else:
                 bsdf.inputs['Emission Strength'].default_value = 0.0
 
@@ -1875,6 +1879,454 @@ def compose_env_sheet(scratch_dir):
     print('Saved:', out_path, flush=True)
 
 
+def render_dusk_only(scratch_dir):
+    """Fast re-render of the 3 dusk cameras + recomposes environment_sheet.jpg."""
+    import sabit_look as sl
+    from mathutils import Vector
+
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for me in list(bpy.data.meshes):
+        bpy.data.meshes.remove(me)
+    for mat in list(bpy.data.materials):
+        bpy.data.materials.remove(mat)
+
+    mods = ss.load('stages/vigan/blockout/modules.json')
+    brief = json.load(open(os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'brief.json')))
+    looks = json.load(open(os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'looks.json')))
+
+    layout = [
+        ('landmark', 0.0, 0.0),
+        ('straight-a', -16.0, 32.0),
+        ('crossing-a', -16.0, -32.0),
+        ('dense-b', 16.0, 32.0),
+        ('dense-c', 16.0, -32.0),
+    ]
+    placed = []
+    for bname, bx, by in layout:
+        m_data = ss.module(mods, bname)
+        root = block(m_data, name=bname, props=True, floor=True)
+        root.location = (bx, by, 0.0)
+        placed.append((m_data, bx, by))
+
+    out_dir = os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'renders')
+    sc = bpy.context.scene
+    cam_data = bpy.data.cameras.new('LookCam')
+    cam = bpy.data.objects.new('LookCam', cam_data)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+
+    sl.look('vigan', 'dusk')
+    horizon = bpy.data.objects.get('SABIT Look Horizon')
+    if horizon:
+        horizon.hide_render = True
+        horizon.hide_viewport = True
+    _set_vigan_lamps(placed, looks['times']['dusk'].get('lamps', 0.6))
+    _setup_cycles_gpu(samples=64, width=1920, height=1080)
+    sc.render.image_settings.file_format = 'JPEG'
+    sc.render.image_settings.quality = 94
+
+    cams = brief['cameras_for_landmark_blender_axes']
+    for cam_name in ('wide', 'street', 'roof'):
+        cfg = cams[cam_name]
+        loc = Vector(cfg['at'])
+        tgt = Vector(cfg['to'])
+        cam_data.lens = cfg['lens']
+        cam.location = loc
+        cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(out_dir, f'dusk_{cam_name}.jpg')
+        bpy.ops.render.render(write_still=True)
+
+
+# ------------------------------------------------------------------ Step 5: GLB & .blend export
+def _clear_scene():
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for me in list(bpy.data.meshes):
+        bpy.data.meshes.remove(me)
+    for mat in list(bpy.data.materials):
+        bpy.data.materials.remove(mat)
+    for ld in list(bpy.data.lights):
+        bpy.data.lights.remove(ld)
+    for cam in list(bpy.data.cameras):
+        bpy.data.cameras.remove(cam)
+    for img in list(bpy.data.images):
+        if img.users == 0:
+            bpy.data.images.remove(img)
+
+
+def _export_material(name):
+    """Lightweight image-free Principled BSDF material named literally `name` with Tint vertex color."""
+    if name == CAPIZ_UNLIT:
+        name = SHELL
+    key = f'__EXP_{name}'
+    m = bpy.data.materials.get(key)
+    if m:
+        return m
+    # Rename any conflicting existing material so the export material owns the exact name
+    old = bpy.data.materials.get(name)
+    if old:
+        old.name = f'__OLD_{name}'
+    m = bpy.data.materials.new(name)
+    m.name = name
+    m.use_nodes = True
+    t = m.node_tree
+    b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED')
+    tint = t.nodes.new('ShaderNodeVertexColor')
+    tint.layer_name = 'Tint'
+    t.links.new(tint.outputs[0], b.inputs['Base Color'])
+    rough, metal = {
+        METAL: (0.42, 1.0),
+        PAINT: (0.24, 0.14),
+        DARK: (0.06, 0.10),
+        RUBBER: (0.82, 0.0),
+        CLOTH: (0.84, 0.0),
+        GLOW: (0.12, 0.0),
+        CLAY: (0.38, 0.0),
+        NARRA: (0.60, 0.0),
+        COBBLE: (0.76, 0.0),
+        BRICK: (0.86, 0.0),
+        WHITEWASH: (0.86, 0.0),
+        ROOF: (0.82, 0.0),
+        SHELL: (0.45, 0.0),
+        LEAF: (0.55, 0.0),
+    }.get(name, (0.75, 0.0))
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Metallic'].default_value = metal
+    return m
+
+
+def _make_export_materials(root):
+    """Replaces all materials on non-COL meshes under `root` with image-free export materials."""
+    orig_names = {}
+    for o in [root] + list(root.children_recursive):
+        if o.type != 'MESH' or o.name.startswith('COL_'):
+            continue
+        for mat in o.data.materials:
+            if mat is not None and id(mat) not in orig_names:
+                base = mat.name.split('.')[0]
+                orig_names[id(mat)] = SHELL if base == CAPIZ_UNLIT else base
+
+    for mat in list(bpy.data.materials):
+        if not mat.name.startswith('__SRC_'):
+            mat.name = f'__SRC_{mat.name}'
+
+    palette = {
+        BRICK: lin('#9c4f36'),
+        WHITEWASH: lin('#d9cfbb'),
+        NARRA: lin('#5a3521'),
+        COBBLE: lin('#8f877a'),
+        ROOF: lin('#8f4a33'),
+        SHELL: lin('#d9d3c2'),
+        LEAF: lin('#4e6e34'),
+        METAL: lin('#4a4e52'),
+        CLAY: lin('#7b3d28'),
+    }
+    cache = {}
+    for o in [root] + list(root.children_recursive):
+        if o.type != 'MESH' or o.name.startswith('COL_'):
+            continue
+        for idx, mat in enumerate(o.data.materials):
+            if mat is None:
+                continue
+            base = orig_names[id(mat)]
+            if base not in cache:
+                em = bpy.data.materials.new(base)
+                em.name = base
+                em.use_nodes = True
+                t = em.node_tree
+                b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED')
+                tint = t.nodes.new('ShaderNodeVertexColor')
+                tint.layer_name = 'Tint'
+                if base in palette:
+                    mx = t.nodes.new('ShaderNodeMix')
+                    mx.data_type, mx.blend_type = 'RGBA', 'MULTIPLY'
+                    mx.inputs[0].default_value = 1.0
+                    c = palette[base]
+                    mx.inputs[7].default_value = (float(c[0]), float(c[1]), float(c[2]), 1.0)
+                    t.links.new(tint.outputs[0], mx.inputs[6])
+                    t.links.new(mx.outputs[2], b.inputs['Base Color'])
+                else:
+                    t.links.new(tint.outputs[0], b.inputs['Base Color'])
+                rough, metal = {
+                    METAL: (0.42, 1.0), PAINT: (0.24, 0.14), DARK: (0.06, 0.10),
+                    RUBBER: (0.82, 0.0), CLOTH: (0.84, 0.0), GLOW: (0.12, 0.0),
+                    CLAY: (0.38, 0.0), NARRA: (0.60, 0.0), COBBLE: (0.76, 0.0),
+                    BRICK: (0.86, 0.0), WHITEWASH: (0.86, 0.0), ROOF: (0.82, 0.0),
+                    SHELL: (0.45, 0.0), LEAF: (0.55, 0.0),
+                }.get(base, (0.75, 0.0))
+                b.inputs['Roughness'].default_value = rough
+                b.inputs['Metallic'].default_value = metal
+                cache[base] = em
+            o.data.materials[idx] = cache[base]
+
+
+def _add_lod0_metadata(m_data, root):
+    """Adds COL_<surface>_<n> collision boxes and HOOK/PERCH/COVER/SPAWN/LIGHT/VEHICLE empties under `root`."""
+    for idx, s in enumerate(m_data.get('solids', [])):
+        surf = s.get('surface', 'concrete')
+        v = si._CORNER * np.array([s['hx'], s['hy'], s['hz']], float)
+        R = ss._turn(s.get('yaw', 0.0), s.get('rx', 0.0), s.get('rz', 0.0))
+        w = v @ R.T + np.array([s['x'], s['y'], s['z']], float)
+        vb = np.stack([w[:, 0], -w[:, 2], w[:, 1]], 1)
+        cname = f'COL_{surf}_{idx}'
+        me = bpy.data.meshes.new(cname)
+        me.from_pydata(vb.tolist(), [], si._BOX)
+        co = bpy.data.objects.new(cname, me)
+        bpy.context.scene.collection.objects.link(co)
+        co.parent = root
+
+    def add_empty(ename, pt, yaw=0.0):
+        eo = bpy.data.objects.new(ename, None)
+        eo.location = ss.point(pt)
+        if yaw:
+            eo.rotation_euler = (0.0, 0.0, yaw)
+        bpy.context.scene.collection.objects.link(eo)
+        eo.parent = root
+
+    for idx, p in enumerate(m_data.get('hooks', [])):
+        add_empty(f'HOOK_{idx}', p)
+    for idx, p in enumerate(m_data.get('perches', [])):
+        add_empty(f'PERCH_{idx}', p)
+    for idx, p in enumerate(m_data.get('covers', [])):
+        add_empty(f'COVER_{idx}', p)
+
+    sp_idx = 0
+    for team in m_data.get('spawns', []):
+        for p in team:
+            add_empty(f'SPAWN_{sp_idx}', p)
+            sp_idx += 1
+
+    lt_pts = list(m_data.get('lights', []))
+    for p in m_data.get('props', []):
+        if p.get('id') == 'iron_lamp':
+            lt_pts.append({'x': p['x'], 'y': p.get('y', 0.0) + 2.95, 'z': p['z']})
+    for idx, p in enumerate(lt_pts):
+        add_empty(f'LIGHT_{idx}', p)
+
+    for idx, v in enumerate(m_data.get('vehicles', [])):
+        add_empty(f"VEHICLE_{v['kind']}_{idx}", v, yaw=v.get('yaw', 0.0))
+
+
+def _mesh_tris(root):
+    total = 0
+    for o in [root] + list(root.children_recursive):
+        if o.type == 'MESH' and not o.name.startswith('COL_'):
+            total += sum(max(1, len(p.vertices) - 2) for p in o.data.polygons)
+    return total
+
+
+def _decimate_root(root, target_tris):
+    """Collapses mesh children of `root` down to at most `target_tris` triangles."""
+    for _pass in range(3):
+        cur = _mesh_tris(root)
+        if cur <= target_tris or cur == 0:
+            return cur
+        ratio = max(0.06, (target_tris / cur) * 0.94)
+        for o in [root] + list(root.children_recursive):
+            if o.type != 'MESH' or o.name.startswith('COL_') or len(o.data.polygons) < 24:
+                continue
+            bpy.context.view_layer.objects.active = o
+            mod = o.modifiers.new('Decimate', 'DECIMATE')
+            mod.decimate_type = 'COLLAPSE'
+            mod.ratio = ratio
+            mod.use_collapse_triangulate = True
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+    return _mesh_tris(root)
+
+
+def _export_selected_glb(root, path):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in [root] + list(root.children_recursive):
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = root
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        use_selection=True,
+        export_format='GLB',
+        export_yup=True,
+        export_image_format='NONE',
+        export_materials='EXPORT',
+        export_vertex_color='ACTIVE',
+        export_animations=False,
+        export_draco_mesh_compression_enable=True,
+        export_draco_mesh_compression_level=6,
+        export_draco_position_quantization=14,
+        export_draco_normal_quantization=10,
+        export_draco_texcoord_quantization=12,
+        export_draco_color_quantization=10,
+    )
+
+
+def export_glbs():
+    """Exports all 17 block LODs (51 files) and 13 prop/vehicle GLBs into stages/vigan/glb/."""
+    stage_dir = os.path.join(os.path.dirname(_HERE), 'stages', 'vigan')
+    glb_dir = os.path.join(stage_dir, 'glb')
+    os.makedirs(glb_dir, exist_ok=True)
+    mods = ss.load('stages/vigan/blockout/modules.json')['modules']
+    brief = json.load(open(os.path.join(stage_dir, 'brief.json')))
+    limits = {m['name']: int(m['max_triangles']) for m in brief['modules']}
+
+    total_bytes = 0
+    for m_data in mods:
+        bname = m_data['name']
+        is_edge = m_data['role'] == 'edge'
+        lim = limits[bname]
+
+        # LOD0
+        _clear_scene()
+        root0 = block(m_data, name=bname, props=False, floor=not is_edge, detail=True, lean=False)
+        tris0 = int(root0['triangles'])
+        _add_lod0_metadata(m_data, root0)
+        _make_export_materials(root0)
+        p0 = os.path.join(glb_dir, f'{bname}_lod0.glb')
+        _export_selected_glb(root0, p0)
+        total_bytes += os.path.getsize(p0)
+
+        # LOD1 (~50%)
+        _clear_scene()
+        root1 = block(m_data, name=bname, props=False, floor=not is_edge, detail=False, lean=True)
+        t1_target = min(max(100, int(tris0 * 0.50)), int(lim * 0.56))
+        tris1 = _decimate_root(root1, t1_target)
+        _make_export_materials(root1)
+        p1 = os.path.join(glb_dir, f'{bname}_lod1.glb')
+        _export_selected_glb(root1, p1)
+        total_bytes += os.path.getsize(p1)
+
+        # LOD2 (~15%)
+        _clear_scene()
+        root2 = block(m_data, name=bname, props=False, floor=not is_edge, detail=False, lean=True)
+        t2_target = min(max(120, int(tris0 * 0.16)), int(lim * 0.22))
+        tris2 = _decimate_root(root2, t2_target)
+        _make_export_materials(root2)
+        p2 = os.path.join(glb_dir, f'{bname}_lod2.glb')
+        _export_selected_glb(root2, p2)
+        total_bytes += os.path.getsize(p2)
+
+        print(f"{bname:12s} | lod0={tris0:5d} lod1={tris1:5d} lod2={tris2:5d} | KB=({os.path.getsize(p0)//1024}, {os.path.getsize(p1)//1024}, {os.path.getsize(p2)//1024})", flush=True)
+
+    for item in brief['props'] + brief['vehicles']:
+        pname = item['name']
+        _clear_scene()
+        rootp = prop(pname, location=(0, 0, 0), turn=0.0)
+        _make_export_materials(rootp)
+        pp = os.path.join(glb_dir, f'prop_{pname}.glb')
+        _export_selected_glb(rootp, pp)
+        total_bytes += os.path.getsize(pp)
+        print(f"prop_{pname:14s} | tris={int(rootp['triangles']):4d} | KB={os.path.getsize(pp)//1024}", flush=True)
+
+    print(f"TOTAL GLB SIZE: {total_bytes / 1e6:.2f} MB across {len(mods) * 3 + len(brief['props']) + len(brief['vehicles'])} files", flush=True)
+
+
+def save_vigan_blend():
+    """Saves stages/vigan/vigan.blend with all 17 blocks and 13 props using relative texture paths."""
+    _clear_scene()
+    stage_dir = os.path.join(os.path.dirname(_HERE), 'stages', 'vigan')
+    mods = ss.load('stages/vigan/blockout/modules.json')['modules']
+    brief = json.load(open(os.path.join(stage_dir, 'brief.json')))
+
+    col_blocks = bpy.data.collections.new('Blocks')
+    col_props = bpy.data.collections.new('Props')
+    bpy.context.scene.collection.children.link(col_blocks)
+    bpy.context.scene.collection.children.link(col_props)
+
+    def move_to_col(obj, col):
+        for o in [obj] + list(obj.children_recursive):
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            col.objects.link(o)
+
+    for idx, m_data in enumerate(mods):
+        bname = m_data['name']
+        is_edge = m_data['role'] == 'edge'
+        root = block(m_data, name=bname, props=True, floor=not is_edge)
+        if bname == 'landmark':
+            root.location = (0.0, 0.0, 0.0)
+        else:
+            k = idx - 1
+            root.location = ((k % 4) * 48.0 - 48.0, 48.0 + (k // 4) * 48.0, 0.0)
+        move_to_col(root, col_blocks)
+
+    for idx, item in enumerate(brief['props'] + brief['vehicles']):
+        pname = item['name']
+        rp = prop(pname, location=((idx - 6) * 6.0, -34.0, 0.0), turn=0.0)
+        move_to_col(rp, col_props)
+
+    out_blend = os.path.join(stage_dir, 'vigan.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=out_blend, compress=True)
+    bpy.ops.file.make_paths_relative()
+    bpy.ops.wm.save_as_mainfile(filepath=out_blend, compress=True)
+    print(f"Saved: {out_blend} ({os.path.getsize(out_blend) / 1e6:.2f} MB)", flush=True)
+
+
+def verify_glbs(scratch_dir):
+    """Imports 3 GLBs and renders glb_three.jpg, plus straight-a + crossing-a joint_check.jpg."""
+    import sabit_look as sl
+    from mathutils import Vector
+
+    os.makedirs(scratch_dir, exist_ok=True)
+    glb_dir = os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'glb')
+
+    def import_glb_root(fname, loc=(0, 0, 0)):
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(glb_dir, fname))
+        added = [o for o in bpy.data.objects if o not in before]
+        roots = [o for o in added if o.parent is None]
+        for o in added:
+            if o.name.startswith('COL_'):
+                o.hide_render = True
+                o.hide_viewport = True
+        for r in roots:
+            r.location = loc
+        return roots
+
+    # 1. Import 3 GLBs into an empty scene
+    _clear_scene()
+    import_glb_root('landmark_lod0.glb', (0.0, 0.0, 0.0))
+    import_glb_root('prop_tricycle.glb', (-16.0, -12.0, 0.0))
+    import_glb_root('prop_tour_van.glb', (-12.0, -16.0, 0.0))
+
+    sl.look('vigan', 'noon')
+    horizon = bpy.data.objects.get('SABIT Look Horizon')
+    if horizon:
+        horizon.hide_render = True
+        horizon.hide_viewport = True
+    _setup_cycles_gpu(samples=64, width=1600, height=900)
+    sc = bpy.context.scene
+    cam_data = bpy.data.cameras.new('VerifyCam')
+    cam_data.lens = 28
+    cam = bpy.data.objects.new('VerifyCam', cam_data)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam.location = Vector((-30.0, -32.0, 14.0))
+    cam.rotation_euler = (Vector((-6.0, -4.0, 3.5)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    sc.render.image_settings.file_format = 'JPEG'
+    sc.render.image_settings.quality = 94
+    sc.render.filepath = os.path.join(scratch_dir, 'glb_three.jpg')
+    bpy.ops.render.render(write_still=True)
+
+    # 2. straight-a + crossing-a side-by-side eye-level joint check (seam at y = -16.0)
+    _clear_scene()
+    import_glb_root('straight-a_lod0.glb', (0.0, 0.0, 0.0))
+    import_glb_root('crossing-a_lod0.glb', (0.0, -32.0, 0.0))
+
+    sl.look('vigan', 'noon')
+    horizon = bpy.data.objects.get('SABIT Look Horizon')
+    if horizon:
+        horizon.hide_render = True
+        horizon.hide_viewport = True
+    _setup_cycles_gpu(samples=64, width=1600, height=900)
+    cam_data = bpy.data.cameras.new('JointCam')
+    cam_data.lens = 32
+    cam = bpy.data.objects.new('JointCam', cam_data)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam.location = Vector((-3.5, -24.0, 1.65))
+    cam.rotation_euler = (Vector((1.5, -13.0, 1.2)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    sc.render.filepath = os.path.join(scratch_dir, 'joint_check.jpg')
+    bpy.ops.render.render(write_still=True)
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if '--' in args:
@@ -1891,5 +2343,13 @@ if __name__ == '__main__':
         compose_prop_sheet(args[1])
     elif args and args[0] == '--render-look':
         render_look(args[1])
+    elif args and args[0] == '--render-dusk':
+        render_dusk_only(args[1])
     elif args and args[0] == '--compose-env-sheet':
         compose_env_sheet(args[1])
+    elif args and args[0] == '--export-glbs':
+        export_glbs()
+    elif args and args[0] == '--save-blend':
+        save_vigan_blend()
+    elif args and args[0] == '--verify-glbs':
+        verify_glbs(args[1])
