@@ -15,6 +15,10 @@ Vigan
     enforcer  Kiln keeper. Brick plates with lime joints over banded work cotton dusted with clay.
     marksman  Balcony watcher. A sun-bleached loom blanket, and plates of whitewash peeling off red clay.
     raider    Jar runner. Plates of glazed jar clay over a dark madder suit with a loom-woven front.
+Binondo
+    enforcer  Bridge porter. Ribbed jade shutter steel, worn to primer, over slate canvas with a stencilled number.
+    marksman  Lantern lookout. An oilskin rain cape with a lattice print, and plates of glazed oxblood tile.
+    raider    Wire runner. Black lacquer plates lined with art deco fans, over a petrol-green suit.
 """
 import os
 
@@ -662,7 +666,202 @@ def _vigan(kind, team):
     return out
 
 
-OUTFITS = {'intramuros': _intramuros, 'vigan': _vigan}
+# ------------------------------------------------------------------ Binondo
+def _binondo(kind, team):
+    t = f'{kind.title()} Binondo'
+    out = {}
+
+    def make(slot, base, rough):
+        return Cloth(f'{t} {slot}', base, rough, team)
+
+    def grain(k, scale=280.0):
+        k.h = k.g.m('MULTIPLY', k.g.node('ShaderNodeTexVoronoi', {'feature': 'F1'}, Vector=k.p, Scale=scale).outputs['Distance'], 0.5)
+
+    # shared pieces: black rubberised webbing, oiled leather, waxed bag cloth with a lattice print, wet steel
+    k = make('Webbing', '#2b2e30', 0.7)
+    k.lay('#17191a', k.stripes(k.flat()[1], 0.005, 0.4, 0.3))
+    k.weave(600.0)
+    k.folds()
+    k.weather(0.12, 0.5)
+    out['Webbing'] = k.done(sheen=0.1)
+    k = make('Leather', '#2b1a14', 0.36)
+    k.lay('#4a2d20', k.g.smooth(k.g.noise(k.p, 22.0, 6.0), 0.45, 0.7))
+    grain(k, 260.0)
+    k.weather(0.12, 0.6)
+    out['Leather'] = k.done(coat=0.15)
+    k = make('Glove', '#1b1c1e', 0.5)
+    grain(k)
+    k.weather(0.15)
+    out['Rubber'] = k.done()
+    k = make('Waxed Bag', '#23424a', 0.45)
+    u, v = k.flat()
+    a, b, h = k.pattern('fretwork', k.g.m('DIVIDE', u, 0.05), k.g.m('DIVIDE', v, 0.05))
+    k.lay('#c8a45a', a, 0.5)
+    k.h = k.g.m('MULTIPLY', h, 0.5)
+    k.folds()
+    k.weather(0.15)
+    out['Nylon'] = k.done(0.0007)
+    out['Steel'] = sf.metal('#7d858a', f'{t} Steel', 0.28)
+    out['Gunmetal'] = sf.metal('#2f3438', f'{t} Dark Steel', 0.36)
+    out['Visor'] = sf.visor(sf.PALETTE[kind]['visor'], f'{t} Visor')
+
+    if kind == 'enforcer':                                                 # the bridge porter
+        k = make('Slate Canvas', '#4d5a64', 0.88)
+        g = k.g
+        k.lay('#38434c', k.stripes(k.s, 0.060, 0.12, 0.05))                # double stitched seams
+        _armband(k)
+        _piping(k)
+        k.weave(1000.0, 0.5)
+        k.folds()
+        k.grime(0.5)
+        k.weather(0.12, 0.8)
+        out['Undersuit'] = k.done(sheen=0.15)
+
+        def shutter(slot, base, worn=1.0, hazard=None):
+            """Rolled steel slats: paint, then grey primer on the crowns, then rust."""
+            k = make(slot, base, 0.42)
+            g = k.g
+            a, b, h = k.pattern('slats', g.m('DIVIDE', k.flat()[0], 0.12), g.m('DIVIDE', k.z, 0.12))
+            k.shade(0.68, g.m('MULTIPLY', a, 0.9))
+            k.shade(0.30, g.smooth(h, 0.30, 0.10))                         # dirt in the joints
+            if hazard:
+                q = k.stripes(g.m('ADD', k.x, k.z), 0.044, 0.5, 0.04)
+                band = k.between(k.z, *hazard)
+                k.lay('#d9a73e', band, 0.45)
+                k.lay('#1c1d1f', g.m('MULTIPLY', band, q), 0.45)
+            k.lay('#9aa09c', g.m('MULTIPLY', b, g.smooth(g.noise(k.p, 7.0, 6.0), 0.46, 0.62)), 0.6)
+            k.h = g.m('MULTIPLY', h, 2.4)
+            k.chip(1.25 * worn)
+            k.weather(0.15)
+            return k.done(0.0012)
+        out['Armor'] = shutter('Jade Shutter Plate', '#2f6d5f')
+        out['Chest Plate'] = shutter('Chest Plate', 'team', 0.9, (1.205, 1.245))
+        out['Back Plate'] = shutter('Back Plate', 'team', 0.9, (1.205, 1.245))
+        for n in ('Helmet', 'Pauldron'):
+            k = make(n, 'team', 0.42)
+            g = k.g
+            k.shade(0.72, g.smooth(g.noise(k.p, 11.0, 8.0, 0.68), 0.35, 0.75))
+            v, band = (k.z, (1.738, 1.758)) if n == 'Helmet' else (k.s, (0.030, 0.052))
+            k.lay('#d9a73e', k.between(v, *band), 0.45)
+            k.lay('#1c1d1f', g.m('MULTIPLY', k.between(v, *band), k.stripes(k.around(26 if n == 'Helmet' else 18), 1.0, 0.5, 0.06)), 0.45)
+            k.chip(1.3)
+            k.weather(0.15)
+            out[n] = k.done(0.0008)
+
+        out['Accent'] = sf.metal('#b98a3c', f'{t} Brass', 0.3)
+
+    if kind == 'marksman':                                                 # the lantern lookout
+        def oilskin(slot, wide):
+            """Wet black-green oilskin printed with a lattice, a red border and a team hem."""
+            k = make(slot, '#1f3034', 0.34)
+            g = k.g
+            size = 0.085
+            a, b, h = k.pattern('fretwork', k.around(18), g.m('DIVIDE', k.z, size))
+            seen = g.smooth(g.noise(k.p, 6.0, 7.0, 0.65), 0.66, 0.46)      # the print has cracked away in places
+            k.lay('#6f8a83', g.m('MULTIPLY', a, seen), 0.42)
+            k.lay('#8f2f26', g.m('MULTIPLY', b, seen), 0.42)
+            k.lay('#8f2f26', g.smooth(k.hem, wide + 0.034, wide + 0.032), 0.4)
+            k.lay('#d8b060', g.smooth(k.hem, wide + 0.010, wide + 0.008), 0.4)
+            k.lay('team', g.smooth(k.hem, wide, wide - 0.002), 0.45)
+            return k
+
+        def finish(k):
+            k.folds()
+            run = k.g.noise(k.g.v('MULTIPLY', k.p, (1, 1, 0.10)), 60.0, 4.0)
+            k.r = k.g.m('SUBTRACT', k.r, k.g.m('MULTIPLY', k.g.smooth(run, 0.55, 0.68), 0.16))      # rain running down
+            k.weather(0.1, 0.4)
+            return k.done(0.0007, coat=0.25)
+        out['Camouflage'] = finish(oilskin('Oilskin Cape', 0.055))
+        k = oilskin('Oilskin Hood', 0.028)
+        ax = k.g.m('ABSOLUTE', k.x)
+        up = k.g.smooth(k.z, 1.60, 1.62)
+        k.lay('#d8b060', k.g.m('MULTIPLY', up, k.g.smooth(ax, 0.031, 0.029)), 0.4)
+        k.lay('team', k.g.m('MULTIPLY', up, k.g.smooth(ax, 0.024, 0.022)), 0.45)
+        out['Cowl'] = finish(k)
+        k = make('Knit Scarf', '#d8cfba', 0.92)
+        k.lay('team', k.stripes(k.z, 0.034, 0.5, 0.05))
+        k.weave(520.0, 0.8)
+        k.folds()
+        out['Scarf'] = k.done(0.001, sheen=0.35)
+        k = make('Charcoal Cotton', '#3b3e42', 0.9)
+        k.lay('#2b2d31', k.stripes(k.s, 0.018, 0.4, 0.2))
+        _armband(k)
+        _piping(k)
+        k.weave(1300.0)
+        k.folds()
+        k.weather(0.12, 0.7)
+        out['Undersuit'] = k.done(sheen=0.2)
+
+        def tile(slot, base='#8c2c22', band=None):
+            """Glazed oxblood tile: colour pools thick and dark, thins to amber at the rims, and chips to pale clay."""
+            k = make(slot, base, 0.14)
+            g = k.g
+            if base != 'team':
+                k.c = g.mix(g.mix(lin('#521712'), lin('#a63a2b'), g.smooth(g.noise(k.p, 12.0, 7.0, 0.62), 0.34, 0.66)), lin('#c47a3a'), g.m('MULTIPLY', g.smooth(sf._edge(g), 0.45, 0.75), 0.7))
+            else:
+                k.shade(0.65, g.smooth(g.noise(k.p, 12.0, 7.0, 0.62), 0.40, 0.70))
+            if band:
+                k.lay('team', k.between(k.s, *band), 0.25)
+            crack = g.node('ShaderNodeTexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=k.p, Scale=130.0).outputs['Distance']
+            k.shade(0.66, g.smooth(crack, 0.045, 0.015))
+            f = g.smooth(g.m('ADD', g.m('MULTIPLY', sf._edge(g), 0.6), g.m('MULTIPLY', g.noise(k.p, 60.0, 6.0, 0.65), 0.6)), 0.69, 0.72)
+            k.lay('#c9a583', f, 0.9, -0.6)
+            k.weather(0.12)
+            return k.done(0.0008, coat=0.3)
+        out['Armor'] = tile('Glazed Plate')
+        out['Mask'] = tile('Mask')
+        out['Shin Guard'] = tile('Shin Guard', band=(0.62, 0.70))
+        out['Bracer'] = tile('Bracer', band=(0.36, 0.42))
+        out['Accent'] = tile('Accent', 'team')
+
+    if kind == 'raider':                                                   # the wire runner
+        k = make('Petrol Cotton', '#1f4a4c', 0.88)
+        g = k.g
+        k.lay('#2d6062', g.smooth(g.noise(k.p, 14.0, 5.0), 0.45, 0.7))
+        out_ = g.m('MULTIPLY', k.turn, k.girth)
+        a, b, h = k.pattern('fretwork', g.m('ADD', g.m('DIVIDE', out_, 0.05), 0.5), g.m('DIVIDE', k.s, 0.05))
+        front = g.smooth(g.m('ABSOLUTE', out_), 0.0255, 0.0245)
+        k.lay('#17191b', front, 0.7, 0.3)
+        k.lay('#c8a45a', g.m('MULTIPLY', a, front), 0.5)
+        k.lay('#a8372b', g.m('MULTIPLY', b, front), 0.6)
+        _armband(k)
+        _piping(k, 0.008)
+        k.weave(1500.0)
+        k.folds()
+        k.weather(0.1, 0.7)
+        out['Undersuit'] = k.done(0.0009, sheen=0.2)
+
+        def lacquer(slot, base='#141516', fans=True, stripe=False):
+            """Polished lacquer with brass fan lines, rubbed through to red underlayers at the edges."""
+            k = make(slot, base, 0.12)
+            g = k.g
+            if fans:
+                u, v = k.flat()
+                a, b, h = k.pattern('deco_fan', g.m('DIVIDE', u, 0.16), g.m('DIVIDE', v, 0.16))
+                k.shade(0.6 if base == 'team' else 2.2, g.m('MULTIPLY', b, 0.6))
+                k.lay('#c49a4a', a, 0.3, 0.25, 0.9)
+            else:
+                k.shade(0.75, g.smooth(g.noise(k.p, 10.0, 7.0, 0.62), 0.40, 0.72))
+            if stripe:
+                ax = g.m('ABSOLUTE', k.x)
+                k.lay('#c49a4a', g.smooth(ax, 0.031, 0.0295), 0.3, 0.0, 0.9)
+                k.lay('team', g.smooth(ax, 0.026, 0.0245), 0.2)
+            wear = g.m('ADD', g.m('MULTIPLY', sf._edge(g), 0.6), g.m('MULTIPLY', g.noise(k.p, 45.0, 6.0, 0.65), 0.6))
+            k.lay('#7c241b', g.smooth(wear, 0.64, 0.68), 0.4, -0.3)
+            k.lay('#6b4a33', g.smooth(wear, 0.72, 0.75), 0.85, -0.4)
+            k.weather(0.12)
+            return k.done(0.0007, coat=0.5)
+        out['Armor'] = lacquer('Lacquer Plate')
+        out['Chest Plate'] = out['Thigh Plate'] = out['Armor']
+        out['Helmet'] = lacquer('Helmet', fans=False, stripe=True)
+        paint = lacquer('Team Lacquer', 'team', fans=False)
+        for n in ('Pauldron', 'Knee Guard', 'Hip Plate', 'Knuckle Guard', 'Accent'):
+            out[n] = paint
+        out['Jump Pack'] = lacquer('Pack Lacquer', fans=False)
+    return out
+
+
+OUTFITS = {'intramuros': _intramuros, 'vigan': _vigan, 'binondo': _binondo}
 
 
 def _parts(root):

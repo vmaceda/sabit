@@ -178,6 +178,49 @@ def brick_course():
     save('brick_course', .2 + .6 * t + .2 * grain, joint, (1 - joint) * (.7 + .3 * grain) * np.clip(d / .03, .6, 1))
 
 
+def slats():
+    """Five rolled shutter slats, one above the other. Red is each slat's own tint, green where paint wears off its crown."""
+    k = 5
+    j, f = np.floor(V * k), V * k % 1
+    t = np.modf(np.abs(np.sin(j * 12.99 + 7) * 43758.55))[0]
+    grain = blur(np.random.default_rng(8).random((M, M)), .004)
+    grain = (grain - grain.min()) / np.ptp(grain)
+    h = np.where(f < .12, .10, np.sin(np.clip((f - .12) / .88, 0, 1) * np.pi) ** .55)
+    save('slats', .2 + .6 * t, np.clip((h - .93) / .05, 0, 1) * (grain > .52), .08 + .85 * h)
+
+
+def fretwork():
+    """A window lattice of squares joined by short bars. Red is the lattice, green the small squares at the middle."""
+    x, y = np.abs(U - .5), np.abs(V - .5)
+    r, w = np.maximum(x, y), .022
+    bar = lambda d: d - w
+    d = bar(np.abs(r - .22))
+    d = np.minimum(d, np.maximum(bar(np.minimum(x, y)), .22 - r))         # bars from the square to the edge
+    ox, oy = .5 - x, .5 - y
+    c = np.maximum(ox, oy)
+    d = np.minimum(d, bar(np.abs(c - .14)))                               # and a square round each corner
+    d = np.minimum(d, np.maximum(bar(np.minimum(ox, oy)), c - .14))
+    a, b = cut(d), cut(np.maximum(x, y) - .085)
+    save('fretwork', a, b * (1 - a), .3 + .5 * blur(np.maximum(a, b), .003))
+
+
+def deco_fan():
+    """Art deco fans in staggered rows: rays inside a double rim. Red is the line work, green each fan's own tint."""
+    lines, tint, h = np.zeros((M, M)), np.zeros((M, M)), np.zeros((M, M))
+    for row in range(8, -3, -1):                                          # from the top down: each row covers the one above
+        for col in range(-1, 4):
+            cx, cy = (col + (row % 2) * .5) / 2, row * .125
+            x, y = U - cx, V - cy
+            r, a = np.hypot(x, y) / .25, np.arctan2(y, x)
+            on = (r < 1) & (y > 0)
+            ray = np.abs((a / np.pi * 9) % 1 - .5) / 9 * np.pi * r * .25 - .0035
+            l = np.maximum(cut(np.maximum(ray, (np.abs(r - .52) - .24) * .25)), np.maximum(cut((np.abs(r - .95) - .035) * .25), cut((np.abs(r - .84) - .022) * .25)))
+            l = np.maximum(l, cut((r - .16) * .25))
+            lines, h = np.where(on, l, lines), np.where(on, .3 + .3 * r, h)
+            tint = np.where(on, np.modf(np.abs(np.sin((col % 2) * 12.99 + (row % 8) * 78.23 + 2) * 43758.55))[0], tint)
+    save('deco_fan', lines, tint, h + .3 * blur(lines, .0015))
+
+
 if __name__ == '__main__':
-    for f in (floor_tile, cane_weave, roof_tiles, drawn_thread, shell_window, studs, loom_bands, brick_course):
+    for f in (floor_tile, cane_weave, roof_tiles, drawn_thread, shell_window, studs, loom_bands, brick_course, slats, fretwork, deco_fan):
         f()
