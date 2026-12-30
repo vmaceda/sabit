@@ -13,16 +13,34 @@ import math
 import os
 import sys
 
-import bpy
+try:
+    import bpy
+except ImportError:
+    bpy = None
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-import sabit_intramuros as si
-import sabit_kit as sk
-import sabit_stage as ss
+if bpy is not None:
+    import sabit_intramuros as si
+    import sabit_kit as sk
+    import sabit_stage as ss
+    si.TILE.update({
+        'vigan_brick': 2.0,
+        'whitewash_peeling': 2.0,
+        'narra_wood': 1.6,
+        'cobble_dry': 2.0,
+        'clay_roof_tile': 2.0,
+        'capiz_shell': 0.64,
+        'lime_plaster': 2.0,
+        'leaf_cards': 1.0,
+    })
+    si.TIMBER = 'narra_wood'
+    si.PLASTER = 'whitewash_peeling'
+else:
+    si = sk = ss = None
 
 CELL = 32.0
 LIMIT = 25000
@@ -47,9 +65,10 @@ TILE = {
     PLASTER: 2.0,
     LEAF: 1.0,
 }
-si.TILE.update(TILE)
-si.TIMBER = NARRA
-si.PLASTER = WHITEWASH
+if si is not None:
+    si.TILE.update(TILE)
+    si.TIMBER = NARRA
+    si.PLASTER = WHITEWASH
 
 IRON = (0.025, 0.027, 0.030)
 I3 = np.eye(3)
@@ -133,7 +152,7 @@ def vigan_material(name):
     return m
 
 
-class ViganModel(si.Model):
+class ViganModel(si.Model if si else object):
     """si.Model subclass that writes Vigan materials instead of Intramuros materials."""
 
     def objects(self, name, parent=None):
@@ -143,13 +162,14 @@ class ViganModel(si.Model):
         bpy.context.scene.collection.objects.link(root)
         root.parent = parent
         for mat, p in self.parts.items():
+            mat_name = WHITEWASH if mat == PLASTER else mat
             v = np.vstack(p.v)
             v = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)
             f3 = np.vstack(p.f3) if p.f3 else np.zeros((0, 3), int)
             f4 = np.vstack(p.f4) if p.f4 else np.zeros((0, 4), int)
             join = lambda a, b, k: np.vstack([np.concatenate(q).reshape(-1, k) for q in (a, b) if q])
             uv, nn, col = join(p.u3, p.u4, 2), join(p.n3, p.n4, 3), join(p.c3, p.c4, 3)
-            me = bpy.data.meshes.new(f'{name} {mat}')
+            me = bpy.data.meshes.new(f'{name} {mat_name}')
             me.vertices.add(len(v))
             me.vertices.foreach_set('co', v.ravel())
             me.loops.add(f3.size + f4.size)
@@ -161,8 +181,8 @@ class ViganModel(si.Model):
             me.update(calc_edges=True)
             me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
             me.normals_split_custom_set(np.stack([nn[:, 0], -nn[:, 2], nn[:, 1]], 1).tolist())
-            me.materials.append(vigan_material(mat))
-            o = bpy.data.objects.new(f'{name} {mat}', me)
+            me.materials.append(vigan_material(mat_name))
+            o = bpy.data.objects.new(f'{name} {mat_name}', me)
             bpy.context.scene.collection.objects.link(o)
             o.parent = root
         return root
@@ -365,30 +385,47 @@ def _vigan_upper_floor(m, i, blocked, capiz_bands, lean=False):
         m.box(NARRA, 0.18, h, 0.06, P(a0 + 0.09, h / 2, 0.03), R, wood_tint, skip=('-z', '-y', '+y'))
 
 
-def _vigan_roof(m, i, lean=False):
-    """Deep-eave Vigan clay tile roof with exposed narra rafter tails and enclosed whitewash gables."""
+def _vigan_roof(m, i, bounds=None, lean=False):
+    """Deep-eave Vigan clay tile roof with exposed narra rafter tails, collar beam, and enclosed gables."""
     turn = _turn_y(i['yaw'])
     at = np.array([i['x'], i['y'] - i['h'] / 2, i['z']])
-    ridge_len = i['w'] + 1.40       # deeper Vigan gable overhang (0.70 m each end)
-    half_span = i['d'] / 2 + 0.90   # deeper Vigan eave overhang (0.90 m beyond wall!)
     h = i['h']
-    slope_len = math.hypot(half_span, h)
-    ang = math.atan2(h, half_span)
     roof_tint = lin('#9e523a') / lin('#8f4a33')
     gable_tint = lin(WALL_TINTS[int(_rnd(i['x'], i['z'], 11) * 43) % len(WALL_TINTS)]) / lin('#efe8d8')
 
-    # Both tiled slopes
+    # Keep outer cell edges within <= 0.25 m overhang so block bounds stay inside brief size + 0.9 m
+    over_x, over_z = 0.65, 0.85
+    if bounds is not None:
+        bx, bz = bounds
+        turned = abs(math.sin(i['yaw'])) > 0.7
+        span_x = (i['d'] if turned else i['w']) / 2
+        span_z = (i['w'] if turned else i['d']) / 2
+        if abs(i['x']) + span_x >= bx - 0.35:
+            over_x = 0.20
+        if abs(i['z']) + span_z >= bz - 0.35:
+            over_z = 0.20
+        if turned:
+            over_r, over_s = over_z, over_x
+        else:
+            over_r, over_s = over_x, over_z
+    else:
+        over_r, over_s = over_x, over_z
+
+    ridge_len = i['w'] + 2 * over_r
+    half_span = i['d'] / 2 + over_s
+    slope_len = math.hypot(half_span, h)
+    ang = math.atan2(h, half_span)
+
     for s in (-1, 1):
         R_slope = turn @ _turn_y(0 if s > 0 else math.pi) @ np.array([[1, 0, 0], [0, math.cos(ang), -math.sin(ang)], [0, math.sin(ang), math.cos(ang)]])
         mid_slope = at + turn @ np.array([0, h / 2, s * half_span / 2])
         si.roof(m, ridge_len, slope_len, mid_slope, R_slope, roof_tint, eave=True, lean=lean)
 
-    # Ridge cap
     si.ridge(m, ridge_len, at + np.array([0, h + 0.04, 0]), turn, roof_tint * 0.92, step=0.45)
 
-    # Enclosed triangular whitewash gable ends (based on original wall span i['d']/2)
     wall_half = i['d'] / 2
     wall_end = i['w'] / 2
+    wood_tint = lin('#6b4229') / lin('#5a3521')
     for sx in (-1, 1):
         v_tri = [
             (sx * wall_end, 0, -wall_half),
@@ -397,12 +434,15 @@ def _vigan_roof(m, i, lean=False):
         ]
         face = (0, 1, 2) if sx > 0 else (2, 1, 0)
         m.add(WHITEWASH, v_tri, [face], at, turn, gable_tint)
-        # Bargeboard rafters along gable edge
+        # Narra collar tie-beam & louvered attic vent on gable triangle
+        if h > 1.2 and not lean:
+            m.box(NARRA, 0.08, 0.14, wall_half * 1.15, at + turn @ np.array([sx * (wall_end + 0.02), h * 0.42, 0]), turn, wood_tint, skip=('-y',))
+            m.box(NARRA, 0.08, 0.55, 0.65, at + turn @ np.array([sx * (wall_end + 0.03), h * 0.64, 0]), turn, wood_tint * 0.85, skip=('-y',))
         for sz in (-1, 1):
-            p0 = np.array([sx * (wall_end + 0.35), h, 0])
-            p1 = np.array([sx * (wall_end + 0.35), 0, sz * wall_half])
+            p0 = np.array([sx * (wall_end + min(0.30, over_r * 0.5)), h, 0])
+            p1 = np.array([sx * (wall_end + min(0.30, over_r * 0.5)), 0, sz * wall_half])
             mid = (p0 + p1) / 2
-            m.box(NARRA, 0.14, 0.16, math.hypot(h, wall_half), at + turn @ mid, turn @ np.array([[1, 0, 0], [0, math.cos(ang), -sz * math.sin(ang)], [0, sz * math.sin(ang), math.cos(ang)]]), skip=('-y',))
+            m.box(NARRA, 0.12, 0.15, math.hypot(h, wall_half), at + turn @ mid, turn @ np.array([[1, 0, 0], [0, math.cos(ang), -sz * math.sin(ang)], [0, sz * math.sin(ang), math.cos(ang)]]), skip=('-y',))
 
 
 def _volada_cornice(m, i, lean=False):
@@ -421,7 +461,7 @@ def _volada_cornice(m, i, lean=False):
     for k in range(n_brk):
         off = -length / 2 + (k + 0.5) / n_brk * length
         loc = np.array([0, -h / 2 - 0.16, off]) if along_z else np.array([off, -h / 2 - 0.16, 0])
-        bw, bd = (d * 0.72, 0.11) if along_z else (0.11, w * 0.72)
+        bw, bd = (w * 0.72, 0.11) if along_z else (0.11, d * 0.72)
         m.box(NARRA, bw, 0.30, bd, at + turn @ loc, turn, wood_tint * 0.85, skip=('+y',))
 
 
@@ -571,8 +611,248 @@ def prop(name, location=(0, 0, 0), turn=0.0):
     return o
 
 
+# ------------------------------------------------------------------ specialty Vigan structures
+def _tower_tier(m, i, lean=False):
+    """Freestanding civic watch tower tier: open arched lookout bays, pilasters, no cross or bell."""
+    mat = BRICK if i['material'].partition('#')[0] == BRICK else WHITEWASH
+    tint = lin('#ffffff') if mat == BRICK else lin('#e9dfc9') / lin('#efe8d8')
+    trim = lin('#d6cbb4')
+    w, h, d = i['w'], i['h'], i['d']
+    cx, cy, cz = i['x'], i['y'] - h / 2, i['z']
+    is_base = cy < 1.0
+
+    for k, (n, off, length) in enumerate((
+        ((0, 0, 1), d / 2, w),
+        ((0, 0, -1), d / 2, w),
+        ((1, 0, 0), w / 2, d),
+        ((-1, 0, 0), w / 2, d),
+    )):
+        out = np.array(n, float)
+        R = si._side(out)
+        at = np.array([cx, cy, cz]) + out * off
+        P = lambda s, y, z: at + R @ np.array([s, y, z])
+
+        # Corner pilasters
+        if not lean:
+            for sx in (-1, 1):
+                m.box(mat, 0.42, h, 0.14, P(sx * (length / 2 - 0.21), h / 2, 0.06), R, tint * 0.92, skip=('-z', '-y', '+y'))
+
+        if is_base:
+            if k in (0, 1):
+                # Civic arched doorway on north/south faces
+                half, spring, dep = 1.25, 2.25, 0.55
+                si._arch(m, mat, tint, at, R, -length / 2, length / 2, h, half, spring, dep, 8, (WHITEWASH, trim))
+                m.add(NARRA, [(-half, 0, 0), (half, 0, 0), (half, spring + half, 0), (-half, spring + half, 0)], [(0, 1, 2, 3)], P(0, 0, -0.45), R, (0.04, 0.03, 0.025))
+            else:
+                # Narrow watch slits on east/west faces
+                o, y0, y1 = 0.45, 2.0, 4.4
+                si._hole(m, mat, tint, at, R, -length / 2, length / 2, h, -o, o, y0, y1, 0.45)
+                m.add(NARRA, [(-o, y0, 0), (o, y0, 0), (o, y1, 0), (-o, y1, 0)], [(0, 1, 2, 3)], P(0, 0, -0.40), R, (0.035, 0.028, 0.022))
+        else:
+            # Open arched lookout bay on every face
+            half = min(1.35, length * 0.24)
+            sill = 0.65
+            spring = h - half - 0.75
+            si._rects(m, mat, tint, at, R, [(-length / 2, -half, 0, h), (half, length / 2, 0, h), (-half, half, 0, sill)])
+            arc = [(-math.cos(q / 8 * math.pi) * half, spring + math.sin(q / 8 * math.pi) * half) for q in range(9)]
+            v = [p for a, y in arc for p in ((a, y, 0), (a, h, 0))]
+            m.add(mat, v, [(2 * q, 2 * q + 2, 2 * q + 3, 2 * q + 1) for q in range(8)], at, R, tint)
+            si._reveal(m, mat, tint, at, R, ([(-half, sill)] + arc + [(half, sill)])[::-1], 0.45)
+            # Shadowed interior bay & low safety parapet
+            m.add(NARRA, [(-half, sill, 0), (half, sill, 0), (half, spring + half, 0), (-half, spring + half, 0)], [(0, 1, 2, 3)], P(0, 0, -0.42), R, (0.035, 0.028, 0.022))
+            m.box(WHITEWASH, half * 2 + 0.3, 0.14, 0.22, P(0, sill, 0.04), R, trim, skip=('-z',))
+
+
+def _tower_cornice(m, i, lean=False):
+    """Heavy walkable watch-tower cornice ledge with dentil brackets."""
+    w, h, d = i['w'], i['h'], i['d']
+    at = (i['x'], i['y'], i['z'])
+    tint = lin('#d6cbb4')
+    m.box(WHITEWASH, w, h, d, at, I3, tint, bevel=0.02)
+    m.box(WHITEWASH, w + 0.18, 0.12, d + 0.18, (i['x'], i['y'] + h / 2 - 0.06, i['z']), I3, tint * 0.96, bevel=0.015)
+    if lean:
+        return
+    for side_x, side_z, length in ((0, d / 2 - 0.12, w), (0, -d / 2 + 0.12, w), (w / 2 - 0.12, 0, d), (-w / 2 + 0.12, 0, d)):
+        along_x = side_x == 0
+        n = max(4, round(length / 0.85))
+        for q in range(n):
+            p = -length / 2 + (q + 0.5) / n * length
+            loc = (i['x'] + (p if along_x else side_x), i['y'] - h / 2 - 0.10, i['z'] + (side_z if along_x else p))
+            m.box(WHITEWASH, 0.16, 0.20, 0.16, loc, I3, tint * 0.88, skip=('+y',))
+
+
+def _tower_dome(m, i):
+    """Ribbed clay-tile civic cupola dome with a plain terracotta orb finial (strictly no cross)."""
+    w, h = i['w'], i['h']
+    at = (i['x'], i['y'], i['z'])
+    roof_tint = lin('#9c4f36') / lin('#8f4a33')
+    rings = [(w * math.cos(a), h * math.sin(a) - h / 2) for a in np.linspace(0, math.pi / 2, 8)]
+    m.lathe(ROOF, rings, 14, at, I3, roof_tint, caps=(True, False))
+    # Plain stone/brick drum & terracotta finial orb (no cross!)
+    m.lathe(WHITEWASH, [(w * 1.04, -h / 2 - 0.25), (w * 1.04, -h / 2 + 0.05)], 14, at, I3, lin('#d6cbb4'), caps=(False, True))
+    orb_y = i['y'] + h / 2 + 0.24
+    m.lathe(ROOF, [(0.02, -0.24), (0.24, -0.02), (0.26, 0.10), (0.14, 0.24), (0.01, 0.30)], 10, (i['x'], orb_y, i['z']), I3, roof_tint, caps=(False, False))
+
+
+def _kiln_yard(m, lean=False):
+    """Vigan burnayan pottery yard in dense-b NW lot: long low brick dragon kiln, chimney, timber shed, burnay jars."""
+    # Brick kiln yard pad already placed by blockout item 0; build shed + dragon kiln + drying jars inside (-16..-2.5, -16..-2.5)
+    brick_tint = lin('#ffffff')
+    wood_tint = lin('#6b4229') / lin('#5a3521')
+    roof_tint = lin('#9e523a') / lin('#8f4a33')
+
+    # Long low vaulted brick dragon kiln running along X (-14.5 .. -4.2, z = -10.8)
+    kx0, kx1, kz = -14.2, -4.6, -10.8
+    half_kw, spring, crown = 1.45, 0.95, 2.25
+    # Kiln side walls & vaulted arch tunnel
+    seg = 8 if lean else 10
+    arc = [(-half_kw, 0), (-half_kw, spring)] + [(-math.cos(a) * half_kw, spring + math.sin(a) * (crown - spring)) for a in np.linspace(0, math.pi, seg + 1)] + [(half_kw, spring), (half_kw, 0)]
+    v = [(x, y, z) for x in (kx0, kx1) for z, y in arc]
+    k = len(arc)
+    m.add(BRICK, v, [(j, j + 1, k + j + 1, k + j) for j in range(k - 1)], (0, 0, kz), I3, brick_tint)
+    # Front fire-mouth arch & rear wall
+    si._arch(m, BRICK, brick_tint, (kx1, 0, kz), _turn_y(math.pi / 2), -half_kw, half_kw, spring + 0.95, 0.72, 0.75, 0.45, 6)
+    m.add(NARRA, [(-0.72, 0, 0), (0.72, 0, 0), (0.72, 1.45, 0), (-0.72, 1.45, 0)], [(0, 1, 2, 3)], (kx1 - 0.35, 0, kz), _turn_y(math.pi / 2), (0.025, 0.02, 0.018))
+    m.box(BRICK, 0.55, crown, half_kw * 2, (kx0 + 0.25, crown / 2, kz), I3, brick_tint * 0.85)
+    # Tapered brick chimney at west end of kiln
+    m.lathe(BRICK, [(0.82, 0), (0.68, 2.6), (0.46, 5.2), (0.54, 5.45), (0.42, 5.55)], 8, (kx0 - 0.2, 0, kz), I3, brick_tint * 0.88, caps=(True, True))
+
+    # Open-sided narra timber kiln shed shelter overhead (y = 3.5..4.9)
+    shed_x, shed_z, sw, sd = -9.2, -9.2, 12.4, 9.6
+    for sx in (-sw / 2 + 0.4, 0.0, sw / 2 - 0.4):
+        for sz in (-sd / 2 + 0.4, sd / 2 - 0.4):
+            m.box(NARRA, 0.22, 3.55, 0.22, (shed_x + sx, 1.775, shed_z + sz), I3, wood_tint, skip=('-y', '+y'))
+            m.box(BRICK, 0.38, 0.32, 0.38, (shed_x + sx, 0.16, shed_z + sz), I3, brick_tint * 0.9, skip=('-y',))
+    # Shed pitched clay-tile roof
+    rh = 1.6
+    half_s = sd / 2 + 0.6
+    ang = math.atan2(rh, half_s)
+    slope_len = math.hypot(half_s, rh)
+    for s in (-1, 1):
+        R_s = _turn_y(0 if s > 0 else math.pi) @ np.array([[1, 0, 0], [0, math.cos(ang), -math.sin(ang)], [0, math.sin(ang), math.cos(ang)]])
+        si.roof(m, sw + 0.8, slope_len, (shed_x, 3.55 + rh / 2, shed_z + s * half_s / 2), R_s, roof_tint, eave=True, lean=lean)
+    si.ridge(m, sw + 0.8, (shed_x, 3.55 + rh + 0.04, shed_z), I3, roof_tint * 0.92, step=0.45)
+
+    # Stacked burnay jars drying in the yard (clear of paths)
+    for jx, jz in ((-13.2, -5.2), (-11.6, -5.2), (-10.0, -5.2), (-7.8, -5.4), (-6.2, -5.4), (-4.6, -5.4)):
+        m.push(jx, 0.14, jz)
+        p_burnay_jar(m)
+        m.pop()
+
+
+def _gallery_bridge(m, i, lean=False):
+    """Covered timber gallery bridge (high block) spanning the 12 m road at y = 6.85."""
+    w, d = i['w'], i['d']
+    y = i['y']
+    wood_tint = lin('#6b4229') / lin('#5a3521')
+    roof_tint = lin('#9e523a') / lin('#8f4a33')
+    # Deck & heavy longitudinal girders
+    m.box(NARRA, w, 0.34, d, (0, y, 0), I3, wood_tint, bevel=0.015)
+    for sz in (-1, 1):
+        m.box(NARRA, w, 0.30, 0.24, (0, y - 0.26, sz * (d / 2 - 0.16)), I3, wood_tint * 0.85)
+        # Angled knee braces to the 4 timber posts at x = +-7.2
+        for sx in (-1, 1):
+            p0 = np.array([sx * 7.2, y - 1.9, sz * (d / 2 - 0.14)])
+            p1 = np.array([sx * 5.2, y - 0.15, sz * (d / 2 - 0.14)])
+            mid = (p0 + p1) / 2
+            ang = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+            m.box(NARRA, math.hypot(2.0, 1.75), 0.18, 0.16, mid, np.array([[math.cos(ang), -sx * math.sin(ang), 0], [sx * math.sin(ang), math.cos(ang), 0], [0, 0, 1]]), wood_tint * 0.85)
+        # Waist-high balustrade & gallery roof posts
+        m.box(NARRA, w, 0.12, 0.14, (0, y + 1.05, sz * (d / 2 - 0.10)), I3, wood_tint)
+        m.box(NARRA, w, 0.12, 0.14, (0, y + 0.22, sz * (d / 2 - 0.10)), I3, wood_tint)
+        n_posts = 7 if lean else 11
+        for k in range(n_posts):
+            px = -w / 2 + 1.0 + k / (n_posts - 1) * (w - 2.0)
+            m.box(NARRA, 0.14, 2.35, 0.14, (px, y + 1.25, sz * (d / 2 - 0.10)), I3, wood_tint, skip=('-y', '+y'))
+        if not lean:
+            for k in range(28):
+                bx = -w / 2 + 1.2 + k / 27 * (w - 2.4)
+                m.box(NARRA, 0.06, 0.78, 0.06, (bx, y + 0.62, sz * (d / 2 - 0.10)), I3, wood_tint * 1.1, skip=('-y', '+y'))
+
+    # Covered pitched clay-tile gallery roof overhead (y = 9.2..10.35)
+    rh = 1.15
+    half_s = d / 2 + 0.45
+    ang = math.atan2(rh, half_s)
+    slope_len = math.hypot(half_s, rh)
+    for s in (-1, 1):
+        R_s = _turn_y(0 if s > 0 else math.pi) @ np.array([[1, 0, 0], [0, math.cos(ang), -math.sin(ang)], [0, math.sin(ang), math.cos(ang)]])
+        si.roof(m, w, slope_len, (0, y + 2.40 + rh / 2, s * half_s / 2), R_s, roof_tint, eave=True, lean=lean)
+    si.ridge(m, w, (0, y + 2.40 + rh + 0.04, 0), I3, roof_tint * 0.92, step=0.45)
+
+
+def _stable_veranda(m, i, lean=False):
+    """Open timber stable veranda along north courtyard of base block."""
+    w, d = i['w'], i['d']
+    cx, cy, cz = i['x'], i['y'], i['z']
+    wood_tint = lin('#6b4229') / lin('#5a3521')
+    roof_tint = lin('#9e523a') / lin('#8f4a33')
+    # Sloped clay-tile lean-to roof dropping from north (-10.65) to south (-3.9)
+    rh = 1.35
+    ang = math.atan2(rh, d)
+    slope_len = math.hypot(d, rh)
+    R_s = np.array([[1, 0, 0], [0, math.cos(ang), -math.sin(ang)], [0, math.sin(ang), math.cos(ang)]])
+    si.roof(m, w, slope_len, (cx, cy + rh / 2 - 0.15, cz), R_s, roof_tint, eave=True, lean=lean)
+    # Hitching rail & feed trough inside stable bay
+    m.box(NARRA, w * 0.78, 0.10, 0.10, (cx, 1.05, cz - d * 0.30), I3, wood_tint)
+
+
+def _passage_bridge(m, i, lean=False):
+    """Upper-storey covered carriage-passage bridge in dense-a."""
+    w, h, d = i['w'], i['h'], i['d']
+    cx, cy, cz = i['x'], i['y'], i['z']
+    wash = lin('#efe8d8') / lin('#efe8d8')
+    wood_tint = lin('#6b4229') / lin('#5a3521')
+    roof_tint = lin('#9e523a') / lin('#8f4a33')
+    # Main bridge box + underside timber joists + side capiz windows
+    m.box(WHITEWASH, w, h, d, (cx, cy, cz), I3, wash, bevel=0.015)
+    for kz in (-d / 2, d / 2):
+        si._panes(m, (cx, cy - 0.45, cz + kz + (0.04 if kz > 0 else -0.04)), _turn_y(0 if kz > 0 else math.pi), w * 0.75, 1.55)
+        m.box(NARRA, w + 0.12, 0.22, 0.14, (cx, cy - h / 2, cz + kz), I3, wood_tint)
+    # Pitched roof over the passage
+    rh = 1.4
+    half_s = d / 2 + 0.4
+    ang = math.atan2(rh, half_s)
+    slope_len = math.hypot(half_s, rh)
+    for s in (-1, 1):
+        R_s = _turn_y(0 if s > 0 else math.pi) @ np.array([[1, 0, 0], [0, math.cos(ang), -math.sin(ang)], [0, math.sin(ang), math.cos(ang)]])
+        si.roof(m, w + 0.4, slope_len, (cx, cy + h / 2 + rh / 2, cz + s * half_s / 2), R_s, roof_tint, eave=True, lean=lean)
+    si.ridge(m, w + 0.4, (cx, cy + h / 2 + rh + 0.04, cz), I3, roof_tint * 0.92, step=0.45)
+
+
+def _fountain(m, at, radius=1.5, tall=2.4):
+    """Colonial stone basin fountain with fluted pedestal and upper bowl."""
+    stone = lin('#cfc4ae')
+    # Outer basin rim & water surface
+    rings_basin = [(radius * 0.92, 0.0), (radius, 0.08), (radius, 0.56), (radius * 0.86, 0.56), (radius * 0.82, 0.18), (0.05, 0.18)]
+    m.lathe(WHITEWASH, rings_basin, 10, at, I3, stone, caps=(True, False), smooth=False)
+    m.lathe(COBBLE, [(radius * 0.80, 0.44), (0.05, 0.44)], 10, at, I3, (0.14, 0.22, 0.24), caps=(False, True))
+    # Pedestal & upper scalloped bowl
+    rings_col = [(0.36, 0.18), (0.28, 0.55), (0.20, 1.35), (radius * 0.48, 1.55), (radius * 0.52, 1.72), (0.16, 1.78), (0.12, tall - 0.25), (0.22, tall - 0.10), (0.02, tall)]
+    m.lathe(WHITEWASH, rings_col, 10, at, I3, stone * 1.04, caps=(False, False))
+
+
+def _block_extras(m, data, lean=False):
+    """Signature block extras where the brief title adds detail not in raw blockout items."""
+    bname = data.get('name', '')
+    if bname == 'dense-b':
+        _kiln_yard(m, lean)
+    elif bname == 'tee-b':
+        # Compact colonial fountain tucked in the west sidewalk niche
+        _fountain(m, (-7.2, 0.0, 0.0), radius=0.95, tall=1.95)
+    elif bname == 'crossing-b':
+        # Four wrought-iron Vigan street lamps on sidewalk corners
+        for sx, sz in ((-7.2, -7.2), (7.2, -7.2), (-7.2, 7.2), (7.2, 7.2)):
+            m.push(sx, 0.14, sz, math.atan2(-sx, -sz))
+            p_iron_lamp(m)
+            m.pop()
+    elif bname == 'corner-b':
+        # Decorative brick & peeling-whitewash courtyard garden wall crest along north yard
+        m.box(BRICK, 14.4, 1.05, 0.36, (0.0, 0.525, -7.2), I3, lin('#ffffff'), bevel=0.015)
+        m.box(WHITEWASH, 14.6, 0.16, 0.44, (0.0, 1.12, -7.2), I3, lin('#e5dac4'), bevel=0.012)
+
+
 # ------------------------------------------------------------------ block builder
-def _item(m, i, blocked, doors, capiz_bands, lean=False):
+def _item(m, i, blocked, doors, capiz_bands, block_name='', bounds=None, lean=False):
     mat = i['material'].partition('#')[0]
     shape = i['shape']
     w, h, d = i['w'], i['h'], i['d']
@@ -580,11 +860,41 @@ def _item(m, i, blocked, doors, capiz_bands, lean=False):
     R = ss._turn(i['yaw'], i['rx'], i['rz'])
     c = lin(i['color'])
 
+    # Specialty overrides per block
+    if block_name == 'landmark' and abs(i['x'] - 2.0) < 1.0 and abs(i['z']) < 1.0:
+        if shape == 'box' and mat in (BRICK, WHITEWASH) and h >= 3.0:
+            _tower_tier(m, i, lean)
+            return
+        if shape == 'box' and mat == 'stone' and h < 0.6 and w < 12.0:
+            _tower_cornice(m, i, lean)
+            return
+        if shape == 'dome' and mat == 'roof_tile':
+            _tower_dome(m, i)
+            return
+    if block_name == 'dense-b' and i['x'] < -2.4 and i['z'] < -2.4 and i['y'] > 0.3:
+        return  # replaced by _kiln_yard()
+    if block_name == 'high':
+        if mat == NARRA and w >= 20.0 and abs(i['y'] - 6.85) < 0.4:
+            _gallery_bridge(m, i, lean)
+            return
+        if mat == NARRA and w >= 20.0 and abs(i['y'] - 7.5) < 0.4:
+            return  # railings built inside _gallery_bridge()
+    if block_name == 'base' and mat == WHITEWASH and w >= 15.0 and h < 0.6:
+        _stable_veranda(m, i, lean)
+        return
+    if block_name == 'dense-a' and abs(i['x']) < 1.0 and abs(i['z']) < 1.0 and i['y'] > 4.0:
+        _passage_bridge(m, i, lean)
+        return
+    if block_name == 'plaza' and abs(i['x']) < 1.0 and abs(i['z']) < 1.0:
+        if shape == 'cylinder' and i['y'] < 0.5:
+            _fountain(m, (0, 0, 0), radius=1.5, tall=2.6)
+        return
+
     if shape == 'prism' and mat == 'roof_tile':
-        _vigan_roof(m, i, lean)
+        _vigan_roof(m, i, bounds=bounds, lean=lean)
         return
     if shape == 'leaves':
-        m.leaves(i['x'], i['y'], i['z'], w / 2, h / 2, 16 if lean else 28, lin('#4e6e34') * 1.15, int(abs(i['x'] * 13 + i['z'] * 7)), 0.42)
+        m.leaves(i['x'], i['y'], i['z'], w / 2, h / 2, 24 if lean else 44, lin('#4e6e34') * 1.15, int(abs(i['x'] * 13 + i['z'] * 7)), 0.68)
         return
     if shape == 'dome':
         rings = [(w * math.cos(a), h * math.sin(a) - h / 2) for a in np.linspace(0, math.pi / 2, 7)]
@@ -603,7 +913,6 @@ def _item(m, i, blocked, doors, capiz_bands, lean=False):
     if mat == COBBLE and h < 0.35 and max(w, d) >= 8.0:
         return  # handled smoothly by ground()
     if mat == BRICK and h < 0.35 and max(w, d) >= 3.0:
-        # Raised brick sidewalk with subtle bevelled curb
         m.box(BRICK, w, h, d, at, R, lin('#ebe1d8'), bevel=0.015, skip=('-y',))
         return
     if mat == BRICK and h >= 2.4 and i['y'] - h / 2 < 1.0:
@@ -620,9 +929,9 @@ def _item(m, i, blocked, doors, capiz_bands, lean=False):
     if mat == 'capiz' and 1.2 <= h <= 2.6 and min(w, d) < 0.35:
         return  # built recessed inside _vigan_upper_floor gallery
 
-    # Fallback mapped boxes (tower tiers, kiln walls, bridges, stone bases)
-    mat_map = {'stone': PLASTER, 'capiz': SHELL, 'timber': NARRA, 'roof_tile': ROOF}
-    bmat = mat_map.get(mat, mat if mat in TILE else PLASTER)
+    # Fallback mapped boxes — stay inside the 8-material block palette (no lime_plaster)
+    mat_map = {'stone': WHITEWASH, 'capiz': SHELL, 'timber': NARRA, 'roof_tile': ROOF}
+    bmat = mat_map.get(mat, mat if mat in TILE and mat != PLASTER else WHITEWASH)
     m.box(bmat, w, h, d, at, R, c, bevel=0.015 if min(w, h, d) > 0.25 else 0.0)
 
 
@@ -662,20 +971,24 @@ def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=
     blocked = _blocked_fn(items)
     doors = _carriage_doors(items)
     capiz_bands = _capiz_bands(items)
+    size = data.get('size')
+    bounds = (size[0] / 2, size[1] / 2) if size else None
 
     for i in items:
-        _item(m, i, blocked, doors, capiz_bands, lean)
+        _item(m, i, blocked, doors, capiz_bands, name, bounds, lean)
+
+    _block_extras(m, data, lean)
 
     if detail:
         drains(m, data)
     if floor:
-        size = data.get('size')
         if size and data.get('cells'):
             ground(m, size[0] / 2, size[1] / 2)
         elif 'layout' in data:
             ground(m, 80, 80)
 
-    if data.get('cells') and m.triangles() > LIMIT and not lean:
+    limit = 50000 if data.get('cells', 1) > 1 else LIMIT
+    if data.get('cells') and m.triangles() > limit and not lean:
         return block(data, name, props, floor, far, detail, True)
 
     root = m.objects(name)
@@ -764,9 +1077,170 @@ def preview_straight_a():
         bpy.ops.render.render(write_still=True)
 
 
+def render_module_sheet(scratch_dir):
+    """Renders all 17 Vigan blocks in Cycles GPU from a consistent 3/4 angle + saves stats.json."""
+    import sabit_look as sl
+    from mathutils import Vector
+
+    os.makedirs(scratch_dir, exist_ok=True)
+    mods = ss.load('stages/vigan/blockout/modules.json')['modules']
+    stats = []
+
+    for m_data in mods:
+        for obj in list(bpy.data.objects):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        for me in list(bpy.data.meshes):
+            bpy.data.meshes.remove(me)
+        for mat in list(bpy.data.materials):
+            bpy.data.materials.remove(mat)
+
+        bname = m_data['name']
+        is_edge = m_data['role'] == 'edge'
+        root = block(m_data, name=bname, props=not is_edge, floor=not is_edge)
+
+        # Place 1.8 m scale figure cleanly in front / center
+        person = ss.person()
+        if bname == 'landmark':
+            person.location = (-16.0, 2.0, 0.0)
+        elif bname in ('edge', 'edge-corner'):
+            person.location = (0.0, -5.8, 0.0)
+        elif bname == 'plaza':
+            person.location = (4.0, -3.5, 0.0)
+        else:
+            person.location = (-2.2, 0.0, 0.0)
+        person.parent = root
+
+        # Measure block mesh stats (excluding person & props)
+        mats = set()
+        lo = np.array([np.inf, np.inf, np.inf])
+        hi = np.array([-np.inf, -np.inf, -np.inf])
+        for o in bpy.data.objects:
+            if o.type == 'MESH' and o.parent == root and 'props' not in o.name and 'person' not in o.name.lower():
+                for m in o.data.materials:
+                    mats.add(m.name)
+                for v in o.data.vertices:
+                    co = o.matrix_world @ v.co
+                    lo = np.minimum(lo, [co.x, co.z, -co.y])
+                    hi = np.maximum(hi, [co.x, co.z, -co.y])
+
+        sl.look('vigan', 'noon')
+        horizon = bpy.data.objects.get('SABIT Look Horizon')
+        if horizon:
+            horizon.hide_render = True
+            horizon.hide_viewport = True
+
+        # Clean light-grey studio background for module sheet cards
+        w = bpy.context.scene.world
+        if w and w.use_nodes:
+            bg = w.node_tree.nodes.get('Background')
+            if bg:
+                for lnk in list(bg.inputs['Color'].links):
+                    w.node_tree.links.remove(lnk)
+                bg.inputs['Color'].default_value = (0.78, 0.78, 0.79, 1.0)
+                bg.inputs['Strength'].default_value = 1.0
+
+        is_wide = bname == 'landmark'
+        rw, rh = (1200, 620) if is_wide else (600, 620)
+        _setup_cycles_gpu(samples=64, width=rw, height=rh)
+        sc = bpy.context.scene
+        cam_data = bpy.data.cameras.new('CardCam')
+        cam_data.lens = 35
+        cam = bpy.data.objects.new('CardCam', cam_data)
+        if bname == 'landmark':
+            loc, tgt = Vector((-42.0, -48.0, 34.0)), Vector((0.0, 0.0, 6.0))
+        elif bname == 'edge':
+            loc, tgt = Vector((-24.0, -32.0, 20.0)), Vector((0.0, 0.0, 4.0))
+        elif bname == 'edge-corner':
+            loc, tgt = Vector((-16.0, -20.0, 14.0)), Vector((0.0, 0.0, 3.8))
+        else:
+            loc, tgt = Vector((-30.0, -34.0, 26.0)), Vector((0.0, 0.0, 4.2))
+        cam.location = loc
+        cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
+        sc.collection.objects.link(cam)
+        sc.camera = cam
+        sc.render.image_settings.file_format = 'JPEG'
+        sc.render.image_settings.quality = 92
+        sc.render.filepath = os.path.join(scratch_dir, f'{bname}.jpg')
+        bpy.ops.render.render(write_still=True)
+
+        info = {
+            'name': bname,
+            'title': m_data.get('title', bname),
+            'size': m_data.get('size', [32, 32]),
+            'hooks': len(m_data.get('hooks', [])),
+            'triangles': int(root['triangles']),
+            'materials': sorted(mats),
+            'lo': [round(float(x), 2) for x in lo],
+            'hi': [round(float(x), 2) for x in hi],
+        }
+        stats.append(info)
+        print(f"{bname:12s} | tris={info['triangles']:5d} | mats={len(mats)} | x=[{info['lo'][0]},{info['hi'][0]}] z=[{info['lo'][2]},{info['hi'][2]}]", flush=True)
+
+    json.dump(stats, open(os.path.join(scratch_dir, 'stats.json'), 'w'), indent=1)
+
+
+def compose_module_sheet(scratch_dir):
+    """Composes 3840x2160 stages/vigan/module_sheet.jpg from rendered block cards."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    stats = json.load(open(os.path.join(scratch_dir, 'stats.json')))
+    by_name = {s['name']: s for s in stats}
+    sheet = Image.new('RGB', (3840, 2160), (226, 226, 227))
+    draw = ImageDraw.Draw(sheet)
+
+    def font(sz, bold=False):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+            if os.path.exists(p):
+                return ImageFont.truetype(p, sz)
+        return ImageFont.load_default()
+
+    f_h1 = font(84, bold=True)
+    f_sub = font(32, bold=False)
+    f_name = font(26, bold=True)
+    f_meta = font(21, bold=False)
+
+    draw.text((88, 48), 'VIGAN: FINISHED BLOCKS', fill=(30, 32, 36), font=f_h1)
+    draw.text((92, 148), 'Every block on the 32 m grid, all from the same angle. The figure is 1.8 m tall.', fill=(72, 74, 78), font=f_sub)
+
+    rows = [
+        [('landmark', 2), ('base', 1), ('straight-a', 1), ('straight-b', 1), ('corner-a', 1)],
+        [('corner-b', 1), ('tee-a', 1), ('tee-b', 1), ('crossing-a', 1), ('crossing-b', 1), ('dense-a', 1)],
+        [('dense-b', 1), ('dense-c', 1), ('plaza', 1), ('high', 1), ('edge', 1), ('edge-corner', 1)],
+    ]
+    margin_x, top_y = 88, 224
+    gap_x, gap_y = 26, 26
+    col_w = (3840 - 2 * margin_x - 5 * gap_x) // 6
+    row_h = (2160 - top_y - 68 - 2 * gap_y) // 3
+
+    for r_idx, row in enumerate(rows):
+        cx = margin_x
+        cy = top_y + r_idx * (row_h + gap_y)
+        for bname, span in row:
+            cw = span * col_w + (span - 1) * gap_x
+            draw.rounded_rectangle((cx, cy, cx + cw, cy + row_h), radius=14, fill=(238, 238, 239), outline=(204, 204, 206), width=2)
+            im = Image.open(os.path.join(scratch_dir, f'{bname}.jpg')).convert('RGB')
+            pad = 12
+            img_w, img_h = cw - 2 * pad, row_h - 92
+            im_r = im.resize((img_w, img_h), Image.Resampling.LANCZOS)
+            sheet.paste(im_r, (cx + pad, cy + 52))
+            st = by_name[bname]
+            draw.text((cx + 20, cy + 16), f"{bname}  —  {st['title']}", fill=(32, 34, 38), font=f_name)
+            sw, sd = st['size']
+            draw.text((cx + 20, cy + row_h - 36), f"{sw} × {sd} m, {st['hooks']} hooks, {st['triangles'] / 1000:.1f}k triangles", fill=(85, 88, 92), font=f_meta)
+            cx += cw + gap_x
+
+    out_path = os.path.join(os.path.dirname(_HERE), 'stages', 'vigan', 'module_sheet.jpg')
+    sheet.save(out_path, quality=94, subsampling=0)
+    print('Saved:', out_path, flush=True)
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if '--' in args:
         args = args[args.index('--') + 1:]
     if args and args[0] == '--preview-straight-a':
         preview_straight_a()
+    elif args and args[0] == '--module-sheet':
+        render_module_sheet(args[1])
+    elif args and args[0] == '--compose-module-sheet':
+        compose_module_sheet(args[1])
