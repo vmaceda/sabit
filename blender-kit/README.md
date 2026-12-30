@@ -22,6 +22,7 @@ Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` 
 | `parallax_vehicle_blast/`, `parallax_train_blast/` | The same for each explosion: foreground, wreck, fire, city and sky on separate plates |
 | `parallax_loot/`, `parallax_equip/` | Dropped loot in the flooded street, and the armour plate held up in first person, each split into plates |
 | `stages/intramuros/explosion_sheet.jpg`, `blast/` | Step 5 of 8: the supply truck and the generator cart blown up beside a house. `blast/` has the eight numbered stages of each, one shot in the finished street, and both wrecks as `.glb` (one hull and five torn panels, lying where they fell). `blender/sabit_stage_blast.py` runs the whole event: see *Explosions* |
+| `stages/intramuros/characters/` | Step 6 of 8: local outfits for the three fighters. A 4K sheet each, clean views, `in_street.jpg`, `game_models.jpg`, and `maps/` with 2K textures for the game's own UVs. `blender/sabit_outfits.py` holds the outfits and `textures/outfit_patterns/` the patterns: see *Outfits* |
 | `handoff/` | Work for Gemini in Antigravity with Blender MCP: `START_HERE.md` (setup on your PC), `RULES.md`, and one prompt for each of the seven stages after Intramuros. |
 | `stages/<location>/` for `vigan`, `binondo`, `divisoria`, `abo`, `laot`, `terraces`, `palawan` | What each prompt builds on: `blockout/modules.json` and `blocks.jpg` (17 blocks), `brief.json` (props, vehicles, textures, palette, cameras, limits), `looks.json` and `sky/` (two times of day). Plans only: the finished blocks, textures and pictures are still to be made. |
 | `sky/` | A 4K panorama as HDR and JPG |
@@ -85,6 +86,28 @@ sp.export_wreck("supply_truck", "wreck.glb")
 - Fire is a volume, so it renders in Cycles at roughly 10 to 60 seconds a frame on a CPU. Use the flipbook in Eevee.
 
 The grenades, launcher and explosions are visual effects and solid props. Nothing in them describes how a real device works.
+
+## Outfits
+
+```python
+import sabit_outfits as so, sabit_loot as sl
+so.dress(so.sculpt("enforcer"), "intramuros")                          # in its own colour
+so.dress(sl.fighter("marksman"), "intramuros", team="crocs")           # a rigged one; or "eagles", or any "#rrggbb"
+so.recolor(root, "eagles")                                             # change the team of a sculpt afterwards
+```
+
+Only materials change. Bodies, helmets, joints and UVs stay as they are, and patterns follow the cloth when a rig bends it.
+
+`python bake_outfits.py enforcer intramuros` bakes an outfit onto the models in `src/assets/fighters.glb`:
+
+| File | Colour space | Use |
+| --- | --- | --- |
+| `<kind>_base.webp` | sRGB | Colour of everything that is not team paint |
+| `<kind>_team.webp` | Non-Color | How much team paint shows. Final colour = base + team map x team colour, all linear |
+| `<kind>_normal.webp` | Non-Color | OpenGL, green up |
+| `<kind>_orm.webp` | Non-Color | R = AO, G = roughness, B = metallic |
+
+To dress the fighters for another place, add a function beside `_intramuros` and list it in `OUTFITS`. `generate_outfit_patterns.py` draws the pattern images. Lay the team colour with `"team"`, never a fixed colour, or the team map will miss it.
 
 ## Armour, falling enemies and loot
 

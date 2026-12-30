@@ -1,0 +1,156 @@
+"""Draws the pattern images used by sabit_outfits.py. Own designs, from geometry only.
+
+    python generate_outfit_patterns.py
+
+Each is a seamless 1024 PNG in textures/outfit_patterns/: red and green are masks, blue is height.
+"""
+import os
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+
+N, S = 1024, 2
+M = N * S
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'textures', 'outfit_patterns')
+Y, X = np.mgrid[0:M, 0:M]
+U, V = (X + .5) / M, 1 - (Y + .5) / M                                     # V goes up, as in Blender
+E = 1.2 / M
+
+
+def cut(d, soft=1.0):
+    """1 where a distance is negative."""
+    return np.clip(0.5 - d / (2 * E * soft), 0, 1)
+
+
+def wrap(a):
+    return (a + 0.5) % 1 - 0.5
+
+
+def save(name, r, g, b):
+    a = np.stack([np.clip(np.broadcast_to(c, (M, M)), 0, 1) for c in (r, g, b)], -1)
+    a = a.reshape(N, S, N, S, 3).mean((1, 3))
+    os.makedirs(OUT, exist_ok=True)
+    Image.fromarray((a * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, name + '.png'), optimize=True)
+    print(name)
+
+
+def blur(a, s):
+    return nd.gaussian_filter(a.astype(np.float32), s * M, mode='wrap')
+
+
+def floor_tile():
+    """An eight-pointed star in a ring, with quarter flowers at the corners."""
+    x, y = U - .5, V - .5
+    r, t = np.hypot(x, y), np.arctan2(y, x)
+    star = np.maximum(np.minimum(np.abs(x) + np.abs(y) - .30, np.maximum(np.abs(x), np.abs(y)) - .212), -9)
+    hole = np.hypot(x, y) - .115
+    a = cut(star) * (1 - cut(hole))
+    ring = np.abs(r - .375) - .018
+    cx, cy = np.abs(x) - .5, np.abs(y) - .5
+    cr, ct = np.hypot(cx, cy), np.arctan2(cy, cx)
+    petal = cr - .20 * (0.62 + .38 * np.abs(np.cos(2 * ct)))
+    a = np.maximum(a, cut(ring))
+    b = np.maximum(cut(petal) * (1 - cut(cr - .055)), cut(r - .06))
+    joint = cut(np.minimum(.5 - np.abs(x), .5 - np.abs(y)) - .012)
+    save('floor_tile', a * (1 - joint), b * (1 - joint), (1 - joint) * (.75 + .1 * blur(np.random.default_rng(1).random((M, M)) > .5, .004)))
+
+
+def cane_weave():
+    """Chair-cane weave: pairs of strands upright and level, single strands on both diagonals."""
+    k = 4
+    u, v = U * k, V * k
+    h = np.zeros((M, M))
+    m = np.zeros((M, M))
+
+    def strand(d, w, level):
+        nonlocal h, m
+        c = np.clip(1 - (d / w) ** 2, 0, 1)
+        z = np.sqrt(c) * .35 + level
+        on = c > 0
+        h = np.where(on & (z > h), z, h)
+        m = np.maximum(m, cut((np.abs(d) - w) / k))
+    over = .10 * np.sign(np.sin(2 * np.pi * u) * np.sin(2 * np.pi * v))
+    for o in (-.13, .13):
+        strand(wrap(u + o), .075, .35 + over)
+        strand(wrap(v + o), .075, .35 - over)
+    strand(wrap(u + v + .5) / np.sqrt(2) * 1.0, .06, .18)
+    strand(wrap(u - v + .5) / np.sqrt(2) * 1.0, .06, .12)
+    save('cane_weave', m, np.clip((.45 - h) / .4, 0, 1), h)
+
+
+def roof_tiles():
+    """Four rows of round-ended roof tiles, each row half a tile along. Red is each tile's own tint."""
+    rows, cols = 4, 4
+    v = V * rows
+
+    def row(k):
+        """Tile under a point in row k: its tint, the place across it, and how far above its round end the point is."""
+        q = U * cols + (k % 2) * .5
+        c = np.floor(q)
+        x = q - c - .5
+        tint = np.modf(np.abs(np.sin((k % rows) * 12.9898 + (c % cols) * 78.233 + 3)) * 43758.5453)[0]
+        return tint, x, v - k + .42 * np.sqrt(np.clip(1 - (x / .5) ** 2, 0, 1))
+    k = np.floor(v)
+    t0, x0, d0 = row(k)
+    t1, x1, d1 = row(k + 1)                                               # the row above lies on top
+    top = d1 > 0
+    tint = np.where(top, t1, t0)
+    shade = np.where(top, np.clip(1 - d1 / .10, 0, 1) * .55, np.clip(1 + d1 / .16, 0, 1))
+    h = np.where(top, .75 - d1 * .25 + .22 * np.cos(x1 * np.pi), .60 - d0 * .25 + .22 * np.cos(x0 * np.pi))
+    save('roof_tiles', .15 + .7 * tint, blur(shade, .0008), blur(h, .001))
+
+
+def drawn_thread():
+    """A climbing stem with leaves and open flowers, between two ladders of drawn thread. Twice as tall as wide."""
+    x, y = U - .5, V                                                     # y repeats once; one unit is twice the width
+    yy = y * 2
+    m = np.zeros((M, M))
+    stem = np.abs(x - .13 * np.sin(np.pi * yy)) * .85 - .011
+    m = np.maximum(m, cut(stem))
+    for k in range(-1, 5):
+        cy = k * .5 + .25
+        s = 1 if k % 2 == 0 else -1
+        dx, dy = x + s * .10, yy - cy
+        r, t = np.hypot(dx, dy), np.arctan2(dy, dx)
+        flower = r - .105 * (.60 + .40 * np.abs(np.cos(3 * t)))
+        f = cut(flower) * (1 - cut(np.abs(r - .045) - .010))
+        m = np.maximum(m, f)
+        for a in (.75, 2.4):                                             # leaves on the other side
+            lx, ly = x - s * .20, yy - cy - (a - 1.57) * .13
+            c, n = np.cos(a * s), np.sin(a * s)
+            p, q = c * lx + n * ly, -n * lx + c * ly
+            leaf = np.hypot(p / .085, q / .034) - 1
+            m = np.maximum(m, cut(leaf * .034) * (1 - cut(np.abs(q) - .004)))
+    hole = np.zeros((M, M))
+    for e in (-.40, .40):
+        lad = np.abs(x - e) - .048
+        bars = np.abs(wrap(yy * 12)) / 12 - .016
+        rail = np.abs(np.abs(x - e) - .048) - .009
+        m = np.maximum(m, np.maximum(cut(rail), cut(np.maximum(lad, bars))))
+        hole = np.maximum(hole, cut(lad) * (1 - cut(np.maximum(lad, bars))))
+    thread = .5 + .5 * np.sin((U * 260 + V * 260) * 2 * np.pi)
+    save('drawn_thread', m, hole * (1 - m), blur(m, .002) * (.8 + .2 * thread))
+
+
+def shell_window():
+    """Three by three shell panes between wooden bars. Red is each pane's own tint."""
+    k = 3
+    u, v = U * k, V * k
+    i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+    d = np.minimum(np.minimum(u - i, 1 - u + i), np.minimum(v - j, 1 - v + j)) / k
+    t = np.modf(np.abs(np.sin(i * 12.99 + j * 78.23 + 1) * 43758.55))[0]
+    rings = .5 + .5 * np.sin(np.hypot(u - i - .2, v - j + .1) * 60 + t * 9)
+    bar = cut(d - .0165)
+    save('shell_window', (.25 + .6 * t + .15 * rings), bar, np.where(bar > .5, .95, .10 + .30 * np.clip((d - .0165) / .022, 0, 1) + .06 * rings))
+
+
+def studs():
+    x, y = wrap(U * 2 + .5) / 2, wrap(V * 2 + .5) / 2
+    r = np.hypot(x, y) / .17
+    save('studs', cut((r - 1) * .17), 0 * r, np.sqrt(np.clip(1 - r ** 2, 0, 1)) * .8 + .1)
+
+
+if __name__ == '__main__':
+    for f in (floor_tile, cane_weave, roof_tiles, drawn_thread, shell_window, studs):
+        f()

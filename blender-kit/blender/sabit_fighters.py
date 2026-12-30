@@ -13,7 +13,12 @@ PALETTE = {
 }
 
 
+REST = False       # sabit_outfits turns this on: patterns then stick to the cloth when a rig bends it
+
+
 def _pos(g):
+    if REST:
+        return g.node('ShaderNodeAttribute', {'attribute_name': 'rest'}).outputs['Vector']
     return g.node('ShaderNodeTexCoord').outputs['Object']
 
 
