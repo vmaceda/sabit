@@ -91,7 +91,7 @@ export class Game {
     this.engine = new Engine(view, this.settings);
     this.input = new InputManager(this.engine.canvas, this.settings);
     this.audio = new ProceduralAudio(this.settings);
-    this.music = new MusicPlayer(this.settings);
+    this.music = new MusicPlayer(this.settings, this.audio);
     this.commentator = new CommentatorSystem(this.settings, this.audio, this.events);
 
     const { mats } = this;

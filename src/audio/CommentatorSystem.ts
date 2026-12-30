@@ -99,7 +99,8 @@ export class CommentatorSystem {
     settings.onChange((s, k) => {
       if ((k === 'commentatorMuted' && s.commentatorMuted) || (k === 'tauntMuted' && s.tauntMuted)) this.stop();
       if (k === 'masterVolume' || k === 'commentatorVolume') {
-        this.announcerEl.volume = Math.min(1, s.commentatorVolume * s.masterVolume);
+        this.setAnnouncerVolume();
+        if (s.commentatorVolume === 0 && this.speaking?.who === 'announcer') this.audio.mix?.talk(null);
       }
     });
     events.on('botAlert', ({ reason, kind }) => {
@@ -125,6 +126,7 @@ export class CommentatorSystem {
     this.queue = [];
     this.token++;
     this.speaking = null;
+    this.audio.mix?.talk(null);
     this.stopAnnouncerEl();
     this.synth?.cancel();
   }
@@ -145,6 +147,7 @@ export class CommentatorSystem {
     if (this.speaking && this.speaking.who === 'enemy' && priority >= 6) {
       this.token++;
       this.speaking = null;
+      this.audio.mix?.talk(null);
       this.synth?.cancel();
     }
     this.queue.push({ text, who, priority, expires: performance.now() / 1000 + ttl, clipKey });
@@ -167,7 +170,9 @@ export class CommentatorSystem {
       this.token++;
       if (radio) this.audio.radioClick(false, volume);
       this.speaking = null;
+      this.audio.mix?.talk(null);
     };
+    if (volume > 0) this.audio.mix?.talk(radio ? 'radio' : 'announcer');
     if (radio) {
       this.audio.radioClick(true, volume);
       this.audio.radioBed(estimate, volume);
@@ -187,7 +192,7 @@ export class CommentatorSystem {
     this.stopAnnouncerEl();
     const el = this.announcerEl;
     el.src = `./audio/announcer/${clip}`;
-    el.volume = Math.min(1, volume);
+    this.setAnnouncerVolume();
     el.onloadedmetadata = () => {
       if (token !== this.token) return;
       if (Number.isFinite(el.duration) && el.duration > 0) {
@@ -238,6 +243,13 @@ export class CommentatorSystem {
       const t = this.audio.babble(line.text, base, volume);
       setTimeout(done, Math.max(t, estimate) * 1000);
     }
+  }
+
+  private setAnnouncerVolume(): void {
+    const { commentatorVolume, masterVolume } = this.settings.values;
+    const mix = this.audio.mix;
+    if (mix?.route(this.announcerEl, 'voice')) mix.setLevel('voice', commentatorVolume);
+    else this.announcerEl.volume = Math.min(1, commentatorVolume * masterVolume);
   }
 
   private stopAnnouncerEl(): void {

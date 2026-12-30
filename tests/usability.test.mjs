@@ -140,3 +140,40 @@ test('fallen fighters and their drops are heard when they reach the ground', () 
   for (const ground of ['concrete', 'metal', 'water']) keys.push(`loot_armor_drop_${ground}`, `loot_ammo_can_${ground}`);
   for (const key of keys) assert.ok(files.includes(`"${key}.wav"`), key);
 });
+
+test('the commentator is mixed well above the music and always gives the level back', async () => {
+  const { MIX, VoiceMix } = await import('../src/audio/VoiceMix.ts');
+  // Measured loudness of the recordings and the default sliders.
+  const db = (v) => 20 * Math.log10(v);
+  const voice = -20 + MIX.voiceBoost + db(0.9);
+  const music = -11.5 + MIX.musicTrim + db(0.7) + MIX.duck.announcer;
+  assert.ok(voice - music >= 10, `voice is only ${(voice - music).toFixed(1)} dB above the music`);
+
+  const param = () => ({
+    value: 1, ramp: null,
+    cancelScheduledValues() { this.ramp = null; },
+    setValueAtTime(v) { this.value = v; },
+    setTargetAtTime(v) { this.value = v; },
+    linearRampToValueAtTime(to, at) { this.ramp = { to, at }; },
+  });
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect(n) { return n; } });
+  const ducks = [];
+  const ctx = {
+    currentTime: 5,
+    createGain: () => { const n = node(); ducks.push(n); return n; },
+    createBiquadFilter: node,
+    createDynamicsCompressor: node,
+    createMediaElementSource() { throw new Error('not allowed'); },
+  };
+  const mix = new VoiceMix(ctx, node());
+  const lowered = () => ducks.filter((n) => n.gain.ramp && n.gain.ramp.to < 1).length;
+  mix.talk('announcer');
+  assert.equal(lowered(), 2, 'music and effects both go down for the commentator');
+  mix.talk('radio');
+  assert.equal(lowered(), 1, 'only the music goes down for radio chatter');
+  mix.talk(null);
+  assert.equal(lowered(), 0, 'everything comes back');
+  const back = Math.max(...ducks.map((n) => n.gain.ramp?.at ?? 0));
+  assert.ok(Math.abs(back - (5 + MIX.hold + MIX.release)) < 1e-9);
+  assert.equal(mix.route({ volume: 0.4 }, 'music'), false, 'a refused element keeps its own volume');
+});

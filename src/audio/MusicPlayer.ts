@@ -1,5 +1,6 @@
 import type { SettingsManager } from '../core/SettingsManager';
 import { clamp } from '../core/math';
+import type { ProceduralAudio } from './ProceduralAudio';
 
 const MENU_TRACK = './audio/MainMenu.mp3';
 const GAME_TRACKS = [
@@ -20,7 +21,7 @@ export class MusicPlayer {
   private ducked = false;
   private unlocked = false;
 
-  constructor(private readonly settings: SettingsManager) {
+  constructor(private readonly settings: SettingsManager, private readonly audio: ProceduralAudio) {
     this.el = new Audio();
     this.el.preload = 'none';
     this.el.addEventListener('ended', () => {
@@ -42,6 +43,8 @@ export class MusicPlayer {
   /** Call on any user gesture so browsers allow playback to start. */
   unlock(): void {
     this.unlocked = true;
+    this.audio.resume();
+    this.syncVolume();
     if (this.mode !== 'stopped' && this.el.paused && !document.hidden) {
       void this.el.play().catch(() => {});
     }
@@ -99,6 +102,10 @@ export class MusicPlayer {
 
   private syncVolume(): void {
     const { masterVolume, musicVolume } = this.settings.values;
-    this.el.volume = clamp(masterVolume * musicVolume * (this.ducked ? 0.3 : 1), 0, 1);
+    const level = clamp(musicVolume * (this.ducked ? 0.3 : 1), 0, 1);
+    const mix = this.audio.mix;
+    // Phones ignore the element's own volume, so the mix does the work wherever it can.
+    if (mix?.route(this.el, 'music')) mix.setLevel('music', level);
+    else this.el.volume = clamp(level * masterVolume, 0, 1);
   }
 }

@@ -9,6 +9,7 @@ import type { ReloadCue } from '../weapons/ReloadClips';
 import type { GrenadeKind } from '../fx/BlastAssets';
 import type { BlastKind } from '../fx/Effects';
 import { SfxBank } from './SfxBank';
+import { VoiceMix } from './VoiceMix';
 
 /** What something lands on, as far as the ear can tell. */
 export type Ground = 'concrete' | 'metal' | 'water';
@@ -62,6 +63,8 @@ type NoteOpts = { type?: OscillatorType; to?: number; attack?: number; gain?: nu
 export class ProceduralAudio {
   private ctx: AudioContext | null = null;
   private readonly bank = new SfxBank();
+  /** Balances music, commentator and effects. Null until the browser lets sound start. */
+  mix: VoiceMix | null = null;
   private master!: GainNode;
   private lowpass!: BiquadFilterNode;
   private sfx!: GainNode;
@@ -117,7 +120,8 @@ export class ProceduralAudio {
     this.sfx = ctx.createGain();
     this.sfx.connect(this.lowpass);
     this.lowpass.connect(comp);
-    comp.connect(this.master);
+    this.mix = new VoiceMix(ctx, this.master);
+    comp.connect(this.mix.effects);
     this.master.connect(ctx.destination);
 
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
