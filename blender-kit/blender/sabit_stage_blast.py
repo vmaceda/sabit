@@ -1,6 +1,7 @@
 """SABIT explosions that belong to a place. Intramuros: a generator cart and a supply truck beside a house of adobe and lime.
 Vigan: a tour van beside a brick and whitewash house, and a timber stack in the pottery yard (see `vigan`).
 Binondo: a delivery truck beside a wet shophouse, and a barge in the canal (see `binondo`).
+Abo: an evacuation bus and a gas tank trailer in the ash (see `abo`).
 
     import sabit_stage as ss, sabit_intramuros as si, sabit_stage_blast as sp
     si.block(ss.module(ss.load('stages/intramuros/blockout/modules.json'), 'street'))
@@ -24,12 +25,13 @@ import sabit_intramuros as si
 import sabit_kit as sk
 import sabit_vehicles as sv
 
-KIND = {'supply_truck': 'truck', 'genset': 'genset', 'tour_van': 'van', 'timber_stack': 'kiln', 'delivery_truck': 'lorry', 'canal_barge': 'barge'}
+KIND = {'supply_truck': 'truck', 'genset': 'genset', 'tour_van': 'van', 'timber_stack': 'kiln', 'delivery_truck': 'lorry', 'canal_barge': 'barge', 'bus': 'coach', 'gas_tank_trailer': 'tanker'}
 LOOK = {                                                  # the props' own materials, with a burnt twin
     'metal': dict(rough=0.45, metal=0.7), 'lime_plaster': dict(rough=0.42, coat=0.35, grime=0.35), 'dark': dict(rough=0.18, grime=0.1, dark=0.85),
     'rubber': dict(rough=0.8, dark=0.85), 'cloth': dict(rough=0.9, dark=0.9, gone=True), 'glow': dict(rough=0.4, emit=0.3), 'dark_timber': dict(rough=0.75, base='#6b4d33', dark=0.85),
     'glow_red': dict(rough=0.4, emit=0.3), 'viaduct_concrete': dict(rough=0.8),
     'narra_wood': dict(rough=0.65, base='#6e452b', dark=0.85), 'paint': dict(rough=0.40, coat=0.4, grime=0.3), 'clay_roof_tile': dict(rough=0.8),
+    'volcanic_ash': dict(rough=0.95, dark=0.9, gone=True),
     'car_paint': dict(rough=0.32, coat=0.9, grime=0.3), 'chrome': dict(rough=0.18, metal=1.0, grime=0.2), 'car_glass': dict(rough=0.08, dark=0.85, gone=True),
 }
 
@@ -39,7 +41,7 @@ def _maker(name):
     if name in si.PROPS:
         return si
     import importlib
-    for place in ('vigan', 'binondo'):
+    for place in ('vigan', 'binondo', 'abo'):
         m = importlib.import_module(f'sabit_{place}')
         if name in m.PROPS:
             return m
@@ -57,7 +59,7 @@ def target(name, location=(0, 0, 0), turn=0.0):
     bpy.context.scene.collection.objects.link(root)
     p.parent = root
     maker = _maker(name)
-    m = si.Model() if maker is si else maker.ViganModel() if hasattr(maker, 'ViganModel') else maker.BinondoModel()   # what shows once the skin is off
+    m = si.Model() if maker is si else maker.ViganModel() if hasattr(maker, 'ViganModel') else maker.AboModel() if hasattr(maker, 'AboModel') else maker.BinondoModel()   # what shows once the skin is off
     if name == 'supply_truck':
         p.rotation_euler[2] = -math.pi / 2
         for q in range(5):
@@ -83,6 +85,24 @@ def target(name, location=(0, 0, 0), turn=0.0):
         p.rotation_euler[2] = -math.pi / 2
         for q in range(9):                                                  # frames of the hull
             m.box(si.METAL, 3.0, 0.10, 0.08, (0, 0.30, -4.2 + q * 1.05), tint=(0.05, 0.05, 0.05))
+    elif name == 'bus':
+        _tear(p, 'car_paint', (-1.3, -5.2, 1.3), (1.3, 5.2, 3.1), [(1, y) for y in (-3.6, -1.9, -0.3, 1.3, 2.9)] + [(2, 2.62), (0, 0.0)])
+        p.rotation_euler[2] = -math.pi / 2
+        for q in range(8):                                                  # hoops of the body, and the seats
+            z = -4.75 + q * 1.27
+            m.tube(si.METAL, [(x, y, z) for x, y in ((-1.17, 0.6), (-1.17, 1.6), (-1.1, 2.6), (-0.8, 2.94), (0.8, 2.94), (1.1, 2.6), (1.17, 1.6), (1.17, 0.6))], 0.03, 5, (0.05, 0.05, 0.05))
+        for q in range(9):
+            for s in (-1, 1):
+                m.box(si.RUBBER, 0.86, 0.10, 0.40, (s * 0.66, 0.98, -4.3 + q * 0.95), tint=(0.03, 0.03, 0.03), bevel=0.03)
+                m.box(si.METAL, 0.86, 0.62, 0.05, (s * 0.66, 1.32, -4.5 + q * 0.95), tint=(0.045, 0.045, 0.045))
+        m.box(si.METAL, 2.2, 0.06, 9.9, (0, 0.72, 0), tint=(0.05, 0.05, 0.05))
+        m.box(si.METAL, 1.1, 0.6, 0.9, (0, 0.95, -4.6), tint=(0.09, 0.09, 0.09), bevel=0.04)
+    elif name == 'gas_tank_trailer':
+        _tear(p, 'car_paint', (-1.05, -4.0, 1.5), (1.05, 4.0, 3.1), [(1, y) for y in (-2.2, -0.7, 0.8, 2.3)] + [(2, 2.35), (0, 0.0)])
+        p.rotation_euler[2] = -math.pi / 2
+        for z in (-3.0, -1.0, 1.0, 3.0):                                    # the rings inside the tank
+            a = np.linspace(0, 2 * math.pi, 17)
+            m.tube(si.METAL, [(0.92 * math.cos(q), 1.92 + 0.92 * math.sin(q), z) for q in a], 0.04, 5, (0.05, 0.05, 0.05))
     elif name == 'timber_stack':
         pass
     else:
@@ -672,6 +692,24 @@ def binondo(name='delivery_truck', location=(0, 0, 0), house=0.0, start=1, floor
     return made
 
 
+def abo(name='bus', location=(0, 0, 0), house=0.0, start=1, floor=None, wall=None, front=True):
+    """Blows up the evacuation bus or the gas tank trailer beside a scorched house. The blast lifts the ash off the street."""
+    kind = KIND[name]
+    K = sb.KINDS[kind]
+    loc = Vector(location)
+    ground = floor if floor is not None else loc.z
+    flat = min(ground(np.array(loc)), loc.z) if callable(ground) else ground
+    t = target(name, loc, house)
+    made = {'target': t}
+    wall = wall or K['wall']
+    out = Vector((math.sin(house), -math.cos(house), 0))
+    foot = loc - out * wall
+    side = (-out.x, -out.y, 0, (-out).dot(foot))
+    made.update(sb.explosion(kind, loc, start, t, power=0.8, floor=flat, wall=wall, front=front, decal='crater_decal', turn=house))
+    made['chips'] = chips((foot.x, foot.y, flat), out, start, 200, 11.0, 4.0, ground, K['frames'] - 6, wall=side, sets=('scorched_plaster', 'scorched_plaster', 'viaduct_concrete'))
+    return made
+
+
 # ------------------------------------------------------------------ what is left, for a game
 def export_wreck(name, path, triangles=9000, pieces=5, image=1024):
     """Writes the burnt-out hull and its biggest torn panels, lying where they fell, as one .glb with a single material."""
@@ -680,7 +718,7 @@ def export_wreck(name, path, triangles=9000, pieces=5, image=1024):
     K = sb.KINDS[kind]
     loose = planks(length=K['frames'], wall=(0, 1, 0, K['wall'])) if name == 'timber_stack' else []
     root = target(name)
-    hull, bits = ([], []) if loose else sb.wreck(root, None, 0.8 if name in ('tour_van', 'delivery_truck') else 1.0, 1, K['frames'], K['throw'] * 0.3, 0.0, wall=(0, 1, 0, K['wall']) if K.get('wall') else None, hold=K.get('hold', 0.45), big=K.get('big', 0.42), core=K.get('core'))
+    hull, bits = ([], []) if loose else sb.wreck(root, None, 0.8 if name in ('tour_van', 'delivery_truck', 'bus', 'gas_tank_trailer') else 1.0, 1, K['frames'], K['throw'] * 0.3, 0.0, wall=(0, 1, 0, K['wall']) if K.get('wall') else None, hold=K.get('hold', 0.45), big=K.get('big', 0.42), core=K.get('core'))
     bpy.context.scene.frame_set(1 + K['frames'])
     dg = bpy.context.evaluated_depsgraph_get()
 

@@ -1,7 +1,7 @@
 """SABIT vehicles with real bodywork: curved shells with doors, windows, lamps and wheel arches cut into them.
 
     import sabit_vehicles as sv
-    sv.light_truck(m); sv.canvas_truck(m); sv.van(m); sv.barge(m)          # m: the Model of any location
+    sv.light_truck(m); sv.canvas_truck(m); sv.van(m); sv.barge(m); sv.bus(m); sv.gas_trailer(m)          # m: the Model of any location
 
 Every vehicle stands on y = 0 with its nose at +z. No real makes or badges. A Shell is the outline of a body seen from above, a rounded
 rectangle that changes with height; places on it are (c, v): metres along the outline from the middle of the nose, and height.
@@ -1023,3 +1023,152 @@ def barge(m, hull='#4c5a60', wood='dark_timber'):
     # rudder and post
     m.box(METAL, 0.05, 0.62, 0.42, (0, 0.42, -5.12), tint=red * 0.8, bevel=0.015)
     m.tube(METAL, [(0, 0.15, -4.98), (0, 1.12, -4.92)], 0.03, 7, (0.08, 0.08, 0.08))
+
+
+def bus(m, colour='#b9b3a2', stripe='#2f6a5a', second='#c08a2c', words='NORTH STAR LINER', going='EVACUATION'):
+    """A provincial bus, 2.5 x 3.1 x 10.5 m."""
+    paint, s1, s2 = lin(colour), lin(stripe), lin(second)
+    S = Shell(1.22, 5.14, -5.14, [(0.42, 0.07), (0.62, 0.0), (1.10, 0.0), (1.45, 0.03), (2.20, 0.14), (2.70, 0.26)], [(0.42, 0.03), (0.70, 0.0), (1.40, 0.0), (2.70, 0.09)], [(0.42, 0.05), (0.9, 0.0), (1.6, 0.0), (2.70, 0.13)],
+              roll=0.20, crown=0.06, nose=(0.62, 0.26), tail=(0.30, 0.22))
+    r, za, zb, y0, glass = 0.50, 3.15, -2.75, S.y0, (0.020, 0.026, 0.028)
+    eave = S.y1 - 0.02
+    low, high = dusty(paint, 1.2, 0.8), dusty(paint, 0.9, 0.4)
+    screen = S.shape('front', [(-1.03, 1.42), (1.03, 1.42), (0.95, 2.36), (-0.95, 2.36)], 0.08)
+    board = S.shape('front', [(-0.80, 2.42), (0.80, 2.42), (0.76, 2.66), (-0.76, 2.66)], 0.04)
+    grill = S.shape('front', [(-0.62, 0.86), (0.62, 0.86), (0.66, 1.16), (-0.66, 1.16)], 0.04)
+    lamps = [S.shape('front', [(q * 0.72, 0.82), (q * 1.06, 0.84), (q * 1.06, 1.08), (q * 0.72, 1.08)], 0.05) for q in (-1, 1)]
+    back = S.shape('rear', [(-0.86, 1.60), (0.86, 1.60), (0.80, 2.42), (-0.80, 2.42)], 0.08)
+    vents = S.shape('rear', [(-0.80, 0.72), (0.80, 0.72), (0.80, 1.24), (-0.80, 1.24)], 0.04)
+    tails = [S.shape('rear', [(q * 0.92, 0.80), (q * 1.10, 0.80), (q * 1.10, 1.34), (q * 0.92, 1.34)], 0.03) for q in (-1, 1)]
+    top = S.top - 1e-3
+    for s in (-1, 1):
+        o = (s + 1) // 2
+        A = [[S.side(z, max(y, y0 - 0.02), s) for z, y in arc(w, r, r + 0.08)[:-2]] for w in (za, zb)]
+        A = [a + [(a[-1][0], y0 - 0.2), (a[0][0], y0 - 0.2)] for a in A]
+        wins = []
+        for k in range(7):
+            z1 = 4.05 - k * 1.27
+            if s < 0 or k:                                                             # the door is on the right, at the front
+                wins.append(S.shape('side', [(z1 - 1.17, 1.50), (z1, 1.50), (z1, 2.34), (z1 - 1.17, 2.34)], 0.07, s))
+        door = S.shape('side', [(3.86, 0.46), (4.72, 0.46), (4.72, 2.36), (3.86, 2.36)], 0.05, s)
+        lines = [door] if s > 0 else []
+        for z in (1.9, 0.9, -0.1, -1.1):                                               # luggage doors
+            lines.append(S.shape('side', [(z - 0.92, 0.52), (z, 0.52), (z, 1.06), (z - 0.92, 1.06)], 0.03, s))
+        wide = lambda q: S.other(q, s)
+        cut = [screen, board, grill, lamps[o], *A, *wins, wide(back), wide(vents), wide(tails[0] if s < 0 else tails[1])]
+        if s > 0:
+            cut += [S.shape('side', [(3.92 + q * 0.42, 0.62), (4.26 + q * 0.42, 0.62), (4.26 + q * 0.42, 2.28), (3.92 + q * 0.42, 2.28)], 0.04, s) for q in (0, 1)]
+        e = S.seam * s
+        for poly, tint in (([(0, y0), (e, y0), (e, 1.16), (0, 1.16)], low), ([(0, 1.16), (e, 1.16), (e, 1.28), (0, 1.28)], s1), ([(0, 1.28), (e, 1.28), (e, 1.33), (0, 1.33)], s2), ([(0, 1.33), (e, 1.33), (e, top), (0, top)], high)):
+            S.skin(m, LACQUER, poly, tint, cut=cut, lines=lines, skirt=0.012)
+        if INNER:
+            S.skin(m, DARK, S.half(s, None, S.y1), (0.010, 0.010, 0.011), cut=A, out=-0.06, skirt=0, turn=12)
+        for k, w in enumerate(cut[6:6 + len(wins)] + (cut[-2:] if s > 0 else [])):
+            S.skin(m, GLASS, grown(w, 0.006), glass, out=-0.008, skirt=0)
+            S.ring(m, PAINT, w, 0.032, BLACK, out=0.003)
+        for k in range(7):                                                             # the bar where a window slides
+            z1 = 4.05 - k * 1.27
+            if s < 0 or k:
+                S.band(m, METAL, *sorted((S.side(z1 - 0.02, 1.95, s)[0], S.side(z1 - 1.15, 1.95, s)[0])), 1.96, 0.025, (0.3, 0.3, 0.31), out=0.002)
+        for w in (za, zb):
+            S.arch(m, w, r, r + 0.08, s, dusty(paint * 0.8, 1.1, 0.8), flare=0.03, lip=0.012, mat=LACQUER, deep=0.42)
+        wheel(m, r, 0.26, (s * 1.05, r, za), s)
+        wheel(m, r, 0.26, (s * 1.07, r, zb), s, rim='dual')
+        mirror(m, (s * 1.33, 2.05, 5.12), s, 0.42, 0.2, arm=((0, 0.24, -0.06),))
+        S.skin(m, DARK, grown(lamps[o], 0.004), (0.02, 0.02, 0.021), out=-0.02, skirt=0, turn=20)
+        for x in (0.80, 0.97):
+            q = S.front(s * x, 0.95)
+            lamp(m, S.at(*q) - S.normal(*q) * 0.012, S.normal(*q) + (0, 0, 1), 0.075, (0.28, 0.26, 0.22))
+        T = tails[0] if s < 0 else tails[1]
+        S.skin(m, GLOW_RED, T, (0.36, 0.22, 0.21), out=0.004, skirt=0.012, turn=16)
+        x = float(S.section(1.1)[0])
+        crown_words(m, words, (s * (x + 0.006), 0.80, 0.42), 2.9, 0.27, s1, s * math.pi / 2)
+    S.roof(m, LACQUER, high)
+    for w, n in ((screen, 'front'), (back, 'rear')):
+        S.skin(m, GLASS, grown(w, 0.006), glass, out=-0.008, skirt=0)
+        S.ring(m, PAINT, w, 0.045, BLACK, out=0.003)
+    S.skin(m, PAINT, S.shape('front', [(-0.03, 1.42), (0.03, 1.42), (0.03, 2.36), (-0.03, 2.36)], 0.0), BLACK, out=0.004, skirt=0.01)
+    S.skin(m, DARK, grown(board, 0.004), (0.012, 0.012, 0.012), out=-0.01, skirt=0)
+    q = S.at(*S.front(0, 2.54))
+    crown_words(m, going, (0, 2.54, q[2] + 0.02), 1.35, 0.15, lin('#d9a23a'))
+    for g, n in ((grill, 5), (vents, 8)):
+        S.skin(m, DARK, grown(g, 0.004), (0.008, 0.008, 0.009), out=-0.03, skirt=0, turn=25)
+        P = np.array(g)
+        for k in range(n):
+            v = P[:, 1].min() + np.ptp(P[:, 1]) * (k + 0.5) / n
+            S.band(m, METAL, P[:, 0].min() + 0.03, P[:, 0].max() - 0.03, v, 0.026, (0.25, 0.25, 0.26), out=-0.004, skirt=0.018, turn=14)
+    wiper(m, S, -0.7, 1.40, -0.12, 1.50)
+    wiper(m, S, 0.2, 1.40, 0.78, 1.50)
+    bumper(m, 1.23, 5.24, 0.40, 0.72, (0.16, 0.16, 0.165), nose=(0.62, 0.26), plate_words='LRT 4410', lamps=False)
+    m.box(PAINT, 2.36, 0.26, 0.14, (0, 0.55, -5.17), tint=(0.12, 0.12, 0.125), bevel=0.04)
+    plate(m, (0, 0.60, -5.25), 'LRT 4410', back=True)
+    m.box(PAINT, 1.7, 0.10, 9.6, (0, 0.44, 0), tint=(0.015, 0.015, 0.016))
+    for z in (za, zb):
+        m.tube(METAL, [(-0.95, r, z), (0.95, r, z)], 0.06, 8, (0.045, 0.042, 0.04))
+    for x in (-0.62, 0.62):                                                            # rack rails and the hatch
+        m.tube(METAL, [(x, 3.02, z) for z in np.linspace(-4.2, 0.4, 5)], 0.02, 5, (0.3, 0.3, 0.31))
+
+
+def gas_trailer(m, colour='#c9c6bc', band='#a8382c', words='MORNING GAS CO', warn='FLAMMABLE'):
+    """A parked tank trailer, 2.4 x 3.0 x 8.0 m, on its landing legs."""
+    white, red = lin(colour), lin(band)
+    L, R, y = 3.62, 0.98, 1.92
+    T = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)                              # a lathe lying along z
+    tone = dusty(white, 1.5, 0.5)
+    head = [(0.0, -L - 0.30), (R * 0.45, -L - 0.265), (R * 0.75, -L - 0.17), (R * 0.93, -L - 0.05), (R, -L + 0.08)]
+    prof = head + [(R, z) for z in (-2.4, -1.2, 0.0, 1.2, 2.4)] + [(a, -b) for a, b in head[::-1]]
+    m.lathe(LACQUER, prof, 32, (0, y, 0), T, tone(np.array([[0, 1.6, 0]]))[0], caps=(False, False))
+    for z in (-3.0, -1.0, 1.0, 3.0):                                                    # weld bands, saddles
+        m.lathe(METAL, [(R + 0.004, z - 0.035), (R + 0.014, z - 0.02), (R + 0.014, z + 0.02), (R + 0.004, z + 0.035)], 32, (0, y, 0), T, white * 0.7, caps=(False, False))
+        m.box(METAL, 1.3, 0.34, 0.1, (0, y - R + 0.05, z), tint=(0.05, 0.05, 0.052))
+    for s in (-1, 1):                                                                   # the stripe follows the tank
+        a = np.linspace(-0.16, 0.10, 5)
+        v = [(s * (R + 0.006) * math.cos(q), y + (R + 0.006) * math.sin(q), z) for z in np.linspace(-L + 0.1, L - 0.1, 5) for q in a]
+        f = [(i * 5 + j, i * 5 + j + 1, i * 5 + j + 6, i * 5 + j + 5) for i in range(4) for j in range(4)]
+        m.add(LACQUER, v, f if s < 0 else [q[::-1] for q in f], tint=red, smooth=True)
+        lift = 0.36
+        crown_words(m, words, (s * (R * math.cos(lift) + 0.095), y + R * math.sin(lift), 0.35), 3.6, 0.32, red, s * math.pi / 2)
+        m.push(s * (R + 0.03), y - 0.42, -2.3, s * math.pi / 2)
+        q = [(0, 0.26), (0.26, 0), (0, -0.26), (-0.26, 0)]
+        m.add(PAINT, [(a * 1.12, b * 1.12, 0) for a, b in q], [(3, 2, 1, 0)], tint=lin('#e6e2d6'))
+        m.add(PAINT, [(a, b, 0.004) for a, b in q], [(3, 2, 1, 0)], tint=red)
+        m.pop()
+        crown_words(m, warn, (s * (R + 0.036), y - 0.42, -2.3), 0.36, 0.07, lin('#f0ece0'), s * math.pi / 2)
+        m.box(METAL, 0.12, 0.26, 7.3, (s * 0.46, 0.86, -0.05), tint=(0.045, 0.045, 0.047))
+        # landing legs
+        m.box(METAL, 0.14, 0.80, 0.14, (s * 0.72, 0.52, 2.1), tint=(0.12, 0.12, 0.122))
+        m.box(METAL, 0.10, 0.5, 0.10, (s * 0.72, 0.28, 2.1), tint=(0.25, 0.25, 0.26))
+        m.box(METAL, 0.36, 0.04, 0.32, (s * 0.72, 0.02, 2.1), tint=(0.10, 0.10, 0.10))
+        for z in (-1.75, -2.85):
+            wheel(m, 0.48, 0.25, (s * 1.02, 0.48, z), s, rim='dual')
+            if getattr(m, 'level', 0) == 0:
+                wheel(m, 0.48, 0.25, (s * 0.74, 0.48, z), -s, rim='inner', sides=16)
+        a = np.linspace(0.1, math.pi - 0.1, 9)
+        for z in (-1.75, -2.85):
+            v = [(s * x, 0.48 + 0.56 * math.sin(q), z + 0.55 * math.cos(q)) for q in a for x in (0.6, 1.18)]
+            f = [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(8)]
+            for g in (f, [q[::-1] for q in f]):
+                m.add(PAINT, v, g, tint=(0.05, 0.05, 0.052), smooth=True)
+        m.box(RUBBER, 0.5, 0.46, 0.014, (s * 0.88, 0.45, -3.52), tint=(0.02, 0.02, 0.021))
+        tail_lamp(m, (s * 0.86, 0.86, -3.86))
+        for z in np.linspace(-1.0, 3.3, 6):
+            m.box(PAINT, 0.02, 0.06, 0.3, (s * 0.53, 0.93, z), tint=lin('#c8322a' if round(z * 7) % 2 else '#e6e0d0'))
+        m.tube(METAL, [(s * 0.42, y + R + 0.02, z) for z in np.linspace(-2.9, 2.9, 7)], 0.018, 5, (0.3, 0.3, 0.31))
+    m.box(METAL, 1.9, 0.14, 0.12, (0, 0.72, -3.84), tint=(0.14, 0.14, 0.145), bevel=0.02)
+    plate(m, (0, 0.72, -3.92), 'TRL 1186', back=True)
+    for z in (-1.75, -2.85):
+        m.tube(METAL, [(-0.95, 0.48, z), (0.95, 0.48, z)], 0.07, 8, (0.045, 0.042, 0.04))
+    m.box(METAL, 1.2, 0.08, 1.5, (0, 0.98, 3.0), tint=(0.06, 0.055, 0.05))                 # the plate that rides on a tractor
+    m.lathe(METAL, [(0.05, 0.72), (0.05, 0.96)], 10, (0, 0, 3.1), I3, (0.2, 0.2, 0.2))
+    # man lid, valves, ladder at the tail, valve box
+    for z in (0.0, 1.5):
+        m.lathe(METAL, [(0.24, 0.0), (0.24, 0.10), (0.28, 0.10), (0.28, 0.13), (0.05, 0.16), (0.0, 0.16)], 16, (0, y + R - 0.03, z), I3, white * 0.6, caps=(False, False))
+    for x in (-0.24, 0.24):
+        m.tube(METAL, [(x, 0.8, -L - 0.36), (x, y + 0.55, -L - 0.33), (x, y + R + 0.04, -L + 0.1)], 0.02, 6, (0.35, 0.35, 0.36))
+    for k in range(8):
+        m.tube(METAL, [(-0.24, 0.95 + k * 0.2, -L - 0.355), (0.24, 0.95 + k * 0.2, -L - 0.355)], 0.013, 5, (0.35, 0.35, 0.36))
+    m.box(METAL, 0.8, 0.5, 0.5, (0.62, 0.92, 0.6), tint=white * 0.6, bevel=0.02)
+    for k in range(3):
+        m.lathe(METAL, [(0.05, 0), (0.05, 0.1), (0.075, 0.1), (0.075, 0.16), (0.0, 0.17)], 10, (1.02, 0.86, 0.42 + k * 0.18), _lie(1), (0.42, 0.30, 0.12), caps=(False, False))
+    m.box(PAINT, 0.42, 0.42, 0.03, (0.0, 1.92, -L - 0.34), tint=red)
+    crown_words(m, 'NO FIRE', (0, 1.92, -L - 0.358), 0.36, 0.09, lin('#f0ece0'), math.pi)
