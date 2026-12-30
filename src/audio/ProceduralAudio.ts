@@ -22,9 +22,6 @@ interface GunVoice {
   gain: number;
 }
 
-/** In the fall recordings the back meets the ground at 0.86 s; start just ahead of it. */
-const FALL_LANDS_AT = 0.85;
-
 const GUNS: Record<WeaponId, GunVoice> = {
   kestrel: { crack: 0.9, body: 0.09, bodyFreq: 1900, thump: [210, 62, 0.09, 0.8], tail: 0.35, gain: 0.55 },
   ar15: { crack: 1, body: 0.11, bodyFreq: 1500, thump: [180, 48, 0.1, 1], tail: 0.5, gain: 0.6 },
@@ -599,8 +596,8 @@ export class ProceduralAudio {
   }
 
   /** Plays a recording if it has been added to the sound bank. */
-  private sample(key: string, out: AudioNode, gain: number, detuneRange = 0, from = 0): boolean {
-    return !!this.ctx && this.bank.play(this.ctx, key, out, { gain, rate: this.pitch, detuneRange, from });
+  private sample(key: string, out: AudioNode, gain: number, detuneRange = 0, fromPeak = false): boolean {
+    return !!this.ctx && this.bank.play(this.ctx, key, out, { gain, rate: this.pitch, detuneRange, fromPeak });
   }
 
   // ------------------------------------------------------------------ grenades
@@ -669,13 +666,13 @@ export class ProceduralAudio {
     }
   }
 
-  /** A fighter hits the ground, `speed` m/s down. The recordings start at the shot, so only their landing is played. */
+  /** A fighter hits the ground, `speed` m/s down. The recordings start before the body lands, so they play from the impact. */
   bodyFall(kind: BotKind, at: Vector3, ground: Ground, speed: number, first: boolean): void {
     const out = this.spot(at, 42);
     if (!out) return;
     const g = clamp(speed / 5, 0.45, 1.25) * (first ? 1 : 0.7);
     const key = ground === 'concrete' ? `fall_${kind}_concrete` : `fall_${ground}`;
-    if (this.sample(key, out, g, 30, FALL_LANDS_AT)) {
+    if (this.sample(key, out, g, 30, true)) {
       if (this.ctx) this.bank.play(this.ctx, 'fall_gear_settle', out, { gain: 0.4, rate: this.pitch, detuneRange: 40, delay: 0.3 });
       return;
     }

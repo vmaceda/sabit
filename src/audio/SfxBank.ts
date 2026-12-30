@@ -6,8 +6,8 @@ export interface PlayOpts {
   rate?: number;
   detuneRange?: number;
   loop?: boolean;
-  /** Seconds into the recording to start from. */
-  from?: number;
+  /** Skip the lead-in and start at the loudest moment. */
+  fromPeak?: boolean;
   /** Seconds to wait before it plays. */
   delay?: number;
 }
@@ -16,6 +16,7 @@ export interface PlayOpts {
 export class SfxBank {
   private readonly buffers = new Map<string, AudioBuffer[]>();
   private readonly lastIndex = new Map<string, number>();
+  private readonly peaks = new WeakMap<AudioBuffer, number>();
   private started = false;
 
   load(ctx: AudioContext): void {
@@ -59,8 +60,25 @@ export class SfxBank {
     } else {
       src.connect(out);
     }
-    src.start(ctx.currentTime + (opts.delay ?? 0), Math.min(opts.from ?? 0, buf.duration));
+    src.start(ctx.currentTime + (opts.delay ?? 0), opts.fromPeak ? this.peakAt(buf) : 0);
     return true;
+  }
+
+  /** Seconds to just before the loudest sample, worked out once for each recording. */
+  private peakAt(buf: AudioBuffer): number {
+    let at = this.peaks.get(buf);
+    if (at === undefined) {
+      const data = buf.getChannelData(0);
+      let best = 0;
+      let index = 0;
+      for (let i = 0; i < data.length; i++) {
+        const level = Math.abs(data[i] as number);
+        if (level > best) { best = level; index = i; }
+      }
+      at = Math.max(0, index / buf.sampleRate - 0.012);
+      this.peaks.set(buf, at);
+    }
+    return at;
   }
 
   private async fetchAll(ctx: AudioContext): Promise<void> {
