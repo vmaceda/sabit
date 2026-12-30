@@ -1,0 +1,7 @@
+{
+ "name": "crater_decal",
+ "size_m": 6.0,
+ "height_m": 0.3727,
+ "mid": 0.5942,
+ "note": "Blast mark for a 6 m plane. Does not tile. Fades to nothing at the edge."
+}

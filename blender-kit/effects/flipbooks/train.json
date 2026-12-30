@@ -1,0 +1,24 @@
+{
+ "name": "train",
+ "columns": 8,
+ "rows": 8,
+ "cells": 64,
+ "cell_px": [
+  512,
+  288
+ ],
+ "cell_m": [
+  37.0,
+  20.812
+ ],
+ "ground_from_bottom": 0.0003,
+ "duration_s": 3.333,
+ "fps": 19.14,
+ "order": "left to right, then down",
+ "maps": {
+  "color_alpha": "sRGB, straight alpha",
+  "depth": "Non-Color, white is near",
+  "normal": "Non-Color, OpenGL",
+  "heat": "Non-Color, drives emission"
+ }
+}
