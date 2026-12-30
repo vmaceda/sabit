@@ -114,6 +114,17 @@ export class GrenadeSystem {
     for (const k of GRENADE_KINDS) this.count[k] = Math.min(GRENADES[k].max, this.count[k] + 1);
   }
 
+  room(kind: GrenadeKind): number { return GRENADES[kind].max - this.count[kind]; }
+
+  /** One more of a kind, from the ground. False when the pouch is full. */
+  add(kind: GrenadeKind): boolean {
+    if (this.room(kind) <= 0) return false;
+    this.count[kind]++;
+    // With nothing else to throw, the new one becomes the one in reach.
+    if (this.state === 'idle' && this.count[this.selected] <= 0) this.selected = kind;
+    return true;
+  }
+
   private cancel(): void {
     this.state = 'idle';
     this.weight = 0;

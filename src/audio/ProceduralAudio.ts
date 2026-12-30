@@ -678,6 +678,16 @@ export class ProceduralAudio {
     this.tone(660, 0.1, { type: 'triangle', gain: 0.12, delay: 0.05 });
   }
 
+  /** Strapping on a plate: webbing, then a dull knock. */
+  armor(): void {
+    const out = this.spot(null);
+    if (!out) return;
+    if (this.ctx && this.bank.play(this.ctx, 'pickup_armor', this.sfx, { gain: 0.7 })) return;
+    this.burst(out, 'bandpass', 2100, 0.8, 0.12, 0.3, { to: 900, attack: 0.02 });
+    this.tone(190, 0.16, { to: 95, gain: 0.35, delay: 0.1 });
+    this.tone(740, 0.2, { type: 'triangle', gain: 0.1, delay: 0.12 });
+  }
+
   hurt(amount: number): void {
     const out = this.spot(null);
     if (!out) return;

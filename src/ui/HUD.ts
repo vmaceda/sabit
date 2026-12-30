@@ -2,7 +2,7 @@ import { type PerspectiveCamera, Vector3 } from 'three';
 import type { Threat } from '../ai/BotManager';
 import type { Speaker } from '../audio/CommentatorSystem';
 import { clamp } from '../core/math';
-import { GAS_CHARGES, MAX_HEALTH, type PlayerController } from '../player/PlayerController';
+import { GAS_CHARGES, MAX_ARMOR, MAX_HEALTH, type PlayerController } from '../player/PlayerController';
 import type { BulletTimeSystem } from '../player/BulletTimeSystem';
 import type { ZipLineSystem } from '../player/ZipLineSystem';
 import type { WeaponSystem } from '../weapons/WeaponSystem';
@@ -46,6 +46,8 @@ export class HUD {
   private readonly vitals = el('div', 'vitals', { parent: this.root });
   private readonly hp = el('b');
   private readonly hpBar = el('i');
+  private readonly armor = el('b');
+  private readonly armorBar = el('i');
   private readonly hpOver = el('i', 'over');
   private readonly gas: HTMLElement[] = [];
   private readonly count = el('div', 'count');
@@ -92,6 +94,7 @@ export class HUD {
       this.hooks.push({ root, dist: el('span', '', { parent: root }), shown: new Vector3() });
     }
     el('div', 'hp', { parent: this.vitals }, this.hp, el('span', '', { text: 'health' }));
+    el('div', 'plate', { parent: this.vitals }, el('div', 'bar', {}, this.armorBar), this.armor, el('span', '', { text: 'armor' }));
     el('div', 'bar', { parent: this.vitals }, this.hpBar, this.hpOver);
     const gasRow = el('div', 'gas', { parent: this.vitals }, el('span', '', { text: 'gas' }));
     for (let i = 0; i < GAS_CHARGES; i++) this.gas.push(el('i', '', { parent: gasRow }));
@@ -253,6 +256,9 @@ export class HUD {
     this.set(this.hp, String(Math.ceil(player.health)));
     this.hpBar.style.transform = `scaleX(${clamp(player.health / MAX_HEALTH, 0, 1)})`;
     this.hpOver.style.transform = `scaleX(${clamp((player.health - MAX_HEALTH) / 50, 0, 1)})`;
+    this.set(this.armor, String(Math.ceil(player.armor)));
+    this.armorBar.style.transform = `scaleX(${clamp(player.armor / MAX_ARMOR, 0, 1)})`;
+    this.vitals.classList.toggle('bare', player.armor <= 0);
     this.vitals.classList.toggle('low', player.health < 30);
     this.gas.forEach((g, i) => g.style.setProperty('--v', String(clamp(player.gas - i, 0, 1))));
     const slot = weapons.slot;

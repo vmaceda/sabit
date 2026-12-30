@@ -1,5 +1,6 @@
 import type { Vector3 } from 'three';
 import type { WeaponId } from '../weapons/WeaponDefs';
+import type { PickupKind } from '../game/Pickups';
 import type { BotKind } from '../ai/BotManager';
 
 export type SurfaceKind = 'concrete' | 'metal' | 'glass' | 'wood' | 'asphalt';
@@ -28,7 +29,7 @@ export interface GameEvents {
   focus: { active: boolean };
   taunt: { line: string };
   propBroken: { position: Vector3; surface: SurfaceKind; explosive: boolean };
-  pickup: { kind: 'health' | 'mega' | 'ammo' };
+  pickup: { kind: PickupKind };
   medal: { id: string; name: string; detail: string };
   announce: { text: string; big?: boolean };
 }

@@ -138,6 +138,11 @@ export class WeaponSystem {
     this.cooldown = 0;
   }
 
+  /** Whether any gun has room for more spare rounds. */
+  get needsAmmo(): boolean {
+    return [...this.slots.values()].some((s) => s.reserve < s.def.reserve);
+  }
+
   addAmmo(): void {
     for (const s of this.slots.values()) s.reserve = Math.min(s.def.reserve, s.reserve + s.def.magazine * 2);
   }

@@ -67,6 +67,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .vitals .bar i.over { background: var(--amber); }
 .vitals.low .hp b, .vitals.low .hp { color: var(--danger); }
 .vitals.low .bar i { background: var(--danger); }
+.vitals .plate { display: flex; align-items: center; gap: 6px; margin-top: 5px; font: 700 12px/1 var(--body); }
+.vitals .plate .bar { flex: 1; height: 6px; margin: 0; }
+.vitals .plate .bar i { background: #b9a4ff; }
+.vitals .plate b { min-width: 20px; text-align: right; }
+.vitals.bare .plate { opacity: .45; }
 .gas { display: flex; gap: 5px; margin-top: 7px; align-items: center; font: 700 12px/1 var(--body); }
 .gas i { flex: 1; height: 5px; background: rgba(10,14,18,.6); transform: skewX(-18deg); overflow: hidden; }
 .gas i::after { content: ""; display: block; height: 100%; width: 100%; background: var(--cyan); transform-origin: left; transform: scaleX(var(--v, 0)); }

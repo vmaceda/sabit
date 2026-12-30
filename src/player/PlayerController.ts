@@ -17,6 +17,9 @@ const MAX_SPEED = 54;
 export const GAS_CHARGES = 3;
 export const MAX_HEALTH = 100;
 export const OVERHEAL = 150;
+export const MAX_ARMOR = 100;
+/** Share of every hit that armor takes, while it lasts. */
+const ARMOR_SHARE = 0.65;
 
 export class PlayerController {
   /** Feet position. */
@@ -26,6 +29,7 @@ export class PlayerController {
   pitch = 0;
   moveY = 0;
   health = MAX_HEALTH;
+  armor = 0;
   alive = true;
   gas = GAS_CHARGES;
   sliding = false;
@@ -86,6 +90,7 @@ export class PlayerController {
     this.yaw = yaw;
     this.pitch = 0;
     this.health = MAX_HEALTH;
+    this.armor = 0;
     this.alive = true;
     this.gas = GAS_CHARGES;
     this.sliding = false;
@@ -110,9 +115,15 @@ export class PlayerController {
     if (this.health > 35) this.lowWarned = false;
   }
 
+  addArmor(amount: number): void {
+    this.armor = Math.min(MAX_ARMOR, this.armor + amount);
+  }
+
   hurt(amount: number, from: Vector3, by: string): void {
     if (!this.alive) return;
-    this.health = Math.max(0, this.health - amount);
+    const soaked = Math.min(this.armor, amount * ARMOR_SHARE);
+    this.armor -= soaked;
+    this.health = Math.max(0, this.health - (amount - soaked));
     this.lastHurt = 0;
     this.addShake(clamp(amount / 60, 0.1, 0.6));
     this.events.emit('playerDamaged', { amount, from, health: this.health });

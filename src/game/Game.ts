@@ -13,12 +13,13 @@ import { type BlastKind, type CarBlast, Effects } from '../fx/Effects';
 import { InputManager } from '../input/InputManager';
 import { BulletTimeSystem } from '../player/BulletTimeSystem';
 import { HipLaunchers } from '../player/HipLaunchers';
-import { MAX_HEALTH, OVERHEAL, PlayerController } from '../player/PlayerController';
+import { MAX_ARMOR, MAX_HEALTH, OVERHEAL, PlayerController } from '../player/PlayerController';
 import { ZipLineSystem } from '../player/ZipLineSystem';
 import { HUD } from '../ui/HUD';
 import { type GameMode, PauseMenu, type RunSummary, toggleFullscreen } from '../ui/PauseMenu';
 import { TouchOverlay } from '../ui/TouchOverlay';
 import { el } from '../ui/dom';
+import { GRENADE_KINDS } from '../fx/BlastAssets';
 import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
 import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
@@ -28,7 +29,7 @@ import { type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBui
 import { VehicleSystem } from '../world/VehicleSystem';
 import { MaterialLibrary } from '../world/MaterialLibrary';
 import { Accolades } from './Accolades';
-import { PICKUP_COLOR, type PickupKind, Pickups } from './Pickups';
+import { PICKUP_COLOR, type PickupKind, Pickups, isGrenade } from './Pickups';
 
 type State = 'title' | 'playing' | 'paused' | 'results';
 
@@ -36,6 +37,8 @@ const MATCH_SECONDS = 300;
 const INTERMISSION = 7;
 const RESPAWN = 2.6;
 const MELEE_RANGE = 3.6;
+/** One plate from the ground. */
+const ARMOR_DROP = 50;
 const TRIM_DISTANCE = 42;
 
 /** Owns every system, wires them together, and runs the two game modes. */
@@ -315,7 +318,7 @@ export class Game {
     this.grenades.render();
     this.fx.lookFrom(engine.camera.position);
     this.fx.update(sim, engine.atmosphere);
-    if (playing) this.pickups.update(dt, player.position, (k, at) => this.collect(k, at));
+    if (playing) this.pickups.update(dt, player.position, (k) => this.wants(k), (k, at) => this.collect(k, at));
 
     engine.viewVisible = this.state !== 'title' && this.state !== 'results' && player.alive;
     this.hurtFx = Math.max(0, this.hurtFx - dt * 1.6);
@@ -481,18 +484,56 @@ export class Game {
     if (wall.tag.type !== 'bot' && wall.tag.type !== 'player') this.fx.impact(wall.point, wall.normal, wall.tag.surface);
   }
 
-  private collect(kind: PickupKind, at: Vector3): boolean {
+  private wants(kind: PickupKind): boolean {
     const { player } = this;
     if (!player.alive) return false;
-    if (kind === 'health' && player.health >= MAX_HEALTH) return false;
-    if (kind === 'health') player.heal(35);
-    else if (kind === 'mega') player.heal(100, OVERHEAL);
-    else { this.weapons.addAmmo(); this.grenades.refill(); }
-    if (kind === 'ammo') this.audio.ammo();
-    else this.audio.healthSurge(kind === 'mega');
+    if (kind === 'health') return player.health < MAX_HEALTH;
+    if (kind === 'mega') return player.health < OVERHEAL;
+    if (kind === 'armor') return player.armor < MAX_ARMOR;
+    if (kind === 'ammo') return this.weapons.needsAmmo;
+    return this.grenades.room(kind) > 0;
+  }
+
+  private collect(kind: PickupKind, at: Vector3): void {
+    const { player, audio, hud } = this;
+    if (isGrenade(kind)) {
+      this.grenades.add(kind);
+      audio.grenade('draw');
+      hud.killFeed(`${GRENADES[kind].name} grenade`, 'picked up');
+    } else if (kind === 'ammo') {
+      this.weapons.addAmmo();
+      audio.ammo();
+      hud.killFeed('Ammo', 'picked up');
+    } else if (kind === 'armor') {
+      player.addArmor(ARMOR_DROP);
+      audio.armor();
+      hud.killFeed('Armor', `+${ARMOR_DROP}`);
+    } else {
+      if (kind === 'mega') player.heal(100, OVERHEAL);
+      else player.heal(35);
+      audio.healthSurge(kind === 'mega');
+      hud.killFeed('Health', kind === 'mega' ? '+100' : '+35');
+    }
     this.fx.pickupBurst(at, PICKUP_COLOR[kind]);
     this.events.emit('pickup', { kind });
-    return true;
+  }
+
+  /** Every enemy leaves something, more often what the player is short of. */
+  private loot(): PickupKind {
+    const { player, grenades } = this;
+    if (Math.random() < 0.06) return 'mega';
+    const low = this.weapons.slot.reserve < this.weapons.slot.def.magazine * 2;
+    const kinds = GRENADE_KINDS.filter((k) => grenades.room(k) > 0);
+    const none = GRENADE_KINDS.every((k) => grenades.count[k] <= 0);
+    const table: [PickupKind, number][] = [
+      ['health', player.health < 45 ? 5 : player.health < MAX_HEALTH ? 2.5 : 1],
+      ['armor', player.armor < 35 ? 3 : player.armor < MAX_ARMOR ? 2 : 0.5],
+      ['ammo', low ? 5 : this.weapons.needsAmmo ? 3 : 1],
+      [pick(kinds.length ? kinds : GRENADE_KINDS), none ? 3.5 : kinds.length ? 2 : 0.5],
+    ];
+    let roll = Math.random() * table.reduce((n, [, w]) => n + w, 0);
+    for (const [k, w] of table) if ((roll -= w) < 0) return k;
+    return 'ammo';
   }
 
   private onKill(k: KillInfo): void {
@@ -520,11 +561,7 @@ export class Game {
     else if (s.demolition && Math.random() < 0.7) c.cue('demolition');
     else if (s.time && Math.random() < 0.6) c.cue('time');
 
-    const roll = Math.random();
-    const hurt = player.health < 45;
-    if (roll < 0.07) this.pickups.drop('mega', k.position);
-    else if (roll < (hurt ? 0.55 : 0.33)) this.pickups.drop('health', k.position);
-    else if (roll < 0.72) this.pickups.drop('ammo', k.position);
+    this.pickups.drop(this.loot(), k.position);
   }
 
   // ------------------------------------------------------------------ wiring

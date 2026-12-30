@@ -53,7 +53,17 @@ Movement tips:
 - Vehicles and trains take damage. Below a quarter of their health they burn, then blow up and can set off whatever is next to them.
 - Kills in the air, headshots and airborne taunts refill the Focus meter.
 
-Grenades (ammo crates and cleared waves refill one of each):
+Every enemy drops something when they go down, more often what you are short of. Walk near it to pick it up; if you are full, it stays on the ground for a while.
+
+| Drop | What you get |
+| --- | --- |
+| Green cross | 35 health |
+| Big amber cross (rare) | 100 health, up to 150 |
+| Violet plate | 50 armor, up to 100. Armor takes 65% of each hit while it lasts |
+| Blue ammo box | Two magazines for every gun |
+| Grenade | One more of the grenade shown |
+
+Grenades (cleared waves add one of each):
 
 | Grenade | What it does |
 | --- | --- |
