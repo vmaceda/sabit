@@ -25,6 +25,10 @@ export interface MenuActions {
   start: (mode: GameMode) => void;
   resume: () => void;
   restart: () => void;
+  /** Another match in the same mode: on a new stage, where the mode has them. */
+  next: () => void;
+  /** Name and seed of the current stage, and the address that builds it again. */
+  stage: () => { name: string; link: string } | null;
   quit: () => void;
 }
 
@@ -182,13 +186,23 @@ export class PauseMenu {
   }
 
   private pause(col: Element): void {
-    this.board(col, 'PAUSED', 'Match paused');
+    const stage = this.actions.stage();
+    this.board(col, 'PAUSED', stage?.name ?? 'Match paused');
     const list = el('div', 'list', { parent: col });
     this.button(list, 'Resume', '', () => this.actions.resume());
     this.button(list, 'Settings', '', () => this.go('settings'));
     this.button(list, 'Controls', '', () => this.go('controls'));
     this.button(list, 'Restart match', '', () => this.actions.restart());
+    if (stage) this.copyLink(list, stage.link);
     this.button(list, 'Quit to title', '', () => this.actions.quit());
+  }
+
+  private copyLink(list: Element, link: string): void {
+    this.button(list, 'Copy link to this stage', '', () => {
+      const note = (text: string): void => { const b = this.items.find((n) => n.textContent?.startsWith('Copy link')); if (b) b.querySelector('small')?.remove(), el('small', '', { parent: b, text }); };
+      if (!navigator.clipboard) { note(link); return; }
+      navigator.clipboard.writeText(link).then(() => note('Copied'), () => note(link));
+    });
   }
 
   private results(col: Element): void {
@@ -225,7 +239,8 @@ export class PauseMenu {
     stat('Best fighter', best?.name ?? '');
     stat('Score', s.score.toLocaleString('en-US'));
     const list = el('div', 'list', { parent: col });
-    this.button(list, 'Next match', '', () => this.actions.restart());
+    this.button(list, 'Next match', 'On another stage', () => this.actions.next());
+    this.button(list, 'Play this stage again', this.actions.stage()?.name ?? '', () => this.actions.restart());
     this.button(list, 'Quit to title', '', () => this.actions.quit());
     col.append(scoreTables(m));
   }
@@ -260,7 +275,7 @@ export class PauseMenu {
       row(label, s);
     };
     const v = this.settings.values;
-    const toggle = (label: string, key: 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
+    const toggle = (label: string, key: 'motionBlur' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
       seg(label, [['on', 'On'], ['off', 'Off']], v[key] !== flip ? 'on' : 'off', (o) => this.settings.set(key, (o === 'on') !== flip));
     const range = (label: string, key: NumericKey, min: number, max: number, step: number, show: (n: number) => string): void => {
       const out = el('output', '', { text: show(v[key]) });
@@ -274,6 +289,7 @@ export class PauseMenu {
       seg('Fullscreen', [['on', 'On'], ['off', 'Off']], document.fullscreenElement ? 'on' : 'off', (o) => { void toggleFullscreen(o === 'on'); });
     }
     seg<Quality>('Graphics quality', [['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v.quality, (q) => this.settings.set('quality', q));
+    toggle('Motion blur', 'motionBlur');
     toggle('Invert Y-axis', 'invertY');
     toggle('Controller vibration', 'vibration');
     range('Mouse sensitivity', 'mouseSensitivity', 0.1, 4, 0.05, (n) => n.toFixed(2));

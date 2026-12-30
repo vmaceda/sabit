@@ -1,0 +1,72 @@
+import { mulberry32 } from '../../core/math.ts';
+import type { Look } from '../Look.ts';
+import { NavGrid } from '../NavGrid.ts';
+import { type Report, check } from './Checks.ts';
+import { type Layout, type ModuleSpec, layOut } from './Grid.ts';
+import * as intramuros from './Intramuros.ts';
+import { Kit, type Solid } from './Kit.ts';
+
+export interface Location {
+  id: string;
+  name: string;
+  modules: ModuleSpec[];
+  footprint: Record<string, [number, number, number]>;
+  looks: Look[];
+  assemble: (kit: Kit, layout: Layout) => void;
+  /** Seeds somebody has walked through. The first one is used when nothing else passes. */
+  proven: number[];
+}
+
+export const LOCATIONS: Record<string, Location> = {
+  intramuros: { id: 'intramuros', name: 'Intramuros', modules: intramuros.MODULES, footprint: intramuros.FOOTPRINT, looks: intramuros.LOOKS, assemble: intramuros.assemble, proven: [2, 3, 8] },
+};
+
+export interface StagePlan {
+  location: Location;
+  /** What was asked for, and what was built: they differ when a layout failed its checks. */
+  asked: number;
+  seed: number;
+  tries: number;
+  proven: boolean;
+  look: Look;
+  layout: Layout;
+  kit: Kit;
+  nav: NavGrid;
+  report: Report;
+}
+
+export const MAX_TRIES = 20;
+
+const hash = (seed: number, salt: number): number => Math.imul((seed ^ (salt * 0x9e3779b1)) >>> 0, 0x85ebca6b) >>> 0;
+
+export function propSolids(kit: Kit, footprint: Location['footprint']): Solid[] {
+  const size = { jeepney: [2, 2.6, 6], tricycle: [1.9, 1.9, 1.9] } as const;
+  const block = (p: { x: number; y: number; z: number; yaw: number }, [w, h, d]: readonly [number, number, number]): Solid =>
+    ({ round: false, x: p.x, y: p.y + h / 2, z: p.z, hx: w / 2, hy: h / 2, hz: d / 2, yaw: p.yaw, rx: 0, rz: 0, surface: 'wood' });
+  return [
+    ...kit.props.map((p) => block(p, footprint[p.id] ?? [1, 1, 1])),
+    ...kit.vehicles.map((v) => block(v, size[v.kind])),
+  ];
+}
+
+/** One layout, checked but not repaired. */
+export function draft(location: Location, seed: number): Omit<StagePlan, 'asked' | 'tries' | 'proven'> {
+  const layout = layOut(mulberry32(hash(seed, 1)), location.modules);
+  const kit = new Kit(mulberry32(hash(seed, 2)));
+  location.assemble(kit, layout);
+  const nav = new NavGrid();
+  const report = check(layout, location.modules, kit, nav, propSolids(kit, location.footprint));
+  const look = location.looks[Math.floor(mulberry32(hash(seed, 3))() * location.looks.length)] as Look;
+  return { location, seed, look, layout, kit, nav, report };
+}
+
+/** The stage for a seed: the seed itself, or the next one that passes every check. */
+export function plan(id: string, seed: number): StagePlan {
+  const location = LOCATIONS[id];
+  if (!location) throw new Error(`Unknown stage: ${id}`);
+  for (let i = 0; i < MAX_TRIES; i++) {
+    const d = draft(location, seed + i);
+    if (!d.report.problems.length) return { ...d, asked: seed, tries: i + 1, proven: false };
+  }
+  return { ...draft(location, location.proven[0] as number), asked: seed, tries: MAX_TRIES, proven: true };
+}

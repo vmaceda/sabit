@@ -158,6 +158,20 @@ export class DestructionSystem {
     }
   }
 
+  /** Forgets every prop, so another map can bring its own. Colliders go with the map. */
+  clear(): void {
+    while (this.debris.length) this.dropOldest();
+    this.pendingBlasts = [];
+    this.props.length = 0;
+    for (const a of this.archetypes.values()) {
+      a.mesh?.removeFromParent();
+      a.mesh?.dispose();
+      a.geometry.dispose();
+      for (const c of a.chunks) c.geometry.dispose();
+    }
+    this.archetypes.clear();
+  }
+
   setCap(cap: number): void {
     this.cap = cap;
     while (this.debris.length > cap) this.dropOldest();

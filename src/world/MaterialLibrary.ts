@@ -19,6 +19,8 @@ export class MaterialLibrary {
   readonly rubble: MeshStandardMaterial;
   readonly asphalt: MeshStandardMaterial;
   readonly puddles: Texture;
+  /** Share of the puddles that hold water. Shared by every wet material and by the reflections. */
+  readonly wetness = { value: 1 };
   readonly paver: MeshStandardMaterial;
   readonly paint: MeshStandardMaterial;
   readonly steel: MeshStandardMaterial;
@@ -49,16 +51,7 @@ export class MaterialLibrary {
     this.puddles = asphalt.puddles;
     this.asphalt = pbr(asphalt, 0.9, { envMapIntensity: 1.2 });
     // Standing water: darker, dead flat and mirror-smooth. Chained after the CSM patch by the engine.
-    this.asphalt.userData.shaderPatch = (shader: WebGLProgramParametersWithUniforms): void => {
-      shader.uniforms.tPuddles = { value: this.puddles };
-      shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', 'uniform sampler2D tPuddles;\nvoid main() {')
-        .replace('#include <map_fragment>', `#include <map_fragment>
-          float wet = texture2D(tPuddles, vMapUv * ${(ASPHALT_TILE / PUDDLE_TILE).toFixed(6)}).r;
-          diffuseColor.rgb *= mix(1.0, 0.36, wet);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.035, wet);')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wet));');
-    };
+    this.asphalt.userData.shaderPatch = this.puddlePatch(ASPHALT_TILE);
     this.paver = pbr(paverMaps());
     this.paint = pbr(paintedMetalMaps(), 0.7);
     this.steel = pbr(steelMaps(), 0.8);
@@ -105,6 +98,21 @@ export class MaterialLibrary {
     });
   }
 
+  /** Standing water for a street whose picture repeats every `tile` metres. */
+  puddlePatch(tile: number): (shader: WebGLProgramParametersWithUniforms) => void {
+    return (shader) => {
+      shader.uniforms.tPuddles = { value: this.puddles };
+      shader.uniforms.wetness = this.wetness;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'uniform sampler2D tPuddles;\nuniform float wetness;\nvoid main() {')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float wet = texture2D(tPuddles, vMapUv * ${(tile / PUDDLE_TILE).toFixed(6)}).r * wetness;
+          diffuseColor.rgb *= mix(1.0, 0.36, wet);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.035, wet);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wet));');
+    };
+  }
+
   /** Lookup used by the static batcher. */
   table(): Record<string, Material> {
     const t: Record<string, Material> = {
@@ -118,7 +126,7 @@ export class MaterialLibrary {
 
   /** Whether standing water covers a point on the street, from the same mask the reflections use. */
   wetAt(p: Vector3): boolean {
-    if (Math.abs(p.y) > 0.06) return false;
+    if (Math.abs(p.y) > 0.06 || this.wetness.value < 0.3) return false;
     const { data, width } = this.puddles.image as { data: Uint8Array; width: number };
     const texel = (v: number): number => Math.floor((((v / PUDDLE_TILE) % 1) + 1) % 1 * width) % width;
     return (data[(texel(p.z) * width + texel(p.x)) * 4] as number) > 128;

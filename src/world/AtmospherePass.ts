@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { CSM } from 'three/addons/csm/CSM.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+import { type Look, MANILA_LOOK } from './Look';
 import { PUDDLE_TILE } from './Textures';
 
 export const MAX_FOG_LIGHTS = 4;
@@ -110,7 +111,7 @@ uniform sampler2D tView;
 uniform sampler2D tPuddles;
 uniform vec2 fogTexel;
 uniform mat4 viewProj;
-uniform float time;
+uniform float time, wetness;
 uniform int reflectSteps;
 
 vec4 fogSample(float depth) {
@@ -138,13 +139,13 @@ void main() {
     vec3 v = wp - camPos;
     float dist = length(v);
     if (abs(wp.y) < 0.05 && dist < 90.0) {
-      float wet = texture2D(tPuddles, wp.xz / ${PUDDLE_TILE.toFixed(1)}).r;
+      float wet = texture2D(tPuddles, wp.xz / ${PUDDLE_TILE.toFixed(1)}).r * wetness;
       v /= dist;
       vec3 nrm = normalize(vec3(sin(wp.x * 5.1 + time * 1.7) * 0.012, 1.0, cos(wp.z * 4.7 - time * 1.4) * 0.012));
       vec3 r = reflect(v, nrm);
       float fres = 0.04 + 0.96 * pow(1.0 - max(0.0, -dot(v, nrm)), 4.0);
       // Damp asphalt keeps a faint, broken reflection outside the puddles.
-      float strength = mix(0.18, 1.0, wet) * clamp(fres * 1.35 + 0.1, 0.0, 1.0) * smoothstep(90.0, 60.0, dist);
+      float strength = mix(0.18 * wetness, 1.0, wet) * clamp(fres * 1.35 + 0.1, 0.0, 1.0) * smoothstep(90.0, 60.0, dist);
       if (strength > 0.02) {
         float t = 0.25; float stepLen = 0.35;
         vec3 hit = vec3(0.0); float found = 0.0;
@@ -213,6 +214,7 @@ export class AtmospherePass extends Pass {
   private readonly quad: FullScreenQuad;
   private csm: CSM | null = null;
   private frame = 0;
+  private look: Look = MANILA_LOOK;
   private readonly viewProj = new Matrix4();
   private readonly invViewProj = new Matrix4();
 
@@ -221,6 +223,7 @@ export class AtmospherePass extends Pass {
     private readonly sceneTarget: WebGLRenderTarget,
     private readonly viewTarget: WebGLRenderTarget,
     private readonly puddles: Texture,
+    private readonly wetness: { value: number },
     private readonly sun: { direction: Vector3; color: Color },
   ) {
     super();
@@ -240,6 +243,20 @@ export class AtmospherePass extends Pass {
     (this.compMat.uniforms.reflectSteps as { value: number }).value = reflectSteps;
     const { width, height } = this.fogTarget;
     (this.compMat.uniforms.fogTexel as { value: Vector2 }).value.set(1 / width, 1 / height);
+  }
+
+  /** Air of a stage. The sun is shared with the engine and already up to date. */
+  setLook(look: Look): void {
+    this.look = look;
+    this.air(this.fogMat);
+  }
+
+  private air(m: ShaderMaterial): void {
+    const u = m.uniforms as Record<string, { value: unknown }>;
+    const { air } = this.look;
+    (u.sunColor?.value as Vector3).set(this.sun.color.r, this.sun.color.g, this.sun.color.b).multiplyScalar(air.sun);
+    (u.ambientColor?.value as Vector3).set(...air.ambient);
+    (u.density as { value: number }).value = air.density;
   }
 
   override setSize(width: number, height: number): void {
@@ -287,7 +304,7 @@ export class AtmospherePass extends Pass {
   }
 
   private makeFog(cascades: number): ShaderMaterial {
-    return new ShaderMaterial({
+    const m = new ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: fogFragment(cascades),
       depthTest: false,
@@ -296,12 +313,14 @@ export class AtmospherePass extends Pass {
         tDepth: { value: null }, invViewProj: { value: this.invViewProj }, camPos: { value: new Vector3() },
         shadow0: { value: null }, shadow1: { value: null }, shadow2: { value: null },
         shadowMat: { value: [new Matrix4(), new Matrix4(), new Matrix4()] }, shadowReady: { value: 0 },
-        sunDir: { value: this.sun.direction }, sunColor: { value: new Vector3(this.sun.color.r, this.sun.color.g, this.sun.color.b).multiplyScalar(2.7) },
-        ambientColor: { value: new Vector3(0.25, 0.19, 0.2) }, density: { value: 0.0085 }, time: { value: 0 }, frame: { value: 0 }, steps: { value: 20 },
+        sunDir: { value: this.sun.direction }, sunColor: { value: new Vector3() },
+        ambientColor: { value: new Vector3() }, density: { value: 0 }, time: { value: 0 }, frame: { value: 0 }, steps: { value: 20 },
         lightPos: { value: Array.from({ length: MAX_FOG_LIGHTS }, () => new Vector4()) },
         lightColor: { value: Array.from({ length: MAX_FOG_LIGHTS }, () => new Vector3()) },
       },
     });
+    this.air(m);
+    return m;
   }
 
   private makeComposite(reflections: boolean): ShaderMaterial {
@@ -313,7 +332,7 @@ export class AtmospherePass extends Pass {
       uniforms: {
         tDepth: { value: null }, invViewProj: { value: this.invViewProj }, camPos: { value: new Vector3() }, viewProj: { value: this.viewProj },
         tColor: { value: null }, tFog: { value: null }, tView: { value: null }, tPuddles: { value: this.puddles },
-        fogTexel: { value: new Vector2() }, time: { value: 0 }, reflectSteps: { value: 18 },
+        fogTexel: { value: new Vector2() }, time: { value: 0 }, wetness: this.wetness, reflectSteps: { value: 18 },
       },
     });
   }

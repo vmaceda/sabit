@@ -22,6 +22,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 [hidden] { display: none !important; }
 
 #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--ink); z-index: 50; transition: opacity .5s; }
+.travel { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--ink); z-index: 45; }
+.travel[hidden] { display: none; }
 #boot.done { opacity: 0; pointer-events: none; }
 #boot.failed { padding: 24px; text-align: center; }
 .boot-board { font: italic 900 clamp(30px, 6vw, 58px)/1 var(--board); color: var(--red); background: var(--yellow); padding: .28em .5em; border: 5px solid var(--blue); border-radius: 8px; }

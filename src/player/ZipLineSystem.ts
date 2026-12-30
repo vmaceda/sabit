@@ -88,6 +88,13 @@ export class Cable {
     this.mesh.visible = false;
   }
 
+  /** The rope picture is shared, so it stays. */
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as MeshBasicMaterial).dispose();
+  }
+
   /** Camera-facing ribbon with sag when slack and a travelling whip wave while the hook flies. */
   update(a: Vector3, b: Vector3, eye: Vector3, sag: number, wave: number, time: number): void {
     const dir = new Vector3().subVectors(b, a);

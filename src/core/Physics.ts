@@ -78,6 +78,16 @@ export class Physics {
     this.tags.set(c.handle, { type: 'static', surface });
   }
 
+  /** Takes the whole map away: ground, props and vehicles. */
+  clearMap(): void {
+    for (const [handle, tag] of [...this.tags]) {
+      if (tag.type !== 'static' && tag.type !== 'prop' && tag.type !== 'vehicle') continue;
+      const c = this.world.getCollider(handle);
+      if (c) this.world.removeCollider(c, false);
+      this.tags.delete(handle);
+    }
+  }
+
   removeCollider(c: RAPIER.Collider): void {
     this.tags.delete(c.handle);
     this.world.removeCollider(c, false);

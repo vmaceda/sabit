@@ -128,6 +128,8 @@ interface Bot {
   orbitDir: number;
   dash: number;
   dashAt: number;
+  /** Seconds a raider has been pushing without getting anywhere. */
+  jam: number;
   anchor: Vector3 | null;
   cable: Cable | null;
   /** Seconds left blinded by a flash. */
@@ -164,7 +166,7 @@ export class BotManager {
   constructor(
     private readonly physics: Physics,
     private readonly events: EventBus,
-    private readonly district: District,
+    private district: District,
     private readonly player: PlayerController,
     private readonly projectiles: Projectiles,
     private readonly fx: Effects,
@@ -191,6 +193,12 @@ export class BotManager {
   healthOf(seat: number): number {
     const b = this.bots.find((x) => x.seat === seat);
     return b ? b.hp / b.maxHp : 1;
+  }
+
+  /** Another map. Call with no bots about. */
+  enterDistrict(d: District): void {
+    this.district = d;
+    this.claimed.clear();
   }
 
   /** Eye level of everybody fighting `side`. */
@@ -263,7 +271,7 @@ export class BotManager {
       seenFor: 0, unseenFor: entry ? 10 : 0, lastSeen: this.player.position.clone(), think: rand(0, 0.2), spotted: false,
       weapon: kind === 'marksman' ? 'summit' : kind === 'raider' ? 'volk' : Math.random() < 0.5 ? 'ar15' : 'volk',
       burst: 0, burstGap: rand(0.6, 1.4), shotTimer: 0, firing: 0, state: 'move', timer: 0, path: [], repath: 0, coverProp: null, stuck: 0, charge: -rand(0.4, 1.4), aim: at.clone(),
-      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(2, 5), anchor: null, cable, stun: 0,
+      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(2, 5), jam: 0, anchor: null, cable, stun: 0,
     };
     this.bots.push(bot);
     if (entry) this.retarget(bot);
@@ -851,9 +859,29 @@ export class BotManager {
     if (b.dodge > 0) { to.x += b.dodgeX * 16; to.z += b.dodgeZ * 16; }
     b.vel.lerp(to, 1 - Math.exp(-(b.dash > 0 ? 5 : 2.6) * dt));
     b.body.setSnap(false);
+    const before = b.pos.clone();
     b.body.move(b.pos, b.vel, dt);
+    b.jam = b.pos.distanceTo(before) < 1.2 * dt && b.vel.length() > 3 ? b.jam + dt : 0;
+    if (b.jam > 0.8) this.raiderFree(b);
     this.face(b, p.position.x, p.position.z, dt, 7);
     this.tryBurst(b, dt, Math.max(0.018, 0.042 - this.difficulty * 0.002), 5 + this.difficulty * 0.3);
+  }
+
+  /** Caught under eaves or in a corner: leave by the most open way out. */
+  private raiderFree(b: Bot): void {
+    b.jam = 0;
+    const chest = new Vector3(b.pos.x, b.pos.y + 1, b.pos.z);
+    let best = 0;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const dir = new Vector3(Math.cos(a), -0.08, Math.sin(a));
+      const open = Math.min(16, this.physics.raycast(chest, dir, 16, SOLID | Layer.BOUNDS)?.distance ?? 16);
+      if (open <= best) continue;
+      best = open;
+      b.anchor = chest.clone().addScaledVector(dir, open);
+    }
+    b.dash = clamp(best / 30, 0.25, 0.6);
+    b.dashAt = rand(3, 6);
   }
 
   private raiderDash(b: Bot): void {
@@ -889,7 +917,7 @@ export class BotManager {
     b.body.dispose();
     b.model.root.removeFromParent();
     if (b.laser) { b.laser.removeFromParent(); (b.laser.material as MeshBasicMaterial).dispose(); }
-    b.cable?.mesh.removeFromParent();
+    b.cable?.dispose();
     if (b.perch >= 0) this.claimed.delete(b.perch);
   }
 }

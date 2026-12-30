@@ -8,13 +8,16 @@ import { mulberry32 } from '../core/math';
 import { blastAssets } from '../fx/BlastAssets';
 import { Batcher, normalizeGeometry } from './Batcher';
 import type { DestructionSystem, Prop } from './DestructionSystem';
-import { boxPoly, cylinderPoly, prismPoly } from './Fracture';
-import { type JeepneyStyle, buildJeepney } from './Jeepney';
+import { defineCommonProps } from './CommonProps';
+import { boxPoly } from './Fracture';
+import type { JeepneyStyle } from './Jeepney';
+import { type Look, MANILA_LOOK } from './Look';
 import type { MaterialLibrary } from './MaterialLibrary';
 import { NavGrid } from './NavGrid';
 import type { VehicleSpec } from './VehicleSystem';
 import { type SignStyle, signTexture } from './Textures';
-import { type TricycleStyle, buildTricycle } from './Tricycle';
+import { Parking } from './Parking';
+import type { TricycleStyle } from './Tricycle';
 
 export const DECK_Y = 12;
 const DISTRICT = 80;
@@ -34,6 +37,9 @@ export interface District {
   vehicles: VehicleSpec[];
   /** Camera path for the title screen. */
   flyover: CatmullRomCurve3;
+  look: Look;
+  /** Where each team comes in at the start of a match. */
+  bases?: [Vector3[], Vector3[]];
 }
 
 interface TowerSpec {
@@ -59,17 +65,21 @@ export class ManilaDistrictBuilder {
   private readonly group = new Group();
   private readonly nav = new NavGrid();
   private readonly perches: Vector3[] = [];
+  private readonly trims: District['trims'] = [];
   private readonly coverProps: Prop[] = [];
   private signCount = 0;
+  private readonly parking: Parking;
 
   constructor(
     private readonly physics: Physics,
     private readonly destruction: DestructionSystem,
     private readonly mats: MaterialLibrary,
-  ) {}
+  ) {
+    this.parking = new Parking(physics, destruction, mats, this.group, this.vehicles, this.trims, (c, w, d, q) => this.blockNav(c, w, d, q));
+  }
 
   build(): District {
-    this.defineProps();
+    defineCommonProps(this.destruction, this.mats);
     this.ground();
     this.viaduct();
     this.towers();
@@ -101,6 +111,7 @@ export class ManilaDistrictBuilder {
       coverProps: this.coverProps,
       trims: this.trims,
       vehicles: this.vehicles,
+      look: MANILA_LOOK,
       flyover: new CatmullRomCurve3([
         new Vector3(-66, 20, 4), new Vector3(-22, 23, 13), new Vector3(16, 19, 14), new Vector3(33, 25, 6), new Vector3(11, 30, -16),
         new Vector3(-8, 21, -40), new Vector3(-30, 26, -14), new Vector3(-62, 24, -12),
@@ -168,61 +179,6 @@ export class ManilaDistrictBuilder {
     face(1);
     if (doubleSided) face(-1);
     this.b.box('steel', x, y, z, w + 0.16, h + 0.16, 0.2, '#3b3f44', new Euler(0, yaw, 0));
-  }
-
-  // ------------------------------------------------------------------ destructible library
-
-  private defineProps(): void {
-    const { concrete, rubble, glass, glassEdge, wood, splinter, paint, steel } = this.mats;
-    const D = this.destruction;
-    // Jersey barrier: two stacked convex prisms give the real profile while staying easy to fracture.
-    const stripe: [number, number, number] = [1, 0.95, 0.88];
-    const turn = (p: ReturnType<typeof prismPoly>): ReturnType<typeof prismPoly> =>
-      p.map((f) => ({
-        interior: f.interior,
-        normal: new Vector3(f.normal.z, f.normal.y, -f.normal.x),
-        verts: f.verts.map((v) => new Vector3(v.z, v.y, -v.x)),
-      }));
-    D.define({
-      id: 'barrier', hp: 170, density: 60, surface: 'concrete', cover: true, exterior: concrete, interior: rubble,
-      parts: [
-        { poly: turn(prismPoly([[-0.36, 0], [0.36, 0], [0.36, 0.1], [0.17, 0.42], [-0.17, 0.42], [-0.36, 0.1]], 3)), pieces: 7, color: stripe },
-        { poly: turn(prismPoly([[-0.17, 0.42], [0.17, 0.42], [0.11, 1.08], [-0.11, 1.08]], 3)), pieces: 7, color: [1, 0.72, 0.3] },
-      ],
-    });
-    D.define({
-      id: 'glass', hp: 12, density: 25, surface: 'glass', exterior: glass, interior: glassEdge, castShadow: false,
-      parts: [{ poly: boxPoly(3.1, 3.1, 0.06), pieces: 13 }],
-    });
-    D.define({
-      id: 'plank', hp: 26, density: 40, surface: 'wood', exterior: wood, interior: splinter,
-      parts: [{ poly: boxPoly(3.4, 0.07, 1.1), pieces: 5, color: [0.95, 0.85, 0.65] }],
-    });
-    D.define({
-      id: 'crate', hp: 45, density: 22, surface: 'wood', cover: true, exterior: wood, interior: splinter,
-      parts: [{ poly: boxPoly(1.2, 1.2, 1.2, new Vector3(0, 0.6, 0)), pieces: 9 }],
-    });
-    const red: [number, number, number] = [0.85, 0.16, 0.12];
-    const tarp: [number, number, number] = [0.16, 0.42, 0.78];
-    D.define({
-      id: 'stall', hp: 90, density: 18, surface: 'wood', cover: true, exterior: wood, interior: splinter,
-      parts: [
-        { poly: boxPoly(2.8, 1.05, 0.7, new Vector3(0, 0.52, 0.65)), pieces: 5, color: [0.55, 0.82, 0.72] },
-        { poly: boxPoly(2.8, 2.3, 0.08, new Vector3(0, 1.15, -0.85)), pieces: 4, color: [0.9, 0.78, 0.55] },
-        { poly: boxPoly(0.09, 2.45, 0.09, new Vector3(-1.36, 1.22, 0.95)), pieces: 1 },
-        { poly: boxPoly(0.09, 2.45, 0.09, new Vector3(1.36, 1.22, 0.95)), pieces: 1 },
-        { poly: boxPoly(3.3, 0.07, 2.5, new Vector3(0, 2.5, 0.1)), pieces: 4, color: tarp },
-        { poly: boxPoly(2.6, 0.05, 0.4, new Vector3(0, 1.7, -0.6)), pieces: 1, color: red },
-      ],
-    });
-    D.define({
-      id: 'lpg', hp: 22, density: 50, surface: 'metal', exterior: paint, interior: steel,
-      explosive: { radius: 7.5, damage: 130 },
-      parts: [
-        { poly: cylinderPoly(0.26, 0.78, 12, new Vector3(0, 0.42, 0)), pieces: 6, color: [0.9, 0.32, 0.05] },
-        { poly: cylinderPoly(0.13, 0.16, 8, new Vector3(0, 0.89, 0)), pieces: 1, color: [0.75, 0.78, 0.8] },
-      ],
-    });
   }
 
   /** Large rooftop billboard: every shard keeps its slice of the artwork. */
@@ -765,44 +721,16 @@ export class ManilaDistrictBuilder {
 
   // ------------------------------------------------------------------ street dressing
 
-  private jeepneys = 0;
-  private readonly trims: District['trims'] = [];
-
   private jeepney(x: number, z: number, yaw: number, style: JeepneyStyle): void {
-    const y = Math.abs(z) > 13 && Math.abs(x) > 10 ? 0.15 : 0;
-    // A batch of its own, so a jeepney behind the camera costs nothing.
-    const batch = new Batcher();
-    const frame = this.b;
-    frame.setFrame(x, y, z, yaw);
-    const intact = new Group();
-    const colliders: VehicleSpec['colliders'] = [];
-    const first = this.destruction.props.length;
-    buildJeepney({
-      batch, group: intact, destruction: this.destruction, mats: this.mats,
-      solid: (cx, cy, cz, w, h, d) => { colliders.push(this.solid(cx, cy, cz, w, h, d, 'metal')); },
-    }, this.jeepneys++, style, x, y, z, yaw);
-    frame.resetFrame();
-    this.park(batch, intact, { kind: 'jeepney', origin: new Vector3(x, y, z), yaw, intact, colliders, panels: this.destruction.props.slice(first).map((p) => p.id) });
+    this.parking.jeepney(x, this.kerb(x, z), z, yaw, style);
   }
 
   private tricycle(x: number, z: number, yaw: number, style: TricycleStyle): void {
-    const y = Math.abs(z) > 13 && Math.abs(x) > 10 ? 0.15 : 0;
-    const batch = new Batcher();
-    this.b.setFrame(x, y, z, yaw);
-    const colliders = [this.solid(0.35, 0.95, 0, 1.9, 1.9, 1.9, 'metal')];
-    this.b.resetFrame();
-    const intact = new Group();
-    intact.add(buildTricycle(batch, style, x, y, z, yaw));
-    this.park(batch, intact, { kind: 'tricycle', origin: new Vector3(x, y, z), yaw, intact, colliders, panels: [] });
+    this.parking.tricycle(x, this.kerb(x, z), z, yaw, style);
   }
 
-  /** Adds a finished vehicle and registers its small trim for distance hiding. */
-  private park(batch: Batcher, intact: Group, spec: VehicleSpec): void {
-    const model = batch.build(this.mats.table());
-    intact.add(...model.children);
-    this.group.add(intact);
-    this.vehicles.push(spec);
-    this.trims.push({ center: new Vector3(spec.origin.x, 1.5, spec.origin.z), meshes: intact.children.filter((m) => m.userData.detail === true) });
+  private kerb(x: number, z: number): number {
+    return Math.abs(z) > 13 && Math.abs(x) > 10 ? 0.15 : 0;
   }
 
   private streets(): void {

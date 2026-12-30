@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Group, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from 'three';
+import { Group, type Material, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Physics } from '../core/Physics';
 import { clamp, rand } from '../core/math';
 import { PLAYER } from '../game/Match';
@@ -75,7 +75,22 @@ export class VehicleSystem {
   private pending: { v: Vehicle; index: number; delay: number }[] = [];
 
   constructor(private readonly physics: Physics, private readonly destruction: DestructionSystem, specs: VehicleSpec[]) {
+    this.load(specs);
+  }
+
+  /** Swaps in the vehicles of another map. */
+  load(specs: VehicleSpec[]): void {
+    for (const v of this.list) {
+      v.wreck.removeFromParent();
+      v.skin.dispose();
+    }
+    this.list.length = 0;
+    this.pending = [];
     for (const s of specs) this.add(s);
+  }
+
+  materials(): Material[] {
+    return this.list.map((v) => v.skin);
   }
 
   private add(s: VehicleSpec): void {

@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, Color, DepthTexture, FogExp2, HalfFloatType, HemisphereLight, type Material, Mesh, MeshStandardMaterial, PCFSoftShadowMap,
-  PMREMGenerator, PerspectiveCamera, Scene, SRGBColorSpace, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
+  PMREMGenerator, PerspectiveCamera, Matrix4, Scene, SRGBColorSpace, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { CSM } from 'three/addons/csm/CSM.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -9,28 +9,34 @@ import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { AtmospherePass } from '../world/AtmospherePass';
-import { createSky } from '../world/Sky';
+import { type Look, MANILA_LOOK, NEUTRAL } from '../world/Look';
+import { createSky, dressSky } from '../world/Sky';
 import type { SettingsManager } from './SettingsManager';
 import { damp } from './math';
 
 export const FIXED_DT = 1 / 60;
 const MAX_STEPS = 4;
 
-/** Direction from the ground towards the low western sun. */
-export const SUN_DIR = new Vector3(-0.83, 0.36, 0.42).normalize();
-const SUN_COLOR = new Color('#ffb877');
+/** Direction from the ground towards the sun, and its colour. Every shader holds these same objects, so a new look only has to change them. */
+const SUN_DIR = new Vector3(...MANILA_LOOK.sun.direction).normalize();
+const SUN_COLOR = new Color(MANILA_LOOK.sun.color);
 
 const FINISH_SHADER = {
   uniforms: {
     tDiffuse: { value: null }, focus: { value: 0 }, damage: { value: 0 }, danger: { value: 0 }, speed: { value: 0 }, time: { value: 0 }, aspect: { value: 1 },
     soften: { value: 0 }, tView: { value: null }, white: { value: 0 },
+    gain: { value: new Vector3(1, 1, 1) }, lift: { value: new Vector3() }, saturation: { value: 1 }, contrast: { value: 1 },
+    tDepth: { value: null }, unproject: { value: new Matrix4() }, before: { value: new Matrix4() }, smear: { value: 0 },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
     uniform sampler2D tDiffuse, tView;
     uniform float soften;
-    uniform float focus, damage, danger, speed, time, aspect, white;
+    uniform float focus, damage, danger, speed, time, aspect, white, saturation, contrast, smear;
+    uniform vec3 gain, lift;
+    uniform sampler2D tDepth;
+    uniform mat4 unproject, before;
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec2 c = vUv - 0.5;
@@ -41,6 +47,26 @@ const FINISH_SHADER = {
       col.r = texture2D(tDiffuse, vUv - c * ca * 1.6).r;
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv + c * ca * 1.6).b;
+      if (smear > 0.001) {
+        // Where this spot of the world was one frame ago, for part of the shutter time. Never on the gun or round the crosshair.
+        float keep = (1.0 - clamp(texture2D(tView, vUv).a, 0.0, 1.0)) * smoothstep(0.002, 0.05, r2);
+        vec4 w = unproject * vec4(vec3(vUv, texture2D(tDepth, vUv).x) * 2.0 - 1.0, 1.0);
+        vec4 p = before * vec4(w.xyz / w.w, 1.0);
+        vec2 v = p.w > 0.0 ? (p.xy / p.w * 0.5 + 0.5 - vUv) * smear * keep : vec2(0.0);
+        float far = length(v);
+        v *= min(1.0, 0.03 / max(far, 1e-5));
+        if (far > 0.0008) {
+          vec3 sum = col;
+          float n = 1.0;
+          for (int i = 1; i <= 7; i++) {
+            vec2 q = vUv + v * (float(i) / 7.0);
+            float k = 1.0 - clamp(texture2D(tView, q).a, 0.0, 1.0);
+            sum += texture2D(tDiffuse, q).rgb * k;
+            n += k;
+          }
+          col = sum / n;
+        }
+      }
       if (soften > 0.02) {
         // Busy hands: the world behind the gun goes slightly out of focus, least of all around the crosshair.
         float gun = texture2D(tView, vUv).a;
@@ -62,7 +88,10 @@ const FINISH_SHADER = {
         for (int i = 1; i <= 5; i++) blur += texture2D(tDiffuse, vUv - c * len * float(i)).rgb;
         col = mix(col, blur / 5.0, clamp(r2 * 1.6, 0.0, 0.7) * clamp(focus + speed, 0.0, 1.0));
       }
+      col = max(vec3(0.0), col * gain + lift);
+      col = 0.18 * pow(col / 0.18, vec3(contrast));
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = max(vec3(0.0), mix(vec3(l), col, saturation));
       col = mix(col, vec3(l) * vec3(0.82, 1.0, 1.08), focus * 0.5);
       col *= 1.0 - (0.42 + focus * 0.75) * smoothstep(0.18, 0.95, r2);
       float pulse = danger * (0.6 + 0.4 * sin(time * 6.0));
@@ -121,6 +150,11 @@ export class Engine {
   private csm: CSM | null = null;
   private readonly lit = new Set<MeshStandardMaterial>();
   private readonly sky = createSky(SUN_DIR);
+  private look: Look = MANILA_LOOK;
+  private readonly fill = new HemisphereLight();
+  private skyLight: WebGLRenderTarget | null = null;
+  private readonly before = new Matrix4();
+  private readonly unproject = new Matrix4();
   private last = 0;
   private acc = 0;
   private time = 0;
@@ -145,8 +179,8 @@ export class Engine {
 
     this.scene.fog = new FogExp2('#b98468', 0.0016);
     this.scene.add(this.sky);
-    this.scene.add(new HemisphereLight('#a8b6e0', '#6b5040', 0.75));
-    this.bakeEnvironment();
+    this.scene.add(this.fill);
+    this.setLook(MANILA_LOOK);
     settings.onChange((_, key) => {
       if (key === 'quality') this.applyQuality();
     });
@@ -158,8 +192,8 @@ export class Engine {
   }
 
   /** Call after the world exists. */
-  initPipeline(puddles: ConstructorParameters<typeof AtmospherePass>[3]): void {
-    this.atmosphere = new AtmospherePass(this.camera, this.sceneTarget, this.viewTarget, puddles, { direction: SUN_DIR, color: SUN_COLOR });
+  initPipeline(puddles: ConstructorParameters<typeof AtmospherePass>[3], wetness: { value: number }): void {
+    this.atmosphere = new AtmospherePass(this.camera, this.sceneTarget, this.viewTarget, puddles, wetness, { direction: SUN_DIR, color: SUN_COLOR });
     this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(4, 4, { type: HalfFloatType }));
     this.bloom = new UnrealBloomPass(new Vector2(4, 4), 0.34, 0.65, 1.05);
     this.finish = new ShaderPass(FINISH_SHADER);
@@ -178,6 +212,45 @@ export class Engine {
       this.lit.add(m);
       this.patchMaterial(m);
     }
+  }
+
+  /** Lets go of materials that are about to be freed with their stage. */
+  forgetMaterial(...materials: Material[]): void {
+    for (const m of materials) {
+      this.lit.delete(m as MeshStandardMaterial);
+      this.csm?.shaders.delete(m);
+    }
+  }
+
+  /** Sun, sky, air and colour of a stage. */
+  setLook(look: Look): void {
+    this.look = look;
+    SUN_DIR.set(...look.sun.direction).normalize();
+    SUN_COLOR.set(look.sun.color);
+    const fog = this.scene.fog as FogExp2;
+    fog.color.set(look.air.far);
+    fog.density = look.air.farDensity;
+    this.fill.color.set(look.fill.sky);
+    this.fill.groundColor.set(look.fill.ground);
+    this.fill.intensity = look.fill.power;
+    dressSky(this.sky, look, this.settings.preset.cloudSteps);
+    this.bakeEnvironment();
+    if (this.csm) {
+      this.csm.lightDirection.copy(SUN_DIR).negate();
+      this.csm.lightIntensity = look.sun.power;
+      for (const l of this.csm.lights) { l.color.copy(SUN_COLOR); l.intensity = look.sun.power; }
+    }
+    this.atmosphere?.setLook(look);
+    if (this.finish) this.grade();
+  }
+
+  private grade(): void {
+    const g = this.look.grade ?? NEUTRAL;
+    const u = this.finish.uniforms as Record<string, { value: unknown }>;
+    (u.gain?.value as Vector3).set(...g.gain);
+    (u.lift?.value as Vector3).set(...g.lift);
+    (u.saturation as { value: number }).value = g.saturation;
+    (u.contrast as { value: number }).value = g.contrast;
   }
 
   private patchMaterial(m: MeshStandardMaterial): void {
@@ -210,7 +283,7 @@ export class Engine {
     }
     this.csm = new CSM({
       camera: this.camera, parent: this.scene, cascades: q.cascades, maxFar: q.shadowDistance, mode: 'practical', shadowMapSize: q.shadowMapSize,
-      lightDirection: SUN_DIR.clone().negate(), lightIntensity: 5.2, lightNear: 1, lightFar: 420, lightMargin: 130, shadowBias: -0.0004,
+      lightDirection: SUN_DIR.clone().negate(), lightIntensity: this.look.sun.power, lightNear: 1, lightFar: 420, lightMargin: 130, shadowBias: -0.0004,
     });
     for (const l of this.csm.lights) {
       l.color.copy(SUN_COLOR);
@@ -228,6 +301,8 @@ export class Engine {
       t.dispose();
     }
     this.bloom.enabled = q.bloom;
+    dressSky(this.sky, this.look, q.cloudSteps);
+    this.grade();
     this.atmosphere.configure(this.csm, q.fogSteps, q.reflectionSteps);
     this.resize();
   }
@@ -244,6 +319,12 @@ export class Engine {
     }
   }
   private csmFov = 0;
+  private blurReady = false;
+
+  /** Call when the camera jumps, so the jump is not smeared. */
+  cut(): void {
+    this.blurReady = false;
+  }
 
   resize(): void {
     const w = Math.max(1, this.container.clientWidth);
@@ -301,6 +382,14 @@ export class Engine {
     u.white!.value = this.fx.white;
     (this.finish.uniforms.tView as { value: unknown }).value = this.viewTarget.texture;
     u.time!.value = performance.now() / 1000;
+    // Blur of a camera turn: 40% of the frame's movement at most, evened out so a slow machine does not smear.
+    const now = this.unproject.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).clone();
+    (this.finish.uniforms.before as { value: Matrix4 }).value.copy(this.before);
+    (this.finish.uniforms.unproject as { value: Matrix4 }).value.copy(now).invert();
+    (this.finish.uniforms.tDepth as { value: unknown }).value = this.sceneTarget.depthTexture;
+    u.smear!.value = this.settings.values.motionBlur && this.settings.preset.motionBlur && this.blurReady ? 0.4 * Math.min(1, 1 / 60 / Math.max(dt, 1 / 240)) : 0;
+    this.before.copy(now);
+    this.blurReady = true;
     this.renderer.info.reset();
     this.onPreRender?.(this.renderer);
     this.composer.render(dt);
@@ -321,14 +410,20 @@ export class Engine {
     const pmrem = new PMREMGenerator(this.renderer);
     const s = new Scene();
     const sky = createSky(SUN_DIR);
+    dressSky(sky, this.look, this.settings.preset.cloudSteps);
     // The sun disc is already a real light; clamping it avoids fireflies in the prefiltered map.
     sky.material.fragmentShader = sky.material.fragmentShader.replace('* 26.0', '* 2.0');
     s.add(sky);
-    const env = pmrem.fromScene(s, 0.02, 0.1, 1000).texture;
+    const target = pmrem.fromScene(s, 0.02, 0.1, 1000);
+    const env = target.texture;
     this.scene.environment = env;
-    this.scene.environmentIntensity = 0.62;
+    this.scene.environmentIntensity = this.look.environment;
     this.viewScene.environment = env;
     this.viewScene.environmentIntensity = 0.95;
     pmrem.dispose();
+    sky.geometry.dispose();
+    sky.material.dispose();
+    this.skyLight?.dispose();
+    this.skyLight = target;
   }
 }

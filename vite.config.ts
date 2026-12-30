@@ -12,6 +12,8 @@ export default defineConfig({
         manualChunks: {
           three: ['three'],
           rapier: ['@dimforge/rapier3d-compat'],
+          // Building blocks every map uses, Manila included.
+          world: ['src/world/ManilaDistrictBuilder.ts', 'src/world/CommonProps.ts', 'src/world/Parking.ts', 'src/world/MaterialLibrary.ts'],
         },
       },
     },

@@ -92,6 +92,8 @@ const ENEMY_TAUNTS = {
  */
 export class CommentatorSystem {
   onSubtitle: ((line: { text: string; who: Speaker; seconds: number }) => void) | null = null;
+  /** Which map the fight is on: some lines only make sense on one. */
+  place = 'manila';
   private queue: Line[] = [];
   private speaking: Line | null = null;
   private token = 0;
@@ -119,7 +121,7 @@ export class CommentatorSystem {
     });
     events.on('botAlert', ({ reason, kind }) => {
       if (reason === 'spot' && kind === 'marksman' && this.ready('marksman', 40)) { this.cue('marksman'); return; }
-      if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : 11) && this.ready('enemy', 5.5)) this.say(pick(ENEMY_TAUNTS[reason]), 'enemy', reason === 'kill' ? 5 : 2, 1.6);
+      if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : 11) && this.ready('enemy', 5.5)) this.say(pick(ENEMY_TAUNTS[reason].filter((t) => this.place === 'manila' || !t.includes('viaduct'))), 'enemy', reason === 'kill' ? 5 : 2, 1.6);
     });
   }
 

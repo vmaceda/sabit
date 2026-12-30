@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { type Material, Mesh, type Object3D, type Texture, Vector3 } from 'three';
 import { BOT_NAMES, type BotKind, BotManager, type Down, PROTECTION } from '../ai/BotManager';
 import { BotModel } from '../ai/BotModel';
 import { CommentatorSystem } from '../audio/CommentatorSystem';
@@ -31,6 +31,7 @@ import { VehicleSystem } from '../world/VehicleSystem';
 import { MaterialLibrary } from '../world/MaterialLibrary';
 import { Match, type MatchCue, PLAYER, TEAMS } from './Match';
 import { pickSpawn } from './Spawns';
+import { FIXED, type StageChoice, address, fromAddress, newSeed, pickStage } from './Stages';
 import { Accolades } from './Accolades';
 import { PICKUP_COLOR, type PickupKind, Pickups, isGrenade } from './Pickups';
 
@@ -74,7 +75,13 @@ export class Game {
   readonly hud: HUD;
   readonly menu: PauseMenu;
   readonly touch: TouchOverlay;
-  readonly district: District;
+  district: District;
+  /** The map that stands now, and what it is called. */
+  stage: StageChoice & { name: string } = { id: FIXED, seed: 0, name: 'Metro Manila' };
+  private readonly history: string[] = [];
+  private asked = fromAddress(location.search);
+  private travelling = false;
+  private readonly travelScreen: HTMLElement;
   private readonly mats = new MaterialLibrary();
   state: State = 'title';
   mode: GameMode = 'survival';
@@ -130,15 +137,17 @@ export class Game {
     this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.zip.group, this.bots.group, this.pickups.group);
     this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), ...plateMaterials('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
     this.engine.registerScene();
-    this.engine.initPipeline(mats.puddles);
+    this.engine.initPipeline(mats.puddles, mats.wetness);
 
     this.hud = new HUD(ui);
     this.touch = new TouchOverlay(ui, this.input);
     this.pauseButton = el('button', 'pausebtn', { parent: ui, attrs: { type: 'button', 'aria-label': 'Pause' } });
     this.pauseButton.addEventListener('click', () => this.pause());
     this.menu = new PauseMenu(ui, this.settings, this.audio, {
-      start: (m) => this.start(m), resume: () => this.resume(), restart: () => this.start(this.mode), quit: () => this.quit(),
+      start: (m) => this.start(m), resume: () => this.resume(), restart: () => this.start(this.mode, false), next: () => this.start(this.mode), quit: () => this.quit(),
+      stage: () => ({ name: this.stage.name, link: address(`${location.origin}${location.pathname}`, this.stage) }),
     });
+    this.travelScreen = el('div', 'travel', { parent: ui, attrs: { role: 'status', hidden: '' } });
     const rotate = el('div', 'rotate-prompt', { parent: ui, attrs: { role: 'status', 'aria-live': 'polite' } },
       el('div', 'board', {}, el('h2', '', { text: 'ROTATE TO LANDSCAPE' }), el('p', '', { text: 'Turn your device sideways to play Sabit' })),
     );
@@ -160,18 +169,110 @@ export class Game {
 
   // ------------------------------------------------------------------ flow
 
-  start(mode: GameMode): void {
-    this.mode = mode;
+  /** Starts a match. The two deathmatches move to another stage first, unless `fresh` is false. */
+  start(mode: GameMode, fresh = true): void {
+    if (this.travelling) return;
     this.audio.resume();
     this.music.unlock();
-    this.music.playGame();
+    const to = this.destination(mode, fresh);
+    if (to.id === this.stage.id && to.seed === this.stage.seed) this.begin(mode);
+    else void this.travel(to, mode);
+  }
+
+  private destination(mode: GameMode, fresh: boolean): StageChoice {
+    if (!fresh && this.state !== 'title') return this.stage;
+    const { asked } = this;
+    if (asked) {
+      // A seed in the address is for the first match only; a location without one stays.
+      if (asked.seed !== null) this.asked = null;
+      return { id: asked.id, seed: asked.id === FIXED ? 0 : asked.seed ?? newSeed() };
+    }
+    return mode === 'teams' || mode === 'deathmatch' ? pickStage(this.history) : { id: FIXED, seed: 0 };
+  }
+
+  private async travel(to: StageChoice, mode: GameMode): Promise<void> {
+    this.travelling = true;
+    this.menu.hide();
+    this.hud.root.hidden = true;
+    // Asked for now, while the click still counts.
+    this.input.requestLock();
+    const name = to.id === FIXED ? 'Metro Manila' : to.id.charAt(0).toUpperCase() + to.id.slice(1);
+    this.travelScreen.replaceChildren(el('span', 'boot-board', { text: name.toUpperCase() }), el('span', '', { text: 'Laying out the streets' }));
+    this.travelScreen.hidden = false;
+    try {
+      const stages = to.id === FIXED ? null : await Promise.all([import('../world/stages/index'), import('../world/stages/StageBuilder')]);
+      // Two frames, so the name is on screen before the work starts.
+      await new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(null); })); });
+      this.settle(to, name, stages);
+    } catch (e) {
+      // Offline, most likely: play where we are.
+      console.warn(`Could not load ${to.id}`, e);
+      if (!this.district.group.parent) this.settle({ id: FIXED, seed: 0 }, 'Metro Manila', null);
+    }
+    this.travelling = false;
+    this.travelScreen.hidden = true;
+    this.begin(mode);
+  }
+
+  /** Takes the old map down, frees its memory and puts up the new one. */
+  private settle(to: StageChoice, name: string, stages: [typeof import('../world/stages/index'), typeof import('../world/stages/StageBuilder')] | null): void {
+    // Planned first: if that fails, the old map still stands.
+    const plan = stages?.[0].plan(to.id, to.seed);
+    this.clearField();
+    this.zip.reset();
+    this.tearDown();
+    this.district = plan && stages ? new stages[1].StageBuilder(this.physics, this.destruction, this.mats).build(plan) : new ManilaDistrictBuilder(this.physics, this.destruction, this.mats).build();
+    this.stage = plan ? { id: to.id, seed: plan.seed, name: `${name}, ${plan.look.name.toLowerCase()}, stage ${plan.seed}` } : { id: FIXED, seed: 0, name };
+    const { engine, mats, district } = this;
+    this.streets = [];
+    this.vehicles.load(district.vehicles);
+    this.bots.enterDistrict(district);
+    mats.wetness.value = district.look.wet;
+    engine.scene.add(district.group);
+    engine.registerScene();
+    engine.setLook(district.look);
+    this.physics.step(1 / 60);
+  }
+
+  private tearDown(): void {
+    const { engine, district, destruction, vehicles, mats } = this;
+    const shared = new Set<Material>([...Object.values(mats.table()), mats.rubble, mats.splinter, mats.glassEdge]);
+    const own = new Set<Material>(vehicles.materials());
+    const collect = (o: Object3D): void => {
+      if (!(o instanceof Mesh)) return;
+      (o.geometry as Mesh['geometry']).dispose();
+      for (const m of Array.isArray(o.material) ? (o.material as Material[]) : [o.material as Material]) if (!shared.has(m)) own.add(m);
+    };
+    district.group.traverse(collect);
+    destruction.group.removeFromParent();
+    destruction.clear();
+    vehicles.load([]);
+    district.group.removeFromParent();
+    engine.forgetMaterial(...own);
+    for (const m of own) {
+      for (const v of Object.values(m)) if ((v as Texture | null)?.isTexture) (v as Texture).dispose();
+      m.dispose();
+    }
+    this.physics.clearMap();
+  }
+
+  private clearField(): void {
     this.bots.clear();
     this.projectiles.clear();
     this.pickups.clear();
     this.fx.clear();
+    this.grenades.clear();
+  }
+
+  private begin(mode: GameMode): void {
+    this.mode = mode;
+    this.music.playGame();
+    this.clearField();
     this.destruction.restoreAll();
     this.vehicles.restoreAll();
-    this.grenades.clear();
+    if (mode === 'teams' || mode === 'deathmatch') this.history.push(this.stage.id);
+    this.commentator.place = this.stage.id;
+    this.engine.cut();
     this.accolades.reset();
     this.focus.reset();
     this.weapons.resetAmmo();
@@ -285,6 +386,7 @@ export class Game {
 
   private place(at: Vector3, yaw: number): void {
     this.player.spawn(at, yaw);
+    this.engine.cut();
     this.weapons.resetAmmo();
     this.grenades.reset();
     this.armor.reset();
@@ -293,19 +395,19 @@ export class Game {
 
   private lineUp(m: Match): void {
     if (!this.streets.length) this.streets = this.district.nav.open();
-    for (const f of m.fighters) this.enter(m, f.id);
+    for (const f of m.fighters) this.enter(m, f.id, m.rules.teams ? this.district.bases?.[f.side as 0 | 1] : undefined);
   }
 
   /** Puts a fighter in the match, away from everybody who wants to shoot them. */
-  private enter(m: Match, id: number): void {
+  private enter(m: Match, id: number, base?: Vector3[]): void {
     const f = m.get(id);
     const { physics } = this;
     const eye = (s: { x: number; y: number; z: number }): Vector3 => new Vector3(s.x, s.y + 1.4, s.z);
-    const at = pickSpawn(this.streets, {
+    const at = pickSpawn(base ? base.filter((s) => ![...this.lastSpawn.values()].some((t) => t.distanceTo(s) < 1)) : this.streets, {
       enemies: this.bots.rivalEyes(f.side),
       seen: (s, e) => physics.lineOfSight(eye(s), e as Vector3),
-      avoid: [this.lastSpawn.get(id), this.spawnedAt],
-      // The train line splits the district: Eagles hold the south, Crocs the north.
+      avoid: base ? [] : [this.lastSpawn.get(id), this.spawnedAt],
+      // The train line or the city wall splits every map: Eagles hold the south, Crocs the north.
       ...(m.rules.teams ? { home: (s) => (f.side === 0 ? s.z > 14 : s.z < -14) } : {}),
       clear: (s) => (physics.groundBelow(s.x, 2.4, s.z, 4)?.point.y ?? 9) < 0.5,
     });
