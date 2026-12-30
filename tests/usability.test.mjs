@@ -266,3 +266,37 @@ test('the commentator is mixed well above the music and always gives the level b
   assert.ok(Math.abs(back - (5 + MIX.hold + MIX.release)) < 1e-9);
   assert.equal(mix.route({ volume: 0.4 }, 'music'), false, 'a refused element keeps its own volume');
 });
+
+test('all 13 team-match SFX and 20 match/stage commentator cues are wired', () => {
+  const audioSrc = fs.readFileSync(path.join(root, 'src', 'audio', 'ProceduralAudio.ts'), 'utf8');
+  const gameSrc = fs.readFileSync(path.join(root, 'src', 'game', 'Game.ts'), 'utf8');
+  const commSrc = fs.readFileSync(path.join(root, 'src', 'audio', 'CommentatorSystem.ts'), 'utf8');
+  const annManifest = JSON.parse(fs.readFileSync(path.join(root, 'public', 'audio', 'announcer', 'manifest.json'), 'utf8'));
+
+  assert.match(audioSrc, /matchCue\s*\(/, 'ProceduralAudio must expose matchCue()');
+  const matchSounds = [
+    'tdm_kill_team', 'tdm_lost_mate', 'tdm_lead_taken', 'tdm_lead_lost',
+    'tdm_last_minute', 'tdm_countdown_tick', 'tdm_sudden_death', 'tdm_win', 'tdm_lose',
+    'respawn_in', 'spawn_shield_off', 'scoreboard_open', 'stage_reveal',
+  ];
+  for (const cue of matchSounds) {
+    assert.ok(audioSrc.includes(`'${cue}'`), `${cue} must be in ProceduralAudio.ts`);
+    assert.ok(gameSrc.includes(`'${cue}'`), `${cue} must be triggered in Game.ts`);
+  }
+
+  assert.match(commSrc, /stageCue\s*\(/, 'CommentatorSystem must expose stageCue()');
+  assert.ok(gameSrc.includes('commentator.stageCue('), 'Game.ts must trigger commentator.stageCue()');
+
+  const stageCues = [
+    'stage_intramuros', 'stage_binondo', 'stage_divisoria', 'stage_vigan',
+    'stage_terraces', 'stage_palawan', 'stage_laot', 'stage_abo',
+  ];
+  const matchCues = [
+    'dmStart', 'tdmStart', 'leadTaken', 'leadLost', 'tied', 'tenToGo',
+    'lastMinute', 'suddenDeath', 'victory', 'defeat', 'teamWipe', 'savedMate',
+  ];
+  for (const cue of [...stageCues, ...matchCues]) {
+    assert.ok(commSrc.includes(`${cue}:`), `CommentatorSystem must define ${cue}`);
+    assert.ok(`${cue}_0` in annManifest, `announcer manifest must contain ${cue}_0`);
+  }
+});

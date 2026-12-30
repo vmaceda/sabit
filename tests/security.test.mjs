@@ -54,3 +54,18 @@ test('dist output does not leak source maps or env files', () => {
     assert.ok(!path.basename(f).startsWith('.env'), `env file leaked into dist: ${f}`);
   }
 });
+
+test('audio manifests contain only safe relative .ogg filenames', () => {
+  for (const sub of ['sfx', 'announcer']) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public', 'audio', sub, 'manifest.json'), 'utf8'));
+    for (const [key, val] of Object.entries(manifest)) {
+      assert.ok(!/unreal/i.test(key), `forbidden voice name in ${sub} manifest key: ${key}`);
+      const files = Array.isArray(val) ? val : [val];
+      for (const file of files) {
+        assert.equal(typeof file, 'string');
+        assert.match(file, /^[a-z0-9_]+\.ogg$/, `unsafe filename in ${sub} manifest: ${file}`);
+        assert.ok(!/unreal/i.test(file), `forbidden voice name in ${sub} manifest file: ${file}`);
+      }
+    }
+  }
+});
