@@ -63,7 +63,7 @@ class Spring {
 
 /** Strength of the jolt each cue sends through the gun: [lift, pitch, roll]. */
 const JOLT: Partial<Record<ReloadCue, [number, number, number]>> = {
-  release: [0.04, 0.4, 0.5], magOut: [-0.24, -1.1, 0.5], magDrop: [0.1, 0.9, 1.2], align: [0.05, 0.5, -0.4], magIn: [0.62, 2.8, -1.2], tap: [0.26, 1.2, 0.6],
+  release: [0.04, 0.4, 0.5], stow: [0.03, 0.2, 0.2], magOut: [-0.24, -1.1, 0.5], magDrop: [0.1, 0.9, 1.2], align: [0.05, 0.5, -0.4], magIn: [0.62, 2.8, -1.2], tap: [0.26, 1.2, 0.6],
   boltBack: [-0.05, 1.2, 0.8], boltHome: [-0.12, -3, -1.8], settle: [-0.12, -0.7, 0.4],
 };
 const WEIGHT: Record<WeaponId, number> = { kestrel: 0.8, ar15: 1, volk: 0.9, summit: 1.15 };
@@ -81,14 +81,14 @@ class HandState {
 
   begin(): void { this.total = 0; }
 
-  /** Adds a grip carried by an anchor. `open` 0..1 loosens the fingers. */
-  add(g: HandGrip, at: Vector3, rot: Quaternion, weight: number, open: number): void {
+  /** Adds a grip carried by an anchor. `open` 0..1 loosens the fingers; `arm` is how the forearm turns, if not with the hand. */
+  add(g: HandGrip, at: Vector3, rot: Quaternion, weight: number, open: number, arm = rot): void {
     if (weight < 0.001) return;
     this.total += weight;
     const k = weight / this.total;
     this.p.fromArray(g.p).applyQuaternion(rot).add(at);
     this.q.fromArray(g.q).premultiply(rot);
-    this.e.fromArray(g.e).applyQuaternion(rot).add(at);
+    this.e.fromArray(g.e).applyQuaternion(arm).add(at);
     if (k === 1) {
       this.position.copy(this.p);
       this.rotation.copy(this.q);
@@ -110,7 +110,7 @@ class HandState {
   }
 }
 
-const POSES: HandPose[] = ['rest', 'grip', 'flat'];
+const POSES: HandPose[] = ['rest', 'grip', 'flat', 'knob'];
 const ZERO = new Vector3();
 const SLACK_THUMB = [0.1, 0.25, 0.1, 0.45, 0.4];
 /** Palm down over a bolt knob, relative to the knob. Mirrored, like the other right-hand grips. */
@@ -143,10 +143,13 @@ export class ReloadAnimator {
   private readonly left = new HandState();
   private readonly right = new HandState();
   private readonly other = new HandState();
-  private readonly weights: Record<HandPose, number> = { rest: 1, grip: 0, flat: 0 };
+  private readonly weights: Record<HandPose, number> = { rest: 1, grip: 0, flat: 0, knob: 0 };
   /** 0 = finger on the trigger, 1 = laid along the frame. */
   private safe = 0;
   private squeeze = 0;
+  /** The right thumb on a slide stop: -1 lifted over it, 1 pressing down. */
+  private thumb = 0;
+  private press = 0;
   private shown: WeaponModel | null = null;
   private readonly at = new Vector3();
   private readonly rot = new Quaternion();
@@ -172,7 +175,7 @@ export class ReloadAnimator {
     this.roll.hit(j[2] * w);
   }
 
-  /** `q` is clip time, or null when not reloading. */
+  /** `q` is seconds into the clip. */
   update(id: WeaponId, model: WeaponModel, clip: ReloadClip | null, q: number, dt: number, firing = false): void {
     for (const s of [this.lift, this.pitch, this.roll]) s.step(dt);
     const rig = RELOADS[id];
@@ -183,7 +186,7 @@ export class ReloadAnimator {
       for (const p of POSES) this.weights[p] = p === 'rest' ? 1 : 0;
     }
     this.squeeze = damp(this.squeeze, firing ? 1 : 0, firing ? 45 : 22, dt);
-    this.attention = damp(this.attention, clip && q < 0.8 ? 1 : 0, clip ? 7 : 5, dt);
+    this.attention = damp(this.attention, clip && q < clip.length * 0.8 ? 1 : 0, clip ? 7 : 5, dt);
     if (clip) {
       const c = this.compiled.get(clip) as Compiled;
       const g = c.gun.at(q, this.tmp);
@@ -220,6 +223,7 @@ export class ReloadAnimator {
     }
     this.showRounds(model, true);
     this.setLeft(id, rig, model, 'rest', rig.palm, STILL, 1, dt);
+    this.thumb = 0;
     this.setRight(id, model, ZERO, STILL, dt, 0);
   }
 
@@ -250,8 +254,8 @@ export class ReloadAnimator {
     let held = 0;
     let closed = 0;
     for (const [a, b] of c.clip.hold) {
-      held = Math.max(held, smoothstep(a - 0.045, a, q) * (1 - smoothstep(b, b + 0.045, q)));
-      closed = Math.max(closed, smoothstep(a - 0.03, a + 0.012, q) * (1 - smoothstep(b - 0.006, b + 0.03, q)));
+      held = Math.max(held, smoothstep(a - 0.1, a, q) * (1 - smoothstep(b, b + 0.1, q)));
+      closed = Math.max(closed, smoothstep(a - 0.07, a + 0.03, q) * (1 - smoothstep(b - 0.015, b + 0.07, q)));
     }
     this.at.lerp(this.target, held);
     this.rot.slerp(this.targetQ, held);
@@ -259,7 +263,9 @@ export class ReloadAnimator {
     const r = c.right?.at(q, this.tmp);
     this.at.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0);
     this.rot.setFromEuler(this.e.set(r?.[3] ?? 0, r?.[4] ?? 0, r?.[5] ?? 0));
-    this.setRight(id, model, this.at, this.rot, dt, q > 0.03 && q < 0.93 ? 1 : 0);
+    const shut = id === 'kestrel' ? c.clip.cues.find(([, cue]) => cue === 'boltHome') : undefined;
+    this.thumb = shut ? smoothstep(shut[0] - 0.16, shut[0] - 0.05, q) * (1 - smoothstep(shut[0] + 0.05, shut[0] + 0.2, q)) * (q < shut[0] - 0.02 ? -1 : 1) : 0;
+    this.setRight(id, model, this.at, this.rot, dt, q > 0.06 && q < c.clip.length - 0.16 ? 1 : 0);
   }
 
   private setLeft(id: WeaponId, rig: ReloadRig, model: WeaponModel, pose: HandPose, at: Vector3, rot: Quaternion, closed: number, dt: number): void {
@@ -270,7 +276,7 @@ export class ReloadAnimator {
       this.weights[p] = damp(this.weights[p], p === pose ? 1 : 0, 20, dt);
       // The resting grip is solved in place; the other two around the point the hand holds.
       const anchor = p === 'rest' ? this.anchor.copy(rig.palm).negate().applyQuaternion(rot).add(at) : at;
-      s.add(GRIPS[id][p], anchor, rot, this.weights[p], p === 'rest' ? away * 0.8 : p === 'grip' ? (1 - closed) * 0.75 : 0);
+      s.add(p === 'knob' ? BOLT_GRIP : GRIPS[id][p], anchor, rot, this.weights[p], p === 'rest' ? away * 0.8 : p === 'grip' ? (1 - closed) * 0.75 : 0, p === 'flat' ? STILL : rot);
     }
     // The arm swings from the shoulder: the elbow follows only part of the way.
     this.anchor.fromArray(GRIPS[id].rest.e);
@@ -322,6 +328,9 @@ export class ReloadAnimator {
     const pull = this.squeeze * (1 - this.safe) * (1 - away);
     s.angles[7] = (s.angles[7] as number) + pull * 0.09;
     s.angles[8] = (s.angles[8] as number) + pull * 0.07;
+    this.press = damp(this.press, this.thumb, 45, dt);
+    s.angles[3] = (s.angles[3] as number) + this.press * 0.22;
+    s.angles[4] = (s.angles[4] as number) + this.press * 0.3;
     model.hands.right.pose(s.position, s.rotation, s.elbow, s.angles);
   }
 }

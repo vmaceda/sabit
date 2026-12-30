@@ -28,6 +28,14 @@ interface Slot {
 
 const SCOPE_FOV = 11;
 
+/** Seconds into its sound file at which each reload cue is heard to happen, less any time its movement takes: the file starts that much ahead. */
+const SOUND_LEAD: Record<WeaponId, Partial<Record<ReloadCue, number>>> = {
+  ar15: { release: 0.015, align: 0.03, magIn: 0.195, pouch: 0.03, boltHome: 0.115, settle: 0.06 },
+  volk: { release: 0.012, align: 0.025, magIn: 0.182, pouch: 0.03, boltBack: 0.053, boltHome: 0.1, settle: 0.055 },
+  summit: { release: 0.015, align: 0.03, magIn: 0.217, pouch: 0.03, boltHome: 0.066, settle: 0.07 },
+  kestrel: { release: 0.011, align: 0.022, magIn: 0.165, pouch: 0.02, boltHome: 0.1, settle: 0.05 },
+};
+
 /** How the left hand holds an item, and what the gun does meanwhile. */
 export interface OffhandHold {
   grip: HandGrip;
@@ -64,6 +72,8 @@ export class WeaponSystem {
   private reloading = 0;
   private reloadEmpty = false;
   private reloadCue = 0;
+  /** Sounds of the running clip still to start, in order. */
+  private reloadSounds: [t: number, cue: ReloadCue][] = [];
   private committed = false;
   private readonly hands = new ReloadAnimator();
   private swapTo: WeaponId | null = null;
@@ -118,7 +128,9 @@ export class WeaponSystem {
   get fireMode(): FireMode { return this.def.modes[this.slot.mode] as FireMode; }
   get isReloading(): boolean { return this.reloading > 0; }
   get reloadProgress(): number { return this.reloading > 0 ? clamp(1 - this.reloading / this.reloadLength, 0, 1) : 0; }
-  private get reloadLength(): number { return this.reloadEmpty ? this.def.reloadEmpty : this.def.reloadTime; }
+  private get reloadLength(): number { return this.clip.length; }
+  /** Seconds into the reload. */
+  private get reloadClock(): number { return this.reloadLength - Math.max(this.reloading, 0); }
   private get clip(): ReloadClip { return RELOADS[this.current][this.reloadEmpty ? 'empty' : 'tactical']; }
   /** 0..1 while the player is busy with the gun: softens the background. */
   get attention(): number { return this.hands.attention * (1 - this.ads * 0.35); }
@@ -319,9 +331,11 @@ export class WeaponSystem {
     if (!s.pending && (s.ammo >= s.def.magazine || s.reserve <= 0)) return;
     this.reloadEmpty = s.pending ? s.pending.empty : s.ammo === 0;
     const from = s.pending?.from ?? 0;
-    this.reloading = this.reloadLength * (1 - from);
+    this.reloading = this.reloadLength - from;
     this.committed = from >= this.clip.commit;
     this.reloadCue = this.clip.cues.findIndex(([t]) => t >= from);
+    const lead = SOUND_LEAD[this.current];
+    this.reloadSounds = this.clip.cues.filter(([t]) => t >= from).map(([t, cue]): [number, ReloadCue] => [t - (lead[cue] ?? 0), cue]).sort((a, b) => a[0] - b[0]);
     s.pending = null;
     this.burstLeft = 0;
   }
@@ -330,7 +344,7 @@ export class WeaponSystem {
   private breakOffReload(): void {
     if (this.reloading <= 0) return;
     const { clip } = this;
-    const q = this.reloadProgress;
+    const q = this.reloadClock;
     const closed = clip.cues.find(([, c]) => c === 'boltHome')?.[0] ?? 0;
     if (this.committed) {
       // Loaded, but an empty gun still has to be charged.
@@ -343,19 +357,19 @@ export class WeaponSystem {
 
   private runCues(): void {
     const { clip } = this;
-    const q = this.reloading > 0 ? this.reloadProgress : 1;
+    const q = this.reloadClock;
+    while (this.reloadSounds[0] && q >= this.reloadSounds[0][0]) this.onReload?.(this.reloadSounds.shift()![1], this.current);
     while (this.reloadCue >= 0 && this.reloadCue < clip.cues.length && q >= clip.cues[this.reloadCue]![0]) {
       this.reloadEffect(clip.cues[this.reloadCue++]![1]);
     }
     if (!this.committed && q >= clip.commit) { this.committed = true; this.finishReload(); }
   }
 
-  /** Everything a cue sets off: sound, jolt, rumble, smoke, dust and the thrown magazine. */
+  /** Everything a cue sets off besides its sound: jolt, rumble, smoke, dust and the thrown magazine. */
   private reloadEffect(cue: ReloadCue): void {
     const { player, fx } = this;
     const id = this.current;
     const m = this.model;
-    this.onReload?.(cue, id);
     this.hands.jolt(cue, id);
     const world = (p: Vector3): Vector3 => this.viewToWorld(m.root.localToWorld(p.clone()));
     const cam = this.engine.camera.matrixWorld;
@@ -460,7 +474,7 @@ export class WeaponSystem {
 
     // The reload clip poses the hands, the magazine and the gun. Aiming keeps the sights closer to the eye.
     const h = this.hands;
-    const q0 = this.reloading > 0 ? this.reloadProgress : this.slot.pending ? this.slot.pending.from : -1;
+    const q0 = this.reloading > 0 ? this.reloadClock : this.slot.pending ? this.slot.pending.from : -1;
     if (this.reloading <= 0 && this.slot.pending) this.reloadEmpty = this.slot.pending.empty;
     h.update(this.current, m, q0 >= 0 ? this.clip : null, q0, simDt, input.held('fire') && player.alive);
     const near = lerp(1, 0.42, a);

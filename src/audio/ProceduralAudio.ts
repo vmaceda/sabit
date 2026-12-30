@@ -66,7 +66,7 @@ const RELOAD_VOICE: Record<WeaponId, { f: number; w: number }> = {
   kestrel: { f: 1.22, w: 0.75 }, ar15: { f: 1, w: 1 }, volk: { f: 1.1, w: 0.95 }, summit: { f: 0.8, w: 1.35 },
 };
 
-const RELOAD_CUE_KEY: Record<ReloadCue, string> = {
+const RELOAD_CUE_KEY: Record<Exclude<ReloadCue, 'stow'>, string> = {
   cloth: 'hand_leaves',
   release: 'mag_release',
   magDrop: 'mag_drop',
@@ -432,6 +432,7 @@ export class ProceduralAudio {
 
   /** Reload foley. Each gun has its own pitch and weight; polymer, steel and cloth are layered per action. */
   reload(cue: ReloadCue, id: WeaponId): void {
+    if (cue === 'stow') return;
     const out = this.spot(null);
     if (!out) return;
     const sampleKey = `reload_${id}_${RELOAD_CUE_KEY[cue]}`;
