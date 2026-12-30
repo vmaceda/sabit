@@ -21,12 +21,10 @@
     "gun_kestrel_far_2.ogg"
   ],
   "gun_ar15_far": [
-    "gun_ar15_far_1.ogg",
     "gun_ar15_far_2.ogg"
   ],
   "gun_volk_far": [
-    "gun_volk_far_1.ogg",
-    "gun_volk_far_2.ogg"
+    "gun_volk_far_1.ogg"
   ],
   "gun_summit_far": [
     "gun_summit_far_2.ogg"
