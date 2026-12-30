@@ -1,0 +1,33 @@
+{
+ "fov_x_deg": 67.38013718106679,
+ "overscan": 1.2,
+ "width": 1920,
+ "height": 1080,
+ "layers": [
+  {
+   "name": "01 Foreground",
+   "file": "01_foreground.png",
+   "distance_m": 7.6
+  },
+  {
+   "name": "02 Wreck and debris",
+   "file": "02_wreck_and_debris.png",
+   "distance_m": 15.8
+  },
+  {
+   "name": "03 Fire and smoke",
+   "file": "03_fire_and_smoke.png",
+   "distance_m": 19.8
+  },
+  {
+   "name": "04 Street behind",
+   "file": "04_street_behind.png",
+   "distance_m": 33.8
+  },
+  {
+   "name": "05 Sky",
+   "file": "05_sky.png",
+   "distance_m": 600
+  }
+ ]
+}

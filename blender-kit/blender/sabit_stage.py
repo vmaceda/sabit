@@ -1,0 +1,170 @@
+"""SABIT stages in Blender, from the game's own plan.
+
+    import sabit_stage as ss
+    data = ss.load("stages/intramuros/blockout/stage_2.json")
+    root = ss.blockout(data)                       # one stage as plain shapes
+    mods = ss.load("stages/intramuros/blockout/modules.json")
+    ss.blockout(ss.module(mods, "arcade"))         # one block, centred on the origin
+    ss.person((0, -6, 0))                          # 1.8 m, for scale
+
+Make new files with `node blender-kit/blender/export_stage.mjs intramuros <seed> out.json`.
+Metres, Z up, north is +Y. The files keep the game's axes (Y up, north is -Z); this module turns them.
+"""
+import json
+import math
+import os
+
+import bpy
+import numpy as np
+
+KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CLAY = np.array([0.52, 0.50, 0.47])
+# What a shape is for, by game material, so a plain model still reads.
+ROLE = {
+    'tile': (0.62, 0.30, 0.20), 'grass': (0.30, 0.42, 0.20), 'leaf': (0.27, 0.42, 0.19), 'adobe': (0.60, 0.53, 0.41), 'stoneface': (0.62, 0.57, 0.48),
+    'cobble': (0.36, 0.36, 0.37), 'paver': (0.46, 0.45, 0.43), 'wood': (0.33, 0.23, 0.16), 'capiz': (0.74, 0.69, 0.56), 'concrete': (0.55, 0.53, 0.49),
+}
+PROP = {'barrier': (0.70, 0.55, 0.18), 'crate': (0.55, 0.38, 0.22), 'stall': (0.55, 0.38, 0.22), 'lpg': (0.65, 0.12, 0.10), 'jar': (0.55, 0.30, 0.20),
+        'kalesa': (0.50, 0.13, 0.10), 'planter': (0.45, 0.40, 0.33), 'genset': (0.65, 0.12, 0.10)}
+VEHICLE = {'jeepney': (2.0, 2.6, 6.0), 'tricycle': (1.9, 1.9, 1.9)}
+
+
+def load(path):
+    return json.load(open(path if os.path.isabs(path) else os.path.join(KIT, path)))
+
+
+def module(data, name):
+    """One block out of a modules file."""
+    m = next(m for m in data['modules'] if m['name'] == name)
+    return {**m, 'footprint': data['footprint']}
+
+
+def point(p):
+    """Game position to Blender position."""
+    return (p['x'], -p['z'], p['y'])
+
+
+def _turn(yaw, rx=0.0, rz=0.0):
+    c, s = math.cos, math.sin
+    y = np.array([[c(yaw), 0, s(yaw)], [0, 1, 0], [-s(yaw), 0, c(yaw)]])
+    x = np.array([[1, 0, 0], [0, c(rx), -s(rx)], [0, s(rx), c(rx)]])
+    z = np.array([[c(rz), -s(rz), 0], [s(rz), c(rz), 0], [0, 0, 1]])
+    return y @ x @ z
+
+
+def _box(w, h, d):
+    v = np.array([[x, y, z] for x in (-w / 2, w / 2) for y in (-h / 2, h / 2) for z in (-d / 2, d / 2)])
+    return v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+
+
+def _cylinder(r, top, h, n):
+    a = np.arange(n) / n * 2 * math.pi
+    ring = lambda q, y: np.stack([np.sin(a) * q, np.full(n, y), np.cos(a) * q], 1)
+    f = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    return np.vstack([ring(r, -h / 2), ring(max(top, 0.001), h / 2)]), f + [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+
+
+def _ball(r, h, n, half):
+    rows = 5 if half else 8
+    v, f = [], []
+    for j in range(rows + 1):
+        e = (j / rows) * math.pi / 2 if half else (j / rows - 0.5) * math.pi
+        for i in range(n):
+            a = i / n * 2 * math.pi
+            v.append((math.sin(a) * math.cos(e) * r, math.sin(e) * h, math.cos(a) * math.cos(e) * r))
+    for j in range(rows):
+        for i in range(n):
+            k = (i + 1) % n
+            f.append((j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i))
+    return np.array(v), f
+
+
+def shape(i):
+    """Corner points and faces of one drawn shape, in its own frame."""
+    kind = i['shape']
+    if kind == 'cylinder':
+        return _cylinder(i['w'], i['top'], i['h'], max(6, min(16, i['sides'])))
+    if kind == 'dome':
+        return _ball(i['w'], i['h'], 14, True)
+    if kind == 'leaves':
+        return _ball(i['w'], i['h'], 12, False)
+    if kind == 'prism':
+        w, h, d = i['w'] / 2, i['h'] / 2, i['d'] / 2
+        return np.array([(-w, -h, -d), (-w, -h, d), (-w, h, 0), (w, -h, -d), (w, -h, d), (w, h, 0)]), [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (0, 2, 5, 3)]
+    return _box(i['w'], i['h'], i['d'])
+
+
+class _Mesh:
+    def __init__(self):
+        self.v, self.f, self.c, self.n = [], [], [], 0
+
+    def add(self, v, f, at, turn, color):
+        w = v @ turn.T + np.array(at)
+        self.v.append(np.stack([w[:, 0], -w[:, 2], w[:, 1]], 1))
+        self.f += [tuple(k + self.n for k in q) for q in f]
+        self.c += [color] * len(f)
+        self.n += len(v)
+
+    def object(self, name, parent):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(np.vstack(self.v).tolist(), [], self.f)
+        layer = me.color_attributes.new('Clay', 'FLOAT_COLOR', 'CORNER')
+        size = np.array([len(q) for q in self.f])
+        layer.data.foreach_set('color', np.repeat(np.array([(*c, 1.0) for c in self.c]), size, 0).ravel())
+        me.materials.append(clay())
+        me.validate()
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        o.parent = parent
+        return o
+
+
+def clay():
+    m = bpy.data.materials.get('SABIT clay')
+    if m:
+        return m
+    m = bpy.data.materials.new('SABIT clay')
+    m.use_nodes = True
+    b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    b.inputs['Roughness'].default_value = 0.85
+    a = m.node_tree.nodes.new('ShaderNodeVertexColor')
+    a.layer_name = 'Clay'
+    m.node_tree.links.new(a.outputs['Color'], b.inputs['Base Color'])
+    return m
+
+
+def blockout(data, name='Blockout', smallest=0.3, far=False, props=True):
+    """Plain shapes for a stage or a block. Leaves out anything thinner than `smallest` metres, and the far city unless asked."""
+    root = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(root)
+    parts = {}
+    for i in data['items']:
+        material, _, flag = i['material'].partition('#')
+        if (flag == 'nocast' or material.startswith('facade') and i['shape'] == 'box') and not far:
+            continue
+        if sorted((i['w'], i['h'], i['d']))[1] < smallest:
+            continue
+        c = np.array(ROLE.get(material, CLAY)) * 0.9 + CLAY * 0.1
+        v, f = shape(i)
+        parts.setdefault(material, _Mesh()).add(v, f, (i['x'], i['y'], i['z']), _turn(i['yaw'], i['rx'], i['rz']), tuple(c))
+    if props:
+        put = parts.setdefault('props', _Mesh())
+        for p in data['props']:
+            w, h, d = data['footprint'].get(p['id'], (1, 1, 1))
+            put.add(*_box(w, h, d), (p['x'], p['y'] + h / 2, p['z']), _turn(p['yaw']), PROP.get(p['id'], (0.5, 0.4, 0.3)))
+        for p in data['vehicles']:
+            w, h, d = VEHICLE[p['kind']]
+            put.add(*_box(w, h * 0.72, d), (p['x'], h * 0.55, p['z']), _turn(p['yaw']), (0.10, 0.27, 0.50))
+    for key, mesh in parts.items():
+        if mesh.n:
+            mesh.object(f'{name} {key}', root)
+    return root
+
+
+def person(at=(0, 0, 0), color=(0.85, 0.25, 0.05)):
+    """A plain figure, 1.8 m tall."""
+    m = _Mesh()
+    for w, h, d, x, y in ((0.17, 0.85, 0.2, -0.11, 0.425), (0.17, 0.85, 0.2, 0.11, 0.425), (0.46, 0.62, 0.26, 0, 1.16)):
+        m.add(*_box(w, h, d), (at[0] + x, at[2] + y, -at[1]), np.eye(3), color)
+    m.add(*_ball(0.13, 0.15, 12, False), (at[0], at[2] + 1.65, -at[1]), np.eye(3), color)
+    return m.object('Person 1.8 m', None)

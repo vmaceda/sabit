@@ -1,7 +1,5 @@
 # Gemini prompts for the SABIT kit
 
-> **Still rendering:** the vehicle and train explosion sheets, their later stages, the "in scene" pictures of the hook and both explosions with their depth maps, parts of the vehicle blast parallax set, and the `rope_kernmantle` board. Prompts that name one of those files will work once it has been added.
-
 Two separate jobs, two kinds of Gemini:
 
 - **Part A, Gemini image generation** (the Gemini app or API): attach the listed images, paste the prompt.

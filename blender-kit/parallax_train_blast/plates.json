@@ -1,0 +1,33 @@
+{
+ "fov_x_deg": 79.87276490888438,
+ "overscan": 1.2,
+ "width": 1920,
+ "height": 1080,
+ "layers": [
+  {
+   "name": "01 Foreground",
+   "file": "01_foreground.png",
+   "distance_m": 10.6
+  },
+  {
+   "name": "02 Wreck and debris",
+   "file": "02_wreck_and_debris.png",
+   "distance_m": 23.1
+  },
+  {
+   "name": "03 Fire and smoke",
+   "file": "03_fire_and_smoke.png",
+   "distance_m": 27.1
+  },
+  {
+   "name": "04 Viaduct and city",
+   "file": "04_viaduct_and_city.png",
+   "distance_m": 57.1
+  },
+  {
+   "name": "05 Sky",
+   "file": "05_sky.png",
+   "distance_m": 600
+  }
+ ]
+}
