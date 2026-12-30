@@ -3,8 +3,10 @@ import type { Look } from '../Look.ts';
 import { NavGrid } from '../NavGrid.ts';
 import { type Report, check } from './Checks.ts';
 import { type Layout, type ModuleSpec, layOut } from './Grid.ts';
+import { BINONDO } from './Binondo.ts';
 import * as intramuros from './Intramuros.ts';
-import { Kit, type Solid } from './Kit.ts';
+import { Kit, type PlacedVehicle, type Solid } from './Kit.ts';
+import { VIGAN } from './Vigan.ts';
 
 export interface Location {
   id: string;
@@ -15,10 +17,16 @@ export interface Location {
   assemble: (kit: Kit, layout: Layout) => void;
   /** Seeds somebody has walked through. The first one is used when nothing else passes. */
   proven: number[];
+  /** Drawn with models from its own file in `src/assets/stages`. */
+  models?: boolean;
+  /** Anybody whose feet get below this height is in the water. */
+  water?: number;
 }
 
 export const LOCATIONS: Record<string, Location> = {
   intramuros: { id: 'intramuros', name: 'Intramuros', modules: intramuros.MODULES, footprint: intramuros.FOOTPRINT, looks: intramuros.LOOKS, assemble: intramuros.assemble, proven: [2, 3, 8] },
+  vigan: VIGAN,
+  binondo: BINONDO,
 };
 
 export interface StagePlan {
@@ -39,13 +47,16 @@ export const MAX_TRIES = 20;
 
 const hash = (seed: number, salt: number): number => Math.imul((seed ^ (salt * 0x9e3779b1)) >>> 0, 0x85ebca6b) >>> 0;
 
+/** Width, height and length of everything that parks. */
+export const VEHICLE_SIZE: Record<PlacedVehicle['kind'], readonly [number, number, number]> = { jeepney: [2, 2.6, 6], tricycle: [1.9, 1.9, 1.9], tour_van: [1.9, 2.1, 4.8], delivery_truck: [2.1, 2.9, 5.6], delivery_trike: [1.3, 1.7, 2.6], canal_barge: [3.4, 1.6, 10],
+};
+
 export function propSolids(kit: Kit, footprint: Location['footprint']): Solid[] {
-  const size = { jeepney: [2, 2.6, 6], tricycle: [1.9, 1.9, 1.9] } as const;
   const block = (p: { x: number; y: number; z: number; yaw: number }, [w, h, d]: readonly [number, number, number]): Solid =>
     ({ round: false, x: p.x, y: p.y + h / 2, z: p.z, hx: w / 2, hy: h / 2, hz: d / 2, yaw: p.yaw, rx: 0, rz: 0, surface: 'wood' });
   return [
     ...kit.props.map((p) => block(p, footprint[p.id] ?? [1, 1, 1])),
-    ...kit.vehicles.map((v) => block(v, size[v.kind])),
+    ...kit.vehicles.map((v) => block(v, VEHICLE_SIZE[v.kind])),
   ];
 }
 

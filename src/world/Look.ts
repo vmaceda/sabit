@@ -25,6 +25,10 @@ export interface Look {
   /** Share of the puddles that hold water, 0..1. */
   wet: number;
   environment: number;
+  /** Street lamps, 0 (off) to about 1. Left out: off. */
+  lamps?: number;
+  /** How hard it rains, 0..1. */
+  rain?: number;
   grade: { gain: RGB; lift: RGB; saturation: number; contrast: number };
 }
 

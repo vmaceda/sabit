@@ -27,6 +27,7 @@ import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
 import { WeaponSystem } from '../weapons/WeaponSystem';
 import { DestructionSystem } from '../world/DestructionSystem';
 import { type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBuilder';
+import type { StageModels } from '../world/stages/StageModels';
 import { VehicleSystem } from '../world/VehicleSystem';
 import { MaterialLibrary } from '../world/MaterialLibrary';
 import { Match, type MatchCue, PLAYER, TEAMS } from './Match';
@@ -48,6 +49,8 @@ const ASSIST_POINTS = 50;
 const BOARD_SECONDS = 4;
 /** One plate from the ground. */
 const TRIM_DISTANCE = 42;
+/** What a dip in the canal costs. */
+const WATER_DAMAGE = 20;
 
 /** Owns every system, wires them together, and runs the two game modes. */
 export class Game {
@@ -205,9 +208,10 @@ export class Game {
     this.audio.matchCue('stage_reveal');
     try {
       const stages = to.id === FIXED ? null : await Promise.all([import('../world/stages/index'), import('../world/stages/StageBuilder')]);
+      const models = stages?.[0].LOCATIONS[to.id]?.models ? await stages[1].loadStageModels(to.id) : null;
       // Two frames, so the name is on screen before the work starts.
       await new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(null); })); });
-      this.settle(to, name, stages);
+      this.settle(to, name, stages, models);
     } catch (e) {
       // Offline, most likely: play where we are.
       console.warn(`Could not load ${to.id}`, e);
@@ -219,23 +223,26 @@ export class Game {
   }
 
   /** Takes the old map down, frees its memory and puts up the new one. */
-  private settle(to: StageChoice, name: string, stages: [typeof import('../world/stages/index'), typeof import('../world/stages/StageBuilder')] | null): void {
+  private settle(to: StageChoice, name: string, stages: [typeof import('../world/stages/index'), typeof import('../world/stages/StageBuilder')] | null, models: StageModels | null = null): void {
     // Planned first: if that fails, the old map still stands.
     const plan = stages?.[0].plan(to.id, to.seed);
     this.clearField();
     this.zip.reset();
     this.tearDown();
-    this.district = plan && stages ? new stages[1].StageBuilder(this.physics, this.destruction, this.mats).build(plan) : new ManilaDistrictBuilder(this.physics, this.destruction, this.mats).build();
+    this.district = plan && stages ? new stages[1].StageBuilder(this.physics, this.destruction, this.mats).build(plan, models) : new ManilaDistrictBuilder(this.physics, this.destruction, this.mats).build();
     this.stage = plan ? { id: to.id, seed: plan.seed, name: `${name}, ${plan.look.name.toLowerCase()}, stage ${plan.seed}` } : { id: FIXED, seed: 0, name };
     const { engine, mats, district } = this;
     this.streets = [];
     this.vehicles.load(district.vehicles);
     this.bots.enterDistrict(district);
     mats.wetness.value = district.look.wet;
+    this.audio.rain = district.look.rain ?? 0;
     engine.scene.add(district.group);
     engine.registerScene();
     engine.setLook(district.look);
     this.physics.step(1 / 60);
+    if (district.lamps && district.look.lamps) engine.lamps.set(district.lamps, district.look.lamps, (a, b) => this.physics.lineOfSight(a, b));
+    else engine.lamps.free();
   }
 
   private tearDown(): void {
@@ -443,7 +450,10 @@ export class Game {
     const world = dt * this.focus.scale;
     const body = dt * this.focus.playerScale;
     this.engine.timeScale = this.focus.scale;
-    if (this.player.alive) this.player.fixedUpdate(body);
+    if (this.player.alive) {
+      this.player.fixedUpdate(body);
+      if (this.player.position.y < (this.district.water ?? -Infinity)) this.fishOut();
+    }
     this.player.protect = Math.max(0, this.player.protect - dt);
     if (this.player.protect > 0 && Number.isFinite(this.player.protect)) this.wasProtected = true;
     else if (this.wasProtected) {
@@ -499,6 +509,7 @@ export class Game {
       const near = scoped || t.center.distanceToSquared(engine.camera.position) < TRIM_DISTANCE ** 2;
       for (const m of t.meshes) m.visible = near;
     }
+    this.district.update?.(engine.camera.position, scoped, sim);
     this.projectiles.render(sim);
     this.destruction.render(alpha);
     this.grenades.render();
@@ -831,7 +842,31 @@ export class Game {
     this.release(k.position);
   }
 
+  /** Falling in the canal costs some health, never the last of it, and puts the player back on the nearest street. */
+  private fishOut(): void {
+    const { player, audio, physics } = this;
+    const from = player.position.clone();
+    const shore = this.ashore(from);
+    if (!shore) return;
+    audio.splash(from);
+    player.move(shore);
+    this.engine.cut();
+    this.input.rumble(0.7, 0.6, 220);
+    player.hurt(Math.min(WATER_DAMAGE, Math.max(0, player.health - 1)), from, 'the canal');
+    this.hud.announce('OUT OF THE WATER');
+    player.position.y = Math.max(player.position.y, physics.groundBelow(shore.x, 2.4, shore.z, 4)?.point.y ?? 0);
+  }
+
+  private ashore(p: Vector3): Vector3 | null {
+    const s = this.district.nav.nearest(p.x, p.z);
+    return s && s.setY((this.physics.groundBelow(s.x, 2.4, s.z, 4)?.point.y ?? 0) + 0.1);
+  }
+
   private release(at: Vector3): void {
+    // Nobody could fetch it out of the water.
+    const { water } = this.district;
+    const lost = water !== undefined && (this.physics.groundBelow(at.x, at.y, at.z, 80)?.point.y ?? 0) < water;
+    if (lost) at = this.ashore(at)?.setY(Math.max(1, at.y)) ?? at;
     const kind = this.pickups.drop(this.loot(), at);
     this.audio.lootRelease(isGrenade(kind) ? 'grenades' : kind === 'armor' || kind === 'ammo' ? kind : null, at);
   }
@@ -917,10 +952,10 @@ export class Game {
       this.shock('lpg', position, radius, damage, 'an exploding LPG tank', by);
     };
     this.vehicles.onExplosion = (e) => {
-      const { position, radius, damage, kind, by } = e;
+      const { position, radius, damage, kind, name, by } = e;
       this.destruction.blast(position, radius, damage * 1.5, by);
       this.vehicles.blast(position, radius, damage, by);
-      this.shock(kind, position, radius, damage, `an exploding ${kind}`, by, e);
+      this.shock(kind, position, radius, damage, `an exploding ${name}`, by, e);
     };
     this.vehicles.onFire = (at, size, heat) => fx.burn(at, size, heat);
     this.bots.hidden = (a, b) => this.grenades.blocks(a, b);

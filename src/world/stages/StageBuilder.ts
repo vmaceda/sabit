@@ -17,7 +17,11 @@ import type { TricycleStyle } from '../Tricycle';
 import { turn } from './Checks';
 import type { Item, PlacedWire } from './Kit';
 import { stageMaterials } from './StageTextures';
-import type { StagePlan } from './index';
+import { breakables } from './Breakables';
+import { ModelPainter, type StageModels, rainfall } from './StageModels';
+import { type StagePlan, VEHICLE_SIZE } from './index';
+
+export { loadStageModels } from './StageModels';
 
 const JEEPNEYS: JeepneyStyle[] = [
   { main: '#c9281f', trim: '#f2b51f', accent: '#efe4c8', seat: '#2b2422', route: 'PIER - TAFT', via: 'via Intramuros', name: 'OLD CITY KING', plate: 'TWR 571', horses: 2 },
@@ -30,6 +34,8 @@ const TRICYCLES: TricycleStyle[] = [
   { main: '#e8711a', trim: '#1f5fb0', accent: '#efe4c8', seat: '#23282c', toda: 'WALLED CITY', number: '092', name: 'HOT WHEELER' },
   { main: '#df4f86', trim: '#efe4c8', accent: '#1f8a55', seat: '#a9793c', toda: 'WALLED CITY', number: '037', name: 'ROSARIO' },
 ];
+/** What tricycles are called where they are not from the walled city. */
+const TODA: Record<string, string> = { vigan: 'OLD TOWN' };
 const FIESTA = ['#c9281f', '#f2b51f', '#1f5fb0', '#1f8a55', '#df4f86', '#efe4c8'];
 
 /** Turns a checked plan into meshes, colliders and spawn data: the same `District` the fixed map returns. */
@@ -37,13 +43,15 @@ export class StageBuilder {
   private readonly batch = new Batcher();
   private readonly group = new Group();
   private readonly table: Record<string, Material>;
+  private painter: ModelPainter | null = null;
   private readonly random = mulberry32(5);
 
   constructor(private readonly physics: Physics, private readonly destruction: DestructionSystem, private readonly mats: MaterialLibrary) {
     this.table = { ...mats.table(), ...stageMaterials(mats) };
   }
 
-  build(plan: StagePlan): District {
+  /** `models` are the files of a location that has its own. */
+  build(plan: StagePlan, models: StageModels | null = null): District {
     const { kit, nav } = plan;
     const { physics, destruction } = this;
     for (const s of kit.solids) {
@@ -55,14 +63,22 @@ export class StageBuilder {
     for (const w of kit.wires) this.wire(w);
     for (const s of kit.signs) this.sign(s);
     this.group.add(this.batch.build(this.table));
-    for (const l of kit.lights) {
+    let painted: Group | null = null;
+    if (models) {
+      this.painter = new ModelPainter(models, plan.look, this.mats);
+      painted = this.painter.paint(kit);
+      this.group.add(painted);
+    }
+    if (plan.look.rain) this.group.add(rainfall(plan.look.rain));
+    if (!models) for (const l of kit.lights) {
       const p = new PointLight(l.color, l.power, l.reach, 2);
       p.position.set(l.x, l.y, l.z);
       this.group.add(p);
     }
 
     defineCommonProps(destruction, this.mats);
-    this.props();
+    if (this.painter) breakables(destruction, this.painter, this.mats, kit);
+    else this.props();
     const coverProps = kit.props.map((p) => ({ cover: p.cover, prop: destruction.place(p.id, new Vector3(p.x, p.y, p.z), p.yaw) })).filter((p) => p.cover).map((p) => p.prop);
     const vehicles: District['vehicles'] = [];
     const trims: District['trims'] = [];
@@ -70,7 +86,10 @@ export class StageBuilder {
     const parking = new Parking(physics, destruction, this.mats, this.group, vehicles, trims, () => undefined);
     kit.vehicles.forEach((v) => {
       if (v.kind === 'jeepney') parking.jeepney(v.x, v.y, v.z, v.yaw, JEEPNEYS[v.style % JEEPNEYS.length] as JeepneyStyle);
-      else parking.tricycle(v.x, v.y, v.z, v.yaw, TRICYCLES[v.style % TRICYCLES.length] as TricycleStyle);
+      else if (v.kind === 'tricycle') {
+        const style = TRICYCLES[v.style % TRICYCLES.length] as TricycleStyle;
+        parking.tricycle(v.x, v.y, v.z, v.yaw, { ...style, toda: TODA[plan.location.id] ?? style.toda });
+      } else if (this.painter) parking.model(v.kind, v.x, v.y, v.z, v.yaw, this.painter.single(v.kind), VEHICLE_SIZE[v.kind], this.painter.wreck(v.kind));
     });
     destruction.finalize();
     this.group.add(destruction.group);
@@ -79,7 +98,11 @@ export class StageBuilder {
     const open = nav.open();
     const rim = open.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) > 40).filter((_, i) => i % 9 === 0);
     return {
-      group: this.group, nav, look: plan.look, coverProps, vehicles, trims,
+      group: this.group, nav, look: plan.look, vehicles, trims,
+      coverProps: models ? kit.covers.map((p) => ({ position: at(p), alive: true })) : coverProps,
+      ...(models ? { lamps: kit.lights } : {}),
+      ...(plan.location.water === undefined ? {} : { water: plan.location.water }),
+      ...(painted && this.painter ? { update: this.painter.update.bind(this.painter, painted) } : {}),
       playerSpawns: kit.spawns.flatMap((list, side) => list.map((p) => ({ position: at(p), yaw: side === 0 ? 0 : Math.PI }))),
       streetSpawns: rim,
       perches: kit.perches.map(at),

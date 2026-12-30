@@ -29,6 +29,8 @@ export interface PropArchetypeDef {
   cover?: boolean;
   explosive?: { radius: number; damage: number };
   castShadow?: boolean;
+  /** Drawn instead of the parts while it is whole. */
+  intact?: { geometry: BufferGeometry; materials: Material[] };
 }
 
 interface Chunk {
@@ -113,7 +115,7 @@ export class DestructionSystem {
     });
     this.archetypes.set(def.id, {
       ...def,
-      geometry: polysToGeometry(def.parts.map((p) => p.poly), new Vector3(), uv, def.parts.map((p) => p.color ?? white)),
+      geometry: def.intact?.geometry ?? polysToGeometry(def.parts.map((p) => p.poly), new Vector3(), uv, def.parts.map((p) => p.color ?? white)),
       chunks,
       boxes: def.parts.map((p) => {
         const { min, max } = polyBounds([p.poly]);
@@ -147,7 +149,7 @@ export class DestructionSystem {
   finalize(): void {
     for (const a of this.archetypes.values()) {
       if (a.instances.length === 0) continue;
-      const mesh = new InstancedMesh(a.geometry, a.exterior, a.instances.length);
+      const mesh = new InstancedMesh(a.geometry, a.intact?.materials ?? a.exterior, a.instances.length);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.castShadow = a.castShadow ?? true;
       mesh.receiveShadow = true;

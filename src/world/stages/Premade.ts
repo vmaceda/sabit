@@ -1,0 +1,172 @@
+import type { SurfaceKind } from '../../core/EventBus';
+import type { Look } from '../Look.ts';
+import { type Layout, type ModuleSpec, type Sides, type Socket, centre } from './Grid.ts';
+import type { Kit, PlacedVehicle } from './Kit.ts';
+import type { Location } from './index.ts';
+
+type Triple = [number, number, number];
+/** Surface, whether it is round, middle, half sizes, then yaw, rx and rz. */
+type SolidRow = [string, number, number, number, number, number, number, number, number, number, number];
+
+interface ModuleData {
+  role: string;
+  sides: string[];
+  weight: number;
+  solids: SolidRow[];
+  hooks: Triple[];
+  perches: Triple[];
+  covers: Triple[];
+  spawns: Triple[];
+  /** Place, colour, candela and reach. */
+  lights: [number, number, number, Triple, number, number][];
+  props: [string, number, number, number, number][];
+  vehicles: [string, number, number, number, number][];
+}
+
+/** What `blender-kit/blender/pack_stage.mjs` writes for a location built in Blender. */
+export interface StageData {
+  modules: Record<string, ModuleData>;
+  /** Solids of the closing pieces. */
+  pieces: Record<string, SolidRow[]>;
+  props: Record<string, { does: 'solid' | 'breaks' | 'explodes' | 'plant' | 'light' | 'hangs' | 'scenery'; size: Triple; solids: SolidRow[] }>;
+  vehicles: string[];
+}
+
+/** What can close an opening that is wider than the neighbour's. */
+const CLOSES: Record<string, string> = { 'path wall': 'stopper_path', 'road wall': 'stopper_road', 'road path': 'narrow_road' };
+
+/** Quarter turns clockwise that make a block fit, and what has to be closed on which side. Null when it cannot. */
+export function turned(have: readonly string[], need: Sides): { quarters: number; close: [number, string][] } | null {
+  let best: { quarters: number; close: [number, string][] } | null = null;
+  for (let q = 0; q < 4; q++) {
+    const close: [number, string][] = [];
+    const fits = need.every((n, k) => {
+      const h = have[(k - q + 4) % 4] as string;
+      if (h === n) return true;
+      const piece = CLOSES[`${h} ${n}`];
+      if (piece) close.push([k, piece]);
+      return !!piece;
+    });
+    if (fits && (!best || close.length < best.close.length)) best = { quarters: q, close };
+  }
+  return best;
+}
+
+export interface Hole { x: number; z: number; w: number; d: number }
+
+export interface PremadeOptions {
+  id: string;
+  name: string;
+  data: StageData;
+  looks: Look[];
+  proven: number[];
+  /** Openings in the ground of the landmark, in its own space: nobody can walk there. */
+  holes?: Hole[];
+  /** Walls the models leave out, in the landmark's own space: middle, then size, then colour. */
+  walls?: [Triple, Triple, string][];
+  /** Feet below this height are in the water. */
+  water?: number;
+  /** Props on top of those the blocks bring, by block. */
+  more?: Record<string, [string, number, number, number, number][]>;
+}
+
+/** A location whose blocks come from Blender. The layout and every check are shared with the others. */
+export function premade(o: PremadeOptions): Location {
+  const { data } = o;
+  const modules: ModuleSpec[] = [
+    { name: 'gate', role: 'landmark', weight: 0, fits: (s) => s[0] === 'road' && s[2] === 'road' },
+    { name: 'postern', role: 'landmark', weight: 0, fits: (s) => s[0] === 'path' && s[2] === 'path' },
+  ];
+  for (const [name, m] of Object.entries(data.modules)) {
+    if (m.role === 'landmark' || m.role === 'edge') continue;
+    modules.push({ name, role: m.role as ModuleSpec['role'], weight: m.role === 'base' ? 0 : m.weight, fits: (s) => turned(m.sides, s) !== null });
+  }
+  return {
+    id: o.id, name: o.name, modules, looks: o.looks, proven: o.proven,
+    footprint: Object.fromEntries(Object.entries(data.props).map(([k, p]) => [k, p.size])),
+    ...(o.water === undefined ? {} : { water: o.water }),
+    models: true,
+    assemble: (k, layout) => assemble(k, layout, o),
+  };
+}
+
+function solids(k: Kit, rows: readonly SolidRow[], at: { x: number; y: number; z: number; yaw: number } = { x: 0, y: 0, z: 0, yaw: 0 }): void {
+  const c = Math.cos(at.yaw);
+  const s = Math.sin(at.yaw);
+  for (const [surface, round, x, y, z, hx, hy, hz, yaw, rx, rz] of rows) {
+    const place = [at.x + x * c + z * s, at.y + y, at.z - x * s + z * c] as const;
+    if (round && !rx && !rz) k.pillar(...place, hx, hy * 2, surface as SurfaceKind);
+    else k.solid(...place, hx * 2, hy * 2, hz * 2, surface as SurfaceKind, { yaw: yaw + at.yaw, rx, rz });
+  }
+}
+
+function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
+  const { data } = o;
+  const parked: Omit<PlacedVehicle, 'style'>[] = [];
+  /** Puts one block down at the frame the kit is at. */
+  const block = (name: string, side: 0 | 1 = 0): void => {
+    const m = data.modules[name] as ModuleData;
+    k.model(name);
+    solids(k, m.solids);
+    for (const h of m.hooks) k.hook(...h);
+    for (const p of m.perches) k.perch(...p);
+    for (const [x, , z] of m.covers) k.cover(x, z);
+    for (const [x, , z] of m.spawns) k.spawn(side, x, z);
+    for (const [x, y, z, [r, g, b], power, reach] of m.lights) k.light(x, y, z, `#${[r, g, b].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`, power, reach);
+    for (const [, x, , z] of o.more?.[name] ?? []) k.cover(x, z);
+    for (const [id, x, y, z, yaw] of [...m.props, ...(o.more?.[name] ?? [])]) {
+      const p = data.props[id];
+      if (!p) throw new Error(`${name} asks for an unknown prop: ${id}`);
+      if (p.does === 'breaks') k.prop(id, x, y, z, yaw, false);
+      else {
+        k.model(id, x, y, z, yaw);
+        solids(k, p.solids, { x, y, z, yaw });
+      }
+      if (p.does === 'light') k.light(x, y + p.size[1] - 0.35, z, '#ffb868', 24, 11);
+    }
+    for (const [kind, x, y, z, yaw] of m.vehicles) parked.push({ kind: kind as PlacedVehicle['kind'], ...k.point(x, y, z), yaw: yaw + k.heading });
+  };
+
+  const row = 2;
+  k.at((centre(layout.gate) + centre(layout.postern)) / 2, centre(row), layout.gate < layout.postern ? 0 : 2);
+  block('landmark');
+  for (const h of o.holes ?? []) k.hole(h.x, h.z, h.w, h.d);
+  for (const [at, size, color] of o.walls ?? []) k.box('concrete', ...at, ...size, color, { solid: 'concrete' });
+  for (const cell of layout.cells) {
+    if (cell.module === 'gate' || cell.module === 'postern') continue;
+    const fit = turned((data.modules[cell.module] as ModuleData).sides as Socket[], cell.sides);
+    if (!fit) throw new Error(`${cell.module} cannot meet ${cell.sides.join(' ')}`);
+    k.at(centre(cell.c), centre(cell.r), fit.quarters);
+    block(cell.module, cell.r > row ? 0 : 1);
+    for (const [side, piece] of fit.close) {
+      k.at(centre(cell.c), centre(cell.r), side);
+      k.model(piece);
+      solids(k, data.pieces[piece] as SolidRow[]);
+    }
+  }
+  // The town goes on behind the last street.
+  for (let side = 0; side < 4; side++) {
+    const [dx, dz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][side] as [number, number];
+    for (let i = 0; i < 5; i++) {
+      k.at(dx * EDGE - dz * centre(i), dz * EDGE + dx * centre(i), side);
+      block('edge');
+    }
+    k.at(EDGE * (dx - dz), EDGE * (dz + dx), side);
+    block('edge-corner');
+  }
+  k.at(0, 0);
+  k.model('skyline');
+  // Every street block brings vehicles. All of them would be one long traffic jam that goes up in a chain, so the best spread few stay.
+  k.shuffle(parked);
+  const stay = parked.filter((v) => v.y < 0);
+  while (stay.length < VEHICLES && stay.length < parked.length) {
+    const room = (v: { x: number; z: number }): number => Math.min(99, ...stay.map((s) => Math.hypot(s.x - v.x, s.z - v.z)));
+    stay.push(parked.filter((v) => !stay.includes(v)).reduce((a, b) => (room(b) > room(a) ? b : a)));
+  }
+  stay.forEach((v, i) => k.vehicle(v.kind, v.x, v.z, v.yaw, i, v.y));
+}
+
+const VEHICLES = 13;
+
+/** Distance from the middle to the row of buildings that closes the stage. */
+const EDGE = 84.5;

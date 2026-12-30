@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { AtmospherePass } from '../world/AtmospherePass';
 import { type Look, MANILA_LOOK, NEUTRAL } from '../world/Look';
 import { createSky, dressSky } from '../world/Sky';
+import { Lamps } from './Lamps';
 import type { SettingsManager } from './SettingsManager';
 import { damp } from './math';
 
@@ -149,6 +150,7 @@ export class Engine {
   private finish!: ShaderPass;
   private csm: CSM | null = null;
   private readonly lit = new Set<MeshStandardMaterial>();
+  readonly lamps = new Lamps();
   private readonly sky = createSky(SUN_DIR);
   private look: Look = MANILA_LOOK;
   private readonly fill = new HemisphereLight();
@@ -225,6 +227,7 @@ export class Engine {
   /** Sun, sky, air and colour of a stage. */
   setLook(look: Look): void {
     this.look = look;
+    for (const m of this.lit) if (this.lampDefine(m)) m.needsUpdate = true;
     SUN_DIR.set(...look.sun.direction).normalize();
     SUN_COLOR.set(look.sun.color);
     const fog = this.scene.fog as FogExp2;
@@ -256,15 +259,26 @@ export class Engine {
   private patchMaterial(m: MeshStandardMaterial): void {
     if (!this.csm) return;
     this.csm.setupMaterial(m);
+    this.lampDefine(m);
     const extra = m.userData.shaderPatch as Material['onBeforeCompile'] | undefined;
-    if (!extra) return;
     // CSM owns onBeforeCompile, so material-specific edits are chained behind it.
     const base = m.onBeforeCompile;
     m.onBeforeCompile = (shader, renderer) => {
       base.call(m, shader, renderer);
-      extra.call(m, shader, renderer);
+      this.lamps.patch(shader);
+      extra?.call(m, shader, renderer);
     };
-    m.customProgramCacheKey = () => `patched-${m.uuid}-${this.csm?.cascades ?? 0}`;
+    if (extra) m.customProgramCacheKey = () => `patched-${m.uuid}-${this.csm?.cascades ?? 0}`;
+  }
+
+  /** Stages without street lamps never pay for them. True when the shader has to change. */
+  private lampDefine(m: MeshStandardMaterial): boolean {
+    const on = (this.look.lamps ?? 0) > 0;
+    const defines = ((m as { defines?: Record<string, unknown> }).defines ??= {});
+    if ('LAMPS' in defines === on) return false;
+    if (on) defines.LAMPS = '';
+    else delete defines.LAMPS;
+    return true;
   }
 
   registerScene(): void {

@@ -113,6 +113,22 @@ export class MaterialLibrary {
     };
   }
 
+  /** The same for ground whose texture is turned with its block: finds the puddles by where they are. */
+  puddlesInPlace(): (shader: WebGLProgramParametersWithUniforms) => void {
+    return (shader) => {
+      shader.uniforms.tPuddles = { value: this.puddles };
+      shader.uniforms.wetness = this.wetness;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'uniform sampler2D tPuddles;\nuniform float wetness;\nvoid main() {')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 stand = cameraPosition - vViewPosition * mat3(viewMatrix);
+          float wet = abs(stand.y) < 0.08 ? texture2D(tPuddles, stand.xz * ${(1 / PUDDLE_TILE).toFixed(6)}).r * wetness : 0.0;
+          diffuseColor.rgb *= mix(1.0, 0.42, wet);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.035, wet);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wet));');
+    };
+  }
+
   /** Lookup used by the static batcher. */
   table(): Record<string, Material> {
     const t: Record<string, Material> = {

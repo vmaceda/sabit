@@ -106,6 +106,7 @@ export function check(layout: Layout, modules: readonly ModuleSpec[], kit: Kit, 
   const problems = mismatches(layout.cells, modules);
   const blocks = new Blocks(kit.solids);
   for (const s of [...kit.solids, ...propSolids]) blockNav(nav, s);
+  for (const h of kit.holes) nav.block({ minX: h.x - h.hx, maxX: h.x + h.hx, minZ: h.z - h.hz, maxZ: h.z + h.hz });
 
   // Reachability.
   const middle = new Vector3(centre(layout.gate), 0, 0);

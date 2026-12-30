@@ -14,6 +14,7 @@ import type { JeepneyStyle } from './Jeepney';
 import { type Look, MANILA_LOOK } from './Look';
 import type { MaterialLibrary } from './MaterialLibrary';
 import { NavGrid } from './NavGrid';
+import type { Lamp } from '../core/Lamps';
 import type { VehicleSpec } from './VehicleSystem';
 import { type SignStyle, signTexture } from './Textures';
 import { Parking } from './Parking';
@@ -21,6 +22,9 @@ import type { TricycleStyle } from './Tricycle';
 
 export const DECK_Y = 12;
 const DISTRICT = 80;
+
+/** Something to crouch behind, for as long as it stands. */
+export type CoverSpot = Pick<Prop, 'position' | 'alive'>;
 
 export interface District {
   group: Group;
@@ -30,7 +34,7 @@ export interface District {
   /** Elevated positions for marksmen. */
   perches: Vector3[];
   skySpawns: Vector3[];
-  coverProps: Prop[];
+  coverProps: CoverSpot[];
   /** Small vehicle trim, hidden beyond the distance where it would still be a pixel wide. */
   trims: { center: Vector3; meshes: Object3D[] }[];
   /** Everything that can be blown up as a whole. */
@@ -38,6 +42,12 @@ export interface District {
   /** Camera path for the title screen. */
   flyover: CatmullRomCurve3;
   look: Look;
+  /** Street lamps, for a stage that has more than the renderer takes as single lights. */
+  lamps?: Lamp[];
+  /** Anybody whose feet get below this height is in the water. */
+  water?: number;
+  /** Called before every frame, by districts with something to do then. */
+  update?: (eye: Vector3, zoomed: boolean, dt: number) => void;
   /** Where each team comes in at the start of a match. */
   bases?: [Vector3[], Vector3[]];
 }

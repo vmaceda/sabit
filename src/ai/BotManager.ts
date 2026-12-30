@@ -9,8 +9,7 @@ import { Cable } from '../player/ZipLineSystem';
 import { PLAYER } from '../game/Match';
 import type { Projectiles } from '../weapons/Projectiles';
 import type { WeaponId } from '../weapons/WeaponDefs';
-import type { Prop } from '../world/DestructionSystem';
-import type { District } from '../world/ManilaDistrictBuilder';
+import type { CoverSpot, District } from '../world/ManilaDistrictBuilder';
 import { BotModel, RagdollPool, type TeamLook, badgeMaterial } from './BotModel';
 
 export type BotKind = 'enforcer' | 'marksman' | 'raider';
@@ -113,7 +112,7 @@ interface Bot {
   timer: number;
   path: Vector3[];
   repath: number;
-  coverProp: Prop | null;
+  coverProp: CoverSpot | null;
   stuck: number;
   // Marksman
   charge: number;

@@ -1,0 +1,47 @@
+import { type Material, Vector3 } from 'three';
+import type { DestructionSystem, PropArchetypeDef, PropPart } from '../DestructionSystem';
+import { boxPoly, cylinderPoly } from '../Fracture';
+import type { MaterialLibrary } from '../MaterialLibrary';
+import type { Kit } from './Kit';
+import type { ModelPainter } from './StageModels';
+
+type RGB = [number, number, number];
+const box = (w: number, h: number, d: number, x: number, y: number, z: number, pieces: number, color: RGB): PropPart => ({ poly: boxPoly(w, h, d, new Vector3(x, y, z)), pieces, color });
+const drum = (r: number, h: number, x: number, y: number, z: number, pieces: number, color: RGB, sides = 10): PropPart => ({ poly: cylinderPoly(r, h, sides, new Vector3(x, y, z)), pieces, color });
+
+const CLAY: RGB = [0.42, 0.2, 0.13];
+const BROWN: RGB = [0.8, 0.7, 0.62];
+const GLAZE: RGB[] = [[0.12, 0.28, 0.42], [0.62, 0.66, 0.6], [0.36, 0.12, 0.08], [0.16, 0.34, 0.24]];
+
+interface Recipe extends Pick<PropArchetypeDef, 'hp' | 'density' | 'surface'> { skin: string; parts: PropPart[] }
+
+/** What the pieces are cut from. While it is whole a prop shows its model; these shapes only have to fill the same room. */
+const RECIPES: Record<string, Recipe> = {
+  burnay_jar: { hp: 16, density: 26, surface: 'concrete', skin: 'clay', parts: [drum(0.3, 0.45, 0, 0.23, 0, 5, CLAY), drum(0.39, 0.3, 0, 0.6, 0, 6, CLAY), drum(0.24, 0.24, 0, 0.87, 0, 3, CLAY)] },
+  jar_row: {
+    hp: 20, density: 26, surface: 'concrete', skin: 'clay',
+    parts: [box(1.9, 0.1, 0.5, 0, 0.06, 0, 3, [0.3, 0.2, 0.13]), ...[-0.66, 0, 0.66].map((x) => drum(0.29, 0.62, x, 0.44, 0, 6, CLAY))],
+  },
+  wood_bench: { hp: 40, density: 22, surface: 'wood', skin: 'narra_wood', parts: [box(1.6, 0.08, 0.44, 0, 0.44, 0, 5, BROWN), box(1.6, 0.36, 0.06, 0, 0.7, -0.2, 4, BROWN), box(0.08, 0.42, 0.42, -0.68, 0.21, 0, 1, BROWN), box(0.08, 0.42, 0.42, 0.68, 0.21, 0, 1, BROWN)] },
+  capiz_screen: { hp: 18, density: 12, surface: 'glass', skin: 'capiz_shell', parts: [box(1.56, 1.76, 0.05, 0, 0.98, 0, 16, [1, 1, 1]), box(0.07, 1.9, 0.08, -0.77, 0.95, 0, 2, [0.35, 0.22, 0.14]), box(0.07, 1.9, 0.08, 0.77, 0.95, 0, 2, [0.35, 0.22, 0.14])] },
+  jar_shelf: {
+    hp: 45, density: 24, surface: 'wood', skin: 'dark_timber',
+    parts: [
+      box(0.07, 1.66, 0.46, -0.76, 0.83, 0, 2, BROWN), box(0.07, 1.66, 0.46, 0.76, 0.83, 0, 2, BROWN), ...[0.12, 0.66, 1.2].map((y) => box(1.46, 0.05, 0.46, 0, y, 0, 3, BROWN)),
+      ...[0.36, 0.9, 1.42].flatMap((y, i) => [-0.48, 0, 0.48].map((x, k) => drum(0.16, 0.36, x, y, 0, 3, GLAZE[(i + k) % 4] as RGB, 8))),
+    ],
+  },
+  mirror_stand: { hp: 14, density: 14, surface: 'glass', skin: 'dark', parts: [box(0.86, 1.56, 0.04, 0, 0.98, 0, 14, [0.75, 0.82, 0.86]), box(0.07, 1.8, 0.1, -0.46, 0.9, 0, 2, [0.4, 0.22, 0.12]), box(0.07, 1.8, 0.1, 0.46, 0.9, 0, 2, [0.4, 0.22, 0.12])] },
+  fish_tub: { hp: 24, density: 14, surface: 'wood', skin: 'paint', parts: [drum(0.48, 0.42, 0, 0.21, 0, 9, [0.05, 0.2, 0.45]), drum(0.5, 0.12, 0, 0.5, 0, 5, [0.06, 0.24, 0.52])] },
+  plastic_stools: { hp: 16, density: 8, surface: 'wood', skin: 'paint', parts: [box(0.36, 0.95, 0.36, -0.24, 0.48, -0.2, 6, [0.55, 0.05, 0.04]), box(0.36, 0.72, 0.36, 0.24, 0.36, -0.1, 5, [0.04, 0.18, 0.5]), box(0.36, 0.46, 0.36, 0, 0.23, 0.26, 4, [0.6, 0.4, 0.04])] },
+};
+
+/** Makes everything breakable that a stage from Blender uses. */
+export function breakables(D: DestructionSystem, painter: ModelPainter, mats: MaterialLibrary, kit: Kit): void {
+  for (const id of new Set(kit.props.map((p) => p.id))) {
+    const recipe = RECIPES[id];
+    if (!recipe) throw new Error(`Nobody has said how "${id}" breaks`);
+    const { skin, ...rest } = recipe;
+    D.define({ id, ...rest, exterior: painter.materials[skin] as Material, interior: recipe.surface === 'wood' ? mats.splinter : recipe.surface === 'glass' ? mats.glassEdge : mats.rubble, intact: painter.grouped(id) });
+  }
+}

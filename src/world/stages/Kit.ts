@@ -41,8 +41,13 @@ export interface Point {
   z: number;
 }
 
+/** Vehicles whose shape comes with the location's own models. */
+export type ModelVehicle = 'tour_van' | 'delivery_truck' | 'delivery_trike' | 'canal_barge';
+/** Middle and half sizes of an upright box in which there is no ground. */
+export interface Gap { x: number; z: number; hx: number; hz: number }
+export interface PlacedModel extends Point { name: string; yaw: number }
 export interface PlacedProp extends Point { id: string; yaw: number; cover: boolean }
-export interface PlacedVehicle extends Point { kind: 'jeepney' | 'tricycle'; yaw: number; style: number }
+export interface PlacedVehicle extends Point { kind: 'jeepney' | 'tricycle' | ModelVehicle; yaw: number; style: number }
 export interface PlacedSign extends Point { lines: string[]; sub?: string; w: number; h: number; yaw: number; bg: string; fg: string }
 export interface PlacedWire { a: Point; b: Point; sag: number; flags: 'none' | 'fiesta' | 'lanterns' }
 
@@ -62,6 +67,9 @@ export class Kit {
   readonly solids: Solid[] = [];
   readonly props: PlacedProp[] = [];
   readonly vehicles: PlacedVehicle[] = [];
+  /** Finished models, by the name they have in the location's file. */
+  readonly models: PlacedModel[] = [];
+  readonly holes: Gap[] = [];
   readonly signs: PlacedSign[] = [];
   readonly wires: PlacedWire[] = [];
   readonly lights: (Point & { color: string; power: number; reach: number })[] = [];
@@ -94,6 +102,9 @@ export class Kit {
   point(x: number, y: number, z: number): Point {
     return { x: tidy(this.ox + x * this.cos + z * this.sin), y: tidy(y), z: tidy(this.oz - x * this.sin + z * this.cos) };
   }
+
+  /** Which way the frame is turned. */
+  get heading(): number { return this.yaw; }
 
   /** Mixes a list. Sorting by chance is not an option: browsers compare in different orders, so a seed would not give the same stage everywhere. */
   shuffle<T>(list: T[]): T[] {
@@ -150,10 +161,26 @@ export class Kit {
     if (cover) this.covers.push(at);
   }
 
-  vehicle(kind: PlacedVehicle['kind'], x: number, z: number, yaw: number, style: number): void {
-    const at = this.point(x, 0, z);
+  model(name: string, x = 0, y = 0, z = 0, yaw = 0): void {
+    this.models.push({ name, ...this.point(x, y, z), yaw: tidy(this.yaw + yaw) });
+  }
+
+  /** An upright round solid, given by its middle. */
+  pillar(x: number, y: number, z: number, r: number, h: number, surface: SurfaceKind): void {
+    this.solids.push({ round: true, ...this.point(x, y, z), hx: tidy(r), hy: tidy(h / 2), hz: tidy(r), yaw: 0, rx: 0, rz: 0, surface });
+  }
+
+  /** Ground nobody can walk on, such as a canal. */
+  hole(x: number, z: number, w: number, d: number): void {
+    const p = this.point(x, 0, z);
+    this.holes.push({ x: p.x, z: p.z, hx: this.cos ? w / 2 : d / 2, hz: this.cos ? d / 2 : w / 2 });
+  }
+
+  vehicle(kind: PlacedVehicle['kind'], x: number, z: number, yaw: number, style: number, y = 0): void {
+    const at = this.point(x, y, z);
     this.vehicles.push({ kind, ...at, yaw: tidy(this.yaw + yaw), style });
-    this.covers.push(at);
+    // Something down in the water shields nobody.
+    if (y >= 0) this.covers.push(at);
   }
 
   sign(lines: string[], x: number, y: number, z: number, w: number, h: number, yaw: number, bg: string, fg: string, sub?: string): void {

@@ -1,0 +1,156 @@
+// Turns the finished blocks of a location into what the game loads: one model file, its textures, and the plan data.
+//   npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer draco3dgltf   (in any folder)
+//   NODE_PATH=<that folder>/node_modules node blender-kit/blender/pack_stage.mjs vigan
+// Writes src/assets/stages/<id>.glb, src/assets/stages/<id>/*.webp and src/world/stages/data/<id>.json.
+import { createRequire } from 'node:module';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const need = createRequire(`${process.env.NODE_PATH ?? process.cwd()}/x.js`);
+const { NodeIO, Document } = need('@gltf-transform/core');
+const { ALL_EXTENSIONS, EXTMeshoptCompression } = need('@gltf-transform/extensions');
+const { copyToDocument, dedup, prune, quantize, reorder, weld } = need('@gltf-transform/functions');
+const { MeshoptDecoder, MeshoptEncoder } = need('meshoptimizer');
+const draco = need('draco3dgltf');
+
+const id = process.argv[2];
+const kit = path.resolve(import.meta.dirname, '..', 'stages', id);
+const game = path.resolve(import.meta.dirname, '..', '..', 'src');
+const stage = JSON.parse(readFileSync(path.join(kit, 'stage.json'), 'utf8'));
+await MeshoptEncoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+  'draco3d.decoder': await draco.createDecoderModule(), 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder,
+});
+
+const r3 = (v) => Math.round(v * 1000) / 1000 || 0;
+/** Yaw, then rx, then rz: the order the game turns its solids in. Boxes look the same after half a turn, so those are dropped. */
+function angles([x, y, z, w]) {
+  const m13 = 2 * (x * z + w * y); const m33 = 1 - 2 * (x * x + y * y); const m23 = 2 * (y * z - w * x);
+  const m21 = 2 * (x * y + w * z); const m22 = 1 - 2 * (x * x + z * z);
+  const half = (a) => { const b = a - Math.PI * Math.round(a / Math.PI); return Math.abs(b) < 1e-3 ? 0 : r3(b); };
+  return [half(Math.atan2(m13, m33)), half(Math.asin(Math.max(-1, Math.min(1, -m23)))), half(Math.atan2(m21, m22))];
+}
+const heading = ([x, y, z, w]) => r3(Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y)));
+
+const out = new Document();
+const scene = out.createScene(id);
+const buffer = out.createBuffer();
+/** Height of the eaves where the blocks give a pitched roof one plain box. */
+const EAVES = { vigan: 7.6 }[id];
+const materials = new Map();
+
+/** Reads one file of the kit: adds its levels of detail to the pack and returns its marks and collision shapes. */
+async function take(file, name, levels) {
+  const doc = await io.read(path.join(kit, file));
+  const data = { solids: [], marks: {} };
+  // No pictures in the pack: every file names the same ones, and the game loads them once.
+  for (const t of doc.getRoot().listTextures()) t.dispose();
+  for (const node of doc.getRoot().listNodes()) {
+    const n = node.getName();
+    const t = node.getTranslation().map(r3);
+    const [kind, surface] = n.split('_');
+    if (kind === 'COL') {
+      const s = node.getScale().map((v) => r3(Math.abs(v)));
+      data.solids.push([surface, node.getMesh().getName().includes('round') ? 1 : 0, ...t, ...s, ...angles(node.getRotation())]);
+    } else if (kind === 'LIGHT') {
+      const { color, power, reach } = node.getExtras();
+      (data.marks.LIGHT ??= []).push([...t, color.map(r3), power, reach]);
+    } else if (['HOOK', 'PERCH', 'COVER', 'SPAWN'].includes(kind)) (data.marks[kind] ??= []).push(t);
+    else if (kind === 'VEHICLE') (data.marks.VEHICLE ??= []).push([node.getExtras().kind, ...t, heading(node.getRotation())]);
+    else if (/_LOD\d$/.test(n) && levels.includes(+n.at(-1))) {
+      const mesh = node.getMesh();
+      const map = copyToDocument(out, doc, [mesh]);
+      const copy = map.get(mesh);
+      for (const p of copy.listPrimitives()) {
+        const m = p.getMaterial();
+        const known = materials.get(m.getName());
+        if (known) p.setMaterial(known); else materials.set(m.getName(), m);
+      }
+      scene.addChild(out.createNode(`${name}:${n.at(-1)}`).setMesh(copy));
+    }
+  }
+  return data;
+}
+
+/** A pitched roof is two slabs over a core, not a box people could stand on in mid-air. Its ridge runs along the box's own x. */
+function pitched(rows, perches) {
+  if (EAVES === undefined) return rows;
+  const roofs = rows.filter(([, , , y, , , hy, hz, , rx, rz]) => Math.abs(y - hy - EAVES) < 0.02 && hz >= 1.5 && hy > 0.5 && !rx && !rz);
+  // The best two of a block make lookouts: one standing astride the ridge.
+  for (const [, , x, y, z, , hy] of [...roofs].sort((a, b) => b[5] * b[7] - a[5] * a[7] || a[2] - b[2] || a[4] - b[4]).slice(0, 2)) perches.push([x, r3(y + hy + 0.12), z]);
+  return rows.flatMap((row) => {
+    if (!roofs.includes(row)) return [row];
+    const [surface, , x, y, z, hx, hy, hz, yaw] = row;
+    const pitch = Math.atan2(hy * 2, hz);
+    const reach = hz + 0.35;
+    const slabs = [-1, 1].map((s) => {
+      const off = (s * reach) / 2;
+      return [surface, 0, r3(x + off * Math.sin(yaw)), r3(y + hy - (reach / 2) * Math.tan(pitch)), r3(z + off * Math.cos(yaw)), hx, 0.1, r3(reach / 2 / Math.cos(pitch)), yaw, r3(s * pitch), 0];
+    });
+    return [[surface, 0, x, r3(y - hy / 2), z, hx, r3(hy / 2), r3(hz * 0.45), yaw, 0, 0], ...slabs];
+  });
+}
+
+async function wreck(name) {
+  const doc = await io.read(path.join(kit, 'blast', `${name}_wreck.glb`));
+  for (const t of doc.getRoot().listTextures()) t.dispose();
+  for (const node of doc.getRoot().listNodes()) {
+    if (!node.getMesh()) continue;
+    const copy = copyToDocument(out, doc, [node.getMesh()]).get(node.getMesh());
+    scene.addChild(out.createNode(`wreck:${node.getName()}`).setMesh(copy).setMatrix(node.getWorldMatrix()));
+  }
+}
+
+const SIDES = ['N', 'E', 'S', 'W'];
+const data = { modules: {}, pieces: {}, props: {}, vehicles: stage.vehicles.map((v) => v.name) };
+for (const m of stage.modules) {
+  const { solids, marks } = await take(m.file, m.name, m.role === 'edge' ? [1, 2] : [0, 1, 2]);
+  const perches = marks.PERCH ?? [];
+  const shapes = pitched(solids, m.role === 'edge' || m.role === 'base' ? [] : perches);
+  data.modules[m.name] = {
+    role: m.role, sides: SIDES.map((s) => m.sockets[s]), weight: m.often.weight ?? 1, solids: shapes,
+    hooks: marks.HOOK ?? [], perches, covers: marks.COVER ?? [], spawns: marks.SPAWN ?? [], lights: marks.LIGHT ?? [],
+    props: m.props, vehicles: (m.vehicles ?? []).map(([kind, x, z, yaw, y = 0]) => [kind, x, y, z, yaw]),
+  };
+}
+for (const p of stage.pieces) data.pieces[p.name] = (await take(p.file, p.name, p.name === 'skyline' ? [1] : [0, 1])).solids;
+for (const p of stage.props) {
+  const { solids } = await take(p.file, p.name, [0, 1]);
+  data.props[p.name] = { does: p.does, size: p.footprint_m, solids };
+  // What is left of a vehicle: a hull and the panels that fly off.
+  if (p.does === 'explodes' && existsSync(path.join(kit, 'blast', `${p.name}_wreck.glb`))) await wreck(p.name);
+}
+// Coordinates run over many repeats of a texture. Shrunk to -1..1 they fit in 16 bits; the game's textures repeat UV_SPAN times to make up for it.
+const UV_SPAN = 32;
+for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
+  const uv = p.getAttribute('TEXCOORD_0');
+  if (!uv) continue;
+  if (/^(metal|paint|glow|glow_red|dark|rubber|cloth|clay|tower|water)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
+  const a = uv.getArray();
+  // Whole repeats can go: only the fraction shows.
+  const low = [Math.floor(uv.getMinNormalized([])[0]), Math.floor(uv.getMinNormalized([])[1])];
+  const high = uv.getMaxNormalized([]);
+  const mid = [0, 1].map((k) => Math.round((low[k] + high[k]) / 2));
+  const b = new Int16Array(a.length);
+  for (let i = 0; i < a.length; i++) {
+    const v = (a[i] - mid[i % 2]) / UV_SPAN;
+    if (Math.abs(v) > 1) throw new Error(`${mesh.getName()}: texture runs over more than ${UV_SPAN * 2} repeats`);
+    b[i] = Math.round(v * 32767);
+  }
+  p.setAttribute('TEXCOORD_0', out.createAccessor().setType('VEC2').setArray(b).setNormalized(true).setBuffer(buffer));
+}
+for (const e of out.getRoot().listExtensionsUsed()) e.dispose();
+for (const a of out.getRoot().listAccessors()) a.setBuffer(buffer);
+for (const b of out.getRoot().listBuffers()) if (b !== buffer) b.dispose();
+await out.transform(prune({ keepAttributes: true }), dedup({ keepUniqueNames: true }), weld(), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 8, pattern: /^(POSITION|NORMAL|COLOR_0)$/ }));
+out.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
+
+const assets = path.join(game, 'assets', 'stages');
+mkdirSync(path.join(assets, id), { recursive: true });
+mkdirSync(path.join(game, 'world', 'stages', 'data'), { recursive: true });
+const bytes = await io.writeBinary(out);
+writeFileSync(path.join(assets, `${id}.glb`), bytes);
+for (const f of readdirSync(path.join(kit, 'textures'))) if (/\.webp$/.test(f)) copyFileSync(path.join(kit, 'textures', f), path.join(assets, id, f));
+const json = JSON.stringify(data);
+writeFileSync(path.join(game, 'world', 'stages', 'data', `${id}.json`), json);
+console.log(id, 'model', bytes.length, 'data', json.length, 'materials', [...materials.keys()].join(' '), existsSync(assets));

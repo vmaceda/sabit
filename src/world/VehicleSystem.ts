@@ -4,9 +4,11 @@ import type { Physics } from '../core/Physics';
 import { clamp, rand } from '../core/math';
 import { PLAYER } from '../game/Match';
 import { blastAssets, burntMaterial } from '../fx/BlastAssets';
+import type { Wreck } from '../fx/BlastAssets';
+import type { ModelVehicle } from './stages/Kit';
 import type { DestructionSystem, Explosion } from './DestructionSystem';
 
-export type VehicleKind = 'jeepney' | 'tricycle' | 'train';
+export type VehicleKind = 'jeepney' | 'tricycle' | 'train' | ModelVehicle;
 
 /** What the district builder knows about a parked vehicle or train car. */
 export interface VehicleSpec {
@@ -17,9 +19,14 @@ export interface VehicleSpec {
   colliders: RAPIER.Collider[];
   /** Breakable panels that belong to it. */
   panels: number[];
+  /** What it leaves behind, when that comes with the vehicle. Null: its own charred body. */
+  remains?: Wreck | null;
 }
 
 interface Rules {
+  /** Which blast it looks and sounds like. */
+  blast: 'jeepney' | 'tricycle' | 'train';
+  name: string;
   hp: number;
   radius: number;
   damage: number;
@@ -31,13 +38,17 @@ interface Rules {
 }
 
 const RULES: Record<VehicleKind, Rules> = {
-  jeepney: { hp: 420, radius: 10, damage: 190, middle: new Vector3(0, 1.4, 0.1), half: new Vector3(1, 1.3, 3), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
-  tricycle: { hp: 150, radius: 6.5, damage: 130, middle: new Vector3(0.35, 0.95, 0), half: new Vector3(0.95, 0.95, 0.95), blasts: [{ at: new Vector3(0.2, 0.1, 0), delay: 0 }] },
+  jeepney: { blast: 'jeepney', name: 'jeepney', hp: 420, radius: 10, damage: 190, middle: new Vector3(0, 1.4, 0.1), half: new Vector3(1, 1.3, 3), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
+  tricycle: { blast: 'tricycle', name: 'tricycle', hp: 150, radius: 6.5, damage: 130, middle: new Vector3(0.35, 0.95, 0), half: new Vector3(0.95, 0.95, 0.95), blasts: [{ at: new Vector3(0.2, 0.1, 0), delay: 0 }] },
   train: {
-    hp: 950, radius: 10, damage: 190, middle: new Vector3(0, 1.85, 0), half: new Vector3(7.7, 1.65, 1.35),
+    blast: 'train', name: 'train', hp: 950, radius: 10, damage: 190, middle: new Vector3(0, 1.85, 0), half: new Vector3(7.7, 1.65, 1.35),
     // The same timing as the train blast in the Blender kit.
     blasts: [{ at: new Vector3(-4.8, 0.9, 0), delay: 0 }, { at: new Vector3(0.2, 0.9, 0), delay: 0.33 }, { at: new Vector3(5, 0.9, 0), delay: 0.7 }],
   },
+  tour_van: { blast: 'jeepney', name: 'tour van', hp: 340, radius: 9, damage: 180, middle: new Vector3(0, 1.05, 0), half: new Vector3(0.95, 1.05, 2.4), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
+  delivery_truck: { blast: 'jeepney', name: 'delivery truck', hp: 440, radius: 10, damage: 190, middle: new Vector3(0, 1.45, 0), half: new Vector3(1.05, 1.45, 2.8), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
+  delivery_trike: { blast: 'tricycle', name: 'delivery trike', hp: 130, radius: 6, damage: 120, middle: new Vector3(0, 0.85, 0), half: new Vector3(0.65, 0.85, 1.3), blasts: [{ at: new Vector3(0, 0.1, 0), delay: 0 }] },
+  canal_barge: { blast: 'jeepney', name: 'canal barge', hp: 480, radius: 10, damage: 190, middle: new Vector3(0, 0.8, 0), half: new Vector3(1.7, 0.8, 5), blasts: [{ at: new Vector3(0, 0.3, 1.5), delay: 0 }] },
 };
 /** Explosions hurt sheet metal far more than people. */
 const BLAST_FACTOR = 3;
@@ -61,7 +72,7 @@ interface Vehicle extends VehicleSpec {
   by: number;
 }
 
-export interface VehicleBlast extends Explosion { kind: VehicleKind; first: boolean; middle: Vector3; along: Vector3   /** Fighter who did the most recent damage. */
+export interface VehicleBlast extends Explosion { kind: Rules['blast']; name: string; first: boolean; middle: Vector3; along: Vector3   /** Fighter who did the most recent damage. */
   by: number;
 }
 
@@ -82,6 +93,8 @@ export class VehicleSystem {
   load(specs: VehicleSpec[]): void {
     for (const v of this.list) {
       v.wreck.removeFromParent();
+      v.remains?.hull.dispose();
+      for (const p of v.remains?.pieces ?? []) p.geometry.dispose();
       v.skin.dispose();
     }
     this.list.length = 0;
@@ -97,7 +110,8 @@ export class VehicleSystem {
     const matrix = new Matrix4().compose(s.origin, new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), s.yaw), new Vector3(1, 1, 1));
     const skin = burntMaterial();
     let wreck: Object3D;
-    if (s.kind === 'tricycle') {
+    const remains = s.remains === undefined && (s.kind === 'jeepney' || s.kind === 'train') ? blastAssets().wrecks[s.kind] : s.remains ?? null;
+    if (!remains) {
       // Small enough to be its own shape: charred, and sagging to one side on burnt-out tyres.
       wreck = new Group();
       const body = s.intact.clone(true);
@@ -107,7 +121,7 @@ export class VehicleSystem {
       wreck.matrix.copy(matrix).multiply(tip).multiply(matrix.clone().invert());
       wreck.matrixAutoUpdate = false;
     } else {
-      const mesh = new Mesh(blastAssets().wrecks[s.kind].hull, skin);
+      const mesh = new Mesh(remains.hull, skin);
       mesh.castShadow = mesh.receiveShadow = true;
       wreck = mesh;
       wreck.position.copy(s.origin);
@@ -118,7 +132,7 @@ export class VehicleSystem {
     wreck.visible = false;
     this.group.add(wreck);
     const v: Vehicle = {
-      ...s, id: this.list.length, rules: RULES[s.kind], hp: RULES[s.kind].hp, alive: true, wreck, skin, matrix, inverse: matrix.clone().invert(), burnt: 0, emit: 0, by: PLAYER,
+      ...s, remains, id: this.list.length, rules: RULES[s.kind], hp: RULES[s.kind].hp, alive: true, wreck, skin, matrix, inverse: matrix.clone().invert(), burnt: 0, emit: 0, by: PLAYER,
     };
     this.list.push(v);
     for (const c of s.colliders) this.physics.tags.set(c.handle, { type: 'vehicle', surface: 'metal', vehicleId: v.id });
@@ -182,8 +196,8 @@ export class VehicleSystem {
       const long = v.kind === 'train';
       v.emit = long ? 0.05 : 0.09;
       const h = v.rules.half;
-      at.set(rand(-0.7, 0.7) * h.x, v.kind === 'tricycle' ? 0 : h.y * rand(0, 0.95), v.kind === 'jeepney' && v.alive ? -h.z * rand(0.6, 0.9) : rand(-0.7, 0.7) * h.z).add(v.rules.middle).applyMatrix4(v.matrix);
-      this.onFire?.(at, v.kind === 'tricycle' ? 0.6 : 1, heat);
+      at.set(rand(-0.7, 0.7) * h.x, v.rules.blast === 'tricycle' ? 0 : h.y * rand(0, 0.95), v.kind === 'jeepney' && v.alive ? -h.z * rand(0.6, 0.9) : rand(-0.7, 0.7) * h.z).add(v.rules.middle).applyMatrix4(v.matrix);
+      this.onFire?.(at, v.rules.blast === 'tricycle' ? 0.6 : 1, heat);
     }
   }
 
@@ -197,16 +211,15 @@ export class VehicleSystem {
       v.burnt = WRECK_BURNS;
       for (const p of v.panels) this.destruction.damage(p, 9999, new Vector3(0, 7, 0), at, v.by);
     }
-    if (v.kind !== 'tricycle') this.throwPieces(v, at, index);
+    if (v.remains) this.throwPieces(v, v.remains, at, index);
     this.onExplosion?.({
-      position: at.setY(at.y + 0.9), radius: v.rules.radius, damage: v.rules.damage, kind: v.kind, first: index === 0, by: v.by,
+      position: at.setY(at.y + 0.9), radius: v.rules.radius, damage: v.rules.damage, kind: v.rules.blast, name: v.rules.name, first: index === 0, by: v.by,
       middle: v.origin.clone(), along: new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), v.yaw),
     });
   }
 
   /** Each piece leaves with the blast nearest to it. */
-  private throwPieces(v: Vehicle, at: Vector3, index: number): void {
-    const { pieces } = blastAssets().wrecks[v.kind as 'jeepney' | 'train'];
+  private throwPieces(v: Vehicle, { pieces }: Wreck, at: Vector3, index: number): void {
     const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), v.yaw);
     for (const piece of pieces) {
       const nearest = v.rules.blasts.reduce((best, b, i) => (Math.abs(b.at.x - piece.position.x) < Math.abs((v.rules.blasts[best] as { at: Vector3 }).at.x - piece.position.x) ? i : best), 0);

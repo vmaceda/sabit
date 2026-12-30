@@ -24,11 +24,15 @@ Then open the address Vite prints. For a static build, `npm run build` type-chec
 - **Wave Survival**: endless waves, one life.
 - **Team Deathmatch**: Eagles against Crocs, 6 v 6. First team to 50 kills, or most after ten minutes.
 - **Deathmatch**: you against seven others. First to 25 kills, or most after eight minutes.
-
-The two deathmatches move around. Each new match is either Manila or **Intramuros**, a walled city that is laid out afresh every time, in late gold light or after rain. The solo modes stay in Manila.
-
-Every Intramuros stage has a number, shown on the pause menu. "Copy link to this stage" gives an address that builds the same one again: `?stage=intramuros&seed=8`. `?stage=manila` keeps every match in Manila.
 - **Score Attack**: five minutes, unlimited respawns.
+
+The two deathmatches move around. Each new match is either Manila or one of three places that are laid out afresh every time. The solo modes stay in Manila.
+
+- **Intramuros**: a walled city, in late gold light or after rain.
+- **Vigan**: brick houses with tiled roofs around a bell tower, at noon or dusk.
+- **Binondo**: shop streets with lit signs and a canal, at blue hour or on a rainy night. Falling into the canal costs up to 20 health, never the last of it, and puts you back on the nearest street.
+
+Every one of these stages has a number, shown on the pause menu. "Copy link to this stage" gives an address that builds the same one again: `?stage=intramuros&seed=8`. `vigan` and `binondo` work the same way. `?stage=manila` keeps every match in Manila.
 
 Every other fighter is a computer-controlled bot; there is no online play.
 

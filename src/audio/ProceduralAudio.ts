@@ -107,6 +107,8 @@ export class ProceduralAudio {
   private whirr!: { gain: GainNode; osc: OscillatorNode; osc2: OscillatorNode; filter: BiquadFilterNode };
   private ambience!: GainNode;
   private ambTraffic!: GainNode;
+  /** How hard it rains on the current map, 0..1. */
+  rain = 0;
   private ambDrizzle!: GainNode;
   private readonly sampleLoops = new Map<string, SampleLoop>();
   private pitch = 1;
@@ -311,7 +313,7 @@ export class ProceduralAudio {
     }
     if (ambDriz) {
       this.ambDrizzle.gain.setTargetAtTime(0, t, 0.4);
-      ambDriz.gain.gain.setTargetAtTime(0.25, t, 0.4);
+      ambDriz.gain.gain.setTargetAtTime(0.25 + 0.9 * this.rain, t, 0.4);
     }
     this.ambience.gain.setTargetAtTime(s.playing ? 0.16 : 0.1, t, 0.4);
     if (s.playing && s.health > 0 && s.health < 30) {
@@ -699,6 +701,12 @@ export class ProceduralAudio {
       this.burst(out, 'bandpass', 520, 0.8, 0.3, 0.45 * size + 0.1, { to: 260, attack: 0.02, delay });
       for (let i = 0; i < 7; i++) this.tone(rand(900, 2300), 0.03, { to: rand(1500, 3200), gain: 0.03, delay: delay + rand(0.1, 0.45), out });
     }
+  }
+
+  /** Somebody goes into the canal. */
+  splash(at: Vector3): void {
+    const out = this.spot(at, 60);
+    if (out && !this.sample('fall_water', out, 1.2, 30, true)) this.underneath(out, 'water', 1);
   }
 
   /** A fighter hits the ground, `speed` m/s down. The recordings start before the body lands, so they play from the impact. */

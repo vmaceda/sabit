@@ -105,6 +105,16 @@ export class PlayerController {
     this.zip.reset();
   }
 
+  /** Somewhere else in the same life: health, ammo and view stay. */
+  move(to: Vector3): void {
+    this.position.copy(to);
+    this.prev.copy(to);
+    this.velocity.set(0, 0, 0);
+    this.sliding = false;
+    this.body.teleport(to);
+    this.zip.reset();
+  }
+
   kick(pitch: number, yaw: number): void {
     this.recoil.pitchVel += pitch * 26;
     this.recoil.yawVel += rand(-1, 1) * yaw * 26;

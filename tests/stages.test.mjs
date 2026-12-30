@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { FIXED, RANDOM, address, fromAddress, pickStage } from '../src/game/Stages.ts';
 import { CELL, CELLS, mismatches } from '../src/world/stages/Grid.ts';
+import { turned } from '../src/world/stages/Premade.ts';
 import { LOCATIONS, draft, plan } from '../src/world/stages/index.ts';
 
 const print = (p) => JSON.stringify([p.seed, p.look.id, p.layout, p.kit.items.length, p.kit.solids, p.kit.props, p.kit.vehicles, p.kit.spawns, p.kit.perches, p.kit.hooks]);
@@ -42,10 +44,39 @@ for (const id of RANDOM) {
 
 test('nothing about a stage depends on the order a browser sorts in', () => {
   const dir = new URL('../src/world/stages/', import.meta.url);
-  for (const f of readdirSync(dir)) {
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.ts'))) {
     const text = readFileSync(new URL(f, dir), 'utf8');
     assert.doesNotMatch(text, /sort\(\(\) =>/, f);
     if (!/Builder|Textures/.test(f)) assert.doesNotMatch(text, /Math\.random/, f);
+  }
+});
+
+test('a block from Blender is turned to fit, and what stays open is closed', () => {
+  assert.deepEqual(turned(['road', 'wall', 'road', 'wall'], ['wall', 'road', 'wall', 'road']), { quarters: 1, close: [] });
+  assert.deepEqual(turned(['path', 'path', 'path', 'path'], ['path', 'wall', 'path', 'path']), { quarters: 0, close: [[1, 'stopper_path']] });
+  assert.equal(turned(['path', 'wall', 'path', 'wall'], ['road', 'wall', 'road', 'wall']), null);
+});
+
+for (const id of RANDOM.filter((r) => LOCATIONS[r].models)) {
+  test(`${id}: the model file holds every model a stage asks for, and stays small`, () => {
+    const file = readFileSync(new URL(`../src/assets/stages/${id}.glb`, import.meta.url));
+    assert.ok(gzipSync(file).length < 2.5 * 1024 * 1024, 'over 2.5 MB on the way to the player');
+    const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+    const names = new Set(nodes.map((n) => n.name.slice(0, n.name.lastIndexOf(':'))));
+    for (let seed = 1; seed <= 25; seed++) {
+      const { kit } = plan(id, seed);
+      for (const m of [...kit.models.map((k) => k.name), ...kit.props.map((p) => p.id), ...kit.vehicles.map((v) => v.kind)]) assert.ok(names.has(m), m);
+    }
+  });
+}
+
+test('binondo: nobody starts in the canal or is sent through it', () => {
+  for (const seed of [1, 2, 3, 40, 77]) {
+    const { kit, nav } = plan('binondo', seed);
+    assert.equal(kit.holes.length, 3);
+    for (const h of kit.holes) assert.ok(!nav.walkable(h.x, h.z));
+    const inside = (p) => kit.holes.some((h) => Math.abs(p.x - h.x) < h.hx && Math.abs(p.z - h.z) < h.hz);
+    assert.ok(![...kit.spawns.flat(), ...nav.open()].some(inside));
   }
 });
 

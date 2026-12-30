@@ -6,7 +6,9 @@ import { type JeepneyStyle, buildJeepney } from './Jeepney';
 import type { District } from './ManilaDistrictBuilder';
 import type { MaterialLibrary } from './MaterialLibrary';
 import { type TricycleStyle, buildTricycle } from './Tricycle';
+import type { Wreck } from '../fx/BlastAssets';
 import type { VehicleSpec } from './VehicleSystem';
+import type { ModelVehicle } from './stages/Kit';
 
 /** Parks vehicles that can be blown up, on any map. */
 export class Parking {
@@ -45,6 +47,18 @@ export class Parking {
     const intact = new Group();
     intact.add(buildTricycle(batch, style, x, y, z, yaw));
     this.park(batch, intact, { kind: 'tricycle', origin: new Vector3(x, y, z), yaw, intact, colliders, panels: [] });
+  }
+
+  /** A vehicle from the location's own models. */
+  model(kind: ModelVehicle, x: number, y: number, z: number, yaw: number, body: Group, [w, h, d]: readonly [number, number, number], remains: Wreck | null): void {
+    const frame = new Batcher();
+    frame.setFrame(x, y, z, yaw);
+    body.position.set(x, y, z);
+    body.rotation.y = yaw;
+    const intact = new Group();
+    intact.add(body);
+    this.group.add(intact);
+    this.vehicles.push({ kind, origin: new Vector3(x, y, z), yaw, intact, colliders: [this.solid(frame, 0, h / 2, 0, w, h, d)], panels: [], remains });
   }
 
   private solid(frame: Batcher, x: number, y: number, z: number, w: number, h: number, d: number): VehicleSpec['colliders'][number] {
