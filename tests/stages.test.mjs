@@ -57,7 +57,7 @@ test('a block from Blender is turned to fit, and what stays open is closed', () 
   assert.equal(turned(['path', 'wall', 'path', 'wall'], ['road', 'wall', 'road', 'wall']), null);
 });
 
-for (const id of RANDOM.filter((r) => LOCATIONS[r].models)) {
+for (const id of RANDOM.filter((r) => LOCATIONS[r].models || LOCATIONS[r].extras)) {
   test(`${id}: the model file holds every model a stage asks for, and stays small`, () => {
     const file = readFileSync(new URL(`../src/assets/stages/${id}.glb`, import.meta.url));
     assert.ok(gzipSync(file).length < 2.5 * 1024 * 1024, 'over 2.5 MB on the way to the player');
@@ -65,10 +65,36 @@ for (const id of RANDOM.filter((r) => LOCATIONS[r].models)) {
     const names = new Set(nodes.map((n) => n.name.slice(0, n.name.lastIndexOf(':'))));
     for (let seed = 1; seed <= 25; seed++) {
       const { kit } = plan(id, seed);
-      for (const m of [...kit.models.map((k) => k.name), ...kit.props.map((p) => p.id), ...kit.vehicles.map((v) => v.kind)]) assert.ok(names.has(m), m);
+      const parked = kit.vehicles.map((v) => v.kind).filter((k) => LOCATIONS[id].models || !['jeepney', 'tricycle'].includes(k));
+      for (const m of [...kit.models.map((k) => k.name), ...(LOCATIONS[id].models ? kit.props.map((p) => p.id) : []), ...parked]) assert.ok(names.has(m), m);
     }
   });
 }
+
+for (const id of RANDOM) {
+  test(`${id}: every fighter has an outfit, small enough to fetch on the way`, () => {
+    let total = 0;
+    for (const kind of ['enforcer', 'marksman', 'raider']) for (const map of ['base', 'normal', 'orm', 'team']) total += readFileSync(new URL(`../src/assets/outfits/${id}/${kind}_${map}.webp`, import.meta.url)).length;
+    assert.ok(total < 2 * 1024 * 1024, `${total} bytes`);
+  });
+
+  test(`${id}: something other than a jeepney can blow up, but not on every corner`, () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const { kit } = plan(id, seed);
+      assert.ok(kit.vehicles.length <= 19, `${kit.vehicles.length} in stage ${seed}`);
+      assert.ok(kit.vehicles.some((v) => !['jeepney', 'tricycle'].includes(v.kind)));
+    }
+  });
+}
+
+test('a wreck lies the way its vehicle stood', () => {
+  for (const [id, kinds] of [['intramuros', ['supply_truck']], ['vigan', ['tour_van']], ['binondo', ['delivery_truck', 'canal_barge']]]) {
+    const file = readFileSync(new URL(`../src/assets/stages/${id}.glb`, import.meta.url));
+    const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+    // Blown up lying along x in Blender; the game's vehicles point along z.
+    for (const k of kinds) assert.ok(Math.abs(nodes.find((n) => n.name === `wreck:${k}_hull`).rotation[1] - Math.SQRT1_2) < 1e-3, k);
+  }
+});
 
 test('binondo: nobody starts in the canal or is sent through it', () => {
   for (const seed of [1, 2, 3, 40, 77]) {

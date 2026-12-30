@@ -593,10 +593,11 @@ function dress(k: Kit, layout: Layout): void {
     for (const side of [first, -first]) {
       const along = k.range(7.5, 11.5);
       const [x, z] = place(along, side * (parked && side === first ? 4.2 : 4.9));
-      if (parked && side === first) { k.vehicle(i < 4 ? 'jeepney' : 'tricycle', x, z, yaw + (k.random() < 0.5 ? Math.PI : 0) + k.range(-0.06, 0.06), i); continue; }
+      if (parked && side === first) { k.vehicle(i === 1 || i === 3 ? 'supply_truck' : i < 4 ? 'jeepney' : 'tricycle', x, z, yaw + (k.random() < 0.5 ? Math.PI : 0) + k.range(-0.06, 0.06), i); continue; }
       const kind = k.pick(['barrier', 'barrier', 'planter', 'kalesa', 'stall', 'crate', 'genset']);
       const turn = kind === 'barrier' || kind === 'planter' ? yaw + k.range(-0.25, 0.25) : kind === 'stall' ? yaw + (side * Math.PI) / 2 : yaw + k.range(-0.3, 0.3);
-      k.prop(kind, x, 0, z, turn, true);
+      if (kind === 'genset') k.vehicle('genset', x, z, turn, i);
+      else k.prop(kind, x, 0, z, turn, true);
       if (kind === 'crate') k.prop('crate', x, 1.2, z, turn + 0.4);
       if (kind === 'stall') { const p = place(along + 2.1, side * 5.2); k.prop('lpg', p[0], 0, p[1]); }
       if (kind === 'planter' || k.random() < 0.3) { const p = place(along - 2.2, side * 5.4); k.prop('jar', p[0], 0, p[1]); }

@@ -41,8 +41,8 @@ export interface Point {
   z: number;
 }
 
-/** Vehicles whose shape comes with the location's own models. */
-export type ModelVehicle = 'tour_van' | 'delivery_truck' | 'delivery_trike' | 'canal_barge';
+/** What can blow up and whose shape comes with the location's own models. */
+export type ModelVehicle = 'tour_van' | 'delivery_truck' | 'delivery_trike' | 'canal_barge' | 'supply_truck' | 'genset' | 'timber_stack';
 /** Middle and half sizes of an upright box in which there is no ground. */
 export interface Gap { x: number; z: number; hx: number; hz: number }
 export interface PlacedModel extends Point { name: string; yaw: number }

@@ -1,10 +1,12 @@
 import {
   AddEquation, AdditiveBlending, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type WebGLProgramParametersWithUniforms, ZeroFactor,
+  MeshBasicMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4, type WebGLProgramParametersWithUniforms, ZeroFactor,
 } from 'three';
 import { type Physics, SOLID } from '../core/Physics';
 import { clamp, rand } from '../core/math';
+import { type Look, MANILA_LOOK } from '../world/Look';
 import { type BookMaps, type BookName, blastAssets } from './BlastAssets';
+import type { StreetBook } from './PlaceAssets';
 
 interface Book {
   columns: number;
@@ -19,12 +21,17 @@ interface Book {
   seconds: number;
 }
 
+type AnyBook = BookName | StreetBook;
+
 /** Rendered from the fluid simulations in blender-kit/effects. */
-const BOOKS: Record<BookName, Book> = {
+const BOOKS: Record<AnyBook, Book> = {
   grenade: { columns: 8, rows: 4, frames: 32, width: 8, height: 8, ground: 0.05, top: 0.94, seconds: 2 },
   vehicle: { columns: 8, rows: 5, frames: 40, width: 17, height: 17, ground: 0, top: 0.9, seconds: 3 },
   // All three blasts of a train car, seen from its side.
   train: { columns: 8, rows: 5, frames: 40, width: 37, height: 20.8, ground: 0, top: 0.72, seconds: 3.33 },
+  // Burnt beside a house: a skirt of plaster dust, and smoke that stays low.
+  truck: { columns: 8, rows: 6, frames: 48, width: 17, height: 17, ground: 0, top: 0.9, seconds: 4 },
+  genset: { columns: 8, rows: 6, frames: 48, width: 10.6, height: 10.6, ground: 0, top: 0.9, seconds: 3.17 },
 };
 const MAX_PER_BOOK = 10;
 const MAX_SCORCH = 16;
@@ -35,7 +42,39 @@ const EMBER_SECONDS = 9;
 
 /** Smoke is drawn before the volumetric fog and skips it, so it fades into the distance by itself. */
 export const SMOKE_HAZE = /* glsl */ `
-  vec3 smokeHaze(vec3 c, float dist) { return mix(c, vec3(0.42, 0.3, 0.27), 1.0 - exp(-dist * 0.0075)); }`;
+  uniform vec4 uHaze;
+  vec3 smokeHaze(vec3 c, float dist) { return mix(c, uHaze.rgb, 1.0 - exp(-dist * uHaze.a)); }`;
+
+/** Light on smoke and dust, shared by everything that draws them. Set for Manila; other places are worked out from there. */
+export const SMOKE_AIR = {
+  uHaze: { value: new Vector4(0.42, 0.3, 0.27, 0.0075) },
+  uSunWay: { value: new Vector3(-0.834, 0.362, 0.422) },
+  uSunlit: { value: new Vector3(1.42, 1.1, 0.84) },
+  uShaded: { value: new Vector3(0.5, 0.5, 0.56) },
+  /** Brightness of plain dust and smoke against Manila's. */
+  uDay: { value: new Vector3(1, 1, 1) },
+};
+const MANILA_AIR = Object.fromEntries(Object.entries(SMOKE_AIR).map(([k, u]) => [k, u.value.clone()])) as { [K in keyof typeof SMOKE_AIR]: (typeof SMOKE_AIR)[K]['value'] };
+
+export function lightSmoke(look: Look): void {
+  const rgb = (l: Look): { sun: Vector3; fill: Vector3; far: Vector3 } => {
+    const v = (c: string, k: number): Vector3 => { const x = new Color(c); return new Vector3(x.r, x.g, x.b).multiplyScalar(k); };
+    return { sun: v(l.sun.color, l.sun.power), fill: v(l.fill.sky, l.fill.power), far: v(l.air.far, 1) };
+  };
+  const [here, home] = [rgb(look), rgb(MANILA_LOOK)];
+  const scale = (out: Vector3, base: Vector3, a: Vector3, b: Vector3, max: number): void => {
+    out.set(...(['x', 'y', 'z'] as const).map((k) => Math.min(max, (base[k] * a[k]) / b[k])) as [number, number, number]);
+  };
+  scale(SMOKE_AIR.uSunlit.value, MANILA_AIR.uSunlit, here.sun.clone().add(here.fill), home.sun.clone().add(home.fill), 1.5);
+  scale(SMOKE_AIR.uShaded.value, MANILA_AIR.uShaded, here.fill, home.fill, 0.75);
+  const haze = new Vector3();
+  const m = MANILA_AIR.uHaze;
+  scale(haze, new Vector3(m.x, m.y, m.z), here.far, home.far, 0.9);
+  SMOKE_AIR.uHaze.value.set(haze.x, haze.y, haze.z, (m.w * look.air.density) / MANILA_LOOK.air.density);
+  SMOKE_AIR.uSunWay.value.set(...look.sun.direction).normalize();
+  const mean = (a: Vector3, b: Vector3): number => (a.x + a.y + a.z + b.x + b.y + b.z);
+  SMOKE_AIR.uDay.value.setScalar(Math.min(1.25, mean(SMOKE_AIR.uSunlit.value, SMOKE_AIR.uShaded.value) / mean(MANILA_AIR.uSunlit, MANILA_AIR.uShaded)));
+}
 
 interface Puff { at: Vector3; scale: number; age: number; seconds: number; flip: number }
 
@@ -46,7 +85,7 @@ class Flipbook {
   private readonly play = new Float32Array(MAX_PER_BOOK * 4);
   private readonly attrs: InstancedBufferAttribute[];
 
-  constructor(private readonly book: Book, maps: BookMaps) {
+  constructor(private readonly book: Book, maps: BookMaps | null) {
     const g = new InstancedBufferGeometry();
     const quad = new PlaneGeometry(1, 1);
     g.index = quad.index;
@@ -57,13 +96,14 @@ class Flipbook {
     g.setAttribute('iPlay', this.attrs[1] as InstancedBufferAttribute);
     const f = (n: number): string => n.toFixed(4);
     this.mesh = new Mesh(g, new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor, uniforms: { map: { value: maps.color }, light: { value: maps.light } },
+      transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor, uniforms: { map: { value: maps?.color ?? null }, light: { value: maps?.light ?? null }, ...SMOKE_AIR },
       vertexShader: /* glsl */ `
         attribute vec4 iPlace; attribute vec4 iPlay;
+        uniform vec3 uSunWay;
         varying vec2 vCell; varying vec3 vPlay; varying vec3 vSun;
         void main() {
-          // The low sun as the picture sees it: right, up and towards the viewer.
-          vSun = (viewMatrix * vec4(-0.834, 0.362, 0.422, 0.0)).xyz * vec3(iPlay.y, 1.0, 1.0);
+          // The sun as the picture sees it: right, up and towards the viewer.
+          vSun = (viewMatrix * vec4(uSunWay, 0.0)).xyz * vec3(iPlay.y, 1.0, 1.0);
           vCell = vec2(position.x * iPlay.y, position.y) + 0.5; vPlay = vec3(iPlay.x, iPlay.z, distance(cameraPosition, iPlace.xyz));
           vec2 size = vec2(${f(book.width)}, ${f(book.height)}) * iPlace.w;
           // The cloud is as deep as it is wide. Stand the picture near its front, so its foot covers what it surrounds.
@@ -84,7 +124,7 @@ class Flipbook {
           gl_Position.z = n.z / max(n.w, 0.001) * gl_Position.w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D map; uniform sampler2D light;
+        uniform sampler2D map; uniform sampler2D light; uniform vec3 uSunlit; uniform vec3 uShaded;
         varying vec2 vCell; varying vec3 vPlay; varying vec3 vSun;
         ${SMOKE_HAZE}
         vec4 cell(sampler2D sheet, float i) {
@@ -107,7 +147,7 @@ class Flipbook {
           n.z = sqrt(max(0.05, 1.0 - dot(n.xy, n.xy)));
           float sun = dot(normalize(n), normalize(vSun)) * 0.5 + 0.5;
           // Smoke is lit by the game's own sun: warm on its side, blue-grey on the other. Fire is bright enough to bloom.
-          vec3 shade = mix(vec3(0.5, 0.5, 0.56), vec3(1.42, 1.1, 0.84), sun * sun);
+          vec3 shade = mix(uShaded, uSunlit, sun * sun);
           col = mix(smokeHaze(col * shade, vPlay.z), col * col * vec3(6.5, 4.6, 3.4), fire);
           float edge = smoothstep(0.0, 0.05, vCell.x) * smoothstep(1.0, 0.95, vCell.x) * smoothstep(1.0, ${f(book.top)}, vCell.y) * smoothstep(0.0, ${f(book.ground > 0 ? 0.16 : 0.07)}, vCell.y - ${f(Math.max(0, book.ground - 0.05))});
           float alpha = c.a * vPlay.y * edge;
@@ -119,6 +159,15 @@ class Flipbook {
     this.mesh.renderOrder = 19;
     g.instanceCount = 0;
   }
+
+  /** Pictures that arrive later than the game does. */
+  open(maps: BookMaps): void {
+    const u = this.mesh.material.uniforms as Record<'map' | 'light', { value: unknown }>;
+    u.map.value = maps.color;
+    u.light.value = maps.light;
+  }
+
+  get ready(): boolean { return !!(this.mesh.material.uniforms.map as { value: unknown }).value; }
 
   add(at: Vector3, scale: number, speed: number, flip = Math.random() < 0.5 ? -1 : 1): void {
     if (this.puffs.length >= MAX_PER_BOOK) this.puffs.shift();
@@ -151,7 +200,7 @@ interface Ring { mesh: Mesh; age: number; seconds: number; radius: number }
 /** The large parts of an explosion: simulated fire, the pressure ring and the burn left on the ground. */
 export class Blasts {
   readonly group = new Group();
-  private readonly books: Record<BookName, Flipbook>;
+  private readonly books: Record<AnyBook, Flipbook>;
   private readonly rings: Ring[] = [];
   private ringNext = 0;
   private readonly scorches: InstancedMesh;
@@ -165,7 +214,7 @@ export class Blasts {
 
   constructor(private readonly physics: Physics) {
     const { fire, crater, scorch } = blastAssets();
-    this.books = { grenade: new Flipbook(BOOKS.grenade, fire.grenade), vehicle: new Flipbook(BOOKS.vehicle, fire.vehicle), train: new Flipbook(BOOKS.train, fire.train) };
+    this.books = { grenade: new Flipbook(BOOKS.grenade, fire.grenade), vehicle: new Flipbook(BOOKS.vehicle, fire.vehicle), train: new Flipbook(BOOKS.train, fire.train), truck: new Flipbook(BOOKS.truck, null), genset: new Flipbook(BOOKS.genset, null) };
     const mark = new MeshStandardMaterial({ map: crater.map, normalMap: crater.normalMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, roughness: 0.95 });
     this.scorches = new InstancedMesh(new PlaneGeometry(1, 1), mark, MAX_SCORCH);
     this.scorches.renderOrder = 2;
@@ -209,8 +258,15 @@ export class Blasts {
   }
 
   /** `flip` -1 mirrors the picture; left out, it is random. */
-  fire(book: BookName, at: Vector3, scale: number, speed = 1, flip?: number): void {
-    this.books[book].add(at, scale, speed, flip);
+  fire(book: AnyBook, at: Vector3, scale: number, speed = 1, flip?: number): void {
+    // Until its own pictures are there, the jeepney's fire at the same size will do.
+    if (this.books[book].ready) this.books[book].add(at, scale, speed, flip);
+    else this.books.vehicle.add(at, (scale * BOOKS[book].width) / BOOKS.vehicle.width, speed, flip);
+  }
+
+  lend(books: Record<StreetBook, BookMaps>): void {
+    this.books.truck.open(books.truck);
+    this.books.genset.open(books.genset);
   }
 
   ring(at: Vector3, radius: number, seconds: number): void {

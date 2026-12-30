@@ -60,7 +60,8 @@ export async function loadStageModels(id: string): Promise<StageModels> {
     const parts: Part[] = [];
     node.traverse((o) => { if (o instanceof Mesh) parts.push(read(o)); });
     const levels = models.get(name) ?? [];
-    levels[wreck ? 0 : Number(full.slice(cut + 1))] = parts;
+    const at = wreck ? 0 : Number(full.slice(cut + 1));
+    levels[at] = [...(levels[at] ?? []), ...parts];
     models.set(name, levels);
   }
   gltf.scene.traverse((o) => { if (o instanceof Mesh) { (o.geometry as BufferGeometry).dispose(); (o.material as Material).dispose(); } });
@@ -208,7 +209,9 @@ export class ModelPainter {
           vec2 k = vec2(3.1, 1.3);
           for (int i = 0; i < 4; i++) { s += k * cos(dot(at.xz, k) + waveTime * (1.0 + float(i) * 0.45)) * a / length(k); k = mat2(0.35, 1.5, -1.45, 0.4) * k; a *= 0.72; }
           normal = normalize(mat3(viewMatrix) * normalize(vec3(-s.x, 1.0, -s.y)));
-        }`);
+        }`).replace('#include <opaque_fragment>', `#include <opaque_fragment>
+        // The mirrored flash of an explosion right above would be too bright to store.
+        gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(24.0));`);
     };
   }
 

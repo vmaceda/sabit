@@ -9,6 +9,7 @@ import path from 'node:path';
 const need = createRequire(`${process.env.NODE_PATH ?? process.cwd()}/x.js`);
 const { NodeIO, Document } = need('@gltf-transform/core');
 const { ALL_EXTENSIONS, EXTMeshoptCompression } = need('@gltf-transform/extensions');
+const { getBounds } = need('@gltf-transform/core');
 const { copyToDocument, dedup, prune, quantize, reorder, weld } = need('@gltf-transform/functions');
 const { MeshoptDecoder, MeshoptEncoder } = need('meshoptimizer');
 const draco = need('draco3dgltf');
@@ -37,6 +38,10 @@ const scene = out.createScene(id);
 const buffer = out.createBuffer();
 /** Height of the eaves where the blocks give a pitched roof one plain box. */
 const EAVES = { vigan: 7.6 }[id];
+/** Intramuros is drawn by the game itself. Only what blows up there comes from the kit. */
+const ONLY = { intramuros: ['supply_truck', 'genset'] }[id];
+/** Tinted enamel in all but name: it needs no pictures. */
+const RENAME = ONLY ? { lime_plaster: 'paint' } : {};
 const materials = new Map();
 
 /** Reads one file of the kit: adds its levels of detail to the pack and returns its marks and collision shapes. */
@@ -63,6 +68,7 @@ async function take(file, name, levels) {
       const copy = map.get(mesh);
       for (const p of copy.listPrimitives()) {
         const m = p.getMaterial();
+        m.setName(RENAME[m.getName()] ?? m.getName());
         const known = materials.get(m.getName());
         if (known) p.setMaterial(known); else materials.set(m.getName(), m);
       }
@@ -91,19 +97,29 @@ function pitched(rows, perches) {
   });
 }
 
+/** These were blown up lying along x with the nose at -x. In the game a vehicle points along +z. */
+const ALONG_X = ['supply_truck', 'tour_van', 'delivery_truck', 'canal_barge'];
+const quarter = (m) => m.map((v, i) => (i % 4 === 0 ? m[i + 2] : i % 4 === 2 ? -m[i - 2] : v));
+
 async function wreck(name) {
+  let flying = 0;
   const doc = await io.read(path.join(kit, 'blast', `${name}_wreck.glb`));
   for (const t of doc.getRoot().listTextures()) t.dispose();
   for (const node of doc.getRoot().listNodes()) {
     if (!node.getMesh()) continue;
     const copy = copyToDocument(out, doc, [node.getMesh()]).get(node.getMesh());
-    scene.addChild(out.createNode(`wreck:${node.getName()}`).setMesh(copy).setMatrix(node.getWorldMatrix()));
+    // Loose planks: those that stay near are the heap that is left, the others fly.
+    const plank = node.getName().match(/_plank_(\d+)$/);
+    const at = getBounds(node);
+    const [x, z] = [0, 2].map((i) => (at.min[i] + at.max[i]) / 2);
+    const label = !plank ? node.getName() : Math.hypot(x, z) < 2.4 ? `${name}_hull` : `${name}_panel_${++flying}`;
+    scene.addChild(out.createNode(`wreck:${label}`).setMesh(copy).setMatrix(ALONG_X.includes(name) ? quarter(node.getWorldMatrix()) : node.getWorldMatrix()));
   }
 }
 
 const SIDES = ['N', 'E', 'S', 'W'];
-const data = { modules: {}, pieces: {}, props: {}, vehicles: stage.vehicles.map((v) => v.name) };
-for (const m of stage.modules) {
+const data = { modules: {}, pieces: {}, props: {}, vehicles: (stage.vehicles ?? []).map((v) => v.name) };
+for (const m of ONLY ? [] : stage.modules) {
   const { solids, marks } = await take(m.file, m.name, m.role === 'edge' ? [1, 2] : [0, 1, 2]);
   const perches = marks.PERCH ?? [];
   const shapes = pitched(solids, m.role === 'edge' || m.role === 'base' ? [] : perches);
@@ -113,12 +129,13 @@ for (const m of stage.modules) {
     props: m.props, vehicles: (m.vehicles ?? []).map(([kind, x, z, yaw, y = 0]) => [kind, x, y, z, yaw]),
   };
 }
-for (const p of stage.pieces) data.pieces[p.name] = (await take(p.file, p.name, p.name === 'skyline' ? [1] : [0, 1])).solids;
+for (const p of ONLY ? [] : stage.pieces) data.pieces[p.name] = (await take(p.file, p.name, p.name === 'skyline' ? [1] : [0, 1])).solids;
 for (const p of stage.props) {
+  if (ONLY && !ONLY.includes(p.name)) continue;
   const { solids } = await take(p.file, p.name, [0, 1]);
   data.props[p.name] = { does: p.does, size: p.footprint_m, solids };
   // What is left of a vehicle: a hull and the panels that fly off.
-  if (p.does === 'explodes' && existsSync(path.join(kit, 'blast', `${p.name}_wreck.glb`))) await wreck(p.name);
+  if (existsSync(path.join(kit, 'blast', `${p.name}_wreck.glb`))) await wreck(p.name);
 }
 // Coordinates run over many repeats of a texture. Shrunk to -1..1 they fit in 16 bits; the game's textures repeat UV_SPAN times to make up for it.
 const UV_SPAN = 32;
@@ -150,7 +167,7 @@ mkdirSync(path.join(assets, id), { recursive: true });
 mkdirSync(path.join(game, 'world', 'stages', 'data'), { recursive: true });
 const bytes = await io.writeBinary(out);
 writeFileSync(path.join(assets, `${id}.glb`), bytes);
-for (const f of readdirSync(path.join(kit, 'textures'))) if (/\.webp$/.test(f)) copyFileSync(path.join(kit, 'textures', f), path.join(assets, id, f));
+for (const f of readdirSync(path.join(kit, 'textures'))) if (/\.webp$/.test(f) && (!ONLY || [...materials.keys()].some((m) => f.startsWith(`${m}_`)))) copyFileSync(path.join(kit, 'textures', f), path.join(assets, id, f));
 const json = JSON.stringify(data);
-writeFileSync(path.join(game, 'world', 'stages', 'data', `${id}.json`), json);
+if (!ONLY) writeFileSync(path.join(game, 'world', 'stages', 'data', `${id}.json`), json);
 console.log(id, 'model', bytes.length, 'data', json.length, 'materials', [...materials.keys()].join(' '), existsSync(assets));

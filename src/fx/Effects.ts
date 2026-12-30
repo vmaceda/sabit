@@ -4,12 +4,15 @@ import {
   MeshStandardMaterial, type Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, ShaderMaterial, Mesh, Vector3, ZeroFactor,
 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
-import { Layer, type Physics, groups } from '../core/Physics';
+import { Layer, type Physics, SOLID, groups } from '../core/Physics';
 import { clamp, lerp, mulberry32, rand } from '../core/math';
 import type { AtmospherePass } from '../world/AtmospherePass';
 import type { WeaponId } from '../weapons/WeaponDefs';
 import { type GrenadeKind } from './BlastAssets';
-import { Blasts, SMOKE_HAZE } from './Blasts';
+import type { Look } from '../world/Look';
+import type { BookMaps } from './BlastAssets';
+import { Blasts, SMOKE_AIR, SMOKE_HAZE, lightSmoke } from './Blasts';
+import type { StreetBook } from './PlaceAssets';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 
 const MAX_PARTICLES = 1600;
@@ -65,7 +68,7 @@ class Particles {
     this.attrs = [attr('iPos', this.pos, 3), attr('iVel', this.vel, 3), attr('iCol', this.col, 4), attr('iMisc', this.misc, 4)];
     const mat = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-      blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor, uniforms: { ...SMOKE_AIR },
       vertexShader: /* glsl */ `
         attribute vec3 iPos; attribute vec3 iVel; attribute vec4 iCol; attribute vec4 iMisc;
         varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc;
@@ -80,7 +83,7 @@ class Particles {
           gl_Position = projectionMatrix * c;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; uniform vec3 uDay;
         ${SMOKE_HAZE}
         float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vMisc.y * 57.0) * 43758.5); }
         float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -91,7 +94,7 @@ class Particles {
           float soft = 1.0 - r;
           float puff = smoothstep(0.0, 0.75, soft * (0.45 + 0.9 * n(vUv * 4.0) * (0.6 + 0.6 * n(vUv * 9.0))));
           float a = mix(puff, soft * soft * 1.5, vMisc.x) * vCol.a;
-          gl_FragColor = vec4(mix(smokeHaze(vCol.rgb, vMisc.z), vCol.rgb, vMisc.x) * a, a * (1.0 - vMisc.x));
+          gl_FragColor = vec4(mix(smokeHaze(vCol.rgb * uDay, vMisc.z), vCol.rgb, vMisc.x) * a, a * (1.0 - vMisc.x));
         }`,
     });
     this.mesh = new Mesh(g, mat);
@@ -187,10 +190,15 @@ const C = {
   water: new Color(0.65, 0.7, 0.78), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
 };
 
-export type BlastKind = 'lpg' | 'grenade' | 'tricycle' | 'jeepney' | 'train';
+export type BlastKind = 'lpg' | 'grenade' | 'tricycle' | 'jeepney' | 'train' | 'truck' | 'genset' | 'barge';
+/** Heard and felt from far away. */
+export const HEAVY: ReadonlySet<BlastKind> = new Set<BlastKind>(['jeepney', 'train', 'truck', 'barge']);
+
+/** What a blast shakes off the houses of a place. */
+export interface Masonry { dust: string; chips: string; /** Colour of roof tiles, where there are any to lose. */ tiles?: string }
 
 interface BlastLook {
-  book: 'grenade' | 'vehicle';
+  book: 'grenade' | 'vehicle' | StreetBook;
   scale: number;
   speed: number;
   /** Height of the blast point above the ground it burns, metres. */
@@ -213,7 +221,13 @@ const BLASTS: Record<BlastKind, BlastLook> = {
   tricycle: { book: 'vehicle', scale: 0.55, speed: 1.3, lift: 0.9, color: '#ff8a34', light: 620, glow: 0.6, fog: 46, scorch: 4.4, burn: 6, sparks: 44, dust: 16 },
   jeepney: { book: 'vehicle', scale: 0.95, speed: 1, lift: 0.9, color: '#ff7a28', light: 1500, glow: 0.95, fog: 90, scorch: 7.5, burn: 13, sparks: 80, dust: 26 },
   train: { book: 'vehicle', scale: 0.92, speed: 1.05, lift: 0.9, color: '#ff7a28', light: 1400, glow: 0.8, fog: 80, scorch: 6, burn: 9, sparks: 60, dust: 16 },
+  truck: { book: 'truck', scale: 0.95, speed: 1, lift: 0.9, color: '#ff7a28', light: 1500, glow: 0.95, fog: 90, scorch: 7, burn: 12, sparks: 80, dust: 26 },
+  genset: { book: 'genset', scale: 1, speed: 1, lift: 0.9, color: '#ff8a34', light: 760, glow: 0.65, fog: 50, scorch: 4.2, burn: 6, sparks: 54, dust: 18 },
+  // Afloat: spray instead of dust, and nothing to scorch.
+  barge: { book: 'vehicle', scale: 0.95, speed: 1, lift: 0.9, color: '#ff7a28', light: 1500, glow: 0.95, fog: 90, scorch: 0, burn: 0, sparks: 80, dust: 0 },
 };
+/** How far from a blast walls still shed plaster, metres. */
+const SHAKEN: Partial<Record<BlastKind, number>> = { truck: 9, genset: 6, tricycle: 5.5, jeepney: 9, barge: 10, lpg: 4.5 };
 
 /** Which car a train blast belongs to: its middle, and the way its blasts run. */
 export interface CarBlast { first: boolean; middle: Vector3; along: Vector3 }
@@ -256,6 +270,74 @@ export class Effects {
       const light = new PointLight('#ffb060', 0, 18, 2);
       this.group.add(light);
       this.flashes.push({ light, life: 0, max: 1, peak: 0, fog: 0 });
+    }
+  }
+
+  private masonry: { dust: Color; chips: Color; tiles: Color | null } | null = null;
+
+  /** Everything that depends on where the match is. */
+  enter(look: Look, walls: Masonry | null, books?: Record<StreetBook, BookMaps>): void {
+    lightSmoke(look);
+    this.masonry = walls && { dust: new Color(walls.dust), chips: new Color(walls.chips), tiles: walls.tiles ? new Color(walls.tiles) : null };
+    if (books) this.blasts.lend(books);
+  }
+
+  /** Plaster dust and chips off the walls around a blast, and tiles off the eaves above. */
+  private shake(at: Vector3, reach: number): void {
+    const M = this.masonry;
+    if (!M) return;
+    const P = this.particles;
+    const from = at.clone().setY(at.y + 0.4);
+    const down = new Vector3(0, -1, 0);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * 6.283 + rand(-0.15, 0.15);
+      const hit = this.physics.raycast(from, new Vector3(Math.cos(a), 0, Math.sin(a)), reach, SOLID);
+      if (!hit || hit.tag.type !== 'static' || Math.abs(hit.normal.y) > 0.4) continue;
+      const near = 1 - hit.distance / reach;
+      const out = hit.normal;
+      const along = new Vector3(-out.z, 0, out.x);
+      for (let k = 0; k < 3; k++) {
+        P.add({
+          pos: hit.point.clone().addScaledVector(out, 0.35).addScaledVector(along, rand(-1.3, 1.3)).setY(from.y + rand(-0.6, 2.6)),
+          vel: out.clone().multiplyScalar(rand(0.8, 2.4)).add(new Vector3(rand(-0.4, 0.4), rand(-0.5, 0.6), rand(-0.4, 0.4))),
+          color: M.dust, size: rand(0.6, 1.2), grow: rand(0.7, 1.3), life: rand(1.4, 3), drag: 1.7, gravity: 0.12, alpha: 0.22 + 0.25 * near,
+        });
+      }
+      for (let k = 0; k < 4; k++) {
+        P.add({
+          pos: hit.point.clone().addScaledVector(out, 0.1).addScaledVector(along, rand(-1, 1)).setY(from.y + rand(-0.5, 2.2)),
+          vel: out.clone().multiplyScalar(rand(1.5, 5)).addScaledVector(along, rand(-2, 2)).setY(rand(0, 3.5)), color: M.chips, size: rand(0.03, 0.09), life: rand(0.7, 1.3), gravity: 13, stretch: 0.012,
+        });
+      }
+      if (!M.tiles) continue;
+      const eave = this.physics.raycast(hit.point.clone().addScaledVector(out, 0.35).setY(from.y + 11), down, 8, SOLID);
+      if (!eave || eave.tag.type !== 'static' || eave.point.y < at.y + 2.5) continue;
+      for (let k = 0; k < 4; k++) {
+        P.add({
+          pos: eave.point.clone().addScaledVector(out, rand(0.3, 0.6)).addScaledVector(along, rand(-1.4, 1.4)), vel: out.clone().multiplyScalar(rand(0.6, 2.2)).setY(rand(-0.5, 1.6)),
+          color: M.tiles, size: rand(0.12, 0.24), life: rand(1, 1.5), gravity: 9.8, stretch: 0.01,
+        });
+      }
+    }
+  }
+
+  /** A column of water, and the ring it falls back in. */
+  private spray(at: Vector3): void {
+    for (let i = 0; i < 46; i++) {
+      const a = rand(0, 6.283);
+      const s = rand(1, 5.5);
+      this.particles.add({
+        pos: at.clone().add(new Vector3(Math.cos(a) * rand(0.5, 3), 0, Math.sin(a) * rand(0.5, 3))), vel: new Vector3(Math.cos(a) * s, rand(5, 14), Math.sin(a) * s), color: C.water,
+        size: rand(0.06, 0.2), life: rand(1, 2), gravity: 10, stretch: 0.035, alpha: 0.7,
+      });
+    }
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * 6.283;
+      const s = rand(3, 8);
+      this.particles.add({
+        pos: at.clone().add(new Vector3(Math.cos(a), 0.2, Math.sin(a))), vel: new Vector3(Math.cos(a) * s, rand(1, 4), Math.sin(a) * s), color: C.water, size: rand(0.5, 1), grow: rand(1, 1.8),
+        life: rand(0.8, 1.6), drag: 2.2, gravity: 1.5, alpha: 0.25,
+      });
     }
   }
 
@@ -345,7 +427,10 @@ export class Effects {
     else if (!car) this.blasts.fire(B.book, ground, B.scale * rand(0.94, 1.08), B.speed);
     else this.trainFire(ground, car);
     this.blasts.ring(ground.clone().setY(ground.y + 0.12), radius * 1.15, 0.34);
-    this.blasts.scorch(at, B.scorch, B.lift + 1.2, B.burn);
+    if (B.scorch) this.blasts.scorch(at, B.scorch, B.lift + 1.2, B.burn);
+    const shaken = SHAKEN[kind];
+    if (shaken) this.shake(at, shaken);
+    if (kind === 'barge') this.spray(ground);
     for (let i = 0; i < B.sparks; i++) {
       const d = new Vector3(rand(-1, 1), rand(-0.1, 1.1), rand(-1, 1)).normalize();
       P.add({ pos: at.clone(), vel: d.multiplyScalar(rand(9, 30)), color: C.spark, size: rand(0.025, 0.055), life: rand(0.4, 1.5), gravity: 15, drag: 0.4, glow: 1, stretch: 0.028 });

@@ -64,20 +64,21 @@ export class StageBuilder {
     for (const s of kit.signs) this.sign(s);
     this.group.add(this.batch.build(this.table));
     let painted: Group | null = null;
-    if (models) {
-      this.painter = new ModelPainter(models, plan.look, this.mats);
+    if (models) this.painter = new ModelPainter(models, plan.look, this.mats);
+    const drawn = !!plan.location.models;
+    if (drawn && this.painter) {
       painted = this.painter.paint(kit);
       this.group.add(painted);
     }
     if (plan.look.rain) this.group.add(rainfall(plan.look.rain));
-    if (!models) for (const l of kit.lights) {
+    if (!drawn) for (const l of kit.lights) {
       const p = new PointLight(l.color, l.power, l.reach, 2);
       p.position.set(l.x, l.y, l.z);
       this.group.add(p);
     }
 
     defineCommonProps(destruction, this.mats);
-    if (this.painter) breakables(destruction, this.painter, this.mats, kit);
+    if (drawn && this.painter) breakables(destruction, this.painter, this.mats, kit);
     else this.props();
     const coverProps = kit.props.map((p) => ({ cover: p.cover, prop: destruction.place(p.id, new Vector3(p.x, p.y, p.z), p.yaw) })).filter((p) => p.cover).map((p) => p.prop);
     const vehicles: District['vehicles'] = [];
@@ -99,8 +100,8 @@ export class StageBuilder {
     const rim = open.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) > 40).filter((_, i) => i % 9 === 0);
     return {
       group: this.group, nav, look: plan.look, vehicles, trims,
-      coverProps: models ? kit.covers.map((p) => ({ position: at(p), alive: true })) : coverProps,
-      ...(models ? { lamps: kit.lights } : {}),
+      coverProps: drawn ? kit.covers.map((p) => ({ position: at(p), alive: true })) : coverProps,
+      ...(drawn ? { lamps: kit.lights } : {}),
       ...(plan.location.water === undefined ? {} : { water: plan.location.water }),
       ...(painted && this.painter ? { update: this.painter.update.bind(this.painter, painted) } : {}),
       playerSpawns: kit.spawns.flatMap((list, side) => list.map((p) => ({ position: at(p), yaw: side === 0 ? 0 : Math.PI }))),
@@ -210,7 +211,7 @@ export class StageBuilder {
   // ------------------------------------------------------------------ breakables
 
   private props(): void {
-    const { rubble, splinter, wood, steel, paint } = this.mats;
+    const { rubble, splinter, wood } = this.mats;
     const tile = this.table.tile as Material;
     const adobe = this.table.adobe as Material;
     const D = this.destruction;
@@ -243,17 +244,6 @@ export class StageBuilder {
         { poly: boxPoly(0.07, 1, 0.07, new Vector3(0.6, 1.78, 0.72)), pieces: 1, color: [0.75, 0.6, 0.3] },
         { poly: boxPoly(0.07, 0.07, 1.9, new Vector3(-0.42, 0.72, 1.6)), pieces: 2, color: [0.6, 0.42, 0.25] },
         { poly: boxPoly(0.07, 0.07, 1.9, new Vector3(0.42, 0.72, 1.6)), pieces: 2, color: [0.6, 0.42, 0.25] },
-      ],
-    });
-    D.define({
-      id: 'genset', hp: 70, density: 45, surface: 'metal', cover: true, exterior: paint, interior: steel, explosive: { radius: 7, damage: 120 },
-      parts: [
-        { poly: boxPoly(1.6, 0.85, 0.9, new Vector3(0, 0.78, 0)), pieces: 8, color: [0.9, 0.62, 0.08] },
-        { poly: boxPoly(1.7, 0.1, 1, new Vector3(0, 0.31, 0)), pieces: 2, color: [0.15, 0.15, 0.15] },
-        { poly: boxPoly(0.5, 0.3, 0.92, new Vector3(-0.4, 0.95, 0.02)), pieces: 1, color: [0.14, 0.15, 0.16] },
-        { poly: cylinderPoly(0.06, 0.4, 8, new Vector3(0.55, 1.38, 0.2)), pieces: 1, color: [0.25, 0.2, 0.18] },
-        { poly: boxPoly(0.16, 0.26, 0.8, new Vector3(-0.55, 0.14, 0)), pieces: 1, color: [0.1, 0.1, 0.1] },
-        { poly: boxPoly(0.16, 0.26, 0.8, new Vector3(0.55, 0.14, 0)), pieces: 1, color: [0.1, 0.1, 0.1] },
       ],
     });
   }

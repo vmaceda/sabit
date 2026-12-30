@@ -60,6 +60,7 @@ export interface PremadeOptions {
   data: StageData;
   looks: Look[];
   proven: number[];
+  masonry: Location['masonry'];
   /** Openings in the ground of the landmark, in its own space: nobody can walk there. */
   holes?: Hole[];
   /** Walls the models leave out, in the landmark's own space: middle, then size, then colour. */
@@ -82,7 +83,7 @@ export function premade(o: PremadeOptions): Location {
     modules.push({ name, role: m.role as ModuleSpec['role'], weight: m.role === 'base' ? 0 : m.weight, fits: (s) => turned(m.sides, s) !== null });
   }
   return {
-    id: o.id, name: o.name, modules, looks: o.looks, proven: o.proven,
+    id: o.id, name: o.name, modules, looks: o.looks, proven: o.proven, masonry: o.masonry,
     footprint: Object.fromEntries(Object.entries(data.props).map(([k, p]) => [k, p.size])),
     ...(o.water === undefined ? {} : { water: o.water }),
     models: true,
@@ -103,6 +104,7 @@ function solids(k: Kit, rows: readonly SolidRow[], at: { x: number; y: number; z
 function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
   const { data } = o;
   const parked: Omit<PlacedVehicle, 'style'>[] = [];
+  const stacks: Omit<PlacedVehicle, 'style'>[] = [];
   /** Puts one block down at the frame the kit is at. */
   const block = (name: string, side: 0 | 1 = 0): void => {
     const m = data.modules[name] as ModuleData;
@@ -117,7 +119,8 @@ function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
     for (const [id, x, y, z, yaw] of [...m.props, ...(o.more?.[name] ?? [])]) {
       const p = data.props[id];
       if (!p) throw new Error(`${name} asks for an unknown prop: ${id}`);
-      if (p.does === 'breaks') k.prop(id, x, y, z, yaw, false);
+      if (id === 'timber_stack') stacks.push({ kind: id, ...k.point(x, y, z), yaw: yaw + k.heading });
+      else if (p.does === 'breaks') k.prop(id, x, y, z, yaw, false);
       else {
         k.model(id, x, y, z, yaw);
         solids(k, p.solids, { x, y, z, yaw });
@@ -158,15 +161,28 @@ function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
   k.model('skyline');
   // Every street block brings vehicles. All of them would be one long traffic jam that goes up in a chain, so the best spread few stay.
   k.shuffle(parked);
-  const stay = parked.filter((v) => v.y < 0);
-  while (stay.length < VEHICLES && stay.length < parked.length) {
-    const room = (v: { x: number; z: number }): number => Math.min(99, ...stay.map((s) => Math.hypot(s.x - v.x, s.z - v.z)));
-    stay.push(parked.filter((v) => !stay.includes(v)).reduce((a, b) => (room(b) > room(a) ? b : a)));
+  const stay = spread(parked, VEHICLES, parked.filter((v) => v.y < 0));
+  // A few of the timber stacks go up in flames; the rest are only something to hide behind.
+  const dry = spread(stacks, DRY_STACKS);
+  [...stay, ...dry].forEach((v, i) => k.vehicle(v.kind, v.x, v.z, v.yaw, i, v.y));
+  for (const s of stacks) {
+    if (dry.includes(s)) continue;
+    k.model(s.kind, s.x, s.y, s.z, s.yaw);
+    solids(k, (data.props[s.kind] as StageData['props'][string]).solids, s);
   }
-  stay.forEach((v, i) => k.vehicle(v.kind, v.x, v.z, v.yaw, i, v.y));
+}
+
+/** Picks up to `n` things, each as far from the others as it can be. */
+function spread<T extends { x: number; z: number }>(all: readonly T[], n: number, picked: T[] = []): T[] {
+  while (picked.length < n && picked.length < all.length) {
+    const room = (v: T): number => Math.min(99, ...picked.map((s) => Math.hypot(s.x - v.x, s.z - v.z)));
+    picked.push(all.filter((v) => !picked.includes(v)).reduce((a, b) => (room(b) > room(a) ? b : a)));
+  }
+  return picked;
 }
 
 const VEHICLES = 13;
+const DRY_STACKS = 6;
 
 /** Distance from the middle to the row of buildings that closes the stage. */
 const EDGE = 84.5;

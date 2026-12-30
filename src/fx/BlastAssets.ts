@@ -50,6 +50,7 @@ import shellNormalUrl from '../assets/train_shell_normal.webp?url';
 import shellOrmUrl from '../assets/train_shell_orm.webp?url';
 import wrecksUrl from '../assets/wrecks.glb?url';
 import { normalizeGeometry } from '../world/Batcher';
+import type { Outfit } from './PlaceAssets';
 
 export type GrenadeKind = 'sabog' | 'usok' | 'kidlat';
 export const GRENADE_KINDS: readonly GrenadeKind[] = ['sabog', 'usok', 'kidlat'];
@@ -334,34 +335,60 @@ export function buildVest(): Object3D {
   return root;
 }
 
-const fighterMats = new Map<string, MeshStandardMaterial>();
+const fighterMats = new Map<string, { material: MeshStandardMaterial; kind: FighterKind; worn: { uOutfit: { value: number }; uPaint: { value: Texture } } }>();
+/** The paint of a fighter who belongs to no team, in the clothes of a place. */
+const OWN_PAINT: Record<FighterKind, string> = { enforcer: '#c4491d', marksman: '#b9302a', raider: '#6d35c0' };
+let worn: Outfit | null = null;
+
+/** Dresses every fighter for a place. Null: back to the armor they wear in Manila. */
+export function wear(outfit: Outfit | null): void {
+  const old = worn;
+  worn = outfit;
+  for (const m of fighterMats.values()) dress(m);
+  for (const maps of Object.values(old ?? {})) for (const t of Object.values(maps) as Texture[]) t.dispose();
+}
+
+function dress({ material: m, kind, worn: w }: { material: MeshStandardMaterial; kind: FighterKind; worn: { uOutfit: { value: number }; uPaint: { value: Texture } } }): void {
+  const maps = worn?.[kind] ?? blastAssets().fighterSkins[kind];
+  m.map = maps.map;
+  m.normalMap = maps.normalMap;
+  m.aoMap = m.roughnessMap = m.metalnessMap = maps.orm;
+  w.uOutfit.value = worn ? 1 : 0;
+  w.uPaint.value = worn?.[kind].team ?? maps.map;
+}
+
 /** Baked Cycles PBR finish for one of the three fighter types. `team` recolors the armor and lights the outline. */
 export function fighterMaterial(kind: FighterKind, team?: string): MeshStandardMaterial {
   const key = `${kind}${team ?? ''}`;
-  let m = fighterMats.get(key);
-  if (!m) {
+  let hit = fighterMats.get(key);
+  if (!hit) {
     const { map, normalMap, orm } = blastAssets().fighterSkins[kind];
-    m = new MeshStandardMaterial({
+    const m = new MeshStandardMaterial({
       map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMapIntensity: 1.8,
       side: kind === 'marksman' ? DoubleSide : FrontSide,
     });
     m.normalScale.set(1, -1);
-    if (team) {
-      const color = new Color(team);
-      m.userData.shaderPatch = (shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }): void => {
-        shader.uniforms.uTeam = { value: color };
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform vec3 uTeam;')
-          .replace('#include <color_fragment>', `#include <color_fragment>
-            float teamLight = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-            diffuseColor.rgb = mix(diffuseColor.rgb, uTeam * (0.3 + 1.6 * teamLight), 0.68 * smoothstep(0.02, 0.12, teamLight));`)
-          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-            totalEmissiveRadiance += uTeam * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.6) * 1.35;`);
-      };
-    }
-    fighterMats.set(key, m);
+    const color = new Color(team ?? OWN_PAINT[kind]);
+    const uniforms = { uOutfit: { value: 0 }, uPaint: { value: map } };
+    m.userData.shaderPatch = (shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }): void => {
+      Object.assign(shader.uniforms, uniforms, { uTeam: { value: color } });
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTeam;\nuniform float uOutfit;\nuniform sampler2D uPaint;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 painted = diffuseColor.rgb + texture2D(uPaint, vMapUv).g * uTeam;
+          ${team ? `float teamLight = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uTeam * (0.3 + 1.6 * teamLight), 0.68 * smoothstep(0.02, 0.12, teamLight));` : ''}
+          diffuseColor.rgb = mix(diffuseColor.rgb, painted, uOutfit);`)
+        // One picture holds both, so it is read once. That leaves room for the paint among the 16 a shader may use.
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          ${team ? 'totalEmissiveRadiance += uTeam * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.6) * 1.35;' : ''}`);
+    };
+    hit = { material: m, kind, worn: uniforms };
+    dress(hit);
+    fighterMats.set(key, hit);
   }
-  return m;
+  return hit.material;
 }
 
 const fighterGeos = new Map<string, { body: BufferGeometry; glow: BufferGeometry | null }>();

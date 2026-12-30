@@ -9,7 +9,8 @@ import { EventBus, type KillInfo, type SurfaceKind } from '../core/EventBus';
 import type { Physics } from '../core/Physics';
 import { SettingsManager } from '../core/SettingsManager';
 import { clamp, damp, pick, rand, smoothstep } from '../core/math';
-import { type BlastKind, type CarBlast, Effects } from '../fx/Effects';
+import { type BlastKind, type CarBlast, Effects, HEAVY } from '../fx/Effects';
+import { type PlaceAssets, loadPlace } from '../fx/PlaceAssets';
 import { InputManager } from '../input/InputManager';
 import { BulletTimeSystem } from '../player/BulletTimeSystem';
 import { HipLaunchers } from '../player/HipLaunchers';
@@ -19,7 +20,7 @@ import { HUD } from '../ui/HUD';
 import { type GameMode, PauseMenu, type RunSummary, toggleFullscreen } from '../ui/PauseMenu';
 import { TouchOverlay } from '../ui/TouchOverlay';
 import { el } from '../ui/dom';
-import { GRENADE_KINDS, plateMaterials } from '../fx/BlastAssets';
+import { GRENADE_KINDS, plateMaterials, wear } from '../fx/BlastAssets';
 import { ArmorSystem, MAX_PLATES } from '../weapons/ArmorSystem';
 import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
@@ -208,10 +209,15 @@ export class Game {
     this.audio.matchCue('stage_reveal');
     try {
       const stages = to.id === FIXED ? null : await Promise.all([import('../world/stages/index'), import('../world/stages/StageBuilder')]);
-      const models = stages?.[0].LOCATIONS[to.id]?.models ? await stages[1].loadStageModels(to.id) : null;
+      const where = stages?.[0].LOCATIONS[to.id];
+      const [models, place] = await Promise.all([
+        stages && (where?.models || where?.extras) ? stages[1].loadStageModels(to.id) : null,
+        // Nice to have. Without them everybody keeps the armor they came in.
+        stages ? loadPlace(to.id).catch((e: unknown) => { console.warn(`No outfits for ${to.id}`, e); return null; }) : null,
+      ]);
       // Two frames, so the name is on screen before the work starts.
       await new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(null); })); });
-      this.settle(to, name, stages, models);
+      this.settle(to, name, stages, models, place);
     } catch (e) {
       // Offline, most likely: play where we are.
       console.warn(`Could not load ${to.id}`, e);
@@ -223,7 +229,7 @@ export class Game {
   }
 
   /** Takes the old map down, frees its memory and puts up the new one. */
-  private settle(to: StageChoice, name: string, stages: [typeof import('../world/stages/index'), typeof import('../world/stages/StageBuilder')] | null, models: StageModels | null = null): void {
+  private settle(to: StageChoice, name: string, stages: [typeof import('../world/stages/index'), typeof import('../world/stages/StageBuilder')] | null, models: StageModels | null = null, place: PlaceAssets | null = null): void {
     // Planned first: if that fails, the old map still stands.
     const plan = stages?.[0].plan(to.id, to.seed);
     this.clearField();
@@ -240,6 +246,8 @@ export class Game {
     engine.scene.add(district.group);
     engine.registerScene();
     engine.setLook(district.look);
+    wear(place?.outfit ?? null);
+    this.fx.enter(district.look, plan?.location.masonry ?? null, place?.books);
     this.physics.step(1 / 60);
     if (district.lamps && district.look.lamps) engine.lamps.set(district.lamps, district.look.lamps, (a, b) => this.physics.lineOfSight(a, b));
     else engine.lamps.free();
@@ -1022,13 +1030,14 @@ export class Game {
     const { player } = this;
     this.fx.explosion(position, radius, kind, car);
     this.audio.explosion(position, kind);
+    if (kind === 'barge') this.audio.splash(position);
     const m = this.match;
     // The solo modes credit every explosion to the player.
     if (m) this.bots.blast(position, radius, damage, by, m.get(by).side);
     else this.bots.blast(position, radius, damage);
     const to = player.chest.sub(position);
     const d = to.length();
-    const felt = radius * (kind === 'jeepney' || kind === 'train' ? 3.4 : 1.7);
+    const felt = radius * (HEAVY.has(kind) ? 3.4 : 1.7);
     if (d < felt) player.addShake(0.85 * (1 - d / felt) ** 1.4);
     if (d >= radius || !player.alive) return;
     const k = 1 - d / radius;

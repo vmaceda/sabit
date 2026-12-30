@@ -612,14 +612,14 @@ export class ProceduralAudio {
 
   /** `kind` picks the recording; without one, the general explosion is pitched to suit. */
   explosion(at: Vector3, kind: BlastKind = 'lpg'): void {
-    const big = kind === 'jeepney' || kind === 'train';
+    const big = kind === 'jeepney' || kind === 'train' || kind === 'truck' || kind === 'barge';
     const out = this.spot(at, big ? 260 : 190);
     if (!out) return;
-    const name = { lpg: '', tricycle: 'vehicle_blast', jeepney: 'vehicle_blast', train: 'train_blast', grenade: 'sabog_blast' }[kind];
+    const name = { lpg: '', tricycle: 'vehicle_blast', jeepney: 'vehicle_blast', train: 'train_blast', grenade: 'sabog_blast', truck: 'vehicle_blast', genset: 'vehicle_blast', barge: 'vehicle_blast' }[kind];
     const distant = at.distanceTo(this.ear) > 40;
     const key = kind === 'train' ? 'train_blast_single' : `${name}_${distant ? 'far' : 'close'}`;
     if (name && this.sample(key, out, 1, 30)) return;
-    const rate = { lpg: 1, tricycle: 0.94, jeepney: 0.8, train: 0.74, grenade: 1.28 }[kind];
+    const rate = { lpg: 1, tricycle: 0.94, jeepney: 0.8, train: 0.74, grenade: 1.28, truck: 0.8, genset: 1, barge: 0.76 }[kind];
     if (big) {
       // Weight under the hit, then sheet metal coming down.
       this.tone(86, 1.3, { to: 19, gain: 1.7, out });

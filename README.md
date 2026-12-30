@@ -32,6 +32,8 @@ The two deathmatches move around. Each new match is either Manila or one of thre
 - **Vigan**: brick houses with tiled roofs around a bell tower, at noon or dusk.
 - **Binondo**: shop streets with lit signs and a canal, at blue hour or on a rainy night. Falling into the canal costs up to 20 health, never the last of it, and puts you back on the nearest street.
 
+In these three places fighters wear local outfits, with their team colour worked into the cloth and plates. Supply trucks, generators, tour vans, delivery trucks, the canal barge and a few of Vigan's timber stacks can be blown up; each leaves its own wreck, and houses nearby shed dust and roof tiles.
+
 Every one of these stages has a number, shown on the pause menu. "Copy link to this stage" gives an address that builds the same one again: `?stage=intramuros&seed=8`. `vigan` and `binondo` work the same way. `?stage=manila` keeps every match in Manila.
 
 Every other fighter is a computer-controlled bot; there is no online play.

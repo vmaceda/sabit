@@ -32,7 +32,7 @@ const LOOKS: Look[] = [
 /** The canal runs west to east under two bridges. */
 const CANAL = [[-32, -22.4], [-9.6, 13.6], [18.4, 32]].map(([a, b]) => ({ x: ((a as number) + (b as number)) / 2, z: 0, w: (b as number) - (a as number), d: 12.6 }));
 
-export const BINONDO = premade({ id: 'binondo', name: 'Binondo', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], holes: CANAL, water: -1.35,
+export const BINONDO = premade({ id: 'binondo', name: 'Binondo', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { dust: '#8f9699', chips: '#c9d0d3' }, holes: CANAL, water: -1.35,
   // Where the canal goes under the next block.
   walls: [-1, 1].map((s) => [[s * 32.1, -1.45, 0], [0.4, 2.7, 12.4], '#5c5a50'] as [[number, number, number], [number, number, number], string]),
 });

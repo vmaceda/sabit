@@ -25,7 +25,9 @@ export interface VehicleSpec {
 
 interface Rules {
   /** Which blast it looks and sounds like. */
-  blast: 'jeepney' | 'tricycle' | 'train';
+  blast: 'jeepney' | 'tricycle' | 'train' | 'truck' | 'genset' | 'barge';
+  /** Bodies that are not sheet metal. */
+  surface?: 'wood';
   name: string;
   hp: number;
   radius: number;
@@ -45,11 +47,16 @@ const RULES: Record<VehicleKind, Rules> = {
     // The same timing as the train blast in the Blender kit.
     blasts: [{ at: new Vector3(-4.8, 0.9, 0), delay: 0 }, { at: new Vector3(0.2, 0.9, 0), delay: 0.33 }, { at: new Vector3(5, 0.9, 0), delay: 0.7 }],
   },
-  tour_van: { blast: 'jeepney', name: 'tour van', hp: 340, radius: 9, damage: 180, middle: new Vector3(0, 1.05, 0), half: new Vector3(0.95, 1.05, 2.4), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
-  delivery_truck: { blast: 'jeepney', name: 'delivery truck', hp: 440, radius: 10, damage: 190, middle: new Vector3(0, 1.45, 0), half: new Vector3(1.05, 1.45, 2.8), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
+  tour_van: { blast: 'truck', name: 'tour van', hp: 340, radius: 9, damage: 180, middle: new Vector3(0, 1.05, 0), half: new Vector3(0.95, 1.05, 2.4), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
+  delivery_truck: { blast: 'truck', name: 'delivery truck', hp: 440, radius: 10, damage: 190, middle: new Vector3(0, 1.45, 0), half: new Vector3(1.05, 1.45, 2.8), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
   delivery_trike: { blast: 'tricycle', name: 'delivery trike', hp: 130, radius: 6, damage: 120, middle: new Vector3(0, 0.85, 0), half: new Vector3(0.65, 0.85, 1.3), blasts: [{ at: new Vector3(0, 0.1, 0), delay: 0 }] },
-  canal_barge: { blast: 'jeepney', name: 'canal barge', hp: 480, radius: 10, damage: 190, middle: new Vector3(0, 0.8, 0), half: new Vector3(1.7, 0.8, 5), blasts: [{ at: new Vector3(0, 0.3, 1.5), delay: 0 }] },
+  canal_barge: { blast: 'barge', name: 'canal barge', hp: 480, radius: 10, damage: 190, middle: new Vector3(0, 0.8, 0), half: new Vector3(1.7, 0.8, 5), blasts: [{ at: new Vector3(0, 0.3, 1.5), delay: 0 }] },
+  supply_truck: { blast: 'truck', name: 'supply truck', hp: 440, radius: 10, damage: 190, middle: new Vector3(0, 1.3, 0.05), half: new Vector3(1.05, 1.3, 2.65), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
+  genset: { blast: 'genset', name: 'generator', hp: 110, radius: 7, damage: 120, middle: new Vector3(0, 0.65, 0), half: new Vector3(0.85, 0.65, 0.5), blasts: [{ at: new Vector3(0, 0.1, 0), delay: 0 }] },
+  timber_stack: { blast: 'genset', name: 'timber stack', hp: 260, radius: 6, damage: 110, surface: 'wood', middle: new Vector3(0, 0.52, 0), half: new Vector3(1.2, 0.52, 0.5), blasts: [{ at: new Vector3(0, 0.1, 0), delay: 0 }] },
 };
+/** Small fires. */
+const SMALL = new Set<Rules['blast']>(['tricycle', 'genset']);
 /** Explosions hurt sheet metal far more than people. */
 const BLAST_FACTOR = 3;
 /** Below this share of its health a vehicle is on fire and will go up by itself. */
@@ -135,7 +142,7 @@ export class VehicleSystem {
       ...s, remains, id: this.list.length, rules: RULES[s.kind], hp: RULES[s.kind].hp, alive: true, wreck, skin, matrix, inverse: matrix.clone().invert(), burnt: 0, emit: 0, by: PLAYER,
     };
     this.list.push(v);
-    for (const c of s.colliders) this.physics.tags.set(c.handle, { type: 'vehicle', surface: 'metal', vehicleId: v.id });
+    for (const c of s.colliders) this.physics.tags.set(c.handle, { type: 'vehicle', surface: v.rules.surface ?? 'metal', vehicleId: v.id });
     for (const p of s.panels) {
       const prop = this.destruction.props[p];
       if (prop) prop.vehicle = v.id;
@@ -197,7 +204,7 @@ export class VehicleSystem {
       v.emit = long ? 0.05 : 0.09;
       const h = v.rules.half;
       at.set(rand(-0.7, 0.7) * h.x, v.rules.blast === 'tricycle' ? 0 : h.y * rand(0, 0.95), v.kind === 'jeepney' && v.alive ? -h.z * rand(0.6, 0.9) : rand(-0.7, 0.7) * h.z).add(v.rules.middle).applyMatrix4(v.matrix);
-      this.onFire?.(at, v.rules.blast === 'tricycle' ? 0.6 : 1, heat);
+      this.onFire?.(at, SMALL.has(v.rules.blast) ? 0.6 : 1, heat);
     }
   }
 

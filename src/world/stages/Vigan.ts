@@ -29,7 +29,7 @@ const LOOKS: Look[] = [
   },
 ];
 
-export const VIGAN = premade({ id: 'vigan', name: 'Vigan', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3],
+export const VIGAN = premade({ id: 'vigan', name: 'Vigan', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { dust: '#d9b9a2', chips: '#efe7d8', tiles: '#a3492f' },
   // The road past the belfry had nothing to hide behind on its outer side.
   more: { landmark: [['stone_planter', -20.9, 0, -9, 1.571], ['wood_cart', -20.9, 0, 1.5, 1.4], ['brick_wall', -20.9, 0, 11, 1.571], ['brick_wall', -11.2, 0, -8, 1.571]] },
 });
