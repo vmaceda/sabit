@@ -28,14 +28,14 @@ import sabit_vehicles as sv  # noqa: E402
 
 SHARE = (1.0, 0.5, 0.15)                      # of the triangles, near to far
 NEAR, PROP = 25000, 3000
-VEHICLES = {k: 24000 for k in ('supply_truck', 'tour_van', 'delivery_truck', 'canal_barge')}
+VEHICLES = {**{k: 24000 for k in ('supply_truck', 'tour_van', 'delivery_truck', 'canal_barge', 'bus')}, 'gas_tank_trailer': 14000, 'buried_car': 9500}
 # Tints go above 1 in Blender. In the game they may not, so the textures are made brighter by this much and the tints darker.
 GAIN = {'adobe_block': 1.25, 'lime_plaster': 1.0, 'dark_timber': 2.6, 'capiz_shell': 1.0, 'clay_roof_tile': 1.35, 'cobble_wet': 1.0, 'rampart_grass': 1.0, 'leaf_cards': 1.0}
-GAINS = {'binondo': {'deco_plaster': 1.3, 'glazed_tile': 1.1}, 'divisoria': {'viaduct_concrete': 1.0}, 'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
+GAINS = {'abo': {'scorched_plaster': 1.6, 'adobe_block': 1.25, 'volcanic_ash': 1.1, 'lava_rock': 1.5, 'dark_timber': 2.6}, 'binondo': {'deco_plaster': 1.3, 'glazed_tile': 1.1}, 'divisoria': {'viaduct_concrete': 1.0}, 'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
 SETS = list(GAIN)
 SIDE = 'NESW'
 SAME = {'capiz_unlit': 'capiz_shell'}         # materials that differ in Blender and share a texture set in the game
-LIT = {si.GLOW: [1, 0.72, 0.4], 'glow_red': [1, 0.13, 0.07]}      # what shines by itself
+LIT = {si.GLOW: [1, 0.72, 0.4], 'glow_red': [1, 0.13, 0.07], 'lava': [1, 0.35, 0.08]}      # what shines by itself
 SURVEY = None
 P, NAMES = si, ('Model', 'material')          # the location's own module, and what its mesh builder and material function are called
 
@@ -466,7 +466,7 @@ def simple_pieces(K, folder):
                         glass = np.array([0.03, 0.036, 0.045]) + (lit[q] > 0.78) * np.array([0.5, 0.33, 0.16])
                         m.box(si.TOWER, w * 0.86, h / rows * 0.42, d + 0.3, at + (0, -h / 2 + h * (q + 0.55) / rows, 0), si.I3, glass, skip=('-y', '+y', '-x', '+x'))
                         m.box(si.TOWER, w + 0.3, h / rows * 0.42, d * 0.86, at + (0, -h / 2 + h * (q + 0.55) / rows, 0), si.I3, glass, skip=('-y', '+y', '-z', '+z'))
-    made('skyline', city if getattr(P, 'HORIZON', '') == 'city' else land, [])
+    made('skyline', getattr(P, 'horizon', None) or (city if getattr(P, 'HORIZON', '') == 'city' else land), [])
     return facts
 
 
@@ -553,10 +553,10 @@ def props(K, folder):
         v = np.array([c[:] for c in o.bound_box])
         lo, hi = v.min(0), v.max(0)
         foot = K['footprint'].get(name)
-        surface = {'cannon': 'metal', 'genset': 'metal', 'supply_truck': 'metal', 'lpg': 'metal', 'street_lamp': 'metal', 'well': 'concrete', 'broken_wall': 'concrete', 'barrier': 'concrete', 'planter': 'concrete', 'jar': 'concrete'}.get(name, 'wood')
+        surface = {'bus': 'metal', 'gas_tank_trailer': 'metal', 'buried_car': 'metal', 'water_drum': 'metal', 'concrete_block': 'concrete', 'lava_boulder': 'concrete', 'cannon': 'metal', 'genset': 'metal', 'supply_truck': 'metal', 'lpg': 'metal', 'street_lamp': 'metal', 'well': 'concrete', 'broken_wall': 'concrete', 'barrier': 'concrete', 'planter': 'concrete', 'jar': 'concrete'}.get(name, 'wood')
         s = []
-        if name in ('fire_tree', 'street_lamp'):
-            h, r = (3.4, 0.3) if name == 'fire_tree' else (3.8, 0.1)
+        if name in ('fire_tree', 'street_lamp', 'dead_tree'):
+            h, r = {'fire_tree': (3.4, 0.3), 'dead_tree': (3.0, 0.22)}.get(name, (3.8, 0.1))
             s = [dict(round=True, x=0, y=h / 2, z=0, hx=r, hy=h / 2, hz=r, yaw=0, rx=0, rz=0, surface=surface)]
         elif does != 'hangs' and name != 'potted_flowers':
             w, h, d = foot or (hi[0] - lo[0], hi[2], hi[1] - lo[1])

@@ -19,6 +19,14 @@ Binondo
     enforcer  Bridge porter. Ribbed jade shutter steel, worn to primer, over slate canvas with a stencilled number.
     marksman  Lantern lookout. An oilskin rain cape with a lattice print, and plates of glazed oxblood tile.
     raider    Wire runner. Black lacquer plates lined with art deco fans, over a petrol-green suit.
+Divisoria
+    enforcer  Sack porter. Corrugated roofing plates bolted over khaki canvas and jute.
+    marksman  Awning lookout. A striped awning cape, a towel scarf, and plates of old shop shutter.
+    raider    Stall runner. Yellow crate plastic over a suit sewn from cloth remnants.
+Abo
+    enforcer  Levee builder. Formwork steel with bolt heads and heat-blued edges over fire-proof canvas, ash on every ledge.
+    marksman  Ash watcher. A waxed cape gone grey under the fall, a paler hem, and plates woven from abaca rope.
+    raider    Crack jumper. Plates like cooled lava, a dull ember red deep in the cracks, over a scorched hide suit.
 """
 import os
 
@@ -211,6 +219,14 @@ class Cloth:
         d = sf._dirt(g, self.p)
         low = g.smooth(self.z, 0.62, 0.05)
         self.lay(g.mix(lin('#b9ad95'), lin('#6d5c47'), low), g.m('MULTIPLY', d, g.mix((lime,) * 3 + (1,), (mud,) * 3 + (1,), low)), 0.9)
+
+    def ash(self, amount=0.8):
+        """Volcanic ash: thick on whatever faces up, thin and blotchy on the rest."""
+        g = self.g
+        up = g.split(g.node('ShaderNodeTexCoord').outputs['Normal'])[2]
+        n = g.noise(self.p, 14.0, 7.0, 0.65)
+        f = g.m('ADD', g.smooth(g.m('MULTIPLY_ADD', n, 0.7, up), 0.72, 1.15), g.m('MULTIPLY', g.smooth(n, 0.5, 0.72), 0.35), clamp=True)
+        self.lay(g.mix(lin('#8f8a84'), lin('#b3aea6'), g.noise(self.p, 160.0, 3.0)), g.m('MULTIPLY', f, amount), 0.97)
 
     def grime(self, amount=0.45):
         """Sweat and soot in broad uneven patches."""
@@ -1057,7 +1073,189 @@ def _divisoria(kind, team):
     return out
 
 
-OUTFITS = {'intramuros': _intramuros, 'vigan': _vigan, 'binondo': _binondo, 'divisoria': _divisoria}
+def _abo(kind, team):
+    t = f'{kind.title()} Abo'
+    out = {}
+
+    def make(slot, base, rough):
+        return Cloth(f'{t} {slot}', base, rough, team)
+
+    # shared pieces: soot-black straps, scorched leather, heat gloves, abaca rope
+    k = make('Strap', '#2b2a2a', 0.8)
+    k.lay('#171717', k.stripes(k.flat()[1], 0.006, 0.4, 0.3))
+    k.weave(600.0)
+    k.folds()
+    k.ash(0.5)
+    out['Webbing'] = k.done(sheen=0.1)
+    k = make('Leather', '#33241b', 0.6)
+    k.lay('#54402f', k.g.smooth(k.g.noise(k.p, 22.0, 6.0), 0.45, 0.7))
+    k.h = k.g.m('MULTIPLY', k.g.node('ShaderNodeTexVoronoi', {'feature': 'F1'}, Vector=k.p, Scale=260.0).outputs['Distance'], 0.5)
+    k.ash(0.55)
+    out['Leather'] = k.done(coat=0.05)
+    k = make('Heat Glove', '#4a4038', 0.85)
+    k.weave(420.0, 0.8)
+    k.ash(0.45)
+    out['Rubber'] = k.done()
+    k = make('Abaca', '#a08659', 0.95)
+    g, (u, v) = k.g, k.flat()
+    k.lay('#6f5936', g.m('MULTIPLY', k.stripes(u, 0.009, 0.35, 0.4), 0.7))
+    k.lay('#c2a877', g.m('MULTIPLY', k.stripes(v, 0.009, 0.35, 0.4), 0.6))
+    k.weave(260.0, 1.0)
+    k.folds()
+    k.ash(0.5)
+    out['Nylon'] = k.done(0.0012, sheen=0.2)
+    out['Steel'] = sf.metal('#77787a', f'{t} Steel', 0.42)
+    out['Gunmetal'] = sf.metal('#2e2f31', f'{t} Dark Steel', 0.48)
+    out['Visor'] = sf.visor(sf.PALETTE[kind]['visor'], f'{t} Visor')
+
+    if kind == 'enforcer':                                                 # the levee builder
+        k = make('Fire Canvas', '#6d6658', 0.95)
+        g = k.g
+        k.lay('#d8c9a0', k.between(k.s, 0.300, 0.318), 0.7)                # a pale band sewn round each limb
+        _armband(k)
+        _piping(k)
+        k.weave(900.0, 0.5)
+        k.folds()
+        k.lay('#262322', g.m('MULTIPLY', g.smooth(g.noise(k.p, 7.0, 7.0, 0.65), 0.52, 0.68), 0.7), 0.95)
+        k.ash(0.6)
+        out['Undersuit'] = k.done(sheen=0.15)
+
+        def formwork(slot, base, worn=1.0):
+            """Steel shuttering that held wet concrete: bolt rows, cement splashes, edges blued by heat."""
+            k = make(slot, base, 0.5)
+            g = k.g
+            u, v = k.flat()
+            du = g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', u, 0.052)), 0.5)
+            dv = g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', v, 0.062)), 0.5)
+            r = g.m('SQRT', g.m('ADD', g.m('MULTIPLY', du, du), g.m('MULTIPLY', dv, dv)))
+            k.shade(0.45, g.smooth(r, 0.21, 0.15))
+            bolt = g.smooth(r, 0.135, 0.115)
+            k.lay('#8b8c8b', bolt, 0.42, 2.0, 0.6)
+            heat = g.m('MULTIPLY', sf._edge(g), 1.0)
+            k.lay('#4a5468', g.m('MULTIPLY', g.smooth(heat, 0.30, 0.55), 0.6), 0.4, 0.0, 0.5)
+            k.lay('#9a5b32', g.m('MULTIPLY', g.smooth(heat, 0.52, 0.70), 0.7), 0.45, 0.0, 0.5)
+            splash = g.smooth(g.noise(k.p, 20.0, 7.0, 0.68), 0.60, 0.63)
+            k.lay('#a9a49a', g.m('MULTIPLY', splash, 0.85), 0.95, 0.8)
+            k.chip(0.9 * worn)
+            k.ash(0.6)
+            return k.done(0.0012)
+        out['Armor'] = formwork('Formwork Plate', '#5c5f61')
+        out['Chest Plate'] = formwork('Chest Plate', 'team', 0.9)
+        out['Back Plate'] = formwork('Back Plate', 'team', 0.9)
+        for n in ('Helmet', 'Pauldron'):
+            k = make(n, 'team', 0.55)
+            g = k.g
+            k.shade(0.72, g.smooth(g.noise(k.p, 11.0, 8.0, 0.68), 0.35, 0.75))
+            v, band = (k.z, (1.734, 1.760)) if n == 'Helmet' else (k.s, (0.030, 0.054))
+            k.lay('#d9d2c4', k.between(v, *band), 0.6)
+            k.chip(1.2)
+            k.ash(0.55)
+            out[n] = k.done(0.0008)
+        out['Accent'] = sf.metal('#8a5a3a', f'{t} Copper', 0.42)
+
+    if kind == 'marksman':                                                 # the ash watcher
+        def cape(slot, wide):
+            """Waxed cloth the fall has turned grey, darker where water ran through it."""
+            k = make(slot, '#5d5a57', 0.8)
+            g = k.g
+            run = g.noise(g.v('MULTIPLY', k.p, (1, 1, 0.10)), 38.0, 6.0, 0.62)
+            k.lay('#34322f', g.m('MULTIPLY', g.smooth(run, 0.50, 0.66), 0.8), 0.6)
+            k.lay('#8d8781', g.m('MULTIPLY', g.smooth(g.noise(k.p, 9.0, 7.0, 0.65), 0.48, 0.66), 0.7), 0.95)
+            k.lay('#c9c1b2', g.smooth(k.hem, wide + 0.024, wide + 0.021), 0.8)
+            k.lay('team', g.smooth(k.hem, wide, wide - 0.002), 0.7)
+            return k
+
+        def finish(k):
+            k.weave(700.0, 0.4)
+            k.folds()
+            k.ash(0.7)
+            return k.done(0.0008)
+        out['Camouflage'] = finish(cape('Ash Cape', 0.055))
+        k = cape('Ash Hood', 0.028)
+        ax = k.g.m('ABSOLUTE', k.x)
+        up = k.g.smooth(k.z, 1.60, 1.62)
+        k.lay('team', k.g.m('MULTIPLY', up, k.g.smooth(ax, 0.024, 0.022)), 0.7)
+        out['Cowl'] = finish(k)
+        k = make('Dust Scarf', '#8c4a34', 0.95)
+        k.lay('team', k.stripes(k.z, 0.05, 0.3, 0.05))
+        k.weave(420.0, 1.0)
+        k.folds()
+        k.ash(0.4)
+        out['Scarf'] = k.done(0.0012, sheen=0.3)
+        k = make('Work Drill', '#4b4a45', 0.92)
+        g = k.g
+        k.lay('#6e6b62', g.smooth(g.noise(k.p, 9.0, 6.0), 0.48, 0.72))
+        k.lay('#9c8c68', k.stripes(k.s, 0.11, 0.03, 0.02))
+        _armband(k)
+        _piping(k)
+        k.weave(1100.0, 0.5)
+        k.folds()
+        k.ash(0.55)
+        out['Undersuit'] = k.done(sheen=0.2)
+
+        def rope(slot, base='#a88d5c', band=None):
+            """Plates plaited from abaca rope and lacquered."""
+            k = make(slot, base, 0.6)
+            g = k.g
+            a, b, h = k.pattern('cane_weave', g.m('DIVIDE', k.flat()[0], 0.075), g.m('DIVIDE', k.z, 0.075))
+            k.shade(0.42, g.smooth(h, 0.45, 0.15))
+            k.lay('#6a5230', g.m('MULTIPLY', g.smooth(g.noise(k.p, 15.0, 6.0), 0.48, 0.66), 0.6), 0.7)
+            if band:
+                k.lay('team', k.between(k.s, *band), 0.5)
+            k.h = g.m('MULTIPLY', h, 2.2)
+            k.ash(0.45)
+            return k.done(0.0012, coat=0.1)
+        out['Armor'] = rope('Rope Plate')
+        out['Mask'] = rope('Mask', '#77705f')
+        out['Shin Guard'] = rope('Shin Guard', band=(0.62, 0.70))
+        out['Bracer'] = rope('Bracer', band=(0.36, 0.42))
+        out['Accent'] = rope('Accent', 'team')
+
+    if kind == 'raider':                                                   # the crack jumper
+        k = make('Scorched Hide', '#4a3a31', 0.8)
+        g = k.g
+        k.lay('#1d1a19', g.smooth(g.noise(k.p, 6.0, 7.0, 0.65), 0.50, 0.64), 0.95)
+        k.lay('#7a4a2c', g.m('MULTIPLY', k.between(g.noise(k.p, 6.0, 7.0, 0.65), 0.485, 0.505, 0.008), 0.8), 0.8)      # brown where the burn stopped
+        k.lay('#b59a6c', k.stripes(k.s, 0.13, 0.025, 0.015))
+        _armband(k)
+        _piping(k, 0.008)
+        k.h = g.m('MULTIPLY', g.node('ShaderNodeTexVoronoi', {'feature': 'F1'}, Vector=k.p, Scale=190.0).outputs['Distance'], 0.5)
+        k.folds()
+        k.ash(0.4)
+        out['Undersuit'] = k.done(0.0009)
+
+        def lava(slot, base='#2d2a2a', seams=True, stripe=False):
+            """Cooled lava: rough plates that split as they shrank, with a dull ember red deep in the cracks."""
+            k = make(slot, base, 0.72)
+            g = k.g
+            bent = g.v('ADD', k.p, g.node('ShaderNodeVectorMath', {'operation': 'SCALE'}, Vector=g.node('ShaderNodeTexNoise', Vector=k.p, Scale=18.0).outputs['Color'], Scale=0.035).outputs[0])
+            edge = g.node('ShaderNodeTexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=bent, Scale=15.0).outputs['Distance']
+            pits = g.noise(k.p, 95.0, 6.0, 0.65)
+            k.shade(0.6, g.smooth(pits, 0.42, 0.62))
+            k.h = g.m('MULTIPLY', pits, 0.8)
+            if seams:
+                k.lay('#0d0b0b', g.smooth(edge, 0.085, 0.045), 0.9, -1.4)
+                k.lay('#5e2414', g.smooth(edge, 0.034, 0.016), 0.7)
+                k.lay('#8f3d1c', g.smooth(edge, 0.010, 0.003), 0.6)
+            if stripe:
+                ax = g.m('ABSOLUTE', k.x)
+                k.lay('#cfc8ba', g.smooth(ax, 0.033, 0.0315), 0.5)
+                k.lay('team', g.smooth(ax, 0.026, 0.0245), 0.45)
+            wear = g.m('ADD', g.m('MULTIPLY', sf._edge(g), 0.6), g.m('MULTIPLY', g.noise(k.p, 45.0, 6.0, 0.65), 0.6))
+            k.lay('#8c8782', g.m('MULTIPLY', g.smooth(wear, 0.63, 0.72), 0.5), 0.9)
+            k.ash(0.35)
+            return k.done(0.0014)
+        out['Armor'] = lava('Lava Plate')
+        out['Chest Plate'] = out['Thigh Plate'] = out['Armor']
+        out['Helmet'] = lava('Helmet', '#3a3737', seams=False, stripe=True)
+        paint = lava('Team Plate', 'team', seams=False)
+        for n in ('Pauldron', 'Knee Guard', 'Hip Plate', 'Knuckle Guard', 'Accent'):
+            out[n] = paint
+        out['Jump Pack'] = lava('Pack Shell', '#4d4a49', seams=False)
+    return out
+
+
+OUTFITS = {'intramuros': _intramuros, 'vigan': _vigan, 'binondo': _binondo, 'divisoria': _divisoria, 'abo': _abo}
 
 
 def _parts(root):

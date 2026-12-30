@@ -10,8 +10,8 @@ const need = createRequire(`${process.env.NODE_PATH ?? process.cwd()}/x.js`);
 const { NodeIO, Document } = need('@gltf-transform/core');
 const { ALL_EXTENSIONS, EXTMeshoptCompression } = need('@gltf-transform/extensions');
 const { getBounds } = need('@gltf-transform/core');
-const { copyToDocument, dedup, prune, quantize, reorder, weld } = need('@gltf-transform/functions');
-const { MeshoptDecoder, MeshoptEncoder } = need('meshoptimizer');
+const { compactPrimitive, copyToDocument, dedup, prune, quantize, reorder, weld } = need('@gltf-transform/functions');
+const { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } = need('meshoptimizer');
 const draco = need('draco3dgltf');
 
 const id = process.argv[2];
@@ -98,7 +98,7 @@ function pitched(rows, perches) {
 }
 
 /** These were blown up lying along x with the nose at -x. In the game a vehicle points along +z. */
-const ALONG_X = ['supply_truck', 'tour_van', 'delivery_truck', 'canal_barge'];
+const ALONG_X = ['supply_truck', 'tour_van', 'delivery_truck', 'canal_barge', 'bus', 'gas_tank_trailer'];
 const quarter = (m) => m.map((v, i) => (i % 4 === 0 ? m[i + 2] : i % 4 === 2 ? -m[i - 2] : v));
 
 async function wreck(name) {
@@ -139,10 +139,12 @@ for (const p of stage.props) {
 }
 // Coordinates run over many repeats of a texture. Shrunk to -1..1 they fit in 16 bits; the game's textures repeat UV_SPAN times to make up for it.
 const UV_SPAN = 32;
+/** Rounded a little for a location with more loose shapes than the rest: to 8 mm of a 1 m texture. */
+const COARSE = { abo: 8 }[id] ?? 1;
 for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
   const uv = p.getAttribute('TEXCOORD_0');
   if (!uv) continue;
-  if (/^(metal|paint|glow|glow_red|dark|rubber|cloth|clay|tower|water|car_paint|chrome|car_glass)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
+  if (/^(metal|paint|glow|glow_red|lava|dark|rubber|cloth|clay|tower|water|car_paint|chrome|car_glass)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
   const a = uv.getArray();
   // Whole repeats can go: only the fraction shows.
   const low = [Math.floor(uv.getMinNormalized([])[0]), Math.floor(uv.getMinNormalized([])[1])];
@@ -152,14 +154,38 @@ for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitiv
   for (let i = 0; i < a.length; i++) {
     const v = (a[i] - mid[i % 2]) / UV_SPAN;
     if (Math.abs(v) > 1) throw new Error(`${mesh.getName()}: texture runs over more than ${UV_SPAN * 2} repeats`);
-    b[i] = Math.round(v * 32767);
+    b[i] = Math.round((v * 32767) / COARSE) * COARSE;
   }
   p.setAttribute('TEXCOORD_0', out.createAccessor().setType('VEC2').setArray(b).setNormalized(true).setBuffer(buffer));
 }
+/** Laid on straight from the sides and from above: the game works these out from where a point is (`PLACED` in StageModels.ts). */
+const PLACED = { abo: /^(volcanic_ash|lava_rock|scorched_plaster|adobe_block|viaduct_concrete)$/ }[id];
+if (PLACED) for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) if (PLACED.test(p.getMaterial().getName())) p.setAttribute('TEXCOORD_0', null);
 for (const e of out.getRoot().listExtensionsUsed()) e.dispose();
 for (const a of out.getRoot().listAccessors()) a.setBuffer(buffer);
 for (const b of out.getRoot().listBuffers()) if (b !== buffer) b.dispose();
-await out.transform(prune({ keepAttributes: true }), dedup({ keepUniqueNames: true }), weld(), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 8, pattern: /^(POSITION|NORMAL|COLOR_0)$/ }));
+await out.transform(prune({ keepAttributes: true }), dedup({ keepUniqueNames: true }), weld());
+/** Drifts are finer than they need to be where they lie smooth. Their rims stay as they are, or the blocks would gape. */
+const SMOOTH = { abo: /^volcanic_ash$/ }[id];
+if (SMOOTH) {
+  await MeshoptSimplifier.ready;
+  for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
+    const c = p.getAttribute('COLOR_0');
+    const drift = SMOOTH.test(p.getMaterial().getName());
+    if (c) {                                               // shades a little apart become the same: that packs far better
+      const top = c.getNormalized() ? (c.getArray() instanceof Uint16Array ? 65535 : 255) : 1;
+      const steps = drift ? 42 : 85;
+      const shades = c.getArray().map((v) => { const q = Math.min(1, Math.round((v / top) * steps) / steps); return top === 1 ? q : Math.round(q * top); });
+      c.setArray(shades);
+    }
+    if (!drift) continue;
+    const index = p.getIndices();
+    const [few] = MeshoptSimplifier.simplify(Uint32Array.from(index.getArray()), Float32Array.from(p.getAttribute('POSITION').getArray()), 3, Math.floor(index.getCount() * 0.25 / 3) * 3, 0.035, ['LockBorder', 'ErrorAbsolute']);
+    index.setArray(few);
+  }
+}
+for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) compactPrimitive(p);
+await out.transform(prune({ keepAttributes: true }), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: SMOOTH ? 13 : 14, quantizeNormal: 8, pattern: /^(POSITION|NORMAL|COLOR_0)$/ }));
 out.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 
 const assets = path.join(game, 'assets', 'stages');

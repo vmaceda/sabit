@@ -33,8 +33,10 @@ KINDS = {
 KINDS['van'] = dict(KINDS['truck'], like='truck', dust=('#d9d0c0', '#efe7d8'))              # Vigan: peeling whitewash
 KINDS['kiln'] = dict(KINDS['genset'], like='genset', core=None, big=0.6, scorch=3.6, dust=('#cf977b', '#e3ae90'))   # Vigan: red brick dust
 KINDS['lorry'] = dict(KINDS['truck'], like='truck', scorch=6.5, hold=0.3, big=0.5, core=((-2.8, -0.3, 0.4), (2.75, 0.3, 2.4)), dust=('#8f9699', '#c9d0d3'))                     # Binondo: wet steam off the street
+KINDS['coach'] = dict(KINDS['truck'], like='truck', hold=0.3, big=0.5, core=((-4.9, -0.3, 0.5), (4.9, 0.3, 2.5)), dust=('#7d7872', '#a39c93'))                    # Abo: ash off the street and the roofs
+KINDS['tanker'] = dict(KINDS['truck'], like='truck', throw=20.0, hold=0.22, big=0.5, core=((-3.4, -0.4, 1.3), (3.4, 0.4, 2.5)), dust=('#7d7872', '#a39c93'))
 KINDS['barge'] = dict(KINDS['vehicle'], like='vehicle', scorch=0.0, throw=15.0, hold=0.3, dust=('#8b9596', '#c4cccd'))      # Binondo: spray and steam off the canal
-LIKE = {'truck': 'vehicle', 'genset': 'vehicle', 'van': 'vehicle', 'kiln': 'vehicle', 'lorry': 'vehicle', 'barge': 'vehicle'}         # which fire a new kind is lit like
+LIKE = {'truck': 'vehicle', 'genset': 'vehicle', 'van': 'vehicle', 'kiln': 'vehicle', 'lorry': 'vehicle', 'barge': 'vehicle', 'coach': 'vehicle', 'tanker': 'vehicle'}         # which fire a new kind is lit like
 
 
 # ------------------------------------------------------------------ fire and smoke

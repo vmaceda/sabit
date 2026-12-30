@@ -167,6 +167,10 @@ def divisoria_material(name):
 class DivisoriaModel(si.Model if si else object):
     """si.Model subclass that assigns Divisoria materials."""
 
+    @staticmethod
+    def material(name):
+        return divisoria_material(name)
+
     def add(self, mat, v, faces, at=(0, 0, 0), turn=I3, tint=(1, 1, 1), uv='wall', smooth=False, normal=None):
         """Faces with a back get corner points of their own for it: a mesh may not hold the same face twice."""
         seen, back, front = set(), [], []
@@ -208,7 +212,7 @@ class DivisoriaModel(si.Model if si else object):
             me.update(calc_edges=True)
             me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool))
             me.normals_split_custom_set(np.stack([nn[:, 0], -nn[:, 2], nn[:, 1]], 1).tolist())
-            me.materials.append(divisoria_material(mat))
+            me.materials.append(self.material(mat))
             o = bpy.data.objects.new(f'{name} {mat}', me)
             bpy.context.scene.collection.objects.link(o)
             o.parent = root
@@ -1638,10 +1642,11 @@ def compose_module_sheet(scratch_dir):
     draw = ImageDraw.Draw(sheet)
 
     def font(sz, bold=False):
-        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'] if bold
+                  else [r'C:\Windows\Fonts\arial.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']):
             if os.path.exists(p):
                 return ImageFont.truetype(p, sz)
-        return ImageFont.load_default()
+        return ImageFont.load_default(sz)
 
     f_h1, f_sub, f_name, f_meta = font(84, True), font(32), font(22, True), font(21)
     draw.text((88, 48), 'DIVISORIA NIGHT MARKET: FINISHED BLOCKS', fill=(30, 32, 36), font=f_h1)
@@ -1761,10 +1766,11 @@ def compose_prop_sheet(scratch_dir):
     draw = ImageDraw.Draw(sheet)
 
     def font(sz, bold=False):
-        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'] if bold
+                  else [r'C:\Windows\Fonts\arial.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']):
             if os.path.exists(p):
                 return ImageFont.truetype(p, sz)
-        return ImageFont.load_default()
+        return ImageFont.load_default(sz)
 
     f_h1, f_sub, f_name, f_meta = font(84, True), font(32), font(28, True), font(21)
     draw.text((88, 48), 'DIVISORIA NIGHT MARKET: PROPS & VEHICLES', fill=(30, 32, 36), font=f_h1)
@@ -1900,10 +1906,11 @@ def compose_env_sheet(scratch_dir):
     draw = ImageDraw.Draw(sheet)
 
     def font(sz, bold=False):
-        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+        for p in ([r'C:\Windows\Fonts\arialbd.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'] if bold
+                  else [r'C:\Windows\Fonts\arial.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']):
             if os.path.exists(p):
                 return ImageFont.truetype(p, sz)
-        return ImageFont.load_default()
+        return ImageFont.load_default(sz)
 
     f_h1, f_sub, f_sec, f_cap, f_pal = font(78, True), font(30), font(28, True), font(21), font(20, True)
     draw.text((84, 38), 'DIVISORIA NIGHT MARKET ENVIRONMENT', fill=(28, 30, 34), font=f_h1)
