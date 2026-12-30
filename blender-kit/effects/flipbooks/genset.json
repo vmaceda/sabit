@@ -1,0 +1,24 @@
+{
+ "name": "genset",
+ "columns": 8,
+ "rows": 8,
+ "cells": 64,
+ "cell_px": [
+  512,
+  512
+ ],
+ "cell_m": [
+  10.6,
+  10.6
+ ],
+ "ground_from_bottom": 0.0,
+ "duration_s": 3.167,
+ "fps": 20.16,
+ "order": "left to right, then down",
+ "maps": {
+  "color_alpha": "sRGB, straight alpha",
+  "depth": "Non-Color, white is near",
+  "normal": "Non-Color, OpenGL",
+  "heat": "Non-Color, drives emission"
+ }
+}
