@@ -2,17 +2,23 @@
 
 Character sheets, PBR textures, depth maps, parallax plates and a Blender script for the look of SABIT. The images were rendered in Blender Cycles from geometry and noise. No AI image model or stock photo was used.
 
-Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` for sound effects.
+Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` for sound effects. Sounds for the hook, ropes, grenades and explosions are in `gemini/GEAR_SOUND_PROMPTS.md`; armour, falling enemies and dropped loot are in `gemini/LOOT_SOUND_PROMPTS.md`.
 
 | Folder | What is in it |
 | --- | --- |
 | `characters/` | A 4K sheet per fighter, clean transparent views (front, three-quarter, side, back) and the three fighters in the street |
-| `textures/` | Twelve seamless 2K sets, plus a labelled board for each. Eight street and armour sets repeat every 2 m; the four `weapon_` sets repeat every 6 or 12 cm |
+| `textures/` | Twenty-four seamless 2K sets, plus a labelled board for each, and `crater_decal` with alpha. Street, armour and blast sets repeat every 2 m; the four `weapon_` sets every 6 or 12 cm; rope 4 cm, wire rope 3 cm, forged steel and grenade enamel 12 cm; armour plate 12 cm, pack cloth 5 cm, webbing 15.24 cm, ammo can paint 24 cm, cartridge brass 3 cm |
 | `weapons/` | A 4K sheet per gun (Kestrel 9, AR-15, Volk, Summit), clean transparent views, all four in one scene, and a `.glb` model of each. `hands_left.glb` and `hands_right.glb` are the gloved hands, with a bone for every finger joint |
-| `depth/` | Depth for each turnaround and gun, the street and the group shots (16-bit PNG and 8-bit JPG; white is near), plus turnaround normals |
+| `gear/` | 4K sheets for the grappling hook, its hip launcher, ropes and cable, and the three grenades (Sabog, Usok, Kidlat); clean transparent views, two in-scene shots and `.glb` models |
+| `loot/` | 4K sheets for the armour, the armour equip animation, the ammunition, and the armour, grenade and ammo drops; clean transparent views, animation `stages/`, moving `previews/`, two in-scene shots and `.glb` models |
+| `effects/` | 4K sheets for the vehicle explosion, train explosion and grenade blast; both explosions in the city; numbered `stages/`; `flipbooks/` and `vdb/` (see below) |
+| `vehicles/` | `jeepney.glb` and `lrt_car.glb`, the two things that blow up |
+| `depth/` | Depth for each turnaround, gun and gear item, the street, the group shots and both explosions (16-bit PNG and 8-bit JPG; white is near), plus normals for the turnarounds and gear |
 | `parallax/` | Five layers with alpha, `plates.json` with their distances, the flat composite and a moving preview |
+| `parallax_vehicle_blast/`, `parallax_train_blast/` | The same for each explosion: foreground, wreck, fire, city and sky on separate plates |
+| `parallax_loot/`, `parallax_equip/` | Dropped loot in the flooded street, and the armour plate held up in first person, each split into plates |
 | `sky/` | A 4K panorama as HDR and JPG |
-| `blender/` | `sabit_kit.py` (materials, erosion, waves, atmosphere, parallax), `sabit_fighters.py` (character shaders), `sabit_weapons.py` (gun loader and finishes), both groups as `.blend` files, and `generate_textures.py` |
+| `blender/` | `sabit_kit.py` (materials, erosion, waves, atmosphere, parallax), `sabit_fighters.py` (character shaders), `sabit_weapons.py` (gun loader and finishes), `sabit_gear.py` (hook, launcher, ropes, grenades), `sabit_blast.py` (explosions), `sabit_loot.py` (armour, ammunition, falling fighters, drops, equip animation), the matching `.blend` files including one ready-to-play scene per blast, `loot_equip.blend`, `loot_drops.blend`, and the three `generate_` texture scripts |
 
 ## Maps in each set
 
@@ -24,7 +30,7 @@ Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` 
 | `orm.jpg` | Non-Color | The same three packed as R = AO, G = roughness, B = metallic |
 | `height.png` | Non-Color, 16-bit | Displacement or parallax. `info.json` gives the real height in metres and the midlevel |
 
-Some sets add a mask: `paint_mask`, `water_mask` or `foam_mask`.
+Some sets add a mask: `paint_mask`, `water_mask`, `foam_mask` or `ember_mask` (drives glow).
 
 ## The four effects
 
@@ -32,6 +38,52 @@ Some sets add a mask: `paint_mask`, `water_mask` or `foam_mask`.
 - **PBR materials.** `sk.pbr(name, coords, scale, relief)`. Relief is `displace`, `parallax` (shifts UVs along the view ray) or `bump`.
 - **Wave shader.** The node group *SABIT Wave Shader* sums six Gerstner waves with deep-water dispersion and is driven by the scene clock. `flood_water` is a still wave tile made from an ocean spectrum.
 - **Atmospheric scattering.** `sk.atmosphere()` builds a physical sky, a matching sun and a fog volume that thins with height.
+
+## Hook, ropes and grenades
+
+```python
+import sabit_gear as sg
+hook = sg.hook(claws=1.0)              # 0 swept back, 1 locked open
+sg.set_claws(hook, 0, frame=1); sg.set_claws(hook, 1, frame=8)
+line = sg.rope([(0, 0, 8), (12, 0, 3)], "steel_cable", slack=0.4)   # hangs as a catenary
+sg.whip(line, amplitude=0.08)          # travelling wave
+nade = sg.grenade("sabog")             # or "usok", "kidlat"
+sg.pull_pin(nade, start=10)
+```
+
+## Explosions
+
+```python
+import sabit_blast as sb
+car = sb.vehicle("jeepney")            # or sb.train(cars=2)
+sb.explosion("vehicle", (0, 0, 0), start=10, target=car)     # "train" or "grenade"
+sb.flipbook("vehicle", (30, 40, 0), start=10)                # cheap card for the background
+```
+
+`explosion` loads the simulated fire, tears the target into panels, burns its paint and adds sparks, a pressure ring and a scorch mark. Pass `water=` a `sk.flood()` surface and the blast sends a ring wave through it.
+
+- `effects/vdb/` holds the fire as OpenVDB sequences at 24 frames a second, with erosion noise already carved in. The `_hires` folders have three sharper frames per blast for stills.
+- `effects/flipbooks/` holds each blast as one image, 8 cells wide: colour with alpha, depth, normal and heat. The `.json` beside it gives cell size, order and speed for a game engine.
+- Fire is a volume, so it renders in Cycles at roughly 10 to 60 seconds a frame on a CPU. Use the flipbook in Eevee.
+
+The grenades, launcher and explosions are visual effects and solid props. Nothing in them describes how a real device works.
+
+## Armour, falling enemies and loot
+
+```python
+import sabit_loot as sl
+bpy.context.scene.render.fps = 24
+enemy = sl.fighter("enforcer")         # rigged copy; also "raider" or "marksman"
+sl.kill(enemy, start=10)               # falls and drops armour; raider: grenades, marksman: ammo
+sl.kill(enemy, "ammo", start=10)       # or choose: "armor", "grenade", "ammo"
+sl.equip(start=1)                      # first-person armour animation, 1.95 s
+sl.plate(hits=3); sl.carrier(); sl.ammo_can(open=True); sl.magazine(); sl.cartridge()
+```
+
+- Move and turn the enemy before you call `kill`. Every fall is solved against the floor at the enemy's feet, or at `floor=`.
+- Pass `water=` a `sk.flood()` surface and each landing sends a ring wave through it. Without it, landings raise dust.
+- `sl.EQUIP_CUES` lists the moment of each action in seconds, for sound and for the armour bar.
+- The equip animation is an original one in the style of modern first-person shooters. It uses no footage or assets from any game.
 
 Quick look at everything, in Blender's Scripting tab:
 
@@ -57,4 +109,4 @@ Blender 4.5 LTS or newer. Displacement, edge wear and fog look best in Cycles.
 
 The guns are the game's own models: metres, muzzle along +Y, origin at the top of the grip. They are visual props with no working internals.
 
-The fighters are static sculpts for reference and rendering: no rig, no UVs, and too dense for a game engine as they are.
+The fighters are sculpts for reference and rendering: no UVs, and too dense for a game engine as they are. The `.blend` holds them unrigged; `sl.fighter()` adds a 17-bone skeleton.

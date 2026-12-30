@@ -1,0 +1,509 @@
+{
+ "style": "Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.",
+ "sounds": [
+  {
+   "section": "Grappling hook",
+   "file": "hook_claws_fold.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Four small sprung steel claws pushed back by hand against a coil spring. Four quick ratchet ticks rising from 1.8 to 2.6 kHz over 0.2 s, spring tension creaking underneath, then one firm click as they stay back."
+  },
+  {
+   "section": "Grappling hook",
+   "file": "hook_claws_open.wav",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Four forged steel claws springing open together. A tight metallic snap made of four hits within 25 ms, a coil spring twang near 900 Hz, and a short hard ring at 2.2 kHz gone in 0.2 s. Mechanical and strong, not a knife or a sword."
+  },
+  {
+   "section": "Grappling hook",
+   "file": "hook_flight.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Heavy steel hook the size of a hand flying fast through open air with a thin wire rope running out behind it. A low fluttering whoosh around 300 Hz with an airy whistle near 2 kHz, the cable hissing behind. Passes from close to far and fades out."
+  },
+  {
+   "section": "Grappling hook",
+   "file": "hook_bite_concrete.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Forged steel hook driving its claws into a concrete parapet, heard from up close. A dense crack, four claw points scraping and biting within 0.1 s, a low 110 Hz knock through the slab, then grit trickling down for a third of a second."
+  },
+  {
+   "section": "Grappling hook",
+   "file": "hook_bite_steel.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Forged steel hook clamping onto the side of a train car. Hard clank, claws skidding for 0.08 s and catching, then the thin steel body panel booming near 160 Hz with a dull ring dying over half a second."
+  },
+  {
+   "section": "Grappling hook",
+   "file": "hook_tear_free.wav",
+   "seconds": 0.45,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Steel hook ripped out of concrete by its cable. A gritty scrape rising in pitch for 0.12 s, a sharp pop as it comes loose, small chips falling, claws rattling as they swing."
+  },
+  {
+   "section": "Grappling hook",
+   "file": "hook_drop_ground.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Half a kilo of forged steel hook dropped on a concrete platform. A solid clunk, two uneven bounces 0.12 and 0.22 s later, loose claws jingling, then still."
+  },
+  {
+   "section": "Hip launcher",
+   "file": "launcher_hook_seat.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Steel hook pulled back into a hip launcher by its cable and locking home. A quick winding whirr slowing down, a hollow metal knock as the hook enters the barrel, then a heavy double latch click."
+  },
+  {
+   "section": "Hip launcher",
+   "file": "launcher_drum_payout.wav",
+   "seconds": 2,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Small steel cable drum spinning freely as wire rope pays out at high speed. A smooth bearing whirr near 700 Hz, fast light ticking of cable layers coming off, oily and metallic. Seamless loop."
+  },
+  {
+   "section": "Hip launcher",
+   "file": "launcher_brake.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Drum brake grabbing a fast cable reel. A dry friction squeal falling from 1.6 kHz to 700 Hz over 0.35 s, gears clunking as the load comes on, then a short metallic groan."
+  },
+  {
+   "section": "Hip launcher",
+   "file": "launcher_gas_refill.wav",
+   "seconds": 1.1,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Small high-pressure gas bottle screwed into a hip launcher. Two short thread turns, a hiss as the seal breaks, a rising pressurised whistle for half a second, then a valve snapping shut."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "rope_creak_load.wav",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Woven climbing rope taking the weight of a person. Slow fibrous creaks, three or four of them unevenly spaced, stretching and rubbing at a metal edge. Dry, close, no wood."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "rope_slack_whip.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Slack climbing rope flicked so that a wave runs down its length. A soft heavy swish that travels away, then a dull slap as the end cracks."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "rope_slide_glove.wav",
+   "seconds": 1.5,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Leather glove sliding down a woven climbing rope at speed. Even fibrous friction, warm and hissy, rising slightly in pitch then gripping to a stop."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "rope_knot_tighten.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Thick climbing rope knot pulled tight by hand. Two short creaking pulls 0.3 s apart, fibres squeezing, ending in a firm muffled stop."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "rope_coil_drop.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Coil of climbing rope thrown down on a concrete floor. A soft heavy flop of many loops landing over a tenth of a second, no metal."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "wire_go_taut.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Long slack steel wire rope snapping tight. A fast rising zing from 400 Hz to 1.8 kHz in 0.1 s, a hard metallic pluck, then a wavering hum near 220 Hz fading out."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "wire_hum.wav",
+   "seconds": 4,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Steel wire rope under steady heavy tension in wind. A low singing hum near 180 Hz with slow beating overtones and faint strand ticks. Tense and even. Seamless loop."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "wire_strand_break.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Single strand of a loaded steel wire rope giving way. One sharp high ping near 3 kHz, a tiny whipping flick, and the remaining cable groaning for a moment."
+  },
+  {
+   "section": "Ropes and cables",
+   "file": "wire_snap.wav",
+   "seconds": 1.3,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Loaded steel wire rope breaking completely. A crack like a rifle at the start, both ends whipping through the air with a tearing whistle, then the loose cable clattering on concrete."
+  },
+  {
+   "section": "Grenades: handling",
+   "file": "grenade_draw.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Metal grenade pulled from a nylon chest pouch. A hook-and-loop flap ripping open, webbing rustle, one small knock of steel on a buckle."
+  },
+  {
+   "section": "Grenades: handling",
+   "file": "grenade_pin_pull.wav",
+   "seconds": 0.45,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Grenade pin pulled out by its ring. The ring jingles, a stiff split pin scrapes out of its hole over 0.18 s, then slips free with a thin bright ting near 4 kHz."
+  },
+  {
+   "section": "Grenades: handling",
+   "file": "grenade_lever.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Sprung grenade lever flying off. A sharp metallic ping, a light strip of steel fluttering through the air, no landing."
+  },
+  {
+   "section": "Grenades: handling",
+   "file": "grenade_lever_land.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Thin steel grenade lever landing on concrete. Three light tinny bounces, quickly closer together."
+  },
+  {
+   "section": "Grenades: handling",
+   "file": "grenade_pin_and_lever.wav",
+   "seconds": 1,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Pin and lever in one take, exactly 1 second. 0.00 s ring jingles and the pin starts to slide. 0.18 s pin comes free with a bright ting. 0.40 s lever springs off with a sharp ping, the loudest moment. Fluttering strip of steel fades by 0.95 s."
+  },
+  {
+   "section": "Grenades: handling",
+   "file": "grenade_throw.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Overarm throw of something heavy by a person in combat gear. Jacket sleeve snapping, a quick deep whoosh, webbing settling. No voice, no grunt."
+  },
+  {
+   "section": "Grenades: handling",
+   "file": "grenade_cycle.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Choosing a different grenade on a chest rig: one short tap of steel against steel and a rustle of nylon."
+  },
+  {
+   "section": "Grenades: landing",
+   "file": "grenade_bounce_sabog.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Heavy cast steel ball-shaped grenade bouncing once on concrete. A dense dull clonk near 500 Hz, almost no ring, a grain of grit. One bounce only."
+  },
+  {
+   "section": "Grenades: landing",
+   "file": "grenade_bounce_usok.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Thin-walled steel smoke can bouncing once on concrete. A hollow tinny clank near 850 Hz with a short can-like ring. One bounce only."
+  },
+  {
+   "section": "Grenades: landing",
+   "file": "grenade_bounce_kidlat.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Perforated steel tube with solid end caps bouncing once on concrete. A bright hard clink near 1.4 kHz with a quick tubular ring. One bounce only."
+  },
+  {
+   "section": "Grenades: landing",
+   "file": "grenade_bounce_metal.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Steel grenade landing on the sheet metal roof of a jeepney. A loud hollow bang of the roof panel, a second smaller hit 0.2 s later, metal rattling."
+  },
+  {
+   "section": "Grenades: landing",
+   "file": "grenade_roll.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Steel grenade rolling to a stop on rough concrete. Uneven knocking roll, slowing down, rocking twice, then still."
+  },
+  {
+   "section": "Sabog: blast grenade",
+   "file": "sabog_blast_close.wav",
+   "seconds": 2.4,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Fragmentation grenade exploding 5 m away in a concrete street. An instant brutal crack with no build-up, a short punch from 150 down to 38 Hz lasting 0.25 s, a burst of dust and stone, then chips and pebbles raining down from 0.4 to 1.6 s. Very little fire. One hard slapback off a wall at 0.12 s."
+  },
+  {
+   "section": "Sabog: blast grenade",
+   "file": "sabog_blast_far.wav",
+   "seconds": 2.2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Grenade exploding 60 m away between concrete buildings. A flat heavy thud, the crack dulled, two or three echoes off facades within 0.6 s, a low rumble fading."
+  },
+  {
+   "section": "Sabog: blast grenade",
+   "file": "sabog_fragments.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Steel fragments and concrete chips hitting walls and a parked vehicle just after a grenade blast. Eight to twelve quick hits in 0.3 s, a mix of spats, pings and one short ricochet whine. No explosion."
+  },
+  {
+   "section": "Usok: smoke grenade",
+   "file": "usok_pop.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Smoke grenade igniting. A small dull pop like a cork in a tin, a spit of sparks, and gas starting to rush out."
+  },
+  {
+   "section": "Usok: smoke grenade",
+   "file": "usok_hiss.wav",
+   "seconds": 5,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Smoke grenade pouring out thick smoke through four small ports. Strong breathy hiss between 1.5 and 6 kHz with a low burbling gurgle inside the can. Even pressure. Seamless loop."
+  },
+  {
+   "section": "Usok: smoke grenade",
+   "file": "usok_hiss_end.wav",
+   "seconds": 1.8,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Smoke grenade running out. The hiss loses pressure, drops in pitch, sputters three or four times, then a last soft breath and a tick of cooling metal."
+  },
+  {
+   "section": "Usok: smoke grenade",
+   "file": "usok_full.wav",
+   "seconds": 9,
+   "loop": false,
+   "takes": 1,
+   "prompt": "Complete smoke grenade in one take, 9 seconds. 0.00 s dull pop. 0.05 s gas rushes out and builds to full pressure by 0.6 s. Steady strong hiss with a gurgle until 7.2 s. Then it sputters, falls in pitch and dies by 8.8 s."
+  },
+  {
+   "section": "Kidlat: flash grenade",
+   "file": "kidlat_bang_close.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Flash grenade going off in a concrete street. A single extremely short bright crack, mostly between 2 and 8 kHz, with a tight 90 Hz thump under it, both gone in 0.15 s. Then a thin metallic shimmer and one quick echo. No fire, no debris."
+  },
+  {
+   "section": "Kidlat: flash grenade",
+   "file": "kidlat_bang_far.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Flash grenade 50 m away: a crisp dry snap with a small thump and two quick echoes from buildings."
+  },
+  {
+   "section": "Kidlat: flash grenade",
+   "file": "kidlat_ear_ring.wav",
+   "seconds": 4,
+   "loop": false,
+   "takes": 1,
+   "prompt": "Ringing ears after a flash grenade. A pure tone near 3.4 kHz with a faint second tone at 4.1 kHz, starting at once at a gentle level, slowly fading to nothing over 4 seconds. Soft, not painful."
+  },
+  {
+   "section": "Kidlat: flash grenade",
+   "file": "kidlat_muffle.wav",
+   "seconds": 3,
+   "loop": false,
+   "takes": 1,
+   "prompt": "Muffled hearing after a loud bang. A low woolly pressure under 250 Hz with a slow heartbeat, opening up again and fading out over 3 seconds."
+  },
+  {
+   "section": "Vehicle explosion",
+   "file": "vehicle_burning.wav",
+   "seconds": 5,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Damaged jeepney with its engine bay on fire, just before it blows. Flames flapping and crackling, paint blistering, a hissing hose and a low ticking of hot metal. Threatening and close. Seamless loop."
+  },
+  {
+   "section": "Vehicle explosion",
+   "file": "vehicle_blast_close.wav",
+   "seconds": 4,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Jeepney exploding 10 m away in a concrete street. 0.00 s a sharp crack and every window bursting. 0.02 s a huge low hit falling from 110 to 24 Hz over 0.8 s. 0.08 s a second softer whump as the fuel catches. 0.1 to 1.6 s a roaring, rolling fireball that swells then thins out. 0.6 to 2.8 s steel panels and glass crashing down on the road. Echoes off tall buildings to the end."
+  },
+  {
+   "section": "Vehicle explosion",
+   "file": "vehicle_blast_far.wav",
+   "seconds": 4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Vehicle exploding 90 m away in a dense city. The crack is soft, a deep boom follows, then a long rolling echo between buildings and distant metal clattering at 1.5 s."
+  },
+  {
+   "section": "Vehicle explosion",
+   "file": "vehicle_body_tear.wav",
+   "seconds": 1,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Steel vehicle body ripped open by pressure. A violent metal shriek falling from 1.4 kHz to 300 Hz, panels buckling with deep oil-drum booms, rivets popping. No explosion, no fire."
+  },
+  {
+   "section": "Vehicle explosion",
+   "file": "vehicle_panel_land.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 5,
+   "prompt": "Torn steel body panel falling from height onto a road. A loud flat clang, a second bounce at 0.2 s, then wobbling to rest like a dropped tray."
+  },
+  {
+   "section": "Vehicle explosion",
+   "file": "vehicle_glass_rain.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Safety glass from several windows showering onto asphalt after a blast. Hundreds of small dull glass pellets, dense at first and thinning out over a second."
+  },
+  {
+   "section": "Vehicle explosion",
+   "file": "vehicle_wreck_fire.wav",
+   "seconds": 6,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Burned-out jeepney shell still on fire. Steady low flame roar, uneven crackles, a tyre bubbling and now and then a creak of cooling steel. Seamless loop."
+  },
+  {
+   "section": "Train explosion",
+   "file": "train_blast_close.wav",
+   "seconds": 5.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Light rail train blowing up on a concrete viaduct in three blasts that run left to right. 0.00 s first blast: hard crack and a deep hit from 100 to 24 Hz. 0.33 s second blast, nearer and heavier. 0.70 s third blast, the biggest, with a long low drop. Windows burst along both sides, thin steel walls peel with a metal shriek at 0.9 s, fire roars until 2.5 s, panels and glass fall 12 m to the street from 1.6 to 3.8 s, the viaduct rumbles to the end. Stereo."
+  },
+  {
+   "section": "Train explosion",
+   "file": "train_blast_single.wav",
+   "seconds": 2.6,
+   "loop": false,
+   "takes": 4,
+   "prompt": "One light rail car section exploding on a viaduct, meant to be layered three times. Hard crack, deep hit from 100 to 24 Hz over 0.7 s, long hollow steel body boom near 140 Hz, a short burst of fire. End cleanly with no echoes."
+  },
+  {
+   "section": "Train explosion",
+   "file": "train_blast_far.wav",
+   "seconds": 6,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Train exploding on an elevated track 150 m away. Three separate deep booms at 0.00, 0.33 and 0.70 s, the last one the longest, then thunder rolling down the avenue and faint falling metal at 3 s."
+  },
+  {
+   "section": "Train explosion",
+   "file": "train_shell_peel.wav",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Long fluted stainless steel train wall peeling away from its frame. A rising and falling metal scream, ribs popping one after another, ending in a deep groan. No explosion."
+  },
+  {
+   "section": "Train explosion",
+   "file": "train_car_settle.wav",
+   "seconds": 2.4,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Wrecked train car dropping back onto its rails. A massive steel slam, wheels grinding sideways for half a second, couplers clanking, then the frame groaning as it settles."
+  },
+  {
+   "section": "Train explosion",
+   "file": "train_power_arc.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Overhead train power line shorting out. A violent buzzing 60 Hz arc with bright crackling spits, stopping suddenly with a loud snap, then a few falling sparks."
+  },
+  {
+   "section": "Train explosion",
+   "file": "train_debris_street.wav",
+   "seconds": 2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Heavy train parts falling from a viaduct to the street 12 m below. One large slam of a door panel, several smaller steel hits, glass scattering, concrete dust settling."
+  },
+  {
+   "section": "Train explosion",
+   "file": "train_wreck_fire.wav",
+   "seconds": 6,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Several burning train cars on a viaduct. A wide heavy flame roar with wind pulling at it, plastic seats crackling, steel ticking and groaning, hollow concrete resonance underneath. Seamless loop, stereo."
+  },
+  {
+   "section": "Blast layers",
+   "file": "blast_shockwave.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Pressure wave from an explosion passing over the listener. A fast deep whoomp with a sucking dip in the middle, below 200 Hz, with a brief flap of clothing. No crack, no fire."
+  },
+  {
+   "section": "Blast layers",
+   "file": "blast_sub_hit.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Pure low explosion layer: a clean sine-like drop from 90 to 25 Hz, instant attack, smooth fade over a second. Nothing above 200 Hz."
+  },
+  {
+   "section": "Blast layers",
+   "file": "blast_fireball.wav",
+   "seconds": 1.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Fireball rolling upward. A deep breathy roar that swells for 0.2 s, turns over itself, and thins into a soft hiss. No bang at the start."
+  },
+  {
+   "section": "Blast layers",
+   "file": "blast_dust_settle.wav",
+   "seconds": 2.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Dust and small rubble settling after an explosion. Fine grit pattering down, a few pebbles, a soft hiss of dust. Quiet and calm."
+  },
+  {
+   "section": "Blast layers",
+   "file": "blast_embers.wav",
+   "seconds": 5,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Scorched road just after a blast. Tiny embers ticking, faint fizzing, light wind. Very quiet. Seamless loop."
+  }
+ ]
+}

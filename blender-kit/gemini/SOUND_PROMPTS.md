@@ -2,7 +2,7 @@
 
 126 sounds for the game, each written as a prompt you can paste into Gemini with your audio-studio MCP connected. 108 match a sound the game already makes. The 18 marked **new** are extras it does not play yet.
 
-The pitches and timings come from the game's own sound code, so a finished file will fit where the current sound sits. `sounds.json` holds the same list for batch work.
+The pitches and timings come from the game's own sound code, so a finished file will fit where the current sound sits. `sounds.json` holds the same list for batch work. Sounds for the hook, ropes, grenades and explosions are in `GEAR_SOUND_PROMPTS.md`.
 
 ## Start here
 
@@ -460,4 +460,10 @@ The announcer comes through a handheld radio: narrow band from 480 Hz to 2.9 kHz
 
 ## Putting them in the game
 
-The game builds its sounds in code and does not load sound files yet, so finished files need to be wired in. Put them in `public/audio/sfx/` with the names above.
+Convert each finished take to OGG Vorbis at 44.1 kHz, put it in `public/audio/sfx/`, and add it to `manifest.json` in the same folder. The key is the name without its ending, and the list holds the takes:
+
+```json
+"gun_dry_fire": ["gun_dry_fire_1.ogg", "gun_dry_fire_2.ogg"]
+```
+
+The game picks a take at random, and falls back to a built-in sound for anything missing.
