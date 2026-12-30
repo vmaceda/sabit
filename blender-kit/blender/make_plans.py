@@ -273,7 +273,7 @@ class Place:
 class Binondo(Place):
     name, title, wall = 'binondo', 'Binondo and Escolta', 'deco_plaster'
     ground, kerb = 'asphalt', 'paver'
-    colors = dict(deco_plaster='#b9a58a', painted_shutter='#2f6d5f', asphalt='#4a4b4e', steel='#5a6a72', canal_water='#3b4a3c', canal_mud='#5b5140', glazed_tile='#a3352b', sign='#c99a35', lantern='#c8322a')
+    colors = dict(deco_plaster='#b9a58a', painted_shutter='#2f6d5f', asphalt='#4a4b4e', steel='#5a6a72', canal_water='#3b4a3c', canal_mud='#5b5140', glazed_tile='#a3352b', sign='#c99a35', lantern='#c8322a', pole='#8d8a82')
     footprint = dict(fruit_cart=[2.0, 1.5, 1.2], concrete_block=[2.4, 1.1, 0.7], crate_stack=[1.4, 1.5, 1.2], steel_drums=[1.4, 1.0, 1.0], jar_shelf=[1.6, 1.7, 0.5], mirror_stand=[1.0, 1.8, 0.3], fish_tub=[1.0, 0.6, 1.0], plastic_stools=[0.9, 1.0, 0.9],
                      lantern_string=[6.0, 0.5, 0.4], wire_tangle=[8.0, 0.8, 0.5])
     vehicle_size = dict(delivery_truck=[2.1, 2.9, 5.6], canal_barge=[3.4, 1.6, 10.0], delivery_trike=[1.3, 1.7, 2.6])
@@ -295,6 +295,9 @@ class Binondo(Place):
             if b.rng.random() < 0.7:
                 b.perch((p[0] + p[1]) / 2, h, (p[2] + p[3]) / 2)
             spread(b, p, 7.2 if n > 1 else h)
+            e = p[2] if p[4] in 'EW' else p[0]                    # a pole of the power company where two houses meet, on the wide streets only
+            if b.d['role'] in ('road', 'high', 'base') and p[:4] != tuple(rect[:4]) and abs(e) < 14 and abs(e - (rect[2] if p[4] in 'EW' else rect[0])) > 1 and max(abs(fx), abs(fz)) > 7 and int(abs(e) * 10) % 3:
+                b.post('pole', p[1 if p[4] == 'E' else 0] + dx * 0.62 if dx else e, p[3 if p[4] == 'S' else 2] + dz * 0.62 if dz else e, 0.32, 0, 9.0, solid='wood')
 
     def middle(s, b):                                             # the canal runs beside the open side, steps lead down
         b.box('paver', -6, 6, 0, 0.16, -4, 4)

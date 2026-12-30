@@ -28,6 +28,7 @@ if bpy is not None:
     import sabit_kit as sk
     import sabit_vehicles as sv
     import sabit_chinatown as sc
+    import sabit_streets as sx
     import sabit_stage as ss
     si.TILE.update({
         'deco_plaster': 3.0,
@@ -41,11 +42,13 @@ if bpy is not None:
         'sign_board': 1.0,
         'gate_paint': 3.2,
         'bridge_steel': 2.0,
+        'shop_front': 1.0,
+        'window_wall': 1.0,
     })
 else:
     si = sk = ss = None
 
-LIMIT = 25000
+LIMIT = 36000
 
 DECO = 'deco_plaster'
 SHUTTER = 'painted_shutter'
@@ -78,8 +81,10 @@ TILE = {
     'sign_board': 1.0,
     'gate_paint': 3.2,
     'bridge_steel': 2.0,
+    'shop_front': 1.0,
+    'window_wall': 1.0,
 }
-MOST_SETS, LARGE, BIG = 10, ('sign_board',), 64000     # there is one landmark to a stage, and its gate and bridges are what people look at
+MOST_SETS, LARGE, BIG = 12, ('sign_board', 'shop_front'), 64000     # there is one landmark to a stage, and its gate and bridges are what people look at
 
 IRON = (0.032, 0.035, 0.038)
 STEEL_COL = (0.20, 0.24, 0.27)
@@ -109,7 +114,7 @@ def binondo_material(name):
     if m:
         return m
     if name in TILE:
-        weather = {MUD: 0.15, GLAZED: 0.10, SHUTTER: 0.12, DECO: 0.22, ASPHALT: 0.0, 'sign_board': 0.0, 'gate_paint': 0.0, 'bridge_steel': 0.08}.get(name, 0.18)
+        weather = {MUD: 0.15, GLAZED: 0.10, SHUTTER: 0.12, DECO: 0.22, ASPHALT: 0.0, 'sign_board': 0.0, 'gate_paint': 0.0, 'bridge_steel': 0.08, 'shop_front': 0.0, 'window_wall': 0.0}.get(name, 0.18)
         m = sk.pbr(name, relief='bump', weather=weather)
         m.name = name
     else:
@@ -138,9 +143,26 @@ def binondo_material(name):
     else:
         t.links.new(tint.outputs[0], colour)
 
-    if name == 'sign_board':                              # lit from inside
+    if name in ('sign_board', 'shop_front', 'window_wall'):                              # lit from inside
         t.links.new(colour.links[0].from_socket, b.inputs['Emission Color'])
-        b.inputs['Emission Strength'].default_value = 0.9
+        b.inputs['Emission Strength'].default_value = 0.9 if name == 'sign_board' else 0.6
+        if name != 'sign_board':                                 # shutters and unlit windows do not shine (the game does the same, StageModels.ts)
+            uv, cut = t.nodes.new('ShaderNodeUVMap'), t.nodes.new('ShaderNodeSeparateXYZ')
+            t.links.new(uv.outputs[0], cut.inputs[0])
+            def sm(op, a, b2):
+                x = t.nodes.new('ShaderNodeMath')
+                x.operation = op
+                for k, q in enumerate((a, b2)):
+                    if isinstance(q, (int, float)):
+                        x.inputs[k].default_value = q
+                    else:
+                        t.links.new(q, x.inputs[k])
+                return x.outputs[0]
+            if name == 'window_wall':
+                on = sm('LESS_THAN', cut.outputs[1], 0.5)
+            else:
+                on = sm('SUBTRACT', 1.0, sm('MULTIPLY', sm('LESS_THAN', cut.outputs[1], 0.25), sm('LESS_THAN', cut.outputs[0], 0.5)))
+            t.links.new(sm('MULTIPLY', on, 0.6 if name == 'shop_front' else 0.4), b.inputs['Emission Strength'])
     if name == METAL:
         b.inputs['Roughness'].default_value = 0.42
         b.inputs['Metallic'].default_value = 0.88
@@ -207,85 +229,6 @@ class BinondoModel(si.Model if si else object):
 
 
 # ------------------------------------------------------------------ shophouse & bridge builders
-def _shophouse_body(m, i, lean=False, bname=''):
-    """Art deco / Ongpin shophouse volume with recessed upper window bays, deco fins, AC boxes, and pipes."""
-    w, h, d = abs(i['w']), abs(i['h']), abs(i['d'])
-    at = np.array([i['x'], i['y'], i['z']], float)
-    R = ss._turn(i['yaw'], i['rx'], i['rz'])
-    tint = lin(SHOP_TINTS[int(_rnd(i['x'], i['z'], 7) * 53) % len(SHOP_TINTS)]) / lin('#b9a58a')
-    m.box(DECO, w, h, d, at, R, tint, bevel=0.02 if min(w, d) > 0.5 else 0.0)
-
-    if lean or h < 5.0 or min(w, d) < 3.0:
-        return
-
-    floors = max(2, min(4, round(h / 3.4)))
-    # Detail all exterior faces that are not flush against an outer 32 m block edge
-    faces = [
-        (0.0, d, w / 2.0, i['x'] + w / 2.0),
-        (math.pi, d, w / 2.0, -(i['x'] - w / 2.0)),
-        (math.pi / 2, w, d / 2.0, i['z'] + d / 2.0),
-        (-math.pi / 2, w, d / 2.0, -(i['z'] - d / 2.0)),
-    ]
-    # Add rooftop parapet rim + metal water tank / AC penthouse
-    for sx in (-w / 2.0 + 0.14, w / 2.0 - 0.14):
-        m.box(DECO, 0.24, 0.36, d, at + R @ np.array([sx, h / 2.0 + 0.18, 0.0]), R, tint * 0.9, skip=('-y',))
-    for sz in (-d / 2.0 + 0.14, d / 2.0 - 0.14):
-        m.box(DECO, w, 0.36, 0.24, at + R @ np.array([0.0, h / 2.0 + 0.18, sz]), R, tint * 0.9, skip=('-y',))
-    if w >= 5.0 and d >= 5.0 and _rnd(i['x'], i['z'], 19) > 0.35:
-        m.box(DECO, min(2.4, w * 0.32), 1.05, min(2.2, d * 0.32), at + R @ np.array([w * 0.18, h / 2.0 + 0.52, -d * 0.16]), R, tint * 0.85, skip=('-y',))
-        m.lathe(METAL, [(0.48, 0.0), (0.50, 0.95), (0.45, 1.05)], 10, at + R @ np.array([-w * 0.20, h / 2.0, d * 0.16]), R, STEEL_COL, caps=(True, True))
-
-    for yaw_f, face_len, half_thick, edge_pos in faces:
-        if face_len < 3.2 or abs(edge_pos) >= 15.85:
-            continue
-        R_face = R @ _turn_y(yaw_f + math.pi / 2 if yaw_f in (0.0, math.pi) else yaw_f - math.pi / 2)
-        if yaw_f == 0.0:
-            R_face = R @ _turn_y(math.pi / 2)
-        elif yaw_f == math.pi:
-            R_face = R @ _turn_y(-math.pi / 2)
-        elif yaw_f == math.pi / 2:
-            R_face = R
-        else:
-            R_face = R @ _turn_y(math.pi)
-
-        def P(u, y, n_off):
-            return at + R_face @ np.array([u, y - h / 2.0, half_thick + n_off], float)
-
-        n_bays = max(1, round(face_len / 5.2))
-        bay_w = face_len / n_bays
-        for k in range(n_bays + 1):
-            u = -face_len / 2.0 + k * bay_w
-            m.box(DECO, 0.22, h, 0.12, P(u, h / 2.0, 0.04), R_face, tint * 0.92, skip=('-z',))
-
-        for fl in range(1, floors):
-            fy = 3.5 + (fl - 1) * 3.2
-            if fy + 2.0 > h:
-                continue
-            m.box(DECO, face_len + 0.06, 0.15, 0.22, P(0.0, fy - 0.15, 0.07), R_face, tint * 0.88, skip=('-z',))
-            for k in range(n_bays):
-                uc = -face_len / 2.0 + (k + 0.5) * bay_w
-                ww = bay_w * 0.60
-                m.box(METAL, ww, 1.50, 0.04, P(uc, fy + 1.05, 0.015), R_face, (0.04, 0.045, 0.055), skip=('-z',))
-                mull_mat = METAL if bname == 'landmark' else TIMBER
-                for mu in (-ww * 0.25, 0.0, ww * 0.25):
-                    m.box(mull_mat, 0.06, 1.54, 0.06, P(uc + mu, fy + 1.05, 0.03), R_face, (0.8, 0.75, 0.7))
-                if _rnd(i['x'], fy, k + yaw_f) > 0.45:
-                    ac_u = uc + (bay_w * 0.25 if k % 2 == 0 else -bay_w * 0.25)
-                    m.box(METAL, 0.60, 0.42, 0.32, P(ac_u, fy + 0.32, 0.16), R_face, (0.62, 0.64, 0.62), bevel=0.01)
-                    m.box(METAL, 0.30, 0.30, 0.04, P(ac_u - 0.10, fy + 0.32, 0.325), R_face, (0.04, 0.04, 0.04))
-        m.box(METAL, 0.09, h - 0.4, 0.09, P(-face_len / 2.0 + 0.22, h / 2.0, 0.06), R_face, STEEL_COL)
-
-
-def _painted_shutter_item(m, i, lean=False):
-    """Roll-down jade steel shutter bay with top hood housing and bottom lock rail."""
-    w, h, d = abs(i['w']), abs(i['h']), abs(i['d'])
-    at = np.array([i['x'], i['y'], i['z']], float)
-    R = ss._turn(i['yaw'], i['rx'], i['rz'])
-    m.box(SHUTTER, w, h, d, at, R, (1.0, 1.0, 1.0), bevel=0.01 if min(w, d) > 0.25 else 0.0)
-    if not lean and h > 1.8 and min(w, d) < 0.3:
-        m.box(METAL, w + 0.08, 0.24, d + 0.16, at + R @ np.array([0, h / 2.0 + 0.05, 0]), R, STEEL_COL)
-
-
 def _block_extras(m, data, lean=False):
     """The gate, the bridges, the shop signs and the canal steps: things made of more than one shape of the plan."""
     bname = data.get('name', '')
@@ -295,14 +238,14 @@ def _block_extras(m, data, lean=False):
         sc.stone_bridge(m)
     elif bname == 'high':
         sc.pipe_bridge(m)
+    sx.dress(m, data)
     first = sum(map(ord, bname))
-    kinds = {k: [i for i in data['items'] if i['material'].split('#')[0] == k] for k in ('sign', 'glazed_tile')}
+    kinds = {k: [i for i in data['items'] if i['material'].split('#')[0] in k.split()] for k in ('sign', 'glazed_tile painted_shutter')}
     for n, i in enumerate(kinds['sign']):
         sc.hanging_sign(m, i, data['items'], (first + n * 5) % 16)
     if not lean:
-        for n, i in enumerate(kinds['glazed_tile']):
-            if i['h'] < 0.2:
-                sc.shop_board(m, i, data['items'], (first + n) % 6)
+        for n, i in enumerate(sorted((q for q in kinds['glazed_tile painted_shutter'] if q['h'] < 0.2), key=lambda q: (q['w'] < q['d'], round(q['x'] / 2), q['z']) if q['w'] < q['d'] else (False, round(q['z'] / 2), q['x']))):
+            sc.shop_board(m, i, data['items'], (first + n) % 6)
     if bname == 'plaza' and not lean:
         # Stepped concrete descent along the east sidewalk
         for step_i in range(4):
@@ -319,7 +262,7 @@ def _item(m, i, bname, bounds, lean=False):
     R = ss._turn(i['yaw'], i['rx'], i['rz'])
     c = lin(i['color'])
 
-    if shape == 'cylinder' and mat != 'steel':
+    if shape == 'cylinder' and mat not in ('steel', 'pole'):
         top = abs(i.get('top', w))
         bmat = PAINT if mat == 'lantern' else DECO
         c = lin('#a32a22') if mat == 'lantern' else c
@@ -346,16 +289,21 @@ def _item(m, i, bname, bounds, lean=False):
         # Water surface at top of water box (y = i['y'] + h/2 = -1.5 m)
         m.box(WATER, w, 0.04, d, (i['x'], i['y'] + h / 2.0, i['z']), R, lin('#3b4a3c'), skip=('-y',))
         return
-    if mat == 'steel':
+    if mat in ('steel', 'pole'):
         return                                            # the bridges, see _block_extras
     if mat == 'glazed_tile':
         m.box(GLAZED, w, h, d, at, R, (1.0, 1.0, 1.0), bevel=0.02)
         return
     if mat == 'painted_shutter':
-        _painted_shutter_item(m, i, lean)
+        if h > 2:
+            return                                        # the shops, see sabit_streets.py
+        m.box(SHUTTER, w, h, d, at, R, (1.0, 1.0, 1.0), bevel=0.01)
         return
     if mat == 'deco_plaster':
-        _shophouse_body(m, i, lean, bname)
+        if sx.big(i):
+            return                                        # the houses, the same way
+        near = sx.house_near(bounds, i) if 0.5 < h < 1.5 and min(w, d) < 0.5 else None
+        m.box(DECO, w, h, d, at, R, sx.paint_of(near)[0] if near else lin(SHOP_TINTS[int(_rnd(i['x'], i['z'], 7) * 53) % len(SHOP_TINTS)]) / lin('#b9a58a'), bevel=0.02 if min(w, d) > 0.5 else 0.0)
         return
     if mat == 'sign':
         return                                            # see _block_extras
@@ -370,28 +318,6 @@ def _item(m, i, bname, bounds, lean=False):
 
 
 # ------------------------------------------------------------------ props & vehicles (13)
-def p_fruit_cart(m):
-    """2.0 x 1.5 x 1.2 m wooden street vendor fruit cart with awning and fruit crates."""
-    wood = lin('#6d4429') * WOOD
-    canvas = lin('#b8392b')
-    # Cart bed, pulling handles & spoked wheels (total width ~2.0 m)
-    m.box(TIMBER, 1.36, 0.08, 1.06, (-0.18, 0.48, 0), tint=wood, bevel=0.01)
-    for s in (-1, 1):
-        m.box(TIMBER, 1.34, 0.24, 0.05, (-0.18, 0.62, s * 0.50), tint=wood)
-        m.box(TIMBER, 0.88, 0.06, 0.06, (0.58, 0.48, s * 0.34), tint=wood)
-        si.spoked(m, 0.42, (-0.18, 0.42, s * 0.56), _turn_y(math.pi / 2), wood * 0.95, n=10, width=0.055)
-        for sx in (-0.82, 0.46):
-            m.box(METAL, 0.035, 0.92, 0.035, (sx, 0.94, s * 0.48), tint=IRON)
-    m.box(TIMBER, 0.05, 0.24, 0.96, (-0.84, 0.62, 0), tint=wood)
-    m.box(METAL, 0.05, 0.05, 1.18, (-0.18, 0.42, 0), tint=IRON)
-    # Slanted awning roof reaching y = 1.50
-    m.box(CLOTH, 1.48, 0.05, 1.18, (-0.18, 1.44, 0), _turn_y(0.0) @ np.array([[1, 0, 0], [0, 0.985, -0.17], [0, 0.17, 0.985]]), canvas, bevel=0.01)
-    # Tropical fruit crates on bed
-    for dx, dz, col in ((-0.50, -0.22, '#d88924'), (-0.02, -0.22, '#5a8f34'), (-0.50, 0.22, '#c84a28'), (-0.02, 0.22, '#d8a62a')):
-        m.box(TIMBER, 0.42, 0.16, 0.38, (dx, 0.60, dz), tint=wood * 1.1)
-        m.box(PAINT, 0.36, 0.12, 0.32, (dx, 0.72, dz), tint=lin(col), bevel=0.02)
-
-
 def p_concrete_block(m):
     """2.4 x 1.1 x 0.7 m Jersey-profile precast concrete road barrier."""
     grey = lin('#949088')
@@ -443,22 +369,6 @@ def p_jar_shelf(m):
                 m.lathe(PAINT, [(0.08, 0), (0.10, 0.14), (0.07, 0.26), (0.08, 0.30)], 10, (jx, sy + 0.025, 0.04), I3, lin(hue), caps=(True, True))
 
 
-def p_mirror_stand(m):
-    """1.0 x 1.8 x 0.3 m framed street-side glass mirror on steel stand."""
-    m.box(METAL, 0.98, 0.06, 0.30, (0, 0.03, 0), tint=IRON)
-    for sx in (-0.46, 0.46):
-        m.box(METAL, 0.05, 1.76, 0.06, (sx, 0.90, 0), tint=IRON)
-    m.box(TIMBER, 0.94, 1.54, 0.07, (0, 1.02, 0), tint=lin('#5a3521') * WOOD, bevel=0.01)
-    m.box(DARK, 0.82, 1.40, 0.09, (0, 1.02, 0), tint=(0.68, 0.72, 0.74))
-
-
-def p_fish_tub(m):
-    """1.0 x 0.6 x 1.0 m wide galvanized/plastic market fish tub with rim & handles."""
-    m.lathe(PAINT, [(0.36, 0.0), (0.48, 0.52), (0.50, 0.56), (0.46, 0.58), (0.44, 0.46), (0.05, 0.46)], 14, tint=lin('#2c637d'), caps=(True, True))
-    for s in (-1, 1):
-        m.box(METAL, 0.08, 0.06, 0.18, (s * 0.49, 0.50, 0), tint=IRON)
-
-
 def p_plastic_stools(m):
     """0.9 x 1.0 x 0.9 m stack of moulded plastic monoblock street stools."""
     for idx, (dx, dz, hue) in enumerate(((0.0, 0.0, '#b83228'), (0.0, 0.0, '#245878'), (0.0, 0.0, '#b83228'), (0.44, 0.34, '#c99a35'))):
@@ -503,45 +413,20 @@ def p_canal_barge(m):
     sv.barge(m, wood=TIMBER)
 
 
-def p_delivery_trike(m):
-    """1.3 x 1.7 x 2.6 m Philippine three-wheeled cargo delivery trike (kuliglig)."""
-    blue = lin('#1f5675')
-    wood = lin('#6d4429') * WOOD
-    chrome = (0.72, 0.74, 0.76)
-    # Front steerable wheel + twin rear wheels
-    si.tyre(m, 0.28, 0.12, (0.0, 0.28, 0.98), I3)
-    for sx in (-0.56, 0.56):
-        si.tyre(m, 0.30, 0.13, (sx, 0.30, -0.78), I3)
-    # Motorcycle front forks, handlebars, headlight & rider seat
-    for sx in (-0.08, 0.08):
-        m.tube(METAL, [(sx, 0.28, 0.98), (sx, 0.98, 0.72)], 0.022, 5, chrome)
-    m.tube(METAL, [(-0.28, 1.06, 0.68), (0.0, 1.02, 0.72), (0.28, 1.06, 0.68)], 0.015, 5, chrome)
-    m.box(GLOW, 0.14, 0.14, 0.10, (0.0, 0.90, 0.88), tint=(1.0, 0.92, 0.76))
-    m.box(PAINT, 0.32, 0.36, 0.92, (0.0, 0.62, 0.32), tint=lin('#8f201a'), bevel=0.03)
-    m.box(CLOTH, 0.26, 0.12, 0.48, (0.0, 0.84, 0.12), tint=(0.04, 0.04, 0.045), bevel=0.02)
-    # Rear cargo box + slatted side rails + canopy roof reaching y = 1.68, z = -1.28
-    m.box(METAL, 1.24, 0.48, 1.38, (0.0, 0.66, -0.58), tint=blue, bevel=0.02)
-    m.box(TIMBER, 1.20, 0.06, 1.34, (0.0, 0.44, -0.58), tint=wood)
-    for sx in (-0.58, 0.58):
-        for sz in (-1.20, 0.04):
-            m.box(METAL, 0.04, 0.74, 0.04, (sx, 1.26, sz), tint=IRON)
-    m.box(PAINT, 1.28, 0.06, 1.44, (0.0, 1.65, -0.58), tint=lin('#dcd6c8'), bevel=0.015)
-
-
 PROPS = {
-    'fruit_cart': ('solid', p_fruit_cart),
+    'fruit_cart': ('solid', sx.p_stall),
     'concrete_block': ('solid', p_concrete_block),
     'crate_stack': ('solid', p_crate_stack),
     'steel_drums': ('solid', p_steel_drums),
     'jar_shelf': ('breaks', p_jar_shelf),
-    'mirror_stand': ('breaks', p_mirror_stand),
-    'fish_tub': ('breaks', p_fish_tub),
+    'mirror_stand': ('breaks', sx.p_charms),
+    'fish_tub': ('breaks', sx.p_fish),
     'plastic_stools': ('breaks', p_plastic_stools),
     'lantern_string': ('hangs', p_lantern_string),
     'wire_tangle': ('hangs', p_wire_tangle),
     'delivery_truck': ('explodes', p_delivery_truck),
     'canal_barge': ('explodes', p_canal_barge),
-    'delivery_trike': ('explodes', p_delivery_trike),
+    'delivery_trike': ('explodes', sx.p_trike),
 }
 
 
@@ -560,7 +445,7 @@ def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=
     items = [i for i in data['items'] if far or not (i['material'].startswith('facade') or max(abs(i['x']), abs(i['z'])) > 92)]
     m = BinondoModel()
     for i in items:
-        _item(m, i, name, None, lean)
+        _item(m, i, name, items, lean)
     _block_extras(m, data, lean)
 
     if data.get('cells') and m.triangles() > (BIG if data.get('cells', 1) > 1 else LIMIT) and not lean:

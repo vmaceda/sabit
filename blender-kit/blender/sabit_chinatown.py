@@ -516,10 +516,10 @@ def hanging_sign(m, i, items, n):
     axis = 'x' if along else 'z'
     gap, s = _side(items, i, axis)
     out = np.array([s, 0, 0]) if along else np.array([0, 0, s])
-    m.box(METAL, wide, h, thick * 0.92, at, R, (0.10, 0.10, 0.105), bevel=0.02)
+    m.box(METAL, wide, h, thick * 0.92, at, R, (0.10, 0.10, 0.105))
     for e in (-1, 1):                                            # a folded rim round each face
         for sx in (-1, 1):
-            m.box(METAL, 0.05, h + 0.03, 0.03, at + R @ (sx * (wide / 2 - 0.01), 0, e * thick / 2), R, (0.30, 0.31, 0.32))
+            m.box(METAL, 0.05, h + 0.03, 0.03, at + R @ (sx * (wide / 2 - 0.01), 0, e * thick / 2), R, (0.30, 0.31, 0.32), skip=('-y', '+y'))
         for sy in (-1, 1):
             m.box(METAL, wide + 0.03, 0.05, 0.03, at + R @ (0, sy * (h / 2 - 0.01), e * thick / 2), R, (0.30, 0.31, 0.32))
         F = R @ turn_y(0 if e > 0 else math.pi)
