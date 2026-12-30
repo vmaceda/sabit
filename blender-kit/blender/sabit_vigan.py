@@ -54,6 +54,12 @@ SHELL = 'capiz_shell'
 PLASTER = 'lime_plaster'
 LEAF = 'leaf_cards'
 METAL = 'metal'
+PAINT = 'paint'
+DARK = 'dark'
+RUBBER = 'rubber'
+CLOTH = 'cloth'
+GLOW = 'glow'
+CLAY = 'clay'
 
 TILE = {
     BRICK: 2.0,
@@ -134,6 +140,40 @@ def vigan_material(name):
     elif name == METAL:
         b.inputs['Roughness'].default_value = 0.42
         b.inputs['Metallic'].default_value = 1.0
+    elif name == PAINT:
+        b.inputs['Roughness'].default_value = 0.24
+        b.inputs['Metallic'].default_value = 0.14
+        if 'Coat Weight' in b.inputs:
+            b.inputs['Coat Weight'].default_value = 0.45
+            b.inputs['Coat Roughness'].default_value = 0.10
+    elif name == DARK:
+        b.inputs['Roughness'].default_value = 0.06
+        b.inputs['Metallic'].default_value = 0.10
+        if 'Coat Weight' in b.inputs:
+            b.inputs['Coat Weight'].default_value = 0.70
+            b.inputs['Coat Roughness'].default_value = 0.04
+    elif name == RUBBER:
+        b.inputs['Roughness'].default_value = 0.82
+        b.inputs['Metallic'].default_value = 0.0
+    elif name == CLOTH:
+        b.inputs['Roughness'].default_value = 0.84
+        b.inputs['Metallic'].default_value = 0.0
+    elif name == GLOW:
+        b.inputs['Roughness'].default_value = 0.12
+        b.inputs['Metallic'].default_value = 0.0
+        t.links.new(tint.outputs[0], b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = 1.6
+    elif name == CLAY:
+        b.inputs['Roughness'].default_value = 0.38
+        b.inputs['Metallic'].default_value = 0.0
+        noise = t.nodes.new('ShaderNodeTexNoise')
+        noise.inputs['Scale'].default_value = 28.0
+        noise.inputs['Detail'].default_value = 3
+        bump = t.nodes.new('ShaderNodeBump')
+        bump.inputs['Strength'].default_value = 0.12
+        bump.inputs['Distance'].default_value = 0.002
+        t.links.new(noise.outputs[0], bump.inputs['Height'])
+        t.links.new(bump.outputs[0], b.inputs['Normal'])
     elif name == WHITEWASH:
         # Subtle large-scale world variation so repeated peeling patches do not tile visibly
         pos = t.nodes.new('ShaderNodeNewGeometry')
@@ -483,7 +523,7 @@ def p_wood_cart(m):
     m.box(METAL, 0.05, 0.05, 1.28, (-0.18, 0.44, 0), tint=IRON)
     # Cargo: small crate & burnay jar
     m.box(NARRA, 0.48, 0.36, 0.44, (-0.42, 0.72, -0.18), tint=wood * 1.1, bevel=0.01)
-    m.lathe(BRICK, [(0.11, 0.54), (0.21, 0.74), (0.22, 0.88), (0.14, 1.00), (0.16, 1.06)], 10, (0.14, 0, 0.16), I3, lin('#7a3b29') / lin('#9c4f36'), caps=(True, False))
+    m.lathe(CLAY, [(0.11, 0.54), (0.21, 0.74), (0.22, 0.88), (0.14, 1.00), (0.16, 1.06)], 10, (0.14, 0, 0.16), I3, lin('#7b3d28'), caps=(True, False))
 
 
 def p_wood_bench(m):
@@ -547,22 +587,22 @@ def p_iron_lamp(m):
 
 def p_burnay_jar(m):
     """0.8 x 1.0 x 0.8 m Ilocos burnay earthenware jar with lug handles."""
-    clay = lin('#7a3b29') / lin('#9c4f36')
+    clay = lin('#7b3d28')
     rings = [(0.18, 0.0), (0.36, 0.34), (0.40, 0.60), (0.30, 0.82), (0.21, 0.90), (0.25, 0.98), (0.22, 1.00)]
-    m.lathe(BRICK, rings, 12, tint=clay, caps=(True, False))
+    m.lathe(CLAY, rings, 14, tint=clay, caps=(True, False))
     for s in (-1, 1):
-        m.box(BRICK, 0.07, 0.14, 0.08, (s * 0.34, 0.76, 0), tint=clay * 0.9, bevel=0.015)
+        m.box(CLAY, 0.07, 0.14, 0.08, (s * 0.34, 0.76, 0), tint=clay * 0.9, bevel=0.015)
 
 
 def p_jar_row(m):
     """2.0 x 0.8 x 0.7 m row of three burnay jars on a narra display pallet."""
     wood = lin('#5a3521') / lin('#5a3521')
     m.box(NARRA, 1.98, 0.06, 0.68, (0, 0.03, 0), tint=wood, bevel=0.008)
-    for dx, sc, hue in ((-0.64, 0.76, '#7a3b29'), (0.0, 0.84, '#8c4430'), (0.64, 0.74, '#6d3323')):
+    for dx, sc, hue in ((-0.64, 0.76, '#7b3d28'), (0.0, 0.84, '#8d4730'), (0.64, 0.74, '#6c3422')):
         m.push(dx, 0.06, 0)
-        clay = lin(hue) / lin('#9c4f36')
+        clay = lin(hue)
         rings = [(0.16 * sc, 0.0), (0.33 * sc, 0.28 * sc), (0.36 * sc, 0.54 * sc), (0.23 * sc, 0.74 * sc), (0.25 * sc, 0.88 * sc)]
-        m.lathe(BRICK, rings, 10, tint=clay, caps=(True, False))
+        m.lathe(CLAY, rings, 12, tint=clay, caps=(True, False))
         m.pop()
 
 
@@ -615,50 +655,216 @@ def p_kalesa(m):
     m.box(METAL, 1.48, 0.05, 0.05, (0, 0.58, -0.26), tint=IRON)
 
 
+def _arch_fender(m, mat, r_in, r_out, y0, z0, x_lo, x_hi, a0, a1, tint, seg=8):
+    """Extruded curved wheel-arch / mudguard hugging a wheel in the YZ plane."""
+    ang = np.linspace(a0, a1, seg + 1)
+    v = []
+    for x in (x_lo, x_hi):
+        for a in ang:
+            v.append((x, y0 + r_in * math.sin(a), z0 + r_in * math.cos(a)))
+        for a in ang:
+            v.append((x, y0 + r_out * math.sin(a), z0 + r_out * math.cos(a)))
+    n = seg + 1
+    f = []
+    for j in range(seg):
+        f.append((j, j + 1, n + j + 1, n + j))
+        f.append((2 * n + j, 3 * n + j, 3 * n + j + 1, 2 * n + j + 1))
+        f.append((n + j, n + j + 1, 3 * n + j + 1, 3 * n + j))
+        f.append((j, 2 * n + j, 2 * n + j + 1, j + 1))
+    f.append((0, n, 3 * n, 2 * n))
+    f.append((seg, 2 * n + seg, 3 * n + seg, n + seg))
+    m.add(mat, v, f, tint=tint, smooth=False)
+
+
 def p_tricycle(m):
-    """1.9 x 1.9 x 1.9 m detailed Philippine passenger tricycle."""
-    cab = lin('#2e5f7a')
-    trim = lin('#d9cfbb')
-    # Sidecar cab (right side x = +0.42)
-    m.box(METAL, 0.94, 0.72, 1.56, (0.42, 0.76, -0.02), tint=cab, bevel=0.04)
-    m.box(METAL, 0.88, 0.26, 0.42, (0.42, 1.08, 0.58), tint=cab, bevel=0.03)
-    m.box(METAL, 0.84, 0.32, 0.04, (0.42, 1.38, 0.58), tint=(0.06, 0.08, 0.10))
-    m.box(NARRA, 1.00, 0.09, 1.72, (0.42, 1.84, -0.02), tint=trim, bevel=0.02)
-    for sx in (-0.02, 0.86):
-        for sz in (-0.76, 0.70):
-            m.box(METAL, 0.04, 0.78, 0.04, (sx, 1.44, sz), tint=IRON)
-    # Motorcycle body (left side x = -0.50)
-    m.box(METAL, 0.32, 0.42, 1.56, (-0.50, 0.74, 0.02), tint=lin('#7a2b24'), bevel=0.04)
-    m.box(NARRA, 0.26, 0.14, 0.58, (-0.50, 0.98, -0.22), tint=(0.04, 0.03, 0.03), bevel=0.02)
-    m.box(METAL, 0.56, 0.04, 0.04, (-0.50, 1.18, 0.56), tint=IRON)
-    m.box(SHELL, 0.16, 0.16, 0.12, (-0.50, 1.02, 0.72), tint=lin('#f6dfb0'))
-    for px, pz in ((-0.50, -0.64), (-0.50, 0.66), (0.82, -0.08)):
-        si.tyre(m, 0.31, 0.14, (px, 0.31, pz), I3)
+    """1.9 x 1.9 x 1.9 m authentic Philippine commuter tricycle (motorcycle + enclosed sidecar)."""
+    teal = lin('#1d5c78')
+    cream = lin('#e4dfd2')
+    red = lin('#8f201a')
+    chrome = (0.72, 0.74, 0.76)
+    steel = (0.16, 0.17, 0.19)
+    saddle = (0.04, 0.04, 0.045)
+    rx_fwd = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)
+
+    # --- 1. Motorcycle (left side, x = -0.54) ---
+    mx = -0.54
+    for pz in (0.64, -0.60):
+        si.tyre(m, 0.30, 0.11, (mx, 0.30, pz), I3)
+    _arch_fender(m, PAINT, 0.345, 0.375, 0.30, 0.64, mx - 0.075, mx + 0.075, 0.35, 2.25, red)
+    _arch_fender(m, PAINT, 0.345, 0.375, 0.30, -0.60, mx - 0.075, mx + 0.075, 0.80, 2.75, red)
+
+    # Twin telescopic front forks + triple tree + handlebars + grips + mirrors
+    for s in (-1, 1):
+        m.tube(METAL, [(mx + s * 0.085, 0.30, 0.64), (mx + s * 0.08, 1.00, 0.40)], 0.022, 6, chrome)
+        m.tube(METAL, [(mx + s * 0.11, 1.05, 0.38), (mx + s * 0.14, 1.18, 0.37), (mx + s * 0.18, 1.24, 0.35)], 0.008, 4, chrome)
+        m.box(RUBBER, 0.08, 0.05, 0.02, (mx + s * 0.19, 1.25, 0.34), tint=(0.03, 0.03, 0.035), bevel=0.006)
+        m.tube(METAL, [(mx + s * 0.08, 0.72, -0.26), (mx + s * 0.08, 0.32, -0.60)], 0.018, 5, chrome)
+    m.box(METAL, 0.21, 0.04, 0.07, (mx, 1.00, 0.40), tint=chrome)
+    m.tube(METAL, [(mx - 0.26, 1.09, 0.34), (mx - 0.16, 1.10, 0.39), (mx, 1.05, 0.40), (mx + 0.16, 1.10, 0.39), (mx + 0.26, 1.09, 0.34)], 0.014, 5, chrome)
+    for s in (-1, 1):
+        m.tube(RUBBER, [(mx + s * 0.19, 1.10, 0.37), (mx + s * 0.28, 1.09, 0.33)], 0.018, 5, (0.025, 0.025, 0.028))
+
+    # Round chrome headlight + lens facing +Z
+    m.lathe(METAL, [(0.082, -0.05), (0.090, 0.02), (0.078, 0.04)], 12, (mx, 0.94, 0.54), rx_fwd, chrome, caps=(True, False))
+    m.lathe(GLOW, [(0.074, 0.038), (0.04, 0.052), (0.001, 0.055)], 10, (mx, 0.94, 0.54), rx_fwd, (1.0, 0.92, 0.75), caps=(False, False))
+
+    # Engine block, finned cylinder, tubular cradle frame & chrome exhaust pipe
+    m.box(METAL, 0.24, 0.22, 0.32, (mx, 0.42, 0.04), tint=steel, bevel=0.015)
+    m.box(METAL, 0.18, 0.20, 0.20, (mx, 0.60, 0.14), tint=(0.24, 0.25, 0.27), bevel=0.01)
+    m.tube(METAL, [(mx, 0.94, 0.38), (mx, 0.72, 0.14), (mx, 0.36, 0.04), (mx, 0.68, -0.32)], 0.018, 5, steel)
+    m.tube(METAL, [(mx - 0.10, 0.62, 0.22), (mx - 0.14, 0.34, 0.16), (mx - 0.14, 0.30, -0.24), (mx - 0.14, 0.34, -0.74)], 0.024, 6, chrome)
+
+    # Sculpted teardrop fuel tank + stepped rider saddle + rear taillight
+    tank = [(0.04, 0.76), (0.42, 0.78), (0.44, 0.90), (0.32, 0.98), (0.12, 0.95), (0.02, 0.84)]
+    v_tk = [(mx + sx * 0.13 * (0.72 if j in (1, 2) else 1.0), y, z) for sx in (-1, 1) for j, (z, y) in enumerate(tank)]
+    nt = len(tank)
+    f_tk = [tuple(range(nt))[::-1], tuple(range(nt, 2 * nt))] + [(j, (j + 1) % nt, nt + (j + 1) % nt, nt + j) for j in range(nt)]
+    m.add(PAINT, v_tk, f_tk, tint=red, smooth=False)
+    m.box(CLOTH, 0.23, 0.12, 0.56, (mx, 0.80, -0.28), tint=saddle, bevel=0.025)
+    m.box(CLOTH, 0.21, 0.07, 0.24, (mx, 0.87, -0.44), tint=saddle, bevel=0.02)
+    m.box(GLOW, 0.10, 0.07, 0.05, (mx, 0.72, -0.76), tint=lin('#c8221c'))
+
+    # --- 2. Enclosed Sidecar (right side, x = -0.06..+0.88) ---
+    # Steel cross-mounts bolting sidecar to motorcycle
+    for pz in (-0.34, 0.34):
+        m.tube(METAL, [(mx, 0.34, pz), (0.0, 0.30, pz), (0.58, 0.30, pz)], 0.020, 5, steel)
+
+    # Sidecar wheel + curved arch fender
+    si.tyre(m, 0.28, 0.12, (0.86, 0.28, -0.18), I3)
+    _arch_fender(m, PAINT, 0.325, 0.360, 0.28, -0.18, 0.78, 0.94, 0.25, 2.85, teal)
+
+    # Sidecar floor pan, slanted nose prow, rear trunk, left wall & right rear quarter (open doorway at z=-0.06..+0.52)
+    m.box(METAL, 0.90, 0.06, 1.54, (0.41, 0.32, -0.02), tint=steel)
+    # Slanted nose prow profile (x = -0.04 .. +0.86)
+    prow = [(0.44, 0.35), (0.84, 0.38), (0.86, 0.68), (0.68, 0.98), (0.44, 0.98)]
+    v_pr = [(x, y, z) for x in (-0.04, 0.86) for z, y in prow]
+    npw = len(prow)
+    f_pr = [tuple(range(npw))[::-1], tuple(range(npw, 2 * npw))] + [(j, (j + 1) % npw, npw + (j + 1) % npw, npw + j) for j in range(npw)]
+    m.add(PAINT, v_pr, f_pr, tint=teal, smooth=False)
+    m.box(PAINT, 0.88, 0.10, 0.38, (0.41, 0.98, 0.60), tint=cream, bevel=0.015)
+
+    # Left inner wall (full length) + rear panel + right rear panel (leaving open entry on right front)
+    m.box(PAINT, 0.06, 0.66, 1.24, (-0.01, 0.68, -0.18), tint=teal, bevel=0.01)
+    m.box(PAINT, 0.06, 0.14, 1.24, (-0.01, 0.98, -0.18), tint=cream, bevel=0.008)
+    m.box(PAINT, 0.90, 0.68, 0.06, (0.41, 0.68, -0.78), tint=teal, bevel=0.01)
+    m.box(PAINT, 0.90, 0.14, 0.06, (0.41, 0.98, -0.78), tint=cream, bevel=0.008)
+    m.box(PAINT, 0.06, 0.66, 0.66, (0.83, 0.68, -0.46), tint=teal, bevel=0.01)
+    m.box(PAINT, 0.06, 0.14, 0.66, (0.83, 0.98, -0.46), tint=cream, bevel=0.008)
+
+    # Interior passenger cushion & backrest
+    m.box(CLOTH, 0.78, 0.14, 0.48, (0.41, 0.42, -0.46), tint=(0.11, 0.12, 0.14), bevel=0.02)
+    m.box(CLOTH, 0.78, 0.56, 0.12, (0.41, 0.72, -0.68), tint=(0.11, 0.12, 0.14), bevel=0.02)
+
+    # Brushed stainless front bumper bar
+    m.tube(METAL, [(0.02, 0.44, 0.80), (0.02, 0.44, 0.92), (0.80, 0.44, 0.92), (0.80, 0.44, 0.80)], 0.018, 5, chrome)
+
+    # Sloped windshield framed in chrome
+    m.add(DARK, [(0.02, 1.02, 0.64), (0.80, 1.02, 0.64), (0.78, 1.54, 0.42), (0.04, 1.54, 0.42)], [(0, 1, 2, 3), (3, 2, 1, 0)], tint=(0.04, 0.06, 0.08))
+    m.tube(METAL, [(0.01, 1.02, 0.64), (0.03, 1.54, 0.42), (0.79, 1.54, 0.42), (0.81, 1.02, 0.64)], 0.014, 5, chrome)
+
+    # Canopy roof spanning sidecar + motorcycle rider, with roof rail & thin pillars
+    m.box(PAINT, 1.46, 0.07, 1.44, (0.14, 1.66, -0.08), tint=cream, bevel=0.02)
+    m.box(PAINT, 1.48, 0.05, 1.46, (0.14, 1.62, -0.08), tint=teal, bevel=0.01)
+    m.tube(METAL, [(-0.02, 1.72, -0.74), (-0.02, 1.72, 0.56), (0.80, 1.72, 0.56), (0.80, 1.72, -0.74), (-0.02, 1.72, -0.74)], 0.012, 4, chrome)
+    for px, py0, pz in ((-0.01, 1.02, -0.76), (0.83, 1.02, -0.76), (0.83, 1.02, -0.14), (0.01, 1.02, 0.62), (0.81, 1.02, 0.62)):
+        m.tube(METAL, [(px, py0, pz), (px, 1.62, pz - (0.14 if pz > 0.4 else 0.0))], 0.015, 5, steel)
+    # Cantilever diagonal brace over motorcycle rider
+    m.tube(METAL, [(-0.01, 1.02, -0.76), (-0.54, 1.62, -0.74)], 0.014, 5, steel)
+
+    # Sidecar front amber light & rear red taillight
+    m.box(GLOW, 0.08, 0.06, 0.06, (0.84, 0.64, 0.30), tint=lin('#e89224'))
+    m.box(GLOW, 0.14, 0.07, 0.05, (0.68, 0.72, -0.80), tint=lin('#c8221c'))
 
 
 def p_tour_van(m):
-    """1.9 x 2.1 x 4.8 m detailed Vigan heritage tour van (no brand/logos)."""
-    cream = lin('#e2dac8')
-    accent = lin('#8f402c')
-    m.box(PLASTER, 1.86, 0.74, 4.72, (0, 0.76, 0), tint=accent, bevel=0.05)
-    m.box(PLASTER, 1.82, 0.88, 4.46, (0, 1.54, -0.08), tint=cream, bevel=0.05)
-    # Recessed dark windshield & side windows
-    m.box(NARRA, 1.68, 0.52, 0.08, (0, 1.48, 2.15), tint=(0.03, 0.035, 0.04))
-    for sx in (-0.91, 0.91):
-        m.box(NARRA, 0.04, 0.50, 3.60, (sx, 1.50, -0.15), tint=(0.03, 0.035, 0.04))
-        m.box(METAL, 0.14, 0.12, 0.08, (sx * 1.04, 1.32, 1.85), tint=IRON)
-    # Bumpers, headlights & open roof luggage rack
-    for sz, col in ((2.35, '#f6dfb0'), (-2.35, '#b83228')):
-        m.box(METAL, 1.88, 0.18, 0.12, (0, 0.44, sz), tint=IRON, bevel=0.02)
-        for sx in (-0.66, 0.66):
-            m.box(SHELL, 0.28, 0.16, 0.06, (sx, 0.76, sz), tint=lin(col))
+    """1.9 x 2.1 x 4.8 m sleek Philippine commuter / heritage tour van (no brand logos)."""
+    ivory = lin('#ece8df')
+    burgundy = lin('#782e22')
+    bumper = (0.03, 0.032, 0.036)
+    glass = (0.025, 0.035, 0.042)
+    chrome = (0.72, 0.74, 0.76)
+
+    # 1. Four tyres & dark wheel-well backing + curved rubber arch flares
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            wz = sz * 1.42
+            si.tyre(m, 0.36, 0.22, (sx * 0.78, 0.36, wz), I3)
+            m.box(RUBBER, 0.28, 0.44, 0.86, (sx * 0.77, 0.56, wz), tint=(0.012, 0.012, 0.014))
+            _arch_fender(m, RUBBER, 0.42, 0.47, 0.36, wz, sx * 0.86 - 0.06, sx * 0.86 + 0.06, -0.15, math.pi + 0.15, bumper, seg=10)
+
+    # 2. Tapered unibody shell extruded from side silhouette with upper tumblehome
+    # Lower body (burgundy skirt, y = 0.36..0.92)
+    lower = [(-2.34, 0.36), (2.34, 0.36), (2.37, 0.52), (2.37, 0.92), (-2.34, 0.92)]
+    nl = len(lower)
+    v_lo = [(x, y, z) for x in (-0.93, 0.93) for z, y in lower]
+    f_lo = [tuple(range(nl)), tuple(range(nl, 2 * nl))[::-1]] + [(j, nl + j, nl + (j + 1) % nl, (j + 1) % nl) for j in range(nl)]
+    m.add(PAINT, v_lo, f_lo, tint=burgundy, smooth=False)
+
+    # Upper cabin (pearl-ivory metallic, tapering from ±0.93 at y=0.92 to ±0.82 at y=1.96, crowned roof)
+    # Stations along Z: (z, y_bot, y_top, half_w_top)
+    upper = [
+        (-2.34, 0.92, 1.94, 0.82),
+        (-2.22, 0.92, 1.98, 0.82),
+        (1.36, 0.92, 1.98, 0.82),
+        (1.48, 0.92, 1.92, 0.82),
+        (1.98, 0.92, 1.24, 0.89),
+        (2.35, 0.92, 1.04, 0.90),
+        (2.37, 0.92, 0.92, 0.93),
+    ]
+    # Build clean 8-station lofted upper shell (4 corners per Z station: BL, BR, TR, TL)
+    v_up = []
+    for z, yb, yt, wt in upper:
+        v_up.extend([(-0.93, yb, z), (0.93, yb, z), (wt, yt, z), (-wt, yt, z)])
+    f_up = []
+    for k in range(len(upper) - 1):
+        a, b = k * 4, (k + 1) * 4
+        for s in range(4):
+            s2 = (s + 1) % 4
+            f_up.append((a + s, a + s2, b + s2, b + s))
+    f_up.append((0, 3, 2, 1))
+    f_up.append((len(upper) * 4 - 4, len(upper) * 4 - 3, len(upper) * 4 - 2, len(upper) * 4 - 1))
+    m.add(PAINT, v_up, f_up, tint=ivory, smooth=False)
+
+    # 3. Flush raked front windshield + rear tailgate glass + continuous side windows with A/B/C/D pillars
+    m.add(DARK, [(-0.80, 1.27, 1.97), (0.80, 1.27, 1.97), (0.74, 1.88, 1.51), (-0.74, 1.88, 1.51)], [(0, 1, 2, 3)], tint=glass)
+    m.add(DARK, [(-0.68, 1.26, -2.345), (-0.68, 1.82, -2.345), (0.68, 1.82, -2.345), (0.68, 1.26, -2.345)], [(0, 1, 2, 3)], tint=glass)
+    m.box(METAL, 0.36, 0.03, 0.02, (-0.14, 1.29, -2.35), tint=bumper)
+
+    # Side tinted greenhouse panels + black pillars
+    for sx in (-1, 1):
+        xb, xt = sx * 0.916, sx * 0.844
+        if sx > 0:
+            w_quad = [(xb, 1.24, -2.14), (xb, 1.24, 1.84), (xt, 1.84, 1.48), (xt, 1.84, -2.14)]
+        else:
+            w_quad = [(xb, 1.24, 1.84), (xb, 1.24, -2.14), (xt, 1.84, -2.14), (xt, 1.84, 1.48)]
+        m.add(DARK, w_quad, [(0, 1, 2, 3)], tint=glass)
+        # B, C, D window pillars + front door handle + mirror
+        for pz, pw in ((-1.05, 0.12), (0.05, 0.12), (0.98, 0.11)):
+            m.box(PAINT, 0.04, 0.64, pw, (sx * 0.885, 1.54, pz), tint=bumper)
+        m.box(METAL, 0.03, 0.04, 0.14, (sx * 0.94, 1.04, 1.18), tint=chrome)
+        m.tube(METAL, [(sx * 0.92, 1.24, 1.72), (sx * 1.02, 1.28, 1.76)], 0.014, 4, bumper)
+        m.box(RUBBER, 0.06, 0.16, 0.09, (sx * 1.01, 1.32, 1.76), tint=bumper, bevel=0.015)
+
+    # 4. Front & rear wrap-around bumpers, radiator grille, headlights, taillights & license plates
+    for sz in (-2.36, 2.38):
+        m.box(RUBBER, 1.88, 0.18, 0.12, (0, 0.44, sz), tint=bumper, bevel=0.025)
+    m.box(METAL, 1.02, 0.30, 0.04, (0, 0.76, 2.37), tint=(0.04, 0.04, 0.045))
+    for k in range(3):
+        m.box(METAL, 0.96, 0.028, 0.05, (0, 0.66 + k * 0.09, 2.375), tint=chrome)
     for sx in (-0.70, 0.70):
-        m.box(METAL, 0.06, 0.10, 3.20, (sx, 2.04, -0.25), tint=IRON)
-    for sz in (-1.75, -0.75, 0.25, 1.25):
-        m.box(METAL, 1.44, 0.06, 0.06, (0, 2.04, sz), tint=IRON)
-    for sx in (-0.82, 0.82):
-        for sz in (-1.45, 1.45):
-            si.tyre(m, 0.38, 0.22, (sx, 0.38, sz), I3)
+        m.box(GLOW, 0.30, 0.16, 0.05, (sx, 0.80, 2.365), tint=(1.0, 0.95, 0.84), bevel=0.012)
+        m.box(GLOW, 0.12, 0.16, 0.05, (sx * 1.20, 0.80, 2.360), tint=lin('#e89224'), bevel=0.01)
+        m.box(GLOW, 0.16, 0.40, 0.05, (sx * 1.14, 0.92, -2.345), tint=lin('#c8221c'), bevel=0.01)
+        m.box(GLOW, 0.16, 0.12, 0.05, (sx * 1.14, 0.66, -2.345), tint=lin('#e08818'), bevel=0.01)
+    for sz in (-2.355, 2.405):
+        m.box(PAINT, 0.38, 0.13, 0.02, (0, 0.56 if sz > 0 else 0.78, sz), tint=(0.92, 0.92, 0.90))
+
+    # 5. Low-profile roof rack & slim roof AC pod
+    m.box(PAINT, 0.92, 0.12, 1.18, (0, 2.02, -0.10), tint=ivory * 0.95, bevel=0.03)
+    for sx in (-0.64, 0.64):
+        m.box(METAL, 0.045, 0.08, 2.85, (sx, 2.02, -0.35), tint=bumper)
+    for sz in (-1.65, -0.85, 0.65, 1.05):
+        m.box(METAL, 1.30, 0.045, 0.045, (0, 2.03, sz), tint=bumper)
 
 
 PROPS = {
