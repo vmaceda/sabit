@@ -265,8 +265,8 @@ function liveryAtlas(st: JeepneyStyle): CanvasTexture {
     star(g, w / 2, h * 0.36, 52, '#f2c62f');
     g.textAlign = 'center';
     g.fillStyle = '#f4f0e4';
-    fitText(g, 'INGAT', 54, w - 40);
-    g.fillText('INGAT', w / 2, h * 0.82);
+    fitText(g, 'DRIVE SAFE', 54, w - 40);
+    g.fillText('DRIVE SAFE', w / 2, h * 0.82);
   });
   into('bonnet', (w, h) => {
     g.fillStyle = st.main;
@@ -276,7 +276,7 @@ function liveryAtlas(st: JeepneyStyle): CanvasTexture {
   into('blessing', (w, h) => {
     g.fillStyle = '#17213f';
     g.fillRect(0, 0, w, h);
-    lettering(g, 'BIYAHENG LANGIT', w / 2, h * 0.52, 78, w - 50, '#ffe27a', '#ff9d2e');
+    lettering(g, 'HIGHWAY TO HEAVEN', w / 2, h * 0.52, 78, w - 50, '#ffe27a', '#ff9d2e');
   });
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;

@@ -64,14 +64,28 @@ test('SFX manifest and OGG files are present in public and dist within size budg
 
   const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'));
   const keys = Object.keys(manifest);
-  assert.ok(keys.length >= 100, `expected at least 100 SFX cues, got ${keys.length}`);
+  assert.ok(keys.length >= 120, `expected at least 120 SFX cues, got ${keys.length}`);
+
+  const gearKeys = [
+    'hook_claws_open', 'hook_bite_concrete', 'hook_bite_steel',
+    'grenade_draw', 'grenade_pin_pull', 'grenade_lever', 'grenade_throw', 'grenade_cycle',
+    'grenade_bounce_sabog', 'grenade_bounce_usok', 'grenade_bounce_kidlat',
+    'usok_full', 'sabog_blast_close', 'sabog_blast_far',
+    'kidlat_bang_close', 'kidlat_bang_far', 'kidlat_ear_ring',
+    'vehicle_blast_close', 'vehicle_blast_far', 'train_blast_single',
+  ];
+  for (const gk of gearKeys) {
+    assert.ok(Array.isArray(manifest[gk]) && manifest[gk].length > 0, `missing gear SFX cue ${gk} in manifest`);
+  }
 
   let totalBytes = 0;
   for (const key of keys) {
+    assert.ok(!/unreal/i.test(key), `forbidden voice name in SFX key: ${key}`);
     const files = manifest[key];
     assert.ok(Array.isArray(files) && files.length > 0, `cue ${key} has no files`);
     for (const file of files) {
       assert.match(file, /\.ogg$/, `SFX file ${file} must be .ogg`);
+      assert.ok(!/unreal/i.test(file), `forbidden voice name in SFX file: ${file}`);
       const p = path.join(distSfxDir, file);
       assert.ok(fs.existsSync(p), `missing dist/audio/sfx/${file}`);
       totalBytes += fs.statSync(p).size;

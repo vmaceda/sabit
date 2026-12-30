@@ -12,9 +12,9 @@ import type { WeaponSystem } from './WeaponSystem';
 export interface GrenadeDef { name: string; what: string; start: number; max: number; fuse: number; radius: number; damage: number }
 
 export const GRENADES: Record<GrenadeKind, GrenadeDef> = {
-  sabog: { name: 'Sabog', what: 'blast', start: 3, max: 4, fuse: 2.2, radius: 8.5, damage: 170 },
-  usok: { name: 'Usok', what: 'smoke', start: 2, max: 3, fuse: 1.3, radius: 5.2, damage: 0 },
-  kidlat: { name: 'Kidlat', what: 'flash', start: 2, max: 3, fuse: 1.5, radius: 16, damage: 0 },
+  sabog: { name: 'Frag', what: 'blast', start: 3, max: 4, fuse: 2.2, radius: 8.5, damage: 170 },
+  usok: { name: 'Smoke', what: 'smoke', start: 2, max: 3, fuse: 1.3, radius: 5.2, damage: 0 },
+  kidlat: { name: 'Flash', what: 'flash', start: 2, max: 3, fuse: 1.5, radius: 16, damage: 0 },
 };
 
 const THROW_SPEED = 21;

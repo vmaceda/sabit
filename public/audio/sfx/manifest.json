@@ -304,5 +304,83 @@
   ],
   "reload_summit_settle": [
     "reload_summit_settle.ogg"
+  ],
+  "hook_claws_open": [
+    "hook_claws_open_1.ogg",
+    "hook_claws_open_2.ogg"
+  ],
+  "hook_bite_concrete": [
+    "hook_bite_concrete_1.ogg",
+    "hook_bite_concrete_2.ogg"
+  ],
+  "hook_bite_steel": [
+    "hook_bite_steel_1.ogg",
+    "hook_bite_steel_2.ogg"
+  ],
+  "grenade_draw": [
+    "grenade_draw_1.ogg",
+    "grenade_draw_2.ogg"
+  ],
+  "grenade_pin_pull": [
+    "grenade_pin_pull_1.ogg",
+    "grenade_pin_pull_2.ogg"
+  ],
+  "grenade_lever": [
+    "grenade_lever_1.ogg",
+    "grenade_lever_2.ogg"
+  ],
+  "grenade_throw": [
+    "grenade_throw_1.ogg",
+    "grenade_throw_2.ogg"
+  ],
+  "grenade_cycle": [
+    "grenade_cycle_1.ogg",
+    "grenade_cycle_2.ogg"
+  ],
+  "grenade_bounce_sabog": [
+    "grenade_bounce_sabog_1.ogg",
+    "grenade_bounce_sabog_2.ogg"
+  ],
+  "grenade_bounce_usok": [
+    "grenade_bounce_usok_1.ogg",
+    "grenade_bounce_usok_2.ogg"
+  ],
+  "grenade_bounce_kidlat": [
+    "grenade_bounce_kidlat_1.ogg",
+    "grenade_bounce_kidlat_2.ogg"
+  ],
+  "usok_full": [
+    "usok_full.ogg"
+  ],
+  "sabog_blast_close": [
+    "sabog_blast_close_1.ogg",
+    "sabog_blast_close_2.ogg"
+  ],
+  "sabog_blast_far": [
+    "sabog_blast_far_1.ogg",
+    "sabog_blast_far_2.ogg"
+  ],
+  "kidlat_bang_close": [
+    "kidlat_bang_close_1.ogg",
+    "kidlat_bang_close_2.ogg"
+  ],
+  "kidlat_bang_far": [
+    "kidlat_bang_far_1.ogg",
+    "kidlat_bang_far_2.ogg"
+  ],
+  "kidlat_ear_ring": [
+    "kidlat_ear_ring.ogg"
+  ],
+  "vehicle_blast_close": [
+    "vehicle_blast_close_1.ogg",
+    "vehicle_blast_close_2.ogg"
+  ],
+  "vehicle_blast_far": [
+    "vehicle_blast_far_1.ogg",
+    "vehicle_blast_far_2.ogg"
+  ],
+  "train_blast_single": [
+    "train_blast_single_1.ogg",
+    "train_blast_single_2.ogg"
   ]
 }

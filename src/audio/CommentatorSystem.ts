@@ -61,15 +61,15 @@ export type Cue = keyof typeof LINES;
 const PRIORITY: Partial<Record<Cue, number>> = { matchStart: 9, died: 10, over: 10, firstBlood: 7, waveClear: 8, waveStart: 7, low: 8, multi: 7, triple: 6, focusStreak: 7 };
 
 const PLAYER_TAUNTS = [
-  'Catch the next train, boss.', 'Para po! That is your stop.', 'You call that a barricade?', 'Bagal mo naman!', 'Keep the change.', 'Too slow. Must be EDSA traffic.',
+  'Catch the next train, boss.', 'Next stop! That is your exit.', 'You call that a barricade?', 'Too slow! Try keeping up!', 'Keep the change.', 'Too slow. Stuck in rush hour traffic.',
   'I have had scarier jeepney rides.', 'Next customer, please.',
 ];
 
 const ENEMY_TAUNTS = {
-  spot: ['Contact! On the wires!', 'There! Nandyan siya!', 'Target spotted, moving in!', 'I see you, langaw!', 'Up on the viaduct!'],
-  suppress: ['Keep that head down!', 'Pin them down! Huwag palabasin!', 'Shred that cover!', 'Nowhere to hide, pare!'],
-  hit: ['Tinamaan! That one hurt!', 'Got a piece of that one!', 'Good hit, good hit!', 'Sapul!'],
-  kill: ['Target down. Uwian na!', 'That is how we do it in the metro.'],
+  spot: ['Contact! On the wires!', 'There! Right on the line!', 'Target spotted, moving in!', 'I see you up there!', 'Up on the viaduct!'],
+  suppress: ['Keep that head down!', 'Pin them down! Do not let them out!', 'Shred that cover!', 'Nowhere to hide, pal!'],
+  hit: ['Direct hit! That one hurt!', 'Got a piece of that one!', 'Good hit, good hit!', 'Bullseye!'],
+  kill: ['Target down. Game over!', 'That is how we do it in the metro.'],
 } as const;
 
 /**
@@ -269,11 +269,11 @@ export class CommentatorSystem {
   }
 
   private voiceFor(who: Speaker): SpeechSynthesisVoice | undefined {
-    const local = this.voices.filter((v) => /^(en|fil|tl)/i.test(v.lang));
+    const local = this.voices.filter((v) => /^en/i.test(v.lang));
     const pool = local.length ? local : this.voices;
     const prefer: Record<Speaker, RegExp[]> = {
-      announcer: [/en[-_]PH/i, /Guy|Daniel|UK English Male|Aaron|Alex|David/i],
-      enemy: [/fil|tl[-_]PH/i, /Mark|Fred|Rishi|Ralph|George|Male/i],
+      announcer: [/Guy|Daniel|UK English Male|Aaron|Alex|David/i],
+      enemy: [/Mark|Fred|Rishi|Ralph|George|Male/i],
       player: [/Ryan|Tom|Christopher|US English|Samantha/i],
     };
     for (const re of prefer[who]) {

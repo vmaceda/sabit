@@ -164,7 +164,7 @@ export class PauseMenu {
   }
 
   private title(col: Element): void {
-    this.board(col, 'SABIT', 'KAPIT LANG, METRO MANILA', true);
+    this.board(col, 'SABIT', 'HANG ON, METRO MANILA', true);
     el('p', 'lede', { parent: col, text: 'Two hooks, four guns, one LRT line. Swing off the viaduct, bend time, and leave nothing standing between you and them.' });
     const list = el('div', 'list', { parent: col });
     this.button(list, 'Wave Survival', 'Endless waves, one life. Street, rooftop and sky.', () => { void toggleFullscreen(true); this.actions.start('survival'); });
@@ -174,7 +174,7 @@ export class PauseMenu {
   }
 
   private pause(col: Element): void {
-    this.board(col, 'PARA PO!', 'Match paused');
+    this.board(col, 'PAUSED', 'Match paused');
     const list = el('div', 'list', { parent: col });
     this.button(list, 'Resume', '', () => this.actions.resume());
     this.button(list, 'Settings', '', () => this.go('settings'));

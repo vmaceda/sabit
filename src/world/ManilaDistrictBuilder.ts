@@ -434,11 +434,11 @@ export class ManilaDistrictBuilder {
     this.scaffold(24, -33 + 11, 14, 0, 7);
     this.scaffold(50 - 13, -48, 22, -Math.PI / 2, 9);
 
-    this.billboard({ lines: ['MANILA'], sub: 'MABUHAY  ·  KAPIT LANG', bg: '#0b1d4f', fg: '#ffd23a', border: '#e8352b' }, -48, 34.2, 57, 18, 6.4, Math.PI);
-    this.billboard({ lines: ['HALO-HALO', 'WEATHER'], sub: 'KAHIT TAG-ULAN', bg: '#c2185b', fg: '#fff3c4' }, -24, 18.6, -24, 11, 5, 0);
-    this.billboard({ lines: ['LOAD NA DITO'], sub: 'ALL NETWORKS', bg: '#0b6b45', fg: '#ffffff', border: '#ffd23a' }, 24, 22, -24, 11, 4.4, 0);
-    this.billboard({ lines: ['KAPE'], sub: 'BARAKO, ALL NIGHT', bg: '#2b1409', fg: '#ff9d3c' }, 24, 14.8, 22.4, 9, 4.4, Math.PI);
-    this.billboard({ lines: ['SABIT'], sub: 'SEASON OF THE HABAGAT', bg: '#10151a', fg: '#36e0e6', border: '#ffb43a' }, 48, 43.5, 40, 18, 6, Math.PI);
+    this.billboard({ lines: ['MANILA'], sub: 'WELCOME  ·  HANG ON', bg: '#0b1d4f', fg: '#ffd23a', border: '#e8352b' }, -48, 34.2, 57, 18, 6.4, Math.PI);
+    this.billboard({ lines: ['SHAVED ICE', 'WEATHER'], sub: 'RAIN OR SHINE', bg: '#c2185b', fg: '#fff3c4' }, -24, 18.6, -24, 11, 5, 0);
+    this.billboard({ lines: ['TOP UP HERE'], sub: 'ALL NETWORKS', bg: '#0b6b45', fg: '#ffffff', border: '#ffd23a' }, 24, 22, -24, 11, 4.4, 0);
+    this.billboard({ lines: ['COFFEE'], sub: 'STRONG BREW, ALL NIGHT', bg: '#2b1409', fg: '#ff9d3c' }, 24, 14.8, 22.4, 9, 4.4, Math.PI);
+    this.billboard({ lines: ['SABIT'], sub: 'MONSOON SEASON', bg: '#10151a', fg: '#36e0e6', border: '#ffb43a' }, 48, 43.5, 40, 18, 6, Math.PI);
   }
 
   private tower(t: TowerSpec): void {
@@ -523,8 +523,8 @@ export class ManilaDistrictBuilder {
     const { x, z, w, d } = t;
     const r = this.rnd;
     const names: [string, string, string][] = [
-      ['OPEN 24/7', '#07130f', '#35ffc0'], ['SARI-SARI', '#2a0710', '#ff5a7d'], ['KAPE', '#1a0d04', '#ffa13d'], ['TAPSILOG', '#1a1503', '#ffe14d'],
-      ['PAWNSHOP', '#04122a', '#4fc3ff'], ['LUGAW', '#13041c', '#d77bff'], ['BOTIKA', '#031a08', '#5cff7a'], ['VULCANIZING', '#1c0a03', '#ff7a3c'],
+      ['OPEN 24/7', '#07130f', '#35ffc0'], ['CORNER MART', '#2a0710', '#ff5a7d'], ['COFFEE', '#1a0d04', '#ffa13d'], ['DINER', '#1a1503', '#ffe14d'],
+      ['PAWNSHOP', '#04122a', '#4fc3ff'], ['NOODLES', '#13041c', '#d77bff'], ['PHARMACY', '#031a08', '#5cff7a'], ['VULCANIZING', '#1c0a03', '#ff7a3c'],
     ];
     const faces: { yaw: number; cx: number; cz: number; len: number }[] = [
       { yaw: z > 0 ? Math.PI : 0, cx: x, cz: z - Math.sign(z) * (d / 2), len: w },
@@ -807,19 +807,19 @@ export class ManilaDistrictBuilder {
 
   private streets(): void {
     const fleet: [number, number, number, JeepneyStyle][] = [
-      [-28, 7.2, Math.PI / 2, { main: PAINT.yellow, trim: PAINT.red, accent: PAINT.blue, seat: '#8c1f1f', route: 'CUBAO - QUIAPO', via: 'via España', name: 'HARI NG KALSADA', plate: 'TVK 482', horses: 3 }],
-      [-42, -7.4, -Math.PI / 2, { main: PAINT.red, trim: PAINT.yellow, accent: PAINT.cream, seat: '#2b2422', route: 'DIVISORIA', via: 'via Recto', name: 'BITUIN', plate: 'PXD 917', horses: 2 }],
-      [44, -7, -Math.PI / 2 + 0.12, { main: PAINT.blue, trim: PAINT.cream, accent: PAINT.red, seat: '#b98a4b', route: 'STA. MESA', via: 'via Pureza', name: 'AGILA', plate: 'NYE 305', horses: 1 }],
-      [58, 9.4, Math.PI / 2, { main: PAINT.teal, trim: PAINT.orange, accent: PAINT.yellow, seat: '#7a2a18', route: 'BACLARAN', via: 'via Taft', name: 'SINAG NG SILANGAN', plate: 'UVB 660', horses: 2 }],
-      [5.6, 36, 0, { main: PAINT.green, trim: PAINT.yellow, accent: PAINT.red, seat: '#5c1a22', route: 'UP - PHILCOA', via: 'via Commonwealth', name: 'LAKBAY', plate: 'ZRT 128', horses: 1 }],
-      [-5.4, -38, Math.PI + 0.08, { main: PAINT.cream, trim: PAINT.red, accent: PAINT.tarp, seat: '#23406e', route: 'STOP & SHOP', via: 'via Pureza', name: 'BIYAHERO', plate: 'WJA 754', horses: 3 }],
+      [-28, 7.2, Math.PI / 2, { main: PAINT.yellow, trim: PAINT.red, accent: PAINT.blue, seat: '#8c1f1f', route: 'CUBAO - QUIAPO', via: 'via España', name: 'KING OF THE ROAD', plate: 'TVK 482', horses: 3 }],
+      [-42, -7.4, -Math.PI / 2, { main: PAINT.red, trim: PAINT.yellow, accent: PAINT.cream, seat: '#2b2422', route: 'DIVISORIA', via: 'via Recto', name: 'NORTH STAR', plate: 'PXD 917', horses: 2 }],
+      [44, -7, -Math.PI / 2 + 0.12, { main: PAINT.blue, trim: PAINT.cream, accent: PAINT.red, seat: '#b98a4b', route: 'STA. MESA', via: 'via Pureza', name: 'EAGLE', plate: 'NYE 305', horses: 1 }],
+      [58, 9.4, Math.PI / 2, { main: PAINT.teal, trim: PAINT.orange, accent: PAINT.yellow, seat: '#7a2a18', route: 'BACLARAN', via: 'via Taft', name: 'EASTERN SUN', plate: 'UVB 660', horses: 2 }],
+      [5.6, 36, 0, { main: PAINT.green, trim: PAINT.yellow, accent: PAINT.red, seat: '#5c1a22', route: 'UP - PHILCOA', via: 'via Commonwealth', name: 'VOYAGER', plate: 'ZRT 128', horses: 1 }],
+      [-5.4, -38, Math.PI + 0.08, { main: PAINT.cream, trim: PAINT.red, accent: PAINT.tarp, seat: '#23406e', route: 'STOP & SHOP', via: 'via Pureza', name: 'TRAVELER', plate: 'WJA 754', horses: 3 }],
     ];
     for (const [x, z, yaw, style] of fleet) this.jeepney(x, z, yaw, style);
-    this.tricycle(-14.4, -16, 0.4, { main: PAINT.blue, trim: PAINT.yellow, accent: PAINT.red, seat: '#7a1f1f', toda: 'LRT TODA', number: '042', name: 'TATLONG GULONG' });
-    this.tricycle(-17.4, -15.4, 0.1, { main: PAINT.red, trim: PAINT.cream, accent: PAINT.blue, seat: '#23282c', toda: 'LRT TODA', number: '117', name: 'KIDLAT' });
-    this.tricycle(33, 16.6, 2.2, { main: PAINT.green, trim: PAINT.yellow, accent: PAINT.orange, seat: '#a9793c', toda: 'PALENGKE TODA', number: '008', name: 'BUNSO' });
-    this.tricycle(14.6, 44, 1.6, { main: PAINT.orange, trim: PAINT.blue, accent: PAINT.yellow, seat: '#1f3f63', toda: 'KANTO TODA', number: '063', name: 'SIKLAB' });
-    this.tricycle(-62, 17, -0.7, { main: PAINT.teal, trim: PAINT.pink, accent: PAINT.cream, seat: '#6b2440', toda: 'PALENGKE TODA', number: '025', name: 'ALON' });
+    this.tricycle(-14.4, -16, 0.4, { main: PAINT.blue, trim: PAINT.yellow, accent: PAINT.red, seat: '#7a1f1f', toda: 'LRT CAB', number: '042', name: 'THREE WHEELER' });
+    this.tricycle(-17.4, -15.4, 0.1, { main: PAINT.red, trim: PAINT.cream, accent: PAINT.blue, seat: '#23282c', toda: 'LRT CAB', number: '117', name: 'LIGHTNING' });
+    this.tricycle(33, 16.6, 2.2, { main: PAINT.green, trim: PAINT.yellow, accent: PAINT.orange, seat: '#a9793c', toda: 'MARKET CAB', number: '008', name: 'JUNIOR' });
+    this.tricycle(14.6, 44, 1.6, { main: PAINT.orange, trim: PAINT.blue, accent: PAINT.yellow, seat: '#1f3f63', toda: 'CORNER CAB', number: '063', name: 'SPARK' });
+    this.tricycle(-62, 17, -0.7, { main: PAINT.teal, trim: PAINT.pink, accent: PAINT.cream, seat: '#6b2440', toda: 'MARKET CAB', number: '025', name: 'WAVE' });
 
     const barriers: [number, number, number][] = [
       [-20, 10.3, 0], [-10.5, 3, 1.57], [10.8, -4, 1.57], [22, -10, 0], [25.4, -10, 0], [-58, 8.8, 0.2], [-52, -10, 0], [-64, -4, 1.57],
@@ -873,7 +873,7 @@ export class ManilaDistrictBuilder {
       for (let x = -16; x <= 16; x += 4) this.b.box('steel', x, 8.6, -30 + s * 1.25, 0.08, 2.8, 0.08, '#6aa0d8');
     }
     this.box('steel', 0, 10, -30, 34, 0.1, 3, '#6aa0d8', { solid: 'metal' });
-    this.sign({ lines: ['BAWAL TUMAWID', 'NAKAMAMATAY'], bg: '#d81b60', fg: '#ffffff' }, 0, 8, -28.6, 7, 1.5, 0, 1.1);
+    this.sign({ lines: ['DO NOT CROSS', 'DANGER'], bg: '#d81b60', fg: '#ffffff' }, 0, 8, -28.6, 7, 1.5, 0, 1.1);
   }
 
   /** Spaghetti wiring, fiesta bunting, and utility poles. */

@@ -136,10 +136,10 @@ function livery(st: TricycleStyle): CanvasTexture {
     g.fillStyle = '#ffffff';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    fitText(g, 'PASAHE', 32, w - 30, '900');
-    g.fillText('PASAHE', w / 2, 26);
+    fitText(g, 'FARES', 32, w - 30, '900');
+    g.fillText('FARES', w / 2, 26);
     g.fillStyle = '#23282c';
-    ['Regular  16', 'Estudyante  13', 'Senior  13', 'Special  50'].forEach((t, i) => { fitText(g, t, 21, w - 24, '700'); g.fillText(t, w / 2, 78 + i * 38); });
+    ['Regular  16', 'Student  13', 'Senior  13', 'Special  50'].forEach((t, i) => { fitText(g, t, 21, w - 24, '700'); g.fillText(t, w / 2, 78 + i * 38); });
   });
   into('board', (w, h) => {
     g.fillStyle = '#f7d640';

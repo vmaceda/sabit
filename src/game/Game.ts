@@ -550,7 +550,7 @@ export class Game {
       this.killer = killer;
       this.accolades.death();
       this.focus.stop();
-      hud.announce('NA-FLAT!');
+      hud.announce('DOWN!');
       hud.killFeed('You', `taken out by ${this.killer}`);
       commentator.cue('died');
       events.emit('botAlert', { reason: 'kill', kind: 'enforcer', position: player.position.clone() });
@@ -569,7 +569,7 @@ export class Game {
       audio.shatter(surface, position);
       fx.crumble(position, surface);
     });
-    events.on('matchStart', () => { hud.announce('LABAN NA!'); audio.horn(); commentator.cue('matchStart'); });
+    events.on('matchStart', () => { hud.announce('GAME ON!'); audio.horn(); commentator.cue('matchStart'); });
     events.on('waveStart', ({ wave }) => { hud.announce(`WAVE ${wave}`); if (wave > 1) commentator.cue('waveStart'); });
     events.on('waveClear', ({ wave }) => { hud.announce(`WAVE ${wave} CLEAR`); commentator.cue('waveClear'); });
     commentator.onSubtitle = (l) => hud.say(l);
