@@ -233,6 +233,8 @@ Attach `blender-kit/README.md`, `characters/fighters_in_scene.jpg`, `parallax/co
 
 ## Part 3. Sound prompt (Gemini with audio-studio MCP)
 
+**Newer and fuller version:** use `STAGE_SOUND_PROMPTS.md` with `stage_sounds.json` instead of this part.
+
 > You make the sounds for SABIT, a realistic first-person shooter set in the Philippines, using the audio-studio MCP tools. Make every file in the tables below.
 >
 > **Style.** Realistic modern shooter sound. No music inside sound effects. 48 kHz, 24-bit WAV; mono for one-shots, stereo for loops. No silence at the start. Peak at -3 dBFS. Loops must repeat without a click or a bump in level. When there are several takes, keep the character, vary the detail, and add `_1`, `_2` and so on. Do not use recordings of real people, songs, prayers or calls to prayer.

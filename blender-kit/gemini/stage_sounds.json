@@ -1,0 +1,973 @@
+{
+ "style": "Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.",
+ "sounds": [
+  {
+   "section": "Intramuros",
+   "file": "amb_intramuros.wav",
+   "seconds": 60,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Quiet old stone streets in late afternoon. Distant city traffic behind thick walls, pigeons on tiles, a far bicycle bell, light wind over grass on the rampart."
+  },
+  {
+   "section": "Intramuros",
+   "file": "step_cobble.wav",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Combat boot on uneven wet cobbles. Hard heel, slight grit."
+  },
+  {
+   "section": "Intramuros",
+   "file": "break_adobe.wav",
+   "seconds": 1.0,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Block of old volcanic stone breaking. Dull crack, crumbling lumps, dust settling."
+  },
+  {
+   "section": "Intramuros",
+   "file": "break_roof_tiles.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Clay roof tiles sliding, then smashing one after another on cobbles."
+  },
+  {
+   "section": "Intramuros",
+   "file": "break_clay_jar.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Large clay jar shattering. Hollow pop, thick shards, a last piece rocking."
+  },
+  {
+   "section": "Intramuros",
+   "file": "break_capiz.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Capiz-shell window breaking. Thin, papery and bright, lighter than glass."
+  },
+  {
+   "section": "Intramuros",
+   "file": "tiles_debris_rain.wav",
+   "seconds": 2.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Small stone and tile pieces raining on roofs and paving after a blast."
+  },
+  {
+   "section": "Intramuros",
+   "file": "kalesa_roll.wav",
+   "seconds": 6.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Two-wheeled wooden horse carriage rolling slowly over cobbles, no horse. Iron-rimmed wheels knocking, axle creak, small harness jingle."
+  },
+  {
+   "section": "Intramuros",
+   "file": "kalesa_break.wav",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Light wooden carriage breaking apart. Wheel spokes snapping one after another, a lacquered panel splitting, an iron rim ringing as it falls."
+  },
+  {
+   "section": "Intramuros",
+   "file": "cannon_hit.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Bullet striking an old solid iron cannon. Very dense, short dull clang with almost no ring."
+  },
+  {
+   "section": "Intramuros",
+   "file": "well_bucket.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Wooden bucket knocked into a stone well. Rope running over a roller, two hollow knocks, a deep echoing splash."
+  },
+  {
+   "section": "Intramuros",
+   "file": "planter_break.wav",
+   "seconds": 1.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Stone planter box breaking. Stone crack, damp soil spilling, leaves rustling."
+  },
+  {
+   "section": "Intramuros",
+   "file": "stall_break.wav",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Wooden market stall collapsing. Posts snapping, cloth awning flapping down, baskets of fruit rolling away."
+  },
+  {
+   "section": "Intramuros",
+   "file": "crate_break.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Heavy wooden shipping crate bursting. Planks splitting, nails squealing out, boards clattering on stone."
+  },
+  {
+   "section": "Intramuros",
+   "file": "genset_run.wav",
+   "seconds": 5.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Small diesel generator on a cart running steadily, heard from 3 m. Low thud near 50 Hz, rattling metal cover, exhaust puffing."
+  },
+  {
+   "section": "Intramuros",
+   "file": "genset_blast.wav",
+   "seconds": 2.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Diesel generator cart exploding. Engine coughs at 0.0 s, sharp metal blast at 0.25 s, fuel whoosh, sheet-metal panels landing on cobbles after 1.2 s."
+  },
+  {
+   "section": "Intramuros",
+   "file": "supply_truck_blast.wav",
+   "seconds": 4.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Small canvas-covered supply truck exploding in a narrow stone street. Hard blast, heavy echo off stone walls, canvas burning, wooden side boards falling."
+  },
+  {
+   "section": "Intramuros",
+   "file": "gas_bottle_leak.wav",
+   "seconds": 3.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Hole in a cooking gas bottle. Tight, high-pressure hiss with a slight whistle, close."
+  },
+  {
+   "section": "Intramuros",
+   "file": "gas_bottle_blast.wav",
+   "seconds": 1.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Cooking gas bottle bursting. Very sharp crack, a short ball of flame, a steel shell ringing as it bounces away."
+  },
+  {
+   "section": "Intramuros",
+   "file": "capiz_window_slide.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Old wooden shell-pane window sliding in its groove. Dry wood rub, light papery rattle, soft knock at the end."
+  },
+  {
+   "section": "Intramuros",
+   "file": "star_lantern_break.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Paper and bamboo star lantern shot apart. Thin sticks snapping, paper tearing, small bulb pop."
+  },
+  {
+   "section": "Intramuros",
+   "file": "gate_tunnel_echo.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Echo tail only: one distant rifle shot ringing through a long stone gate tunnel. No direct shot, just the reflection dying away."
+  },
+  {
+   "section": "Intramuros",
+   "file": "roof_tile_step.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot on old clay roof tiles. Hollow ceramic knock, tiles shifting slightly."
+  },
+  {
+   "section": "Intramuros",
+   "file": "cobble_land.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Armoured body landing on wet cobbles. Hard thud, gear rattle, small splash."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_kill_team.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 2,
+   "prompt": "A teammate gets a kill. Soft low double tick, much quieter than the player's own kill bell."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_lost_mate.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 2,
+   "prompt": "A teammate goes down. Short falling two-note tone, dull and quiet."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_lead_taken.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 1,
+   "prompt": "Your team takes the lead. Rising brass-like synth hit on a deep drum."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_lead_lost.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 1,
+   "prompt": "Your team loses the lead. The same drum with a falling tone."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_last_minute.wav",
+   "seconds": 1.5,
+   "loop": false,
+   "takes": 1,
+   "prompt": "One minute left. Two hard clock strikes with a low pulse beneath."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_countdown_tick.wav",
+   "seconds": 0.15,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Last ten seconds. Dry wooden tick, slightly higher each take."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_sudden_death.wav",
+   "seconds": 1.8,
+   "loop": false,
+   "takes": 1,
+   "prompt": "Sudden death begins. Deep drum, breath of silence, metallic swell."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_win.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 1,
+   "prompt": "Victory hit. Agung-style gong and big drums with a bright tail."
+  },
+  {
+   "section": "Team match",
+   "file": "tdm_lose.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 1,
+   "prompt": "Defeat hit. Low gong, slow falling tone."
+  },
+  {
+   "section": "Team match",
+   "file": "respawn_in.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Returning to the fight. Fast air rush in, gear settles, soft click."
+  },
+  {
+   "section": "Team match",
+   "file": "spawn_shield_off.wav",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Spawn protection ends. Small electric pop, falling."
+  },
+  {
+   "section": "Team match",
+   "file": "scoreboard_open.wav",
+   "seconds": 0.2,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Scoreboard opens. Dry card-like flick."
+  },
+  {
+   "section": "Team match",
+   "file": "stage_reveal.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 1,
+   "prompt": "New stage shown before a match. Low swell with kulintang-like metal notes, then a clean hit at 2.4 s."
+  },
+  {
+   "section": "Shared weather",
+   "file": "rain_tin_roof.wav",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Heavy tropical rain on corrugated metal, heard from underneath."
+  },
+  {
+   "section": "Shared weather",
+   "file": "thunder_near.wav",
+   "seconds": 6.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Sharp crack, then a heavy roll over 5 s."
+  },
+  {
+   "section": "Shared weather",
+   "file": "thunder_far.wav",
+   "seconds": 8.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Low distant roll with no crack."
+  },
+  {
+   "section": "Binondo",
+   "file": "amb_binondo.wav",
+   "seconds": 60,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Narrow Chinatown street in light rain at night. Drips from awnings onto canvas, a small canal slapping its walls, neon buzz near 120 Hz, a metal shutter rattling far off. No words."
+  },
+  {
+   "section": "Binondo",
+   "file": "rain_open.wav",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Heavy tropical rain on wet paving and puddles, out in the open."
+  },
+  {
+   "section": "Binondo",
+   "file": "canal_water.wav",
+   "seconds": 20.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Slow, narrow city canal between concrete walls. Lazy slaps, small drips, close and slightly echoing."
+  },
+  {
+   "section": "Binondo",
+   "file": "bridge_steel_step.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot on a riveted steel arch bridge. Short metallic thud with a low hum in the girder."
+  },
+  {
+   "section": "Binondo",
+   "file": "lantern_string_swing.wav",
+   "seconds": 2.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "String of silk lanterns swinging hard after a near miss. Wire creak, soft fabric thuds, light wooden beads."
+  },
+  {
+   "section": "Binondo",
+   "file": "fruit_cart_break.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Wooden fruit cart tipping over. Boards crack, a wheel spins, soft fruit thumping onto wet paving."
+  },
+  {
+   "section": "Binondo",
+   "file": "wire_tangle_spark.wav",
+   "seconds": 1.0,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Overhead cable tangle hit by a bullet. Electric snap, two sparks, a loose cable slapping a pole."
+  },
+  {
+   "section": "Binondo",
+   "file": "shutter_hit.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Bullet through a painted roll-down metal shutter. Loud ribbed rattle that shakes the full width."
+  },
+  {
+   "section": "Binondo",
+   "file": "delivery_trike_blast.wav",
+   "seconds": 2.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Small delivery tricycle exploding. Light, sharp fuel blast, thin metal parts scattering, one wheel rolling off."
+  },
+  {
+   "section": "Divisoria",
+   "file": "amb_divisoria.wav",
+   "seconds": 60,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Large covered night market, emptied in a hurry. Loose tarps flapping, a generator humming near 100 Hz, a grill still sizzling, hangers ticking on a rail."
+  },
+  {
+   "section": "Divisoria",
+   "file": "tarp_rip.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Plastic tarp tearing under load, then flapping."
+  },
+  {
+   "section": "Divisoria",
+   "file": "market_hall_reverb.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Echo tail only: one distant rifle shot dying away inside a large three-storey concrete market hall. No direct shot."
+  },
+  {
+   "section": "Divisoria",
+   "file": "tarp_slide.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Armoured fighter sliding down a stretched plastic tarp. Fast rubbery hiss, frame flexing, a thump at the end."
+  },
+  {
+   "section": "Divisoria",
+   "file": "clothes_rail_crash.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Metal clothes rail knocked over. Plastic hangers clattering, heavy cloth falling, steel tube ringing once."
+  },
+  {
+   "section": "Divisoria",
+   "file": "sack_hit.wav",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 5,
+   "prompt": "Bullet into a full jute sack of rice. Deep, dead thud and a trickle of grain."
+  },
+  {
+   "section": "Divisoria",
+   "file": "parol_buzz.wav",
+   "seconds": 6.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Large electric star lantern with chasing bulbs, close. Soft electrical buzz and quiet relay ticks in a steady rhythm."
+  },
+  {
+   "section": "Divisoria",
+   "file": "grill_hit.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Charcoal grill knocked over. Iron grate clang, coals scattering and hissing on wet floor."
+  },
+  {
+   "section": "Vigan",
+   "file": "amb_vigan.wav",
+   "seconds": 60,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Hot, still colonial street at noon. Cicadas far away, a wooden shutter creaking, dry leaves scraping across cobbles, one distant rooster."
+  },
+  {
+   "section": "Vigan",
+   "file": "bell_tower_hit.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Stray bullet striking the edge of a large bronze bell. Sharp ping, then a deep dull hum fading for 2.5 s. Not a melody and not a call to worship."
+  },
+  {
+   "section": "Vigan",
+   "file": "carriage_door_open.wav",
+   "seconds": 1.8,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Tall, heavy hardwood carriage door pushed open. Iron hinge groan, wood scraping stone, a solid knock against the wall."
+  },
+  {
+   "section": "Vigan",
+   "file": "kiln_fire.wav",
+   "seconds": 8.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Long wood-fired pottery kiln, heard from the mouth. Low steady draught, slow crackle, muffled roar inside brick."
+  },
+  {
+   "section": "Vigan",
+   "file": "jar_stack_fall.wav",
+   "seconds": 2.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Stack of large stoneware jars toppling. First jar cracks, several more break in a chain, thick pieces rocking to rest."
+  },
+  {
+   "section": "Vigan",
+   "file": "balcony_creak.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Old wooden balcony taking the weight of a person landing. Long dry creak and one joint popping."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "amb_terraces.wav",
+   "seconds": 60,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Mountain rice terraces in morning mist. Water trickling from level to level, frogs, a few birds with a long natural echo across the valley, soft wind in grass."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "wind_mountain.wav",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Steady ridge wind with slow gusts and tall grass."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "step_mud.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot in a flooded paddy. Splash, suck and release."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "break_bamboo.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Bamboo poles splitting under force. Sharp hollow cracks at different pitches."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "break_thatch.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Dry thatch torn apart. Rustle and small twigs snapping."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "paddy_wall_collapse.wav",
+   "seconds": 2.5,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Terrace wall giving way. Stones grinding, mud sliding, water pouring down a level."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "suspension_bridge_step.wav",
+   "seconds": 0.45,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot on a long cable suspension bridge with wooden slats. Hollow slat knock, chain links and cable swaying."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "suspension_bridge_sway.wav",
+   "seconds": 10.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Long suspension bridge moving in valley wind. Cables groaning slowly, slats ticking, no footsteps."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "stream_small.wav",
+   "seconds": 20.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Small clear mountain stream over stones, close. Bright and steady."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "hut_break.wav",
+   "seconds": 1.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Wooden mountain hut on posts giving way. Post cracks, thatch slides off in one soft rush, boards drop."
+  },
+  {
+   "section": "Rice terraces",
+   "file": "valley_echo.wav",
+   "seconds": 4.0,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Echo tail only: one rifle shot returning from across a wide mountain valley, two separate faint reflections at 1.1 s and 2.3 s."
+  },
+  {
+   "section": "Palawan",
+   "file": "amb_palawan.wav",
+   "seconds": 60,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Sheltered limestone lagoon. Small waves on coral sand, water knocking in rock hollows, palms rustling, swiftlets chirping high on the cliff."
+  },
+  {
+   "section": "Palawan",
+   "file": "step_sand.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot pushing into dry coral sand, soft crunch."
+  },
+  {
+   "section": "Palawan",
+   "file": "land_sand.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Armoured body landing in dry sand. Deep and dull with a spray of grains."
+  },
+  {
+   "section": "Palawan",
+   "file": "step_shallow_water.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot in water over the ankle."
+  },
+  {
+   "section": "Palawan",
+   "file": "water_fall_in.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Armoured body falling into deep water. Heavy splash, rush of bubbles, spray falling back."
+  },
+  {
+   "section": "Palawan",
+   "file": "water_climb_out.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Climbing out of the water. Water pouring from cloth and gear."
+  },
+  {
+   "section": "Palawan",
+   "file": "water_explosion_near.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Explosion at the water surface, close. Hard thump, a wall of water going up, heavy rain-back from 1.0 s."
+  },
+  {
+   "section": "Palawan",
+   "file": "water_explosion_far.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The same from 60 m. Softer thump, long hiss of spray."
+  },
+  {
+   "section": "Palawan",
+   "file": "boat_break.wav",
+   "seconds": 2.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Wooden outrigger boat breaking up. Hull crack, floats snapping, planks slapping the water."
+  },
+  {
+   "section": "Palawan",
+   "file": "cave_drip.wav",
+   "seconds": 20.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Inside a sea cave. Slow drips with long natural echo, water breathing in and out of a low opening."
+  },
+  {
+   "section": "Palawan",
+   "file": "karst_break.wav",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Sharp limestone ledge breaking. Brittle high crack, plates of rock sliding, pieces dropping into water."
+  },
+  {
+   "section": "Palawan",
+   "file": "jetty_step.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot on a narrow bamboo jetty just above water. Springy hollow knock with a small slosh beneath."
+  },
+  {
+   "section": "Palawan",
+   "file": "palm_fall.wav",
+   "seconds": 2.4,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Coconut palm snapped by a blast. Fibrous crack, a long rush of leaves through air, heavy thud in sand."
+  },
+  {
+   "section": "Palawan",
+   "file": "fuel_drum_blast.wav",
+   "seconds": 2.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Fuel drum exploding on a beach. Hollow steel boom, fire whoosh, sand raining down, drum landing with a dull bounce."
+  },
+  {
+   "section": "Palawan",
+   "file": "bangka_engine.wav",
+   "seconds": 5.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Small single-cylinder boat engine idling, close. Loud uneven popping with water burbling at the exhaust."
+  },
+  {
+   "section": "Stilt village",
+   "file": "amb_laot.wav",
+   "seconds": 60,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Stilt village above the sea. Swell washing round wooden posts, planks creaking slowly, sails flapping, boats knocking together, a few gulls."
+  },
+  {
+   "section": "Stilt village",
+   "file": "step_wood_plank.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot on a hollow plank walkway above water, with a faint creak."
+  },
+  {
+   "section": "Stilt village",
+   "file": "land_wood_plank.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Armoured body landing on a plank walkway. Boom, creak, and the posts taking the load."
+  },
+  {
+   "section": "Stilt village",
+   "file": "plank_wave.wav",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Shockwave running along a plank walkway. A fast row of wooden knocks moving away."
+  },
+  {
+   "section": "Stilt village",
+   "file": "rain_sea.wav",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Rain falling on open water, wide and soft."
+  },
+  {
+   "section": "Stilt village",
+   "file": "wind_squall.wav",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Violent sea squall, gusts with spray and rope whistling."
+  },
+  {
+   "section": "Stilt village",
+   "file": "stilt_house_break.wav",
+   "seconds": 2.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Stilt house coming down into the sea. Post snaps, woven walls tear, floor hits the water in one heavy splash."
+  },
+  {
+   "section": "Stilt village",
+   "file": "sail_rip.wav",
+   "seconds": 1.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Large cotton boat sail torn by gunfire, then flapping loose in wind."
+  },
+  {
+   "section": "Stilt village",
+   "file": "water_tank_burst.wav",
+   "seconds": 1.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Plastic rooftop water tank shot open. Hollow pop, a heavy gush, water drumming on planks."
+  },
+  {
+   "section": "Stilt village",
+   "file": "fish_rack_break.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Bamboo fish-drying rack collapsing. Light sticks clattering, netting dragging."
+  },
+  {
+   "section": "Stilt village",
+   "file": "hull_knock.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 5,
+   "prompt": "Wooden boat bumping its mooring post in swell. Deep, soft, hollow knock."
+  },
+  {
+   "section": "Volcano town",
+   "file": "amb_abo.wav",
+   "seconds": 60,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Town under a restless volcano. Very low rumble near 30 Hz that comes and goes, fine ash hissing on tin roofs, muffled air, a loose sheet of metal tapping."
+  },
+  {
+   "section": "Volcano town",
+   "file": "volcano_boom.wav",
+   "seconds": 7.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Deep muffled blast far away, a pressure thump, then a long rumble below 60 Hz."
+  },
+  {
+   "section": "Volcano town",
+   "file": "ash_fall.wav",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Fine grit pattering softly on metal and cloth."
+  },
+  {
+   "section": "Volcano town",
+   "file": "step_ash.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot in ankle-deep ash. Very soft, dry and muffled."
+  },
+  {
+   "section": "Volcano town",
+   "file": "ash_explosion.wav",
+   "seconds": 3.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Vehicle explosion in deep ash. Muffled blast, a long soft roar of ash rolling outwards."
+  },
+  {
+   "section": "Volcano town",
+   "file": "lava_rock_step.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 6,
+   "prompt": "Boot on loose lava rock. Light, glassy, porous crunch."
+  },
+  {
+   "section": "Volcano town",
+   "file": "ash_roof_collapse.wav",
+   "seconds": 2.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Tin roof giving way under wet ash. Metal bends with a groan, sheets fold, a soft heavy avalanche of ash."
+  },
+  {
+   "section": "Volcano town",
+   "file": "sandbag_hit.wav",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 5,
+   "prompt": "Bullet into a packed sandbag. Deep dead thump, a little sand spilling."
+  },
+  {
+   "section": "Volcano town",
+   "file": "tent_flap.wav",
+   "seconds": 6.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Heavy canvas relief tent in dry gusts. Slow thick flaps, guy rope tapping a pole."
+  },
+  {
+   "section": "Volcano town",
+   "file": "steam_vent.wav",
+   "seconds": 8.0,
+   "loop": true,
+   "takes": 1,
+   "prompt": "Steam escaping from cracked volcanic ground. Rough pulsing hiss with a low bubbling beneath."
+  },
+  {
+   "section": "Volcano town",
+   "file": "volcano_bomb.wav",
+   "seconds": 2.0,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Volcanic rock falling from the sky. Short dropping whistle, massive ground hit at 1.0 s, small hot fragments scattering."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "fall_water.wav",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Armoured body falling backwards into two centimetres of flood water over a street. Exact times: 0.86 s a flat, wide slap with a deep thud under it; 0.90 to 1.30 s spray raining back; 1.00 to 1.60 s small waves lapping outward. No voice."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "fall_metal.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Armoured body falling backwards onto the steel roof of a train. 0.86 s a booming hollow thud near 95 Hz, armour clattering on sheet steel, the roof humming for 0.4 s. No voice."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "fall_gear_settle.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 4,
+   "prompt": "The last small movements of gear on a fallen body. A strap slips, one buckle ticks, a plate shifts and cloth sighs. Very quiet, for 0.3 s after any fall."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "loot_armor_drop_metal.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Thick ceramic armour plate landing on a steel train roof. Same three hits at 0.00, 0.35 and 0.47 s, each setting off a hollow boom in the sheet steel near 160 Hz."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "loot_armor_drop_water.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Thick ceramic armour plate landing flat in two centimetres of flood water. A sharp flat smack, a muffled knock on the road under it, a ring of droplets falling back over 0.4 s and small ripples lapping."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "loot_ammo_can_metal.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The same full ammunition can landing on a steel train roof. Three hits at 0.00, 0.30 and 0.40 s, steel on steel, with the roof booming underneath."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "loot_ammo_can_water.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The same full ammunition can landing in two centimetres of flood water. A heavy splash with a boxy metal knock inside it, the rounds jolting, then water draining off the lid."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "loot_health_drop_concrete.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Small plastic medical case dropped on concrete. Light hollow knock, one bounce, bottles and packets rattling inside."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "loot_health_drop_metal.wav",
+   "seconds": 0.8,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Small plastic medical case dropped on a metal roof. Hollow knock, a short ring from the sheet, contents rattling."
+  },
+  {
+   "section": "Missing from the live game",
+   "file": "loot_health_drop_water.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Small plastic medical case dropped into shallow water. Light splash, then it bobs up with a soft hollow knock."
+  }
+ ]
+}
