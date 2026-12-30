@@ -190,7 +190,8 @@ def text_on(surf, text, size, x, z, off, mat, parent=None, depth=0.0006, bold=Tr
     """Raised letters that follow a panel."""
     cu = bpy.data.curves.new(text, 'FONT')
     cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = text, size, depth, 'CENTER', 'CENTER'
-    cu.offset = size * 0.016 if bold else 0
+    # Thickening folds the narrow notch of an M over itself, so lines with an M stay at their normal weight.
+    cu.offset = size * 0.016 if bold and 'M' not in text else 0
     tmp = bpy.data.objects.new(text, cu)
     bpy.context.scene.collection.objects.link(tmp)
     bpy.context.view_layer.update()

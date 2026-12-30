@@ -1,0 +1,33 @@
+{
+ "fov_x_deg": 69.39030966512573,
+ "overscan": 1.2,
+ "width": 1920,
+ "height": 1080,
+ "layers": [
+  {
+   "name": "01 Dropped items",
+   "file": "01_dropped_items.png",
+   "distance_m": 1.9
+  },
+  {
+   "name": "02 Bodies",
+   "file": "02_bodies.png",
+   "distance_m": 4.2
+  },
+  {
+   "name": "03 Street near",
+   "file": "03_street_near.png",
+   "distance_m": 5.5
+  },
+  {
+   "name": "04 Street and viaduct",
+   "file": "04_street_and_viaduct.png",
+   "distance_m": 22.0
+  },
+  {
+   "name": "05 Sky",
+   "file": "05_sky.png",
+   "distance_m": 600
+  }
+ ]
+}

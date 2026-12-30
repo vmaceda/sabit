@@ -47,7 +47,7 @@ One master prompt in three parts, because three different tools do the work.
 > | Respawn | 3 s | 4 s, on your team's side |
 > | Stage | Random | A new random stage every match |
 >
-> - Teams are **Agila** (teal `#22a3a0`) and **Buwaya** (orange `#e8711a`). Show the team by armour colour, an outline and a shape above the head (a circle for Agila, a diamond for Buwaya), so it still works for colour-blind players.
+> - Teams are the **Eagles** (teal `#22a3a0`) and the **Crocs** (orange `#e8711a`). Show the team by armour colour, an outline and a shape above the head (a circle for the Eagles, a diamond for the Crocs), so it still works for colour-blind players.
 > - Bots only fight the player today. They must now choose targets among all enemies, shoot and hurt each other, notice who shot them, and die to each other. Kills by bots count for their side.
 > - Friendly fire is off. Your own grenades still hurt you.
 > - Teammates spread out, move with you about a third of the time, and never stand in your line of fire for more than a second.
@@ -97,7 +97,7 @@ Attach `blender-kit/README.md`, `characters/fighters_in_scene.jpg`, `parallax/co
 > - `sabit_kit.py`: `sk.pbr()` for materials, the node groups *SABIT Erosion Noise* and *SABIT Wave Shader*, `sk.flood()` for water, `sk.atmosphere()` for sky, sun and fog, `sk.cycles()` for render settings.
 > - `sabit_fighters.py`, `sabit_weapons.py`, `sabit_gear.py`, `sabit_blast.py`, `sabit_loot.py`: characters, guns, hook and ropes, explosions, armour and drops.
 >
-> Work in metres with Z up. Make everything from geometry, noise and the kit's own maps. Use no stock photos, no real brand names, no real shop names, no flags on destructible objects and no portraits of real people. Use invented Filipino names on signs. Churches, mosques and shrines are scenery only: they cannot be destroyed, and no fighting positions go inside them.
+> Work in metres with Z up. Make everything from geometry, noise and the kit's own maps. Use no stock photos, no real brand names, no real shop names, no flags on destructible objects and no portraits of real people. Write all signs in English with invented names, as the rest of the game does. Churches, mosques and shrines are scenery only: they cannot be destroyed, and no fighting positions go inside them.
 >
 > **Work on one location at a time, starting with Intramuros. Stop after each numbered step in 2.1, show me the renders, and wait for my answer.**
 >
@@ -327,7 +327,7 @@ Attach `blender-kit/README.md`, `characters/fighters_in_scene.jpg`, `parallax/co
 > | Cue | Lines |
 > | --- | --- |
 > | `dmStart` | "Eight fighters, no friends! Go!" / "Every fighter for themselves! Hooks hot!" |
-> | `tdmStart` | "Agila against Buwaya! Pick your side of the street!" / "Two teams, one stage. Fight on!" |
+> | `tdmStart` | "Eagles against Crocs! Pick your side of the street!" / "Two teams, one stage. Fight on!" |
 > | `leadTaken` | "We have a new leader!" / "And they take the lead!" |
 > | `leadLost` | "The lead is gone! Get it back!" / "They have slipped behind!" |
 > | `tied` | "All square! Nothing in it!" / "Dead level!" |
@@ -356,4 +356,4 @@ Change these in the prompt before you paste it if you want something different:
 - **All fighters except you are bots.** Playing online against other people needs a paid server and is a separate project.
 - **Two modes:** everyone for themselves (25 kills) and 6 v 6 teams (50 kills).
 - **Eight locations.** To start smaller, keep `intramuros`, `palawan` and `abo`: they look the least alike.
-- **Team names:** Agila (eagle) and Buwaya (crocodile).
+- **Team names:** Eagles and Crocs. A test in the repo keeps all in-game text in English.

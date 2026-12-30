@@ -1,6 +1,6 @@
 # Gemini prompts for the SABIT kit
 
-> **Still rendering:** the armour and loot sheets, the explosion sheets and stages, the "in scene" pictures with their depth maps, the new parallax sets and some texture boards. Prompts that name one of those files will work once it has been added.
+> **Still rendering:** the vehicle and train explosion sheets, their later stages, the "in scene" pictures of the hook and both explosions with their depth maps, parts of the vehicle blast parallax set, and the `rope_kernmantle` board. Prompts that name one of those files will work once it has been added.
 
 Two separate jobs, two kinds of Gemini:
 

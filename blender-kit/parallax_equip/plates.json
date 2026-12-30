@@ -1,0 +1,38 @@
+{
+ "fov_x_deg": 74.78050371280302,
+ "overscan": 1.2,
+ "width": 1920,
+ "height": 1080,
+ "layers": [
+  {
+   "name": "01 Plate and hand",
+   "file": "01_plate_and_hand.png",
+   "distance_m": 0.42
+  },
+  {
+   "name": "02 Rifle",
+   "file": "02_rifle.png",
+   "distance_m": 0.62
+  },
+  {
+   "name": "03 Plate carrier",
+   "file": "03_plate_carrier.png",
+   "distance_m": 0.38
+  },
+  {
+   "name": "04 Street near",
+   "file": "04_street_near.png",
+   "distance_m": 9.0
+  },
+  {
+   "name": "05 Street and viaduct",
+   "file": "05_street_and_viaduct.png",
+   "distance_m": 40.0
+  },
+  {
+   "name": "06 Sky",
+   "file": "06_sky.png",
+   "distance_m": 600
+  }
+ ]
+}
