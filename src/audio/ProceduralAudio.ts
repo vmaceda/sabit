@@ -508,6 +508,16 @@ export class ProceduralAudio {
     this.burst(out, 'bandpass', 4200, 7, 0.16, 0.8, { to: 1300, attack: 0.02 });
   }
 
+  ricochet(at: Vector3, surface: SurfaceKind = 'concrete'): void {
+    if (surface !== 'metal' && surface !== 'concrete' && surface !== 'asphalt') return;
+    const out = this.spot(at, 45);
+    if (!out) return;
+    const gain = surface === 'metal' ? 0.65 : 0.48;
+    if (this.ctx && this.bank.play(this.ctx, 'bullet_ricochet', out, { gain, rate: this.pitch, detuneRange: 90 })) return;
+    this.tone(3100, 0.22, { to: 980, gain: gain * 0.45, out });
+    this.burst(out, 'bandpass', 3200, 5, 0.14, gain * 0.5, { to: 1200 });
+  }
+
   laserLock(at: Vector3): void {
     const out = this.spot(at, 200);
     if (!out) return;

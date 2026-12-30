@@ -658,5 +658,11 @@
   "thunder_far": [
     "thunder_far_v1.ogg",
     "thunder_far_v2.ogg"
+  ],
+  "bullet_ricochet": [
+    "bullet_ricochet_1.ogg",
+    "bullet_ricochet_2.ogg",
+    "bullet_ricochet_3.ogg",
+    "bullet_ricochet_4.ogg"
   ]
 }

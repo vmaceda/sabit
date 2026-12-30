@@ -949,6 +949,14 @@ export class Game {
       if (player.alive && Math.random() < 0.3) events.emit('botAlert', { reason: 'hit', kind, position: h.shot.origin });
     };
     this.projectiles.onWhiz = (at) => audio.whiz(at);
+    this.projectiles.onSurface = (h) => {
+      const tag = h.hit.tag;
+      const surf = tag.type === 'vehicle' ? 'metal' : (tag.type === 'static' || tag.type === 'prop') ? tag.surface : null;
+      if (!surf) return;
+      const dir = h.hit.point.clone().sub(h.shot.origin).normalize();
+      const grazing = Math.abs(dir.dot(h.hit.normal)) < 0.72;
+      if (grazing || Math.random() < 0.38) audio.ricochet(h.hit.point, surf);
+    };
     this.projectiles.onVehicleHit = (h, id, amount) => {
       // Crossfire chips at vehicles, but it is mostly the player who gets to blow them up.
       this.vehicles.damage(id, h.shot.owner < 0 ? amount : amount * 0.3, h.shot.owner);
