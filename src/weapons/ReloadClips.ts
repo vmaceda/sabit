@@ -10,8 +10,11 @@ export type ReloadCue = 'cloth' | 'release' | 'magOut' | 'magDrop' | 'stow' | 'p
 type Six = [x: number, y: number, z: number, rx: number, ry: number, rz: number];
 type Key<N extends number[]> = [t: number, ...v: N];
 
+/** How much faster the clips play than they are written: a fight does not wait for a tidy reload. */
+export const RELOAD_SPEED = 1.2;
+
 export interface ReloadClip {
-  /** Seconds. */
+  /** Seconds, before RELOAD_SPEED. */
   length: number;
   /** Offset of the whole weapon from its hip pose. */
   gun: Key<Six>[];

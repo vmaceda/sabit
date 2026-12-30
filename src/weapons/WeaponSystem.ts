@@ -14,7 +14,7 @@ import type { PlayerController } from '../player/PlayerController';
 import type { Projectiles } from './Projectiles';
 import type { HandGrip } from './HandGrips';
 import { ReloadAnimator } from './ReloadAnimator';
-import { RELOADS, type ReloadClip, type ReloadCue } from './ReloadClips';
+import { RELOAD_SPEED, RELOADS, type ReloadClip, type ReloadCue } from './ReloadClips';
 import { type FireMode, WEAPONS, WEAPON_ORDER, type WeaponDef, type WeaponId } from './WeaponDefs';
 import { type WeaponModel, WeaponModelFactory } from './WeaponModelFactory';
 
@@ -70,6 +70,7 @@ export class WeaponSystem {
   private burstLeft = 0;
   private triggerQueued = 0;
   /** Seconds left; the clip runs from 0 to 1 over its length. */
+  /** Clip time left, which runs RELOAD_SPEED times as fast as the player's. */
   private reloading = 0;
   private reloadEmpty = false;
   private reloadCue = 0;
@@ -131,7 +132,7 @@ export class WeaponSystem {
   get isReloading(): boolean { return this.reloading > 0; }
   get reloadProgress(): number { return this.reloading > 0 ? clamp(1 - this.reloading / this.reloadLength, 0, 1) : 0; }
   private get reloadLength(): number { return this.clip.length; }
-  /** Seconds into the reload. */
+  /** Clip seconds into the reload. */
   private get reloadClock(): number { return this.reloadLength - Math.max(this.reloading, 0); }
   private get clip(): ReloadClip { return RELOADS[this.current][this.reloadEmpty ? 'empty' : 'tactical']; }
   /** 0..1 while the player is busy with the gun: softens the background. */
@@ -252,7 +253,7 @@ export class WeaponSystem {
       return;
     }
     if (this.reloading > 0) {
-      this.reloading -= dt;
+      this.reloading -= dt * RELOAD_SPEED;
       this.runCues();
       return;
     }
@@ -337,7 +338,7 @@ export class WeaponSystem {
     this.committed = from >= this.clip.commit;
     this.reloadCue = this.clip.cues.findIndex(([t]) => t >= from);
     const lead = SOUND_LEAD[this.current];
-    this.reloadSounds = this.clip.cues.filter(([t]) => t >= from).map(([t, cue]): [number, ReloadCue] => [t - (lead[cue] ?? 0), cue]).sort((a, b) => a[0] - b[0]);
+    this.reloadSounds = this.clip.cues.filter(([t]) => t >= from).map(([t, cue]): [number, ReloadCue] => [t - (lead[cue] ?? 0) * RELOAD_SPEED, cue]).sort((a, b) => a[0] - b[0]);
     s.pending = null;
     this.burstLeft = 0;
   }

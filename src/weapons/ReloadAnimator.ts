@@ -2,7 +2,7 @@ import { Euler, Quaternion, Vector3 } from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { GRIPS, type HandGrip } from './HandGrips';
 import { JOINTS } from './HandRig';
-import { type HandPose, RELOADS, type ReloadClip, type ReloadCue, type ReloadRig } from './ReloadClips';
+import { type HandPose, RELOAD_SPEED, RELOADS, type ReloadClip, type ReloadCue, type ReloadRig } from './ReloadClips';
 import type { WeaponId } from './WeaponDefs';
 import type { WeaponModel } from './WeaponModelFactory';
 
@@ -194,7 +194,7 @@ export class ReloadAnimator {
       this.baseRotation.set(g[3]!, g[4]!, g[5]!);
       this.action = c.action.at(q, this.tmp)[0]!;
       this.poseMagazine(rig, model, c, q);
-      this.poseHands(id, rig, model, c, q, dt);
+      this.poseHands(id, rig, model, c, q, dt * RELOAD_SPEED);
     } else {
       // A broken-off reload glides back to the hip.
       const k = Math.exp(-12 * dt);
