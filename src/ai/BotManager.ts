@@ -158,6 +158,7 @@ export class BotManager {
   hidden: ((a: Vector3, b: Vector3) => boolean) | null = null;
   private bots: Bot[] = [];
   private nextId = 1;
+  private tauntTimer = rand(3.5, 6);
   private readonly you: Mark;
   private readonly claimed = new Set<number>();
   private readonly laserMat = new MeshBasicMaterial({ color: new Color(5, 0.25, 0.15), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false });
@@ -288,6 +289,15 @@ export class BotManager {
 
   fixedUpdate(dt: number): void {
     if (dt <= 0) return;
+    this.tauntTimer -= dt;
+    if (this.tauntTimer <= 0) {
+      this.tauntTimer = rand(6, 10);
+      const speakers = this.bots.filter((b) => b.side !== 0 && b.target === this.you && this.you.alive && b.stun <= 0 && (b.sees || b.unseenFor < 5));
+      if (speakers.length > 0) {
+        const speaker = pick(speakers);
+        this.events.emit('botAlert', { reason: 'taunt', kind: speaker.kind, position: speaker.pos.clone() });
+      }
+    }
     for (const b of this.bots) {
       b.prev.copy(b.pos);
       b.think -= dt;

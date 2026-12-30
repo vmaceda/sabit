@@ -162,7 +162,7 @@ test('taunt manifest and clips exist in public and dist with clean naming and si
 
   const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'));
   const entries = Object.entries(manifest);
-  assert.ok(entries.length >= 30, `taunt manifest must contain at least 30 taunt clips, got ${entries.length}`);
+  assert.ok(entries.length >= 44, `taunt manifest must contain at least 44 taunt clips, got ${entries.length}`);
 
   const expectedKeys = [
     ...Array.from({ length: 12 }, (_, i) => `player_${i}`),
@@ -170,6 +170,7 @@ test('taunt manifest and clips exist in public and dist with clean naming and si
     ...Array.from({ length: 5 }, (_, i) => `enemy_suppress_${i}`),
     ...Array.from({ length: 4 }, (_, i) => `enemy_hit_${i}`),
     ...Array.from({ length: 4 }, (_, i) => `enemy_kill_${i}`),
+    ...Array.from({ length: 14 }, (_, i) => `enemy_taunt_${i}`),
   ];
   for (const k of expectedKeys) {
     assert.equal(typeof manifest[k], 'string', `missing taunt clip ${k} in manifest`);

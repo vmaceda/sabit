@@ -28,5 +28,19 @@
   "enemy_kill_0": "taunt_enemy_kill_1.ogg",
   "enemy_kill_1": "taunt_enemy_kill_2.ogg",
   "enemy_kill_2": "taunt_enemy_kill_3.ogg",
-  "enemy_kill_3": "taunt_enemy_kill_4.ogg"
+  "enemy_kill_3": "taunt_enemy_kill_4.ogg",
+  "enemy_taunt_0": "taunt_enemy_taunt_1.ogg",
+  "enemy_taunt_1": "taunt_enemy_taunt_2.ogg",
+  "enemy_taunt_2": "taunt_enemy_taunt_3.ogg",
+  "enemy_taunt_3": "taunt_enemy_taunt_4.ogg",
+  "enemy_taunt_4": "taunt_enemy_taunt_5.ogg",
+  "enemy_taunt_5": "taunt_enemy_taunt_6.ogg",
+  "enemy_taunt_6": "taunt_enemy_taunt_7.ogg",
+  "enemy_taunt_7": "taunt_enemy_taunt_8.ogg",
+  "enemy_taunt_8": "taunt_enemy_taunt_9.ogg",
+  "enemy_taunt_9": "taunt_enemy_taunt_10.ogg",
+  "enemy_taunt_10": "taunt_enemy_taunt_11.ogg",
+  "enemy_taunt_11": "taunt_enemy_taunt_12.ogg",
+  "enemy_taunt_12": "taunt_enemy_taunt_13.ogg",
+  "enemy_taunt_13": "taunt_enemy_taunt_14.ogg"
 }

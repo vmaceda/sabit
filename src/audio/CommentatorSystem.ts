@@ -94,6 +94,22 @@ const ENEMY_TAUNTS = {
   suppress: ['Keep that head down!', 'Pin them down! Do not let them out!', 'Shred that cover!', 'Nowhere to hide, pal!', 'Flush them off the roof!'],
   hit: ['Direct hit! That one hurt!', 'Got a piece of that one!', 'Good hit, good hit!', 'Bullseye!'],
   kill: ['Target down. Game over!', 'That is how we do it in the metro.', 'Scratch one jumper!', 'Stay down next time!'],
+  taunt: [
+    'Come out and fight, coward!',
+    'We have got you surrounded!',
+    'Running will not save you!',
+    'Nice swing! Now catch this!',
+    'Reloading! Keep them pinned!',
+    'You cannot hide up there forever!',
+    'Move up! Cut off their escape!',
+    'Is that the best hook you have got?',
+    'Stay still so I can end this!',
+    'Flanking left! Box them in!',
+    'All units, converge on that rooftop!',
+    'That armor will not hold much longer!',
+    'Drop the grapple and face us!',
+    'We own these streets!',
+  ],
 } as const;
 
 /**
@@ -135,7 +151,7 @@ export class CommentatorSystem {
     });
     events.on('botAlert', ({ reason, kind }) => {
       if (reason === 'spot' && kind === 'marksman' && this.ready('marksman', 40)) { this.cue('marksman'); return; }
-      if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : 11) && this.ready('enemy', 5.5)) {
+      if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : reason === 'taunt' ? 6 : 9) && this.ready('enemy', 4.2)) {
         const pool = ENEMY_TAUNTS[reason]
           .map((text, idx) => ({ text, idx }))
           .filter((entry) => this.place === 'manila' || !entry.text.includes('viaduct'));

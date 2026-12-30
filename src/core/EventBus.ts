@@ -21,7 +21,7 @@ export interface GameEvents {
   waveClear: { wave: number };
   botDamaged: { position: Vector3; amount: number; headshot: boolean; killed: boolean };
   botKilled: KillInfo;
-  botAlert: { reason: 'spot' | 'suppress' | 'hit' | 'kill'; kind: BotKind; position: Vector3 };
+  botAlert: { reason: 'spot' | 'suppress' | 'hit' | 'kill' | 'taunt'; kind: BotKind; position: Vector3 };
   playerDamaged: { amount: number; from: Vector3; health: number };
   armorHit: { amount: number; broken: boolean };
   playerDied: { killer: string };
