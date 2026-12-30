@@ -7,6 +7,8 @@
     ss.blockout(ss.module(mods, "arcade"))         # one block, centred on the origin
     ss.person((0, -6, 0))                          # 1.8 m, for scale
 
+    ss.build("intramuros", seed=7, time="late_gold")   # a whole stage from the game models and stage.json, sky and all
+
 Make new files with `node blender-kit/blender/export_stage.mjs intramuros <seed> out.json`; `make_plans.py` writes the other seven stages' blocks.
 Metres, Z up, north is +Y. The files keep the game's axes (Y up, north is -Z); this module turns them.
 """
@@ -177,3 +179,148 @@ def person(at=(0, 0, 0), color=(0.85, 0.25, 0.05)):
         m.add(*_box(w, h, d), (at[0] + x, at[2] + y, -at[1]), np.eye(3), color)
     m.add(*_ball(0.13, 0.15, 12, False), (at[0], at[2] + 1.65, -at[1]), np.eye(3), color)
     return m.object('Person 1.8 m', None)
+
+
+# ------------------------------------------------------------------ a stage out of the game models
+def _template(path, detail):
+    """A .glb as a hidden collection, showing one level of detail. Loaded once, however often it stands in the stage."""
+    key = f'SABIT {os.path.relpath(path, KIT)} LOD{detail}'
+    c = bpy.data.collections.get(key)
+    if c:
+        return c
+    had = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in had]
+    c = bpy.data.collections.new(key)
+    for o in new:
+        for u in list(o.users_collection):
+            u.objects.unlink(o)
+        name = o.name.split('.')[0]
+        if name.startswith('COL_') or '_LOD' in name and not name.endswith(f'_LOD{detail}'):
+            o.hide_render = o.hide_viewport = True
+        c.objects.link(o)
+        for s in o.material_slots:
+            _tinted(s.material)
+    return c
+
+
+def _tinted(m):
+    """Colours painted on the mesh multiply the texture, as they do in the game. Blender leaves that link out on import."""
+    if not m or not m.use_nodes or m.get('tinted'):
+        return
+    m['tinted'] = True
+    t = m.node_tree
+    b = next((n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if not b or any(n.type in ('VERTEX_COLOR', 'ATTRIBUTE') for n in t.nodes):
+        return
+    a = t.nodes.new('ShaderNodeVertexColor')
+    x = t.nodes.new('ShaderNodeMix')
+    x.data_type, x.blend_type = 'RGBA', 'MULTIPLY'
+    x.inputs[0].default_value = 1.0
+    s = b.inputs['Base Color']
+    if s.links:
+        t.links.new(s.links[0].from_socket, x.inputs[6])
+    else:
+        x.inputs[6].default_value = s.default_value
+    t.links.new(a.outputs[0], x.inputs[7])
+    t.links.new(x.outputs[2], s)
+
+
+def _put(c, name, at, yaw, parent):
+    o = bpy.data.objects.new(name, None)
+    o.instance_type, o.instance_collection = 'COLLECTION', c
+    o.empty_display_size = 0.5
+    o.location, o.rotation_euler = (at[0], -at[2], at[1]), (0, 0, yaw)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = parent
+    return o
+
+
+def turned(have, need):
+    """Quarter turns clockwise that make a block fit, and what has to be closed: (turns, {side: piece}). None when it cannot."""
+    close = {'pw': 'stopper_path', 'rw': 'stopper_road', 'rp': 'narrow_road'}
+    best = None
+    for q in range(4):
+        shut = {}
+        for k in range(4):
+            h, n = have[(k - q) % 4][0], need[k]
+            if h != n:
+                if h + n not in close:
+                    break
+                shut[k] = close[h + n]
+        else:
+            if best is None or len(shut) < len(best[1]):
+                best = (q, shut)
+    return best
+
+
+def build(location='intramuros', seed=2, time=None, detail=0, props=True, vehicles=True, sky=True, city=True):
+    """One random stage from stages/<location>/stage.json. The same seed gives the same stage as in the game.
+
+    time: a look from looks.json; left out, the seed decides. detail: 0 near, 1 middle, 2 far.
+    House colours and doors are those of the shared blocks, so they differ from the game's own one-off houses.
+    """
+    here = os.path.join(KIT, 'stages', location)
+    data = json.load(open(os.path.join(here, 'stage.json')))
+    S = data['stages']
+    if str(seed) not in S:
+        print(f'stage.json holds seeds 1 to {len(S)}: using {(seed - 1) % len(S) + 1} for {seed}')
+        seed = (seed - 1) % len(S) + 1
+    S = S[str(seed)]
+    mods = {m['name']: m for m in data['modules']}
+    root = bpy.data.objects.new(f'{data["name"]} {seed}', None)
+    bpy.context.scene.collection.objects.link(root)
+    glb = lambda f: _template(os.path.normpath(os.path.join(here, f)), detail)
+    q90 = math.pi / 2
+    todo = [(p[0], p[1:4], p[4]) for p in S['props']]
+
+    def place(name, x, z, q):
+        _put(glb(mods[name]['file']), name, (x, 0, z), -q * q90, root)
+        c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][q]
+        todo.extend((p[0], (x + p[1] * c - p[3] * s, p[2], z + p[1] * s + p[3] * c), p[4] - q * q90) for p in mods[name]['props'])
+
+    mid = lambda i: (i - 2) * data['cell_m']
+    place('landmark', (mid(S['gate']) + mid(S['postern'])) / 2, 0, 0 if S['gate'] < S['postern'] else 2)
+    for i, (name, need) in enumerate(S['cells']):
+        x, z = mid(i % 5), mid(i // 5)
+        if name in ('gate', 'postern'):
+            continue
+        if name == 'base':
+            name = 'base-b' if i < 5 else 'base-a'
+        fit = turned(list(mods[name]['sockets'].values()), need)
+        if fit is None:
+            raise ValueError(f'{name} cannot meet {need} at cell {i}')
+        place(name, x, z, fit[0])
+        for k, shut in fit[1].items():
+            _put(glb(f'{shut}.glb'), shut, (x, 0, z), -k * q90, root)
+    if city:
+        for k in range(4):
+            dx, dz = [(0, -1), (1, 0), (0, 1), (-1, 0)][k]
+            for i in range(5):
+                a = mid(i)
+                _put(glb('city_wall.glb'), 'city wall', (dx * 84.5 - dz * a, 0, dz * 84.5 + dx * a), -k * q90, root)
+            _put(glb('city_wall_corner.glb'), 'city wall corner', (84.5 * (dx - dz), 0, 84.5 * (dz + dx)), -k * q90, root)
+        _put(glb('skyline.glb'), 'skyline', (0, 0, 0), 0, root)
+    if props:
+        for name, at, yaw in todo:
+            _put(glb(f'props/{name}.glb'), name, at, yaw, root)
+        for x, z in S['lamps']:
+            _put(glb('props/street_lamp.glb'), 'street lamp', (x, 0, z), 0, root)
+        if location == 'intramuros':
+            import sabit_intramuros as si
+            m = si.Model()
+            for w in S['wires']:
+                si.wire(m, w[:3], w[3:6], w[6], w[7])
+            if m.parts:
+                m.objects('wires', root)
+    if vehicles:
+        for v in S['vehicles']:
+            f = next(q['file'] for q in data['vehicles'] if q['name'] == v[0])
+            if os.path.exists(os.path.join(here, f)):
+                _put(glb(f), v[0], (v[1], 0, v[2]), v[3], root)
+    if sky:
+        import sabit_look as sl
+        time = time or S['look'].replace('-', '_')
+        sl.look(location, time)
+    root['seed'], root['time'] = seed, time or S['look']
+    return root

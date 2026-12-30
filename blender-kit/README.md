@@ -16,13 +16,14 @@ Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` 
 | `textures/` for Intramuros | `adobe_block`, `cobble_wet`, `clay_roof_tile` (2 m a repeat) and `capiz_shell` (64 cm, 8 by 8 panes). `boards/intramuros_3x3.jpg` shows each one repeated. For the finished blocks there are also `lime_plaster`, `dark_timber`, `rampart_grass` and `leaf_cards` (leaves with alpha, one image). Extra masks: `cobble_wet_puddle_mask` (where water stands), `capiz_shell_light_mask` (multiply a warm lamp color by it for lit windows at night), and `moss_mask` for stone and roof. Three decals with alpha: `cobble_crater_decal`, `cobble_scorch_decal` and `wall_spall_decal`. Made by `blender/generate_intramuros_textures.py` |
 | `stages/intramuros/` | Steps 3 and 4 of 8: `module_sheet.jpg` (17 finished blocks), `prop_sheet.jpg` (18 props), `closeups.jpg`, and `blocks_and_props.blend` with all of them ready to use. `blender/sabit_intramuros.py` builds them on the game's plan: `si.block(ss.module(mods, "arcade"))`, `si.prop("kalesa")`, or a whole stage from `stage_2.json` |
 | `stages/intramuros/environment_sheet.jpg`, `looks.json`, `sky/` | The look, for `late_gold` and `after_rain`. Build a stage, then `import sabit_look as sl; sl.look('intramuros', 'late_gold')` sets the sky, sun, haze, moving cloud shadows, wet ground, exposure and 24 fps motion blur from `looks.json`. `sky/` holds, per time: `_sky.hdr` and `_sky.jpg` (4096 x 2048, north in the middle, east to the right; the sun itself is a separate lamp), `_cloud_shadow.png` and `_cloud_map.png` (seamless; the map has thickness, top height and detail in red, green and blue), `_clouds.vdb` (the real volume, `sl.clouds(place, time)`) and `.cube` (32-point grade, used after AgX: `python grade.py apply intramuros late_gold in.png out.png`). `generate_sky.py`, `clouds_to_vdb.py` and `grade.py` in `blender/` make them again after you edit `looks.json`. |
-| `vehicles/` | `jeepney.glb` and `lrt_car.glb`, the two things that blow up |
+| `vehicles/` | `jeepney.glb` and `lrt_car.glb`, the two things that blow up, and `tricycle.glb` |
 | `depth/` | Depth for each turnaround, gun and gear item, the street, the group shots and both explosions (16-bit PNG and 8-bit JPG; white is near), plus normals for the turnarounds and gear |
 | `parallax/` | Five layers with alpha, `plates.json` with their distances, the flat composite and a moving preview |
 | `parallax_vehicle_blast/`, `parallax_train_blast/` | The same for each explosion: foreground, wreck, fire, city and sky on separate plates |
 | `parallax_loot/`, `parallax_equip/` | Dropped loot in the flooded street, and the armour plate held up in first person, each split into plates |
 | `stages/intramuros/explosion_sheet.jpg`, `blast/` | Step 5 of 8: the supply truck and the generator cart blown up beside a house. `blast/` has the eight numbered stages of each, one shot in the finished street, and both wrecks as `.glb` (one hull and five torn panels, lying where they fell). `blender/sabit_stage_blast.py` runs the whole event: see *Explosions* |
 | `stages/intramuros/characters/` | Step 6 of 8: local outfits for the three fighters. A 4K sheet each, clean views, `in_street.jpg`, `game_models.jpg`, and `maps/` with 2K textures for the game's own UVs. `blender/sabit_outfits.py` holds the outfits and `textures/outfit_patterns/` the patterns: see *Outfits* |
+| `stages/intramuros/*.glb`, `props/`, `textures/`, `stage.json`, `stage.blend` | Step 8 of 8: game models. 16 blocks, 6 pieces that go between and around them, 18 props and 8 texture sets, 7.8 MB in all. `stage.json` lists them with sockets, sizes, looks, palette and the plans of seeds 1 to 100. `stage.blend` is seed 2, ready to open: see *Game models* |
 | `handoff/` | Work for Gemini in Antigravity with Blender MCP: `START_HERE.md` (setup on your PC), `RULES.md`, and one prompt for each of the seven stages after Intramuros. |
 | `stages/<location>/` for `vigan`, `binondo`, `divisoria`, `abo`, `laot`, `terraces`, `palawan` | What each prompt builds on: `blockout/modules.json` and `blocks.jpg` (17 blocks), `brief.json` (props, vehicles, textures, palette, cameras, limits), `looks.json` and `sky/` (two times of day). Plans only: the finished blocks, textures and pictures are still to be made. |
 | `sky/` | A 4K panorama as HDR and JPG |
@@ -108,6 +109,19 @@ Only materials change. Bodies, helmets, joints and UVs stay as they are, and pat
 | `<kind>_orm.webp` | Non-Color | R = AO, G = roughness, B = metallic |
 
 To dress the fighters for another place, add a function beside `_intramuros` and list it in `OUTFITS`. `generate_outfit_patterns.py` draws the pattern images. Lay the team colour with `"team"`, never a fixed colour, or the team map will miss it.
+
+## Game models
+
+```python
+import sabit_stage as ss
+ss.build("intramuros", seed=7, time="late_gold")      # the whole stage with sky, sun and haze; detail=1 or 2 for the lighter levels
+```
+
+- **Files.** One `.glb` per block, piece and prop: metres, Y up, ground at 0. Compressed with Draco, so three.js needs `DRACOLoader`. They share the WebP files in `textures/`, so keep the folder together.
+- **Inside each.** `<name>_LOD0`, `_LOD1` and `_LOD2` (all, half and 15% of the triangles; show one). `COL_<surface>_<n>` are boxes and round pillars for collision: hide them. Empties: `HOOK_`, `PERCH_`, `COVER_`, `SPAWN_A_`, `SPAWN_B_`, `VEHICLE_`, `LIGHT_` and `SOCKET_<N|E|S|W>_<road|path|wall>`.
+- **Openings.** Every block has all the openings it can have. Turn it until its roads match the plan, then close the rest with `stopper_path`, `stopper_road` or `narrow_road`. `ss.turned()` works this out.
+- **What differs from the live game.** The layout, streets, props and vehicles of a seed are the same. House colours and doors are not: the game makes up each house, and these blocks are shared. For the exact houses use `si.block()` with a plan from `export_stage.mjs`.
+- **Make them again.** `node --experimental-strip-types blender/export_kit.mjs intramuros kit.json 100`, then `build_kit.py kit.json` with `textures`, `blocks`, `pieces`, `props` and `pack`. `check_kit.py intramuros` loads every file and measures it.
 
 ## Armour, falling enemies and loot
 
