@@ -1,0 +1,7 @@
+{
+ "name": "window_wall",
+ "tile_m": 1.0,
+ "height_m": 0.001,
+ "mid": 0.501,
+ "note": "Sixteen windows, 1.9 by 1.6 m: glass louvres, casements, shell, timber louvres, air conditioners; the first eight dark, the last eight lit. One picture, not a repeating texture."
+}

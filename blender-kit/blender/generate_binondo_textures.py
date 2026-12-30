@@ -417,6 +417,37 @@ def bridge_steel(out):
     save(out, 'bridge_steel', h, np.clip(col, 0, 1), rough, (0.10 * rust).astype(F), 'Riveted bridge plate under old grey-green paint, rust at chips and rivets with streaks below. Two rivet rows in the top 25 cm of the tile.')
 
 
+def _fronts(out, what, seed, rough0, note):
+    """Sixteen pictures from render_binondo_fronts.py in one, under dust, rain marks and grime in the corners."""
+    from PIL import Image
+    folder = os.environ['SABIT_FRONTS']
+    _set_tile(1.0)
+    fine, mid, broad = spectral(seed, 1.1, 60, 900), spectral(seed + 1, 1.8, 8, 200), spectral(seed + 2, 2.2, 2, 24)
+    streak = spectral(seed + 3, 1.5, 12, 500, (1, 14))
+    im = Image.new('RGB', (N, N))
+    c = N // 4
+    for n in range(16):
+        im.paste(Image.open(os.path.join(folder, f'{what}_{n:02d}.png')).convert('RGB').resize((c, c), Image.LANCZOS), (n % 4 * c, n // 4 * c))
+    a = np.asarray(im, F) / 255
+    col = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4).astype(F)
+    u, v = (xx * 4) % 1, (yy * 4) % 1
+    edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
+    grime = np.clip(smooth(0.05, 0.0, edge) * 0.45 + smooth(0.55, 0.88, streak) * (1 - 0.6 * v) * 0.22 + smooth(0.90, 1.0, v) * 0.35 + smooth(0.6, 0.8, mid) * 0.12, 0, 0.75)
+    col = mix(col * (0.90 + 0.14 * broad + 0.05 * fine)[..., None], hexc('#3a3024'), grime)
+    save(out, what_name[what], (0.0006 * mid + 0.0004 * fine).astype(F), np.clip(col, 0, 1), np.clip(rough0 + 0.35 * grime + 0.1 * mid, 0, 1).astype(F), np.zeros((N, N), F), note)
+
+
+what_name = {'shop': 'shop_front', 'window': 'window_wall'}
+
+
+def shop_front(out):
+    _fronts(out, 'shop', 681, 0.34, 'Sixteen ground floors of Chinatown shops, 2.7 m square: twelve open and lit, three rolling shutters, one gated stair. One picture, not a repeating texture.')
+
+
+def window_wall(out):
+    _fronts(out, 'window', 691, 0.30, 'Sixteen windows, 1.9 by 1.6 m: glass louvres, casements, shell, timber louvres, air conditioners; the first eight dark, the last eight lit. One picture, not a repeating texture.')
+
+
 SETS = {
     'deco_plaster': deco_plaster,
     'painted_shutter': painted_shutter,
@@ -425,6 +456,8 @@ SETS = {
     'sign_board': sign_board,
     'gate_paint': gate_paint,
     'bridge_steel': bridge_steel,
+    'shop_front': shop_front,
+    'window_wall': window_wall,
 }
 
 

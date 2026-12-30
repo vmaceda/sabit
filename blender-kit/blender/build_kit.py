@@ -364,7 +364,7 @@ def block(K, name, folder):
     d = {**m, 'footprint': K['footprint']}
     clean()
     root = empty(name, (0, 0, 0))
-    tris = levels(name, lambda n, k: _named(d, n, k), getattr(P, 'BIG', NEAR * m['cells']) if m['cells'] > 1 else NEAR, root)
+    tris = levels(name, lambda n, k: _named(d, n, k), getattr(P, 'BIG', NEAR * m['cells']) if m['cells'] > 1 else max(NEAR, getattr(P, 'LIMIT', NEAR)), root)
     for o in [o for o in root.children if '_LOD' in o.name]:
         join(o)
     cols = collision(m['solids'], root)
