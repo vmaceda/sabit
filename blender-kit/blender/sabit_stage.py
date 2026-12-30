@@ -138,14 +138,18 @@ def blockout(data, name='Blockout', smallest=0.3, far=False, props=True):
     root = bpy.data.objects.new(name, None)
     bpy.context.scene.collection.objects.link(root)
     parts = {}
-    for i in data['items']:
+    for n, i in enumerate(data['items']):
         material, _, flag = i['material'].partition('#')
         if (flag == 'nocast' or material.startswith('facade') and i['shape'] == 'box') and not far:
+            continue
+        if not far and max(abs(i['x']), abs(i['z'])) > 92 and i['w'] < 100:      # trees beyond the wall
             continue
         if sorted((i['w'], i['h'], i['d']))[1] < smallest:
             continue
         c = np.array(ROLE.get(material, CLAY)) * 0.9 + CLAY * 0.1
         v, f = shape(i)
+        # Walls that share a surface would flicker or go black: each shape is a hair smaller than the last.
+        v = v * (1 - 0.004 * (n % 23) / 23 / np.maximum(np.abs(v).max(0), 0.004))
         parts.setdefault(material, _Mesh()).add(v, f, (i['x'], i['y'], i['z']), _turn(i['yaw'], i['rx'], i['rz']), tuple(c))
     if props:
         put = parts.setdefault('props', _Mesh())

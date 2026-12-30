@@ -12,6 +12,7 @@ Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` 
 | `gear/` | 4K sheets for the grappling hook, its hip launcher, ropes and cable, and the three grenades (Sabog, Usok, Kidlat); clean transparent views, two in-scene shots and `.glb` models |
 | `loot/` | 4K sheets for the armour, the armour equip animation, the ammunition, and the armour, grenade and ammo drops; clean transparent views, animation `stages/`, moving `previews/`, two in-scene shots and `.glb` models |
 | `effects/` | 4K sheets for the vehicle explosion, train explosion and grenade blast; both explosions in the city; numbered `stages/`; `flipbooks/` and `vdb/` (see below) |
+| `stages/` | One folder per location for the random stages. `intramuros/blockout/` holds step 1 of 8: a sheet of every block, a sheet of one finished stage with routes, bases and hook points, the plan as data (`modules.json`, `stage_2.json`) and `blockout.blend`. `blender/sabit_stage.py` builds the shapes; `blender/export_stage.mjs` writes the plan of any seed from the game itself |
 | `vehicles/` | `jeepney.glb` and `lrt_car.glb`, the two things that blow up |
 | `depth/` | Depth for each turnaround, gun and gear item, the street, the group shots and both explosions (16-bit PNG and 8-bit JPG; white is near), plus normals for the turnarounds and gear |
 | `parallax/` | Five layers with alpha, `plates.json` with their distances, the flat composite and a moving preview |
