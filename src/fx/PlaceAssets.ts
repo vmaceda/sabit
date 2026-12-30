@@ -3,6 +3,7 @@ import gensetUrl from '../assets/blast_genset.webp?url';
 import gensetLightUrl from '../assets/blast_genset_light.webp?url';
 import truckUrl from '../assets/blast_truck.webp?url';
 import truckLightUrl from '../assets/blast_truck_light.webp?url';
+import { retry } from '../core/retry';
 import type { BookMaps, FighterKind } from './BlastAssets';
 
 const PICTURES = import.meta.glob<string>('../assets/outfits/*/*.webp', { query: '?url', import: 'default', eager: true });
@@ -19,7 +20,7 @@ async function outfit(place: string): Promise<Outfit | null> {
   const load = async (kind: FighterKind, name: string): Promise<Texture> => {
     const url = PICTURES[`../assets/outfits/${place}/${kind}_${name}.webp`];
     if (!url) throw new Error(`No ${name} picture for the ${kind} in ${place}`);
-    const t = await loader.loadAsync(url);
+    const t = await retry(() => loader.loadAsync(url));
     if (name === 'base') t.colorSpace = SRGBColorSpace;
     t.flipY = false;
     t.anisotropy = 8;
@@ -36,7 +37,7 @@ async function outfit(place: string): Promise<Outfit | null> {
 let books: Promise<Record<StreetBook, BookMaps>> | null = null;
 async function streetBooks(): Promise<Record<StreetBook, BookMaps>> {
   const one = async (color: string, light: string): Promise<BookMaps> => {
-    const [c, l] = await Promise.all([loader.loadAsync(color), loader.loadAsync(light)]);
+    const [c, l] = await Promise.all([retry(() => loader.loadAsync(color)), retry(() => loader.loadAsync(light))]);
     c.colorSpace = SRGBColorSpace;
     for (const t of [c, l]) {
       t.wrapS = t.wrapT = ClampToEdgeWrapping;

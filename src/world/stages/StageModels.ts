@@ -5,6 +5,7 @@ import {
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../../core/math';
+import { retry } from '../../core/retry';
 import type { WreckPiece } from '../../fx/BlastAssets';
 import type { Look } from '../Look';
 import type { MaterialLibrary } from '../MaterialLibrary';
@@ -39,10 +40,10 @@ export async function loadStageModels(id: string): Promise<StageModels> {
   const loader = new TextureLoader();
   const pictures = new Map<string, Texture>();
   const [gltf] = await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url),
+    retry(() => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)),
     ...Object.entries(PICTURES).filter(([path]) => path.includes(`/${id}/`)).map(async ([path, at]) => {
       const name = path.slice(path.lastIndexOf('/') + 1, -5);
-      const t = await loader.loadAsync(at);
+      const t = await retry(() => loader.loadAsync(at));
       t.wrapS = t.wrapT = RepeatWrapping;
       t.flipY = false;
       t.anisotropy = 8;

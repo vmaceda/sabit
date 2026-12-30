@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { FIXED, RANDOM, address, fromAddress, pickStage } from '../src/game/Stages.ts';
+import { retry } from '../src/core/retry.ts';
 import { CELL, CELLS, mismatches } from '../src/world/stages/Grid.ts';
 import { turned } from '../src/world/stages/Premade.ts';
 import { LOCATIONS, draft, plan } from '../src/world/stages/index.ts';
@@ -86,6 +87,12 @@ for (const id of RANDOM) {
     }
   });
 }
+
+test('a download that fails twice is tried a third time, and then given up', async () => {
+  const flaky = (bad) => { let n = 0; return () => (n++ < bad ? Promise.reject(new Error('503')) : Promise.resolve(n)); };
+  assert.equal(await retry(flaky(2), 1), 3);
+  await assert.rejects(retry(flaky(3), 1), /503/);
+});
 
 test('a wreck lies the way its vehicle stood', () => {
   for (const [id, kinds] of [['intramuros', ['supply_truck']], ['vigan', ['tour_van']], ['binondo', ['delivery_truck', 'canal_barge']]]) {
