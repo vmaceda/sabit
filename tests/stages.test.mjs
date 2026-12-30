@@ -66,7 +66,7 @@ for (const id of RANDOM.filter((r) => LOCATIONS[r].models || LOCATIONS[r].extras
     const names = new Set(nodes.map((n) => n.name.slice(0, n.name.lastIndexOf(':'))));
     for (let seed = 1; seed <= 25; seed++) {
       const { kit } = plan(id, seed);
-      const parked = kit.vehicles.map((v) => v.kind).filter((k) => LOCATIONS[id].models || !['jeepney', 'tricycle'].includes(k));
+      const parked = kit.vehicles.map((v) => v.kind).filter((k) => k !== 'jeepney' && (LOCATIONS[id].models || k !== 'tricycle')); // the game has its own jeepney
       for (const m of [...kit.models.map((k) => k.name), ...(LOCATIONS[id].models ? kit.props.map((p) => p.id) : []), ...parked]) assert.ok(names.has(m), m);
     }
   });

@@ -197,11 +197,19 @@ export class ModelPainter {
       m.normalScale.multiplyScalar(0.4);
       m.userData.shaderPatch = this.mats.puddlesInPlace();
     }
-    if (name === 'sign_board') {
+    if (name === 'sign_board' || name === 'shop_front' || name === 'window_wall') {
       // Light boxes: the picture shines by itself, the painted boards among it hardly at all, being dark.
       m.emissiveMap = map;
       m.emissive.set('#ffffff');
-      m.emissiveIntensity = 0.25 + 0.95 * lamps;
+      if (name !== 'sign_board') {
+        // Sixteen pictures in one: shutters and unlit windows stay dark (row counted from the top).
+        const dark = name === 'shop_front' ? 'vEmissiveMapUv.y > 0.75 && vEmissiveMapUv.x < 0.5' : 'vEmissiveMapUv.y < 0.5';
+        m.userData.shaderPatch = (shader: { fragmentShader: string }) => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          if (${dark}) totalEmissiveRadiance = vec3(0.0);`);
+        };
+      }
+      m.emissiveIntensity = name === 'sign_board' ? 0.25 + 0.95 * lamps : name === 'shop_front' ? 0.1 + 0.6 * lamps : 0.03 + 0.4 * lamps;
     }
     if (name === 'capiz_shell' && lamps > 0) {
       m.emissiveMap = map;
