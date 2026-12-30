@@ -57,7 +57,7 @@ interface GunVoice {
 const GUNS: Record<WeaponId, GunVoice> = {
   kestrel: { crack: 0.9, body: 0.09, bodyFreq: 1900, thump: [210, 62, 0.09, 0.8], tail: 0.35, gain: 0.55 },
   ar15: { crack: 1, body: 0.11, bodyFreq: 1500, thump: [180, 48, 0.1, 1], tail: 0.5, gain: 0.6 },
-  volk: { crack: 0.75, body: 0.06, bodyFreq: 2500, thump: [230, 85, 0.06, 0.55], tail: 0.22, gain: 0.42 },
+  volk: { crack: 0.9, body: 0.14, bodyFreq: 1150, thump: [165, 42, 0.13, 1.2], tail: 0.55, gain: 0.58 },
   summit: { crack: 1.2, body: 0.26, bodyFreq: 850, thump: [140, 28, 0.28, 1.6], tail: 1.5, gain: 0.95 },
 };
 

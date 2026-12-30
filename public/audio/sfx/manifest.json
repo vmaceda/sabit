@@ -1,9 +1,7 @@
 {
   "gun_ar15_close": [
     "gun_ar15_close_1.ogg",
-    "gun_ar15_close_2.ogg",
-    "gun_ar15_close_3.ogg",
-    "gun_ar15_close_4.ogg"
+    "gun_ar15_close_2.ogg"
   ],
   "gun_kestrel_close": [
     "gun_kestrel_close_2.ogg"
@@ -23,10 +21,12 @@
     "gun_kestrel_far_2.ogg"
   ],
   "gun_ar15_far": [
+    "gun_ar15_far_1.ogg",
     "gun_ar15_far_2.ogg"
   ],
   "gun_volk_far": [
-    "gun_volk_far_1.ogg"
+    "gun_volk_far_1.ogg",
+    "gun_volk_far_2.ogg"
   ],
   "gun_summit_far": [
     "gun_summit_far_2.ogg"
@@ -117,7 +117,8 @@
     "magazine_ground_drum_2.ogg"
   ],
   "bullet_whiz": [
-    "bullet_whiz_3.ogg"
+    "bullet_whiz_1.ogg",
+    "bullet_whiz_2.ogg"
   ],
   "melee_swing": [
     "melee_swing_1.ogg"
