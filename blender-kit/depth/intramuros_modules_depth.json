@@ -1,0 +1,19 @@
+{
+ "near_m": 62.0,
+ "far_m": 105.0,
+ "white": "near",
+ "black": "nothing there (sky)",
+ "metres": "near + (1 - value) / 0.995 * (far - near), value from 0 to 1",
+ "depth": "distance from the camera plane (orthographic)",
+ "normals": "camera space: red right, green up, blue towards the camera; 0.5 is zero",
+ "files": [
+  "intramuros_modules_depth_16bit.png",
+  "intramuros_modules_depth.jpg",
+  "intramuros_modules_normal.png"
+ ],
+ "size": [
+  3840,
+  2160
+ ],
+ "note": "The 17 blocks in the places they have on module_sheet.jpg, each seen from 52 m up, 45 degrees round"
+}

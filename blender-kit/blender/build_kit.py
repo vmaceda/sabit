@@ -1,12 +1,15 @@
-"""Game models of a SABIT location, made from the finished blocks in sabit_intramuros.py.
+"""Game models of a SABIT location, made from the finished blocks in sabit_<location>.py.
 
     node --experimental-strip-types blender/export_kit.mjs intramuros kit.json 100      # the plans, from the game itself
     python build_kit.py kit.json street,arcade        # blocks by name; "props", "pieces" and "textures" do the rest
     python build_kit.py kit.json pack                 # stage.json, once everything else is there
 
+    python build_kit.py vigan blocks                  # another location: its plan is read from blockout/modules.json
+
 Each .glb has three levels of detail (<name>_LOD0 to _LOD2), collision shapes (COL_<surface>_<n>) and named empties.
 Metres, Y up, ground at 0. The textures lie beside the models in textures/, so a location loads each one once.
 """
+import importlib
 import json
 import math
 import os
@@ -26,85 +29,144 @@ SHARE = (1.0, 0.5, 0.15)                      # of the triangles, near to far
 NEAR, PROP = 25000, 3000
 # Tints go above 1 in Blender. In the game they may not, so the textures are made brighter by this much and the tints darker.
 GAIN = {'adobe_block': 1.25, 'lime_plaster': 1.0, 'dark_timber': 2.6, 'capiz_shell': 1.0, 'clay_roof_tile': 1.35, 'cobble_wet': 1.0, 'rampart_grass': 1.0, 'leaf_cards': 1.0}
+GAINS = {'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
 SETS = list(GAIN)
 SIDE = 'NESW'
+SAME = {'capiz_unlit': 'capiz_shell'}         # materials that differ in Blender and share a texture set in the game
+SURVEY = None
+P, NAMES = si, ('Model', 'material')          # the location's own module, and what its mesh builder and material function are called
 
 
-class Lod(si.Model):
-    """The same shapes with fewer sides; then the pieces that show least are left out until the count fits."""
-    level, limit, count = 0, None, None
+def use(location):
+    """Points everything here at one location. The first one has its plan in the game; the others were built by hand from theirs."""
+    global P, NAMES, GAIN, SETS
+    if location == 'intramuros':
+        return
+    P = importlib.import_module(f'sabit_{location}')
+    own = [n for n, c in vars(P).items() if isinstance(c, type) and issubclass(c, si.Model) and c is not si.Model]
+    NAMES = (own[0] if own else 'Model', next(n for n in (f'{location}_material', 'material') if hasattr(P, n)))
+    brief = json.load(open(os.path.join(HERE, '..', 'stages', location, 'brief.json')))
+    have = [s for s in P.TILE if os.path.isdir(os.path.join(HERE, '..', 'textures', s))]
+    mine = [s['name'] for s in brief['textures']]
+    # Eight sets at most: the location's own first. lime_plaster stands in for nothing once a location brings its own wall.
+    order = [s for s in have if s in mine] + [s for s in have if s not in mine and s != 'lime_plaster']
+    SETS = order[:8]
+    GAIN = GAINS.get(location, {})
 
-    def add(self, mat, v, faces, *a, **k):
-        part = self.parts.get(mat)
-        n3, n4 = (len(part.f3), len(part.f4)) if part else (0, 0)
-        super().add(mat, v, faces, *a, **k)
-        p = self.parts[mat]
-        w = p.v[-1]
-        area = tris = 0
-        for lst, was, kk in ((p.f3, n3, 3), (p.f4, n4, 4)):
-            for f in lst[was:]:
-                q = w[f - (p.n - len(w))]
-                area += np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1).sum() / (2 if kk == 3 else 1)
-                tris += len(f) * (1 if kk == 3 else 2)
-        if not hasattr(self, 'log'):
-            self.log = []
-        size = np.sort(np.ptp(w, axis=0))
-        # What matters from afar: how large it looks, and that walls and roofs stay whole.
-        self.log.append((area / max(tris, 1) * (1 + 3 * min(1, size[1] / 2)), tris, mat, n3, len(p.f3), n4, len(p.f4)))
 
-    def box(self, mat, w, h, d, at=(0, 0, 0), turn=si.I3, tint=(1, 1, 1), bevel=0.0, uv=None, skip=()):
-        super().box(mat, w, h, d, at, turn, tint, 0.0 if self.level else bevel, uv, skip)
+def plan_of(location):
+    """The same kind of file as export_kit.mjs writes, from the hand-made plan and the street nets the game lays out."""
+    root = os.path.join(HERE, '..', 'stages')
+    M = json.load(open(os.path.join(root, location, 'blockout', 'modules.json')))
+    nets = json.load(open(os.path.join(root, 'intramuros', 'stage.json')))['stages']
+    often = {'road': 3, 'dense': 3, 'plaza': 1, 'high': 2}
+    for m in M['modules']:
+        m['solids'] = [s for s in m['solids'] if s['hx'] < 80]
+        if m['role'] in often:
+            m['weight'] = often[m['role']] * (0.7 if m['name'].startswith('crossing') else 1)
+    pool = [m for m in M['modules'] if m['role'] in often]
+    times = list(json.load(open(os.path.join(root, location, 'looks.json')))['times'])
+    stages = {}
+    for seed, n in nets.items():
+        rng = np.random.default_rng(int(seed) * 7919 + sum(map(ord, location)))
+        used, cells = {}, []
+        for i, (was, need) in enumerate(n['cells']):
+            if was in ('gate', 'postern', 'base'):
+                cells.append([was, need])
+                continue
+            pick = []
+            for m in pool:
+                fit = ss.turned(m['sides'], need)
+                if fit:
+                    pick.append((m['name'], m['weight'] / (1 + 2 * used.get(m['name'], 0)) / (1 + 1.5 * len(fit[1])) ** 2))
+            w = np.array([q[1] for q in pick])
+            name = pick[rng.choice(len(pick), p=w / w.sum())][0]
+            used[name] = used.get(name, 0) + 1
+            cells.append([name, need])
+        stages[seed] = dict(built=int(seed), look=times[int(seed) % len(times)], gate=n['gate'], postern=n['postern'], baseA=n['baseA'], baseB=n['baseB'], cells=cells, props=[], vehicles=[], wires=[], lamps=[])
+    return dict(location=location, name=M['name'], cell=M['cell'], footprint={**M['footprint'], **M.get('vehicle_size', {})}, proven=[], far=[], modules=M['modules'], stages=stages)
 
-    def lathe(self, mat, rings, sides, *a, **k):
-        if self.level:
-            sides = max(5 if self.level == 2 else 6, round(sides * (0.6 if self.level == 1 else 0.4)))
-            if len(rings) > 5 and self.level == 2:
-                rings = rings[::2] + ([rings[-1]] if len(rings) % 2 == 0 else [])
-        super().lathe(mat, rings, sides, *a, **k)
 
-    def tube(self, mat, pts, r, sides=5, tint=(1, 1, 1)):
-        super().tube(mat, pts, r, sides if not self.level else 3, tint)
+def lod_class(Base):
+    class Lod(Base):
+        """The same shapes with fewer sides; then the pieces that show least are left out until the count fits."""
+        level, limit, count = 0, None, None
 
-    def leaves(self, x, y, z, r, h, n, tint, seed=0, size=None):
-        size = size or max(0.22, min(1.05, r * 0.56))
-        keep = (1, 0.5, 0.16)[self.level]
-        super().leaves(x, y, z, r, h, max(4, round(n * keep)), tint, seed, size * (1, 1.35, 2.1)[self.level])
+        def add(self, mat, v, faces, *a, **k):
+            part = self.parts.get(mat)
+            n3, n4 = (len(part.f3), len(part.f4)) if part else (0, 0)
+            super().add(mat, v, faces, *a, **k)
+            p = self.parts[mat]
+            w = p.v[-1]
+            area = tris = 0
+            for lst, was, kk in ((p.f3, n3, 3), (p.f4, n4, 4)):
+                for f in lst[was:]:
+                    q = w[f - (p.n - len(w))]
+                    area += np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1).sum() / (2 if kk == 3 else 1)
+                    tris += len(f) * (1 if kk == 3 else 2)
+            if not hasattr(self, 'log'):
+                self.log = []
+            size = np.sort(np.ptp(w, axis=0))
+            # What matters from afar: how large it looks, and that walls and roofs stay whole.
+            self.log.append((area / max(tris, 1) * (1 + 3 * min(1, size[1] / 2)), tris, mat, n3, len(p.f3), n4, len(p.f4)))
 
-    def _part_planes(self, gap=0.004, least=0.01):
-        super()._part_planes(gap, least)                            # wide enough to survive the rounding when the file is packed
+        def box(self, mat, w, h, d, at=(0, 0, 0), turn=si.I3, tint=(1, 1, 1), bevel=0.0, uv=None, skip=()):
+            super().box(mat, w, h, d, at, turn, tint, 0.0 if self.level else bevel, uv, skip)
 
-    def objects(self, name, parent=None):
-        have = self.triangles()
-        if self.limit and have > self.limit:
-            drop = {}
-            for _, tris, mat, a3, b3, a4, b4 in sorted(self.log, key=lambda l: l[0]):
-                if have <= self.limit:
-                    break
-                if (mat == si.COBBLE and tris > 100) or have - tris < max(4, 0.6 * self.limit):      # never past the mark by much, never to nothing
-                    continue
-                have -= tris
-                drop.setdefault(mat, (set(), set()))
-                drop[mat][0].update(range(a3, b3))
-                drop[mat][1].update(range(a4, b4))
-            for mat, (d3, d4) in drop.items():
-                p = self.parts[mat]
-                for names, d in ((('f3', 'u3', 'n3', 'c3'), d3), (('f4', 'u4', 'n4', 'c4'), d4)):
-                    for s in names:
-                        setattr(p, s, [v for i, v in enumerate(getattr(p, s)) if i not in d])
-            self.parts = {m: p for m, p in self.parts.items() if p.f3 or p.f4}
-        for mat, p in self.parts.items():
-            g = GAIN.get(mat, 1.0)
-            p.c3, p.c4 = [[np.clip(c / g, 0, 1) for c in l] for l in (p.c3, p.c4)]
-            if mat == si.COBBLE:                                   # dry and wet patches, so the pattern does not repeat
-                for f, c in ((p.f4, p.c4),):
-                    V = np.vstack(p.v)
-                    for i, q in enumerate(f):
-                        w = V[q]
-                        n = 0.5 + 0.25 * np.sin(w[..., 0] * 0.39 + 1.7 * np.sin(w[..., 2] * 0.196)) + 0.25 * np.sin(w[..., 2] * 0.589 + 1.3 * np.sin(w[..., 0] * 0.196))
-                        c[i] = np.clip(c[i] * (0.66 + 0.34 * n)[..., None], 0, 1)
-        self.final = self.triangles()
-        Lod.count = self.final
-        return super().objects(name, parent)
+        def lathe(self, mat, rings, sides, *a, **k):
+            if self.level:
+                sides = max(5 if self.level == 2 else 6, round(sides * (0.6 if self.level == 1 else 0.4)))
+                if len(rings) > 5 and self.level == 2:
+                    rings = rings[::2] + ([rings[-1]] if len(rings) % 2 == 0 else [])
+            super().lathe(mat, rings, sides, *a, **k)
+
+        def tube(self, mat, pts, r, sides=5, tint=(1, 1, 1)):
+            super().tube(mat, pts, r, sides if not self.level else 3, tint)
+
+        def leaves(self, x, y, z, r, h, n, tint, seed=0, size=None):
+            size = size or max(0.22, min(1.05, r * 0.56))
+            keep = (1, 0.5, 0.16)[self.level]
+            super().leaves(x, y, z, r, h, max(4, round(n * keep)), tint, seed, size * (1, 1.35, 2.1)[self.level])
+
+        def _part_planes(self, gap=0.004, least=0.01):
+            super()._part_planes(gap, least)                            # wide enough to survive the rounding when the file is packed
+
+        def objects(self, name, parent=None):
+            have = self.triangles()
+            if self.limit and have > self.limit:
+                drop = {}
+                for _, tris, mat, a3, b3, a4, b4 in sorted(self.log, key=lambda l: l[0]):
+                    if have <= self.limit:
+                        break
+                    if (mat == getattr(P, 'COBBLE', None) and tris > 100) or have - tris < max(4, 0.6 * self.limit):      # never past the mark by much, never to nothing
+                        continue
+                    have -= tris
+                    drop.setdefault(mat, (set(), set()))
+                    drop[mat][0].update(range(a3, b3))
+                    drop[mat][1].update(range(a4, b4))
+                for mat, (d3, d4) in drop.items():
+                    p = self.parts[mat]
+                    for names, d in ((('f3', 'u3', 'n3', 'c3'), d3), (('f4', 'u4', 'n4', 'c4'), d4)):
+                        for s in names:
+                            setattr(p, s, [v for i, v in enumerate(getattr(p, s)) if i not in d])
+                self.parts = {m: p for m, p in self.parts.items() if p.f3 or p.f4}
+            for mat, p in self.parts.items():
+                g = GAIN.get(SAME.get(mat, mat), 1.0)
+                if SURVEY is not None and p.c3 + p.c4:
+                    c = np.concatenate([q.reshape(-1, 3) for q in p.c3 + p.c4]).max(1)
+                    SURVEY.setdefault(SAME.get(mat, mat), []).append(float(np.quantile(c, 0.98)))
+                p.c3, p.c4 = [[np.clip(c / g, 0, 1) for c in l] for l in (p.c3, p.c4)]
+                if mat == getattr(P, 'COBBLE', None):                  # dry and wet patches, so the pattern does not repeat
+                    for f, c in ((p.f4, p.c4),):
+                        V = np.vstack(p.v)
+                        for i, q in enumerate(f):
+                            w = V[q]
+                            n = 0.5 + 0.25 * np.sin(w[..., 0] * 0.39 + 1.7 * np.sin(w[..., 2] * 0.196)) + 0.25 * np.sin(w[..., 2] * 0.589 + 1.3 * np.sin(w[..., 0] * 0.196))
+                            c[i] = np.clip(c[i] * (0.66 + 0.34 * n)[..., None], 0, 1)
+            self.final = self.triangles()
+            Lod.count = self.final
+            return super().objects(name, parent)
+    return Lod
 
 
 def flat_roof(m, w, d, at, R, tint, eave=True, lean=False):
@@ -117,13 +179,14 @@ def flat_roof(m, w, d, at, R, tint, eave=True, lean=False):
 
 def plain(name):
     """A bare material: name, colour, roughness. The textures are written into the file afterwards."""
+    name = SAME.get(name, name)
     m = bpy.data.materials.get(name)
     if m:
         return m
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    rough, metal = {si.METAL: (0.42, 1.0), si.CLOTH: (0.88, 0.0), si.DARK: (0.25, 0.0), si.WATER: (0.04, 0.0), si.RUBBER: (0.75, 0.0), si.TOWER: (0.8, 0.0)}.get(name, (1.0, 1.0 if name in SETS else 0.0))
+    rough, metal = {'paint': (0.45, 0.0), 'clay': (0.8, 0.0), si.METAL: (0.42, 1.0), si.CLOTH: (0.88, 0.0), si.DARK: (0.25, 0.0), si.WATER: (0.04, 0.0), si.RUBBER: (0.75, 0.0), si.TOWER: (0.8, 0.0)}.get(name, (1.0, 1.0 if name in SETS else 0.0))
     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = rough, metal
     if name == si.GLOW:
         b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = (1.0, 0.72, 0.4, 1), 1.0
@@ -171,7 +234,10 @@ def collision(solids, parent):
 
 def levels(name, build, limit, parent):
     """Calls build(level name) three times, each with fewer triangles."""
-    si.Model, si.material, keep = Lod, plain, (si.Model, si.material, si.roof)
+    keep = (getattr(P, NAMES[0]), getattr(P, NAMES[1]), si.roof)
+    Lod = lod_class(keep[0])
+    setattr(P, NAMES[0], Lod)
+    setattr(P, NAMES[1], plain)
     out = []
     try:
         for n, share in enumerate(SHARE):
@@ -181,7 +247,9 @@ def levels(name, build, limit, parent):
             r.parent = parent
             out.append(Lod.count)
     finally:
-        si.Model, si.material, si.roof = keep
+        setattr(P, NAMES[0], keep[0])
+        setattr(P, NAMES[1], keep[1])
+        si.roof = keep[2]
     return out
 
 
@@ -245,12 +313,29 @@ def save(path, up='../'):
     return os.path.getsize(path)
 
 
+def _named(d, name, level):
+    """One level of a block. Some builders look at the block's name, so it keeps that one until it is built."""
+    street = None
+    if P is not si and d['role'] == 'edge':                    # the strip in front of the outer houses, level with the street
+        x, z = d['size'][0] / 2, d['size'][1] / 2
+        m = getattr(P, NAMES[0])()
+        m.add(P.COBBLE, [(-x, -0.01, -z), (x, -0.01, -z), (x, -0.01, z), (-x, -0.01, z)], [(3, 2, 1, 0)])
+        street = m.objects(f'{name} street')
+    r = P.block(d, None if P is not si else name, props=False, lean=level > 0)
+    r.name = name
+    if street:
+        for o in list(street.children):
+            o.parent = r
+        bpy.data.objects.remove(street)
+    return r
+
+
 def block(K, name, folder):
     m = next(m for m in K['modules'] if m['name'] == name)
     d = {**m, 'footprint': K['footprint']}
     clean()
     root = empty(name, (0, 0, 0))
-    tris = levels(name, lambda n, k: si.block(d, n, props=False, lean=k > 0), NEAR, root)
+    tris = levels(name, lambda n, k: _named(d, n, k), NEAR * max(1, m['cells']), root)
     for o in [o for o in root.children if '_LOD' in o.name]:
         join(o)
     cols = collision(m['solids'], root)
@@ -267,7 +352,7 @@ def block(K, name, folder):
         empty(f'LIGHT_{i + 1}', (p['x'], p['y'], p['z']), parent=root, color=p['color'], power=p['power'], reach=p['reach'])
     n = 0
     step = [(0, -1), (1, 0), (0, 1), (-1, 0)]
-    halves = [(-16, m['sides']), (16, m['postern'])] if m['cells'] == 2 else [(0, m['sides'])]
+    halves = [(-16, m['sides']), (16, m['postern'])] if m['cells'] == 2 else [(0, m['sides'])] if m['sides'] else []
     for cx, sides in halves:
         for k, s in enumerate(sides):
             if m['cells'] == 2 and k % 2 and (cx > 0) != (k == 1):
@@ -275,12 +360,65 @@ def block(K, name, folder):
             dx, dz = step[k]
             tag = '' if m['cells'] == 1 else '_gate' if cx < 0 else '_postern'
             empty(f'SOCKET_{SIDE[k]}_{s}{tag}', (cx + dx * 16, 0, dz * 16), -k * math.pi / 2, root)
-            if s == 'road' and m['role'] not in ('base', 'landmark'):      # a parking space on the right of every road mouth
+            if s == 'road' and m['role'] not in ('base', 'landmark') and not m['vehicles']:      # a parking space on the right of every road mouth
                 n += 1
                 empty(f'VEHICLE_{n}', (cx + dx * 9.5 - dz * 4.2, 0, dz * 9.5 + dx * 4.2), math.atan2(-dx, -dz), root)
+    for i, v in enumerate(m['vehicles']):
+        empty(f'VEHICLE_{i + 1}', (v['x'], v['y'], v['z']), v['yaw'], root, kind=v['kind'])
     size = save(os.path.join(folder, f'{name}.glb'), '')
     v = np.concatenate([np.array([o.matrix_world @ c for c in map(lambda q: q.co, o.data.vertices)]) for o in root.children if o.name.endswith('_LOD0')])
     return dict(triangles=tris, collision=cols, bytes=size, low=v.min(0).round(2).tolist(), high=v.max(0).round(2).tolist())
+
+
+def simple_pieces(K, folder):
+    """Walls that close an opening and the land around the stage, for a location without its own."""
+    wall, cap = [s for s in SETS if s not in ('leaf_cards', 'capiz_shell', 'clay_roof_tile', getattr(P, 'COBBLE', ''))][:2]
+    facts = {}
+
+    def made(name, build, solids):
+        clean()
+        root = empty(name, (0, 0, 0))
+
+        def one(n, k):
+            m = getattr(P, NAMES[0])()
+            build(m, k)
+            return m.objects(n)
+        tris = levels(name, one, NEAR, root)
+        for o in [o for o in root.children if '_LOD' in o.name]:
+            join(o)
+        facts[name] = dict(triangles=tris, collision=collision(solids, root), bytes=save(os.path.join(folder, f'{name}.glb'), ''))
+
+    def stretch(spans, h=4.6):
+        def build(m, k):
+            for x0, x1 in spans:
+                w, x = x1 - x0, (x0 + x1) / 2
+                m.box(wall, w, h, 0.9, (x, h / 2, -15.5), bevel=0.02)
+                m.box(cap, w, 0.7, 1.0, (x, 0.35, -15.5), bevel=0.02)
+                m.box(cap, w, 0.24, 1.2, (x, h + 0.12, -15.5), bevel=0.03)
+                m.box(cap, w, 0.14, 1.0, (x, h * 0.72, -15.5), bevel=0.02)
+                for i in range(max(1, round(w / 3.2)) + 1):
+                    a = x0 + 0.25 + (w - 0.5) * i / max(1, round(w / 3.2))
+                    m.box(cap, 0.5, h + 0.5, 1.14, (a, (h + 0.5) / 2, -15.5), bevel=0.03)
+        return build, [dict(round=False, x=(a + b) / 2, y=h / 2, z=-15.5, hx=(b - a) / 2, hy=h / 2, hz=0.5, yaw=0, rx=0, rz=0, surface='concrete') for a, b in spans]
+    for name, spans in (('stopper_path', [(-2.3, 2.3)]), ('stopper_road', [(-8.1, 8.1)]), ('narrow_road', [(-8.1, -2.2), (2.2, 8.1)])):
+        made(name, *stretch(spans))
+
+    def land(m, k):
+        """Fields to the foot of a ring of hills."""
+        n, rings = (96, 48, 24)[k], [(88, -0.15), (170, -0.6), (320, 0.0), (460, 0.32), (640, 0.72), (820, 1.0), (1000, 0.0)]
+        a = np.arange(n) / n * 2 * math.pi
+        top = 46 + 22 * np.sin(3 * a + 0.6) + 13 * np.sin(7 * a + 2.1) + 7 * np.sin(17 * a + 1.0) + 4 * np.sin(29 * a)
+        v, c = [], []
+        for j, (r, up) in enumerate(rings):
+            for i in range(n):
+                rr = r / max(abs(math.cos(a[i])), abs(math.sin(a[i]))) if j == 0 else r * (1 + 0.07 * math.sin(5 * a[i] + j) * (j > 1))
+                y = up * top[i] * (1 + 0.16 * math.sin(11 * a[i] + 2.3 * j)) if up > 0 else up
+                v.append((math.sin(a[i]) * rr, y, math.cos(a[i]) * rr))
+                k2 = 0.8 + 0.3 * si._rnd(i, j, 3)
+                c.append(np.array([0.10, 0.135, 0.045] if up <= 0 else [0.055, 0.085, 0.04]) * k2)
+        m.add(si.TOWER, v, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i)[::-1] for j in range(len(rings) - 1) for i in range(n)], tint=np.array(c), smooth=True)
+    made('skyline', land, [])
+    return facts
 
 
 def pieces(K):
@@ -351,15 +489,15 @@ def skyline(far, folder):
 
 def props(K, folder):
     out = {}
-    for name, (does, build) in si.PROPS.items():
+    for name, (does, build) in P.PROPS.items():
         clean()
         root = empty(name, (0, 0, 0))
 
         def make(n, k):
-            m = si.Model()
+            m = getattr(P, NAMES[0])()
             build(m)
             return m.objects(n)
-        tris = levels(name, make, PROP, root)
+        tris = levels(name, make, 6000 if does == 'explodes' and P is not si else PROP, root)
         for o in [o for o in root.children if '_LOD' in o.name]:
             join(o)
         o = next(o for o in root.children if o.name.endswith('_LOD0'))
@@ -390,8 +528,8 @@ def textures(folder):
         base = Image.open(f'{src}_basecolor.{"png" if s == si.LEAF else "jpg"}')
         alpha = base.getchannel('A') if base.mode == 'RGBA' else None
         a = np.asarray(base.convert('RGB').resize((1024, 1024), Image.LANCZOS), np.float32) / 255
-        a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4) * GAIN[s]
-        if s == si.COBBLE:                                         # dark puddles every two metres would show from the roofs: they keep their shine and lose most of the dark
+        a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4) * GAIN.get(s, 1.0)
+        if os.path.exists(f"{src}_puddle_mask.jpg"):                                         # dark puddles every two metres would show from the roofs: they keep their shine and lose most of the dark
             pool = np.asarray(Image.open(f'{src}_puddle_mask.jpg').convert('L').resize((1024, 1024), Image.LANCZOS), np.float32)[..., None] / 255
             dry = (a * (1 - pool)).sum((0, 1)) / (1 - pool).sum((0, 1))
             wet = (a * pool).sum((0, 1)) / pool.sum((0, 1))
@@ -420,14 +558,16 @@ def pack(K, folder, notes):
     mods = []
     for m in K['modules']:
         f = facts['blocks'][m['name']]
-        o = dict(name=m['name'], file=f'{m["name"]}.glb', role=m['role'], size_m=m['size'], sockets=dict(zip(SIDE, m['sides'])), triangles=f['triangles'], collision_shapes=f['collision'], bytes=f['bytes'])
-        if 'postern' in m:
+        o = dict(name=m['name'], file=f'{m["name"]}.glb', role=m['role'], size_m=m['size'], sockets=dict(zip(SIDE, m['sides'] or ['wall'] * 4)), triangles=f['triangles'], collision_shapes=f['collision'], bytes=f['bytes'])
+        if m.get('postern'):
             o['sockets'], o['sockets_east_half'] = {**o['sockets'], 'E': 'path'}, {**dict(zip(SIDE, m['postern'])), 'W': 'path'}
             o['sockets_east_half']['E'] = 'wall'
         o['often'] = dict(weight=m['weight'], again='divide by 1 + 2 x times used already') if 'weight' in m else dict(exactly=1)
         if m['role'] == 'base':
             o['often'] = dict(exactly=1)
         o['props'] = at(m['props'], 'id', 'x', 'y', 'z', 'yaw')
+        if m['vehicles']:
+            o['vehicles'] = at(m['vehicles'], 'kind', 'x', 'z', 'yaw')
         mods.append(o)
     colour = {}
     for m in K['modules']:
@@ -437,12 +577,13 @@ def pack(K, folder, notes):
             c[i['color'].lower()] = c.get(i['color'].lower(), 0) + 1
     out = dict(
         location=K['location'], name=K['name'], units='metres, Y up, north is -Z, yaw in radians, anticlockwise from above', cell_m=K['cell'], cells=[5, 5],
-        textures=[dict(name=s, size=1024, tile_m=si.TILE[s], files=[f'textures/{s}_{k}.webp' for k in (('base',) if s == si.LEAF else ('base', 'normal', 'orm'))]) for s in SETS],
+        textures=[dict(name=s, size=1024, tile_m=P.TILE[s], files=[f'textures/{s}_{k}.webp' for k in (('base',) if s == si.LEAF else ('base', 'normal', 'orm'))]) for s in SETS],
         modules=mods, pieces=[dict(name=n, file=f'{n}.glb', triangles=f['triangles'], collision_shapes=f['collision'], bytes=f['bytes']) for n, f in facts['pieces'].items()],
         props=[dict(name=n, file=f'props/{n}.glb', does=f['does'], size_m=f['size'], footprint_m=K['footprint'].get(n), triangles=f['triangles'], bytes=f['bytes']) for n, f in facts['props'].items()],
-        vehicles=[dict(name=n, file=f'../../vehicles/{n}.glb', size_m=s) for n, s in (('jeepney', [2.0, 2.6, 6.0]), ('tricycle', [1.9, 1.9, 1.9]))],
-        looks={t: dict(file=f'looks.json', sky=f'sky/{t}_sky.hdr', grade=f'sky/{t}.cube', sun_height=p['sky']['sun_height'], sun_from=p['sky']['sun_from'], fog=p.get('fog')) for t, p in looks['times'].items()},
-        palette={k: [c for c, _ in sorted(v.items(), key=lambda x: -x[1])[:8]] for k, v in colour.items() if k}, checked_seeds=K['proven'],
+        vehicles=[dict(name=n, file=f'../../vehicles/{n}.glb', size_m=s) for n, s in (('jeepney', [2.0, 2.6, 6.0]), ('tricycle', [1.9, 1.9, 1.9]))] if P is si else
+                 [dict(name=n, file=f'props/{n}.glb', size_m=f['size']) for n, f in facts['props'].items() if f['does'] == 'explodes'],
+        looks={t: dict(file='looks.json', sky=f'sky/{t}_sky.hdr', **({'grade': f'sky/{t}.cube'} if os.path.exists(os.path.join(folder, 'sky', f'{t}.cube')) else {}), sun_height=p['sky']['sun_height'], sun_from=p['sky']['sun_from'], fog=p.get('fog')) for t, p in looks['times'].items()},
+        palette=json.load(open(os.path.join(folder, 'brief.json')))['palette'] if P is not si else {k: [c for c, _ in sorted(v.items(), key=lambda x: -x[1])[:8]] for k, v in colour.items() if k}, checked_seeds=K['proven'],
         rules=dict(openings='Every block has all the openings it can have. Turn it until its roads match, then close what is left over: stopper_path over a path, stopper_road over a road, narrow_road where a road meets a path.',
                    stage='cells run west to east, then north to south: [block, what it meets to the north, east, south, west]. r road, p path, w wall. gate and postern are the two halves of landmark.glb.'),
         stages={n: {k: v for k, v in s.items() if k != 'report'} for n, s in K['stages'].items()})
@@ -455,24 +596,34 @@ def pack(K, folder, notes):
 
 
 if __name__ == '__main__':
-    K = json.load(open(sys.argv[1]))
+    first, what, facts = sys.argv[1], sys.argv[2], {}
+    if first.endswith('.json'):
+        K, notes = json.load(open(first)), first
+    else:
+        use(first)
+        import tempfile
+        K, notes = plan_of(first), os.path.join(tempfile.gettempdir(), f'sabit_kit_{first}.json')
     folder = os.path.join(HERE, '..', 'stages', K['location'])
-    what, facts = sys.argv[2], {}
     if what == 'pack':
-        pack(K, folder, sys.argv[1])
+        pack(K, folder, notes)
     elif what == 'textures':
         textures(folder)
     elif what == 'props':
         facts = props(K, folder)
+    elif what == 'pieces' and P is not si:
+        facts = simple_pieces(K, folder)
     elif what == 'pieces':
         facts = {n: piece(n, i, s, folder) for n, (i, s) in pieces(K).items()}
         facts['skyline'] = skyline(K['far'], folder)
     else:
-        for name in (what.split(',') if what != 'blocks' else [m['name'] for m in K['modules']]):
+        SURVEY = {} if what == 'survey' else None
+        for name in (what.split(',') if what not in ('blocks', 'survey') else [m['name'] for m in K['modules']]):
             facts[name] = block(K, name, folder)
             print('KIT', name, json.dumps(facts[name]), flush=True)
+        if SURVEY:
+            print('KIT brightest tints', {k: round(max(v), 2) for k, v in SURVEY.items()})
     if facts:
         for n, f in facts.items():
             if what in ('props', 'pieces'):
                 print('KIT', n, json.dumps(f))
-        json.dump(facts, open(sys.argv[1].replace('.json', f'_{what}.json'), 'w'))
+        json.dump(facts, open(notes.replace('.json', f'_{what}.json'), 'w'))

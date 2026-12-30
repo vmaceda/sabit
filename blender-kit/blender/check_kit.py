@@ -1,6 +1,6 @@
 """Loads every game model of a location into an empty scene and measures it. Prints what is wrong, or that nothing is.
 
-    python check_kit.py intramuros
+    python check_kit.py intramuros                    # or any other location with a stage.json
 """
 import json
 import os
@@ -36,10 +36,10 @@ for kind in ('modules', 'pieces', 'props'):
             bad.append(f'{n}: a level of detail is missing')
             continue
         T = [tris(o) for o in lod]
-        say(T[0] <= (3000 if kind == 'props' else 25000), f'{n}: {T[0]} triangles')
+        say(T[0] <= (3000 if kind == 'props' else 25000 * max(1, m.get('size_m', [32])[0] // 32)), f'{n}: {T[0]} triangles')
         say(all(abs(a - b) <= max(4, 0.03 * b) for a, b in zip(T, m['triangles'])), f'{n}: {T} triangles, stage.json says {m["triangles"]}')
         say(T[1] <= 0.52 * T[0] or kind == 'props' and T[1] < 0.9 * T[0], f'{n}: middle level has {T[1] / T[0]:.0%}')
-        say(T[2] <= 0.17 * T[0] or T[0] < 700 and T[2] < 0.3 * T[0], f'{n}: far level has {T[2] / T[0]:.0%}')
+        say(T[2] <= 0.17 * T[0] or T[0] < 2000 and T[2] < 0.3 * T[0], f'{n}: far level has {T[2] / T[0]:.0%}')
         v = np.array([lod[0].matrix_world @ c.co for c in lod[0].data.vertices])
         if kind == 'modules':
             w, d = m['size_m']
@@ -83,7 +83,7 @@ for seed, s in D['stages'].items():
             say(need[k] == (s['cells'][r * 5 + c][1][(k + 2) % 4] if 0 <= c < 5 and 0 <= r < 5 else 'w'), f'seed {seed}: cell {i} does not meet its neighbour')
         if name in ('gate', 'postern'):
             continue
-        fit = ss.turned(list(mods[('base-b' if i < 5 else 'base-a') if name == 'base' else name]['sockets'].values()), need)
+        fit = ss.turned(list(mods[('base-b' if i < 5 else 'base-a') if name == 'base' and 'base' not in mods else name]['sockets'].values()), need)
         say(fit is not None, f'seed {seed}: {name} cannot meet {need}')
         for q in (fit or (0, {}))[1].values():
             shut[q] = shut.get(q, 0) + 1

@@ -272,12 +272,14 @@ def build(location='intramuros', seed=2, time=None, detail=0, props=True, vehicl
     bpy.context.scene.collection.objects.link(root)
     glb = lambda f: _template(os.path.normpath(os.path.join(here, f)), detail)
     q90 = math.pi / 2
-    todo = [(p[0], p[1:4], p[4]) for p in S['props']]
+    todo, cars = [(p[0], p[1:4], p[4]) for p in S['props']], [v[:4] for v in S['vehicles']]
+    wall, end = ('city_wall', 'city_wall_corner') if 'edge' not in mods else ('edge', 'edge-corner')
 
     def place(name, x, z, q):
         _put(glb(mods[name]['file']), name, (x, 0, z), -q * q90, root)
         c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][q]
         todo.extend((p[0], (x + p[1] * c - p[3] * s, p[2], z + p[1] * s + p[3] * c), p[4] - q * q90) for p in mods[name]['props'])
+        cars.extend((v[0], x + v[1] * c - v[2] * s, z + v[1] * s + v[2] * c, v[3] - q * q90) for v in mods[name].get('vehicles', []))
 
     mid = lambda i: (i - 2) * data['cell_m']
     place('landmark', (mid(S['gate']) + mid(S['postern'])) / 2, 0, 0 if S['gate'] < S['postern'] else 2)
@@ -285,7 +287,7 @@ def build(location='intramuros', seed=2, time=None, detail=0, props=True, vehicl
         x, z = mid(i % 5), mid(i // 5)
         if name in ('gate', 'postern'):
             continue
-        if name == 'base':
+        if name not in mods:                                              # a base of its own for each team
             name = 'base-b' if i < 5 else 'base-a'
         fit = turned(list(mods[name]['sockets'].values()), need)
         if fit is None:
@@ -298,8 +300,8 @@ def build(location='intramuros', seed=2, time=None, detail=0, props=True, vehicl
             dx, dz = [(0, -1), (1, 0), (0, 1), (-1, 0)][k]
             for i in range(5):
                 a = mid(i)
-                _put(glb('city_wall.glb'), 'city wall', (dx * 84.5 - dz * a, 0, dz * 84.5 + dx * a), -k * q90, root)
-            _put(glb('city_wall_corner.glb'), 'city wall corner', (84.5 * (dx - dz), 0, 84.5 * (dz + dx)), -k * q90, root)
+                _put(glb(f'{wall}.glb'), 'city wall', (dx * 84.5 - dz * a, 0, dz * 84.5 + dx * a), -k * q90, root)
+            _put(glb(f'{end}.glb'), 'city wall corner', (84.5 * (dx - dz), 0, 84.5 * (dz + dx)), -k * q90, root)
         _put(glb('skyline.glb'), 'skyline', (0, 0, 0), 0, root)
     if props:
         for name, at, yaw in todo:
@@ -314,7 +316,7 @@ def build(location='intramuros', seed=2, time=None, detail=0, props=True, vehicl
             if m.parts:
                 m.objects('wires', root)
     if vehicles:
-        for v in S['vehicles']:
+        for v in cars:
             f = next(q['file'] for q in data['vehicles'] if q['name'] == v[0])
             if os.path.exists(os.path.join(here, f)):
                 _put(glb(f), v[0], (v[1], 0, v[2]), v[3], root)

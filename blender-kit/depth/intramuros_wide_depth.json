@@ -1,0 +1,19 @@
+{
+ "near_m": 48.70000076293945,
+ "far_m": 527.0,
+ "white": "near",
+ "black": "nothing there (sky)",
+ "metres": "near + (1 - value) / 0.995 * (far - near), value from 0 to 1",
+ "depth": "along the view axis, not along the ray",
+ "normals": "camera space: red right, green up, blue towards the camera; 0.5 is zero",
+ "files": [
+  "intramuros_wide_depth_16bit.png",
+  "intramuros_wide_depth.jpg",
+  "intramuros_wide_normal.png"
+ ],
+ "size": [
+  3840,
+  1920
+ ],
+ "note": "Seed 2 from the south-west, the wide view of the environment sheet"
+}
