@@ -29,14 +29,17 @@ KINDS = {
     'truck': dict(frames=96, watts=60000, height=3.2, throw=17.0, scorch=8.0, reach=17.0, front=14, vapour=0.8, sparks=130, wall=3.2, big=0.32, settle=(0.45, 0.66), box=(8.2, 7.1, 17.2), dust=('#d8cfbd', '#f1eada')),
     'genset': dict(frames=76, watts=26000, height=1.7, throw=11.0, scorch=4.2, reach=11.0, front=12, vapour=0.8, sparks=90, wall=1.9, big=0.9, hold=0.25, settle=(0.40, 0.66), box=(5.3, 4.6, 9.6), core=((-0.72, -0.26, 0.4), (0.70, 0.26, 1.12)), dust=('#d8cfbd', '#f1eada')),
 }
-LIKE = {'truck': 'vehicle', 'genset': 'vehicle'}         # which fire a new kind is lit like
+# The same two fires with the dust of another place. `like` names the simulation they use.
+KINDS['van'] = dict(KINDS['truck'], like='truck', dust=('#d9d0c0', '#efe7d8'))              # Vigan: peeling whitewash
+KINDS['kiln'] = dict(KINDS['genset'], like='genset', core=None, big=0.6, scorch=3.6, dust=('#cf977b', '#e3ae90'))   # Vigan: red brick dust
+LIKE = {'truck': 'vehicle', 'genset': 'vehicle', 'van': 'vehicle', 'kiln': 'vehicle'}         # which fire a new kind is lit like
 
 
 # ------------------------------------------------------------------ fire and smoke
 def fire_material(kind='vehicle', detail=0.6):
     """Soot and flame for the simulated grids. detail adds a fine octave for close shots; 0 renders fastest."""
     name = f'SABIT fire {kind}'
-    fine = {'genset': 7.5}.get(kind)
+    fine = {'genset': 7.5, 'kiln': 7.5}.get(kind)
     dusty, box = KINDS[kind].get('dust'), KINDS[kind].get('box')
     kind = LIKE.get(kind, kind)
     old = bpy.data.materials.get(name)
@@ -77,7 +80,7 @@ def fire_material(kind='vehicle', detail=0.6):
 
 def fire(kind='vehicle', location=(0, 0, 0), start=1, folder=None, light=True):
     """Loads the simulated volume sequence and keys a flickering light inside it."""
-    folder = folder or os.path.join(FX, 'vdb', kind)
+    folder = folder or os.path.join(FX, 'vdb', KINDS[kind].get('like', kind))
     files = sorted(f for f in os.listdir(folder) if f.endswith('.vdb'))
     vol = bpy.data.volumes.new(f'SABIT fire {kind}')
     vol.filepath = os.path.join(folder, files[0])
@@ -778,7 +781,7 @@ def explosion(kind='vehicle', location=(0, 0, 0), start=1, target=None, power=1.
 
 def flipbook(kind='vehicle', location=(0, 0, 0), start=1, camera=None):
     """The same blast as an animated card: far cheaper than the volume, good for backgrounds and Eevee."""
-    p = os.path.join(sk.ROOT, 'effects', 'flipbooks', kind)
+    p = os.path.join(sk.ROOT, 'effects', 'flipbooks', KINDS[kind].get('like', kind))
     with open(p + '.json') as f:
         s = json.load(f)
     w, h = s['cell_m']

@@ -1,4 +1,5 @@
 """SABIT explosions that belong to a place. Intramuros: a generator cart and a supply truck beside a house of adobe and lime.
+Vigan: a tour van beside a brick and whitewash house, and a timber stack in the pottery yard (see `vigan`).
 
     import sabit_stage as ss, sabit_intramuros as si, sabit_stage_blast as sp
     si.block(ss.module(ss.load('stages/intramuros/blockout/modules.json'), 'street'))
@@ -21,20 +22,30 @@ import sabit_gear as sg
 import sabit_intramuros as si
 import sabit_kit as sk
 
-KIND = {'supply_truck': 'truck', 'genset': 'genset'}
+KIND = {'supply_truck': 'truck', 'genset': 'genset', 'tour_van': 'van', 'timber_stack': 'kiln'}
 LOOK = {                                                  # the props' own materials, with a burnt twin
     'metal': dict(rough=0.45, metal=0.7), 'lime_plaster': dict(rough=0.42, coat=0.35, grime=0.35), 'dark': dict(rough=0.18, grime=0.1, dark=0.85),
     'rubber': dict(rough=0.8, dark=0.85), 'cloth': dict(rough=0.9, dark=0.9, gone=True), 'glow': dict(rough=0.4, emit=0.3), 'dark_timber': dict(rough=0.75, base='#6b4d33', dark=0.85),
+    'narra_wood': dict(rough=0.65, base='#6e452b', dark=0.85), 'paint': dict(rough=0.40, coat=0.4, grime=0.3), 'clay_roof_tile': dict(rough=0.8),
 }
+
+
+def _maker(name):
+    """The module that builds this prop."""
+    if name in si.PROPS:
+        return si
+    import sabit_vigan as sv
+    return sv
 
 
 def target(name, location=(0, 0, 0), turn=0.0):
     """An Intramuros prop that can burn, with its long side along x and its middle on the origin."""
-    p = si.prop(name)
+    p = _maker(name).prop(name)
     root = bpy.data.objects.new(f'SABIT {name}', None)
     bpy.context.scene.collection.objects.link(root)
     p.parent = root
-    m = si.Model()                                         # what shows once the skin is off
+    maker = _maker(name)
+    m = si.Model() if maker is si else maker.ViganModel()   # what shows once the skin is off
     if name == 'supply_truck':
         p.rotation_euler[2] = -math.pi / 2
         for q in range(5):
@@ -42,6 +53,15 @@ def target(name, location=(0, 0, 0), turn=0.0):
         m.box(si.RUBBER, 1.5, 0.5, 0.45, (0, 1.05, 0.95), tint=(0.03, 0.03, 0.03), bevel=0.05)      # bench seat
         m.box(si.RUBBER, 1.5, 0.55, 0.14, (0, 1.5, 0.75), tint=(0.03, 0.03, 0.03), bevel=0.04)
         m.box(si.METAL, 0.62, 0.55, 0.7, (0, 0.98, 2.0), tint=(0.09, 0.09, 0.09), bevel=0.04)
+    elif name == 'tour_van':
+        _windows(p, m)
+        p.rotation_euler[2] = -math.pi / 2
+        for q in range(4):
+            m.tube(si.METAL, [(x, y, -1.75 + q * 0.85) for x, y in ((-0.93, 0.5), (-0.93, 1.2), (-0.82, 1.78), (0, 1.84), (0.82, 1.78), (0.93, 1.2), (0.93, 0.5))], 0.025, 5, (0.05, 0.05, 0.05))
+            m.box(si.RUBBER, 1.45, 0.42, 0.40, (0, 0.72, -1.55 + q * 0.85), tint=(0.03, 0.03, 0.03), bevel=0.05)
+            m.box(si.RUBBER, 1.45, 0.60, 0.12, (0, 1.15, -1.75 + q * 0.85), tint=(0.03, 0.03, 0.03), bevel=0.04)
+    elif name == 'timber_stack':
+        pass
     else:
         _panels(p)
         grey, X = (0.10, 0.10, 0.10), np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.]])
@@ -54,15 +74,104 @@ def target(name, location=(0, 0, 0), turn=0.0):
             m.box(si.METAL, 1.45, 0.05, 0.05, (0, 0.42, a * 0.3), tint=(0.03, 0.03, 0.03))
             for x in (-0.70, 0.70):
                 m.box(si.METAL, 0.04, 0.72, 0.04, (x, 0.78, a * 0.36), tint=(0.05, 0.05, 0.05))
-    inner = m.objects(f'{name} insides')
-    inner.parent = p
+    if m.parts:
+        inner = m.objects(f'{name} insides')
+        inner.parent = p
     for o in [p, *p.children_recursive]:
         for s in getattr(o, 'material_slots', ()):
             k = s.material.name.split()[-1].split('.')[0] if s.material else ''
             if k in LOOK:
-                s.material = sb._burnable(f'prop {k}', layer='Tint', **LOOK[k])
+                s.material = sb._burnable('van dark glass', layer='Tint', rough=0.12, dark=0.85, gone=True) if name == 'tour_van' and k == 'dark' else sb._burnable(f'prop {k}', layer='Tint', **LOOK[k])
     root.location, root.rotation_euler = location, (0, 0, turn)
     return root
+
+
+def _windows(root, m):
+    """Opens the van's shell behind its glass, so that the burnt frame shows once the glass is gone. m takes the new panels."""
+    import bmesh
+    ivory = si.lin('#ece8df')
+    for o in root.children_recursive:
+        if o.type != 'MESH' or not o.name.endswith('paint'):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() > 0.7 and f.calc_center_median().z > 1.2 and (abs(f.normal.x) > 0.9 or f.normal.y > 0.9 or f.normal.y < -0.5)], context='FACES')
+        bm.to_mesh(o.data)
+        bm.free()
+    x = lambda y: 0.93 - (y - 0.92) * 0.1038
+
+    def sheet(q):
+        m.add('paint', q, [(0, 1, 2, 3)], tint=ivory)
+    for s in (-1, 1):
+        for y0, y1, z0, z1 in ((0.92, 1.24, -2.34, 1.36), (1.84, 1.98, -2.34, 1.36), (1.24, 1.84, -2.34, -2.14), (1.24, 1.84, -1.11, -0.99), (1.24, 1.84, -0.01, 0.11), (1.24, 1.84, 0.92, 1.04)):
+            sheet([(s * x(y), y, z) for y, z in ((y0, z0), (y0, z1), (y1, z1), (y1, z0))][::s])
+        sheet([(s * a, y, -2.34) for a, y in ((0.68, 0.92), (x(0.92), 0.92), (x(1.94), 1.94), (0.68, 1.94))][::-s])
+        m.tube(si.METAL, [(s * 0.86, 1.24, 1.98), (s * 0.80, 1.92, 1.48)], 0.035, 5, (0.05, 0.05, 0.05))
+    for y0, y1 in ((0.92, 1.26), (1.82, 1.94)):
+        sheet([(-0.68, y0, -2.34), (-0.68, y1, -2.34), (0.68, y1, -2.34), (0.68, y0, -2.34)])
+
+
+def planks(location=(0, 0, 0), turn=0.0, start=1, length=70, power=1.0, floor=0.0, wall=None, seed=12):
+    """A timber stack as loose planks: the top ones are thrown, the bottom ones shift and burn. Returns the planks."""
+    import bmesh
+    root = target('timber_stack', location, turn)
+    bpy.context.view_layer.update()
+    rng = np.random.default_rng(seed)
+    mid = np.array(location, float) + [0, 0, 0.35]
+    made, lying = [], []
+    for o in [q for q in root.children_recursive if q.type == 'MESH']:
+        me = o.data.copy()
+        me.transform(o.matrix_world)
+        if any('metal' in s.name for s in me.materials):                   # the straps snap and are gone
+            q = bpy.data.objects.new('straps', me)
+            bpy.context.scene.collection.objects.link(q)
+            _show(q, start - 1000, start + 1)
+            continue
+        bm = bmesh.new()                                                   # every plank is one closed box
+        bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+        bm.to_mesh(me)
+        bm.free()
+        n = len(me.vertices)
+        co = np.empty(n * 3, np.float32)
+        me.vertices.foreach_get('co', co)
+        co = co.reshape(-1, 3)
+        isle = sb._islands(n, np.array([tuple(e.vertices) for e in me.edges]))
+        for g in range(isle.max() + 1):
+            keep = isle == g
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.verts.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.flatnonzero(~keep)], context='VERTS')
+            q = bpy.data.meshes.new('SABIT plank')
+            bm.to_mesh(q)
+            bm.free()
+            for s in me.materials:
+                q.materials.append(s)
+            v = co[keep]
+            c = (v.min(0) + v.max(0)) / 2
+            q.transform(Matrix.Translation(-Vector(c.tolist())))
+            b = bpy.data.objects.new('plank', q)
+            bpy.context.scene.collection.objects.link(b)
+            size = float(np.linalg.norm(v.max(0) - v.min(0)))
+            up = np.clip((c[2] - location[2]) / 1.0, 0, 1)
+            d = (c - mid) / (np.linalg.norm(c - mid) + 0.2) + rng.normal(0, 0.45, 3)
+            vel = d * [1, 1, 0] * (0.5 + 6.5 * up) * power + [0, 0, (0.4 + 7.5 * up ** 1.5 * rng.uniform(0.5, 1)) * power]
+            axis = rng.normal(size=3) * [1, 1, 0.6]
+            at = sb._fly(b, c, vel, axis, rng.uniform(0.6, 1.4) + 4.5 * up, start, start + length, floor, 0.10, wall=wall)
+            if size > 0.8:
+                rest = np.array(b.location)[:2]                             # later ones come to rest on those already there
+                layer = min(3, sum(np.linalg.norm(rest - r) < 1.0 for r in lying))
+                lying.append(rest)
+                sb._lie(b, v - c, at[1], start + length, (floor(b.location) if callable(floor) else floor) + layer * 0.17)
+            for f, burn, heat in ((start, 0.0, 0.0), (start + 5, 0.45, 1.0), (start + length * 0.4, 1.0, 0.9), (start + length, 1.0, 0.45)):
+                b['burn'], b['heat'] = burn, heat
+                b.keyframe_insert('["burn"]', frame=f)
+                b.keyframe_insert('["heat"]', frame=f)
+            made.append(b)
+    for o in [root, *root.children_recursive]:
+        bpy.data.objects.remove(o)
+    return made
 
 
 def _panels(root):
@@ -172,7 +281,7 @@ def tiles(a, b, slope=27.5, start=1, rows=4, power=1.0, floor=0.0, centre=None, 
             t0 = start + 3 + far * 8 + r * 3.5 + rng.uniform(0, 9)
             _show(q, t0 + 4)
             # Slide: gravity along the slope less rubbing, after a kick from below.
-            pull = 9.81 * (math.sin(s) - rng.uniform(0.12, 0.34) * math.cos(s))
+            pull = max(0.8, 9.81 * (math.sin(s) - rng.uniform(0.12, 0.34) * math.cos(s)))
             run, v = 0.22 + r * step, rng.uniform(0.2, 1.3) * power
             drift = rng.normal(0, 0.10)
             o.location = Vector(home)
@@ -214,10 +323,10 @@ def _fall(o, p, v, axis, spin, start, end, floor, size, wall):
     return sb._fly(o, p, v, axis, spin, math.floor(start), end, floor, size, 0.05, wall=wall)
 
 
-def chips(origin, out, start=1, count=170, speed=12.0, reach=5.0, floor=0.0, length=60, seed=4, wall=None, top=6.5):
+def chips(origin, out, start=1, count=170, speed=12.0, reach=5.0, floor=0.0, length=60, seed=4, wall=None, top=6.5, sets=('adobe_block', 'lime_plaster', 'viaduct_concrete')):
     """Splinters of adobe, lime and loose cobbles. origin is the wall point nearest the blast; out points away from the wall."""
     rng = np.random.default_rng(seed)
-    stone, lime, cobble = sg.skin('adobe_block', scale=2.0), sg.skin('lime_plaster', scale=2.0), sg.skin('viaduct_concrete', scale=2.0)
+    stone, lime, cobble = (sg.skin(q, scale=2.0) for q in sets)
     shapes = []
     for i in range(9):
         q = rng.normal(size=(9, 3))
@@ -329,14 +438,137 @@ def intramuros(name='supply_truck', location=(0, 0, 0), house=0.0, start=1, eave
     return made
 
 
+# ------------------------------------------------------------------ Vigan
+def shutters(spots, out, blast, start=1, power=1.0, floor=0.0, length=80, seed=8, wall=None):
+    """Louvred narra shutters, hung at `spots` on the wall, that are torn off and tumble into the street."""
+    rng = np.random.default_rng(seed)
+    n = np.array(out, float)
+    n /= np.linalg.norm(n)
+    m = si.Model()
+    w, h, wood = 0.66, 1.76, np.array([0.80, 0.72, 0.66])
+    for x in (-1, 1):
+        m.box('narra_wood', 0.07, h, 0.045, (x * (w - 0.07) / 2, 0, 0), tint=wood, bevel=0.006)
+    for y in (-h / 2 + 0.05, 0, h / 2 - 0.05):
+        m.box('narra_wood', w - 0.14, 0.10, 0.04, (0, y, 0), tint=wood)
+    tilt = np.array([[1, 0, 0], [0, math.cos(0.6), -math.sin(0.6)], [0, math.sin(0.6), math.cos(0.6)]])
+    for k in range(20):
+        y = -h / 2 + 0.14 + k * (h - 0.28) / 19
+        if abs(y) > 0.06:
+            m.box('narra_wood', w - 0.14, 0.062, 0.012, (0, y, 0), tilt, wood * (0.85 + 0.03 * (k % 6)))
+    first = m.objects('SABIT shutter')
+    me = first.children[0].data
+    me.materials.clear()
+    me.materials.append(sg.skin('narra_wood', scale=1.6))
+    bpy.data.objects.remove(first.children[0])
+    bpy.data.objects.remove(first)
+    col = bpy.data.collections.new('SABIT shutters')
+    bpy.context.scene.collection.children.link(col)
+    face = Matrix.Rotation(math.atan2(-n[0], n[1]) + math.pi, 4, 'Z').to_quaternion()
+    b = np.array(blast, float)
+    for p in spots:
+        p = np.array(p, float)
+        o = bpy.data.objects.new('shutter', me)
+        col.objects.link(o)
+        o.rotation_mode = 'QUATERNION'
+        o.rotation_quaternion = face
+        o.location = Vector(p)
+        o.keyframe_insert('location', frame=start)
+        o.keyframe_insert('rotation_quaternion', frame=start)
+        d = p - b
+        far = np.linalg.norm(d)
+        d[2] = 0
+        side = d - n * (d @ n)
+        v = (n * rng.uniform(2.8, 5.0) + side / max(far, 1) * rng.uniform(2.5, 5.0) + np.array([0, 0, rng.uniform(1.5, 4.0)])) * power * 5.5 / max(4.5, far)
+        sb._fly(o, p, v, rng.normal(size=3), rng.uniform(3, 7), int(start + 1 + far * 0.35), start + length, floor, 0.05, 0.25, wall=wall)
+    return col
+
+
+def jars(spots, blast, start=1, floor=0.0, length=60, seed=9, wall=None):
+    """Burnay jars that burst into curved shards. They stand at `spots` until the blast reaches them."""
+    import sabit_vigan as sv
+    rng = np.random.default_rng(seed)
+    clay = _skin_clay()
+    shapes = []
+    for i in range(8):                                                     # pieces of a round wall 14 mm thick
+        a, u = rng.uniform(0.5, 1.1), rng.uniform(0.35, 0.8)
+        n = 5
+        A, r = np.linspace(-a / 2, a / 2, n), 0.33
+        edge = [(-u / 2 + rng.uniform(-0.08, 0.08, n), u / 2 + rng.uniform(-0.08, 0.08, n))][0]
+        v = [(math.cos(t) * q - r, math.sin(t) * q, edge[e][j] * 0.42) for q in (r, r - 0.014) for e in (0, 1) for j, t in enumerate(A)]
+        k = lambda s, e, j: (s * 2 + e) * n + j
+        f = []
+        for j in range(n - 1):
+            f += [(k(0, 0, j), k(0, 0, j + 1), k(0, 1, j + 1), k(0, 1, j)), (k(1, 0, j), k(1, 1, j), k(1, 1, j + 1), k(1, 0, j + 1)), (k(0, 0, j), k(1, 0, j), k(1, 0, j + 1), k(0, 0, j + 1)), (k(0, 1, j), k(0, 1, j + 1), k(1, 1, j + 1), k(1, 1, j))]
+        f += [(k(0, 0, 0), k(0, 1, 0), k(1, 1, 0), k(1, 0, 0)), (k(0, 0, n - 1), k(1, 0, n - 1), k(1, 1, n - 1), k(0, 1, n - 1))]
+        shapes.append(_mesh(f'SABIT jar shard {i}', v, f, clay))
+    col = bpy.data.collections.new('SABIT jar shards')
+    bpy.context.scene.collection.children.link(col)
+    b = np.array(blast, float)
+    for p in spots:
+        p = np.array(p, float)
+        r = sv.prop('burnay_jar', tuple(p), rng.uniform(0, 6))
+        far = np.linalg.norm(p[:2] - b[:2])
+        when = int(start + 1 + far * 0.6)
+        for o in r.children_recursive:
+            _show(o, start - 1000, when)
+        away = np.array([*(p[:2] - b[:2]), 0]) / max(far, 0.1)
+        for k in range(26):
+            o = bpy.data.objects.new('jar shard', shapes[k % 8])
+            col.objects.link(o)
+            o.scale = (rng.uniform(0.45, 1.1),) * 3
+            a, y = rng.uniform(0, math.tau), rng.uniform(0.1, 0.95)
+            d = np.array([math.cos(a), math.sin(a), 0])
+            o.rotation_mode = 'QUATERNION'
+            o.rotation_quaternion = Matrix.Rotation(a, 4, 'Z').to_quaternion()
+            v = (away * rng.uniform(2, 6.5) + d * rng.uniform(0.8, 3.0) + np.array([0, 0, rng.uniform(0.8, 4.5)])) * 4 / max(3.0, far + 1)
+            sb._fly(o, p + d * 0.32 * (1 - abs(y - 0.55)) + [0, 0, y], v, rng.normal(size=3), rng.uniform(4, 16), when, start + length, floor, 0.03, 0.2, wall=wall)
+            _show(o, when)
+    return col
+
+
+def _skin_clay():
+    mat, g, b, _ = sk._material('SABIT burnay clay')
+    p = g.node('ShaderNodeTexCoord').outputs['Object']
+    g.feed(b, 'Base Color', g.mix(sk.lin('#4a2a1d'), sk.lin('#7a4630'), g.noise(p, 9.0, 6.0, 0.6)))
+    g.feed(b, 'Roughness', 0.55)
+    return mat
+
+
+def vigan(name='tour_van', location=(0, 0, 0), house=0.0, start=1, eave=None, slope=27.8, floor=None, wall=None, front=True, hang=(), pots=()):
+    """Blows up the tour van or a timber stack in Vigan. hang lists where shutters hang on the wall, pots where burnay jars stand."""
+    kind = KIND[name]
+    K = sb.KINDS[kind]
+    wall = wall or K['wall']
+    loc = Vector(location)
+    ground = floor if floor is not None else loc.z
+    flat = min(ground(np.array(loc)), loc.z) if callable(ground) else ground
+    out = Vector((math.sin(house), -math.cos(house), 0))
+    foot = loc - out * wall
+    big = kind == 'van'
+    side = (-out.x, -out.y, 0, (-out).dot(foot))
+    t = target(name, loc, house) if big else None
+    made = {'target': t if big else planks(loc, house, start, K['frames'], 1.0, ground, side)}
+    made.update(sb.explosion(kind, loc, start, t, power=0.8, floor=flat, wall=wall, front=front, decal='cobble_crater_decal', turn=house))
+    made['chips'] = chips((foot.x, foot.y, flat), out, start, 230 if big else 260, 12.0 if big else 8.5, 5.0 if big else 2.8, ground, K['frames'] - 6, wall=side,
+                          sets=('vigan_brick', 'whitewash_peeling', 'viaduct_concrete') if big else ('vigan_brick', 'vigan_brick', 'viaduct_concrete'))
+    if hang:
+        made['shutters'] = shutters(hang, out, loc + Vector((0, 0, 1)), start, 1.0, ground, K['frames'], wall=side)
+    if len(pots):
+        made['jars'] = jars(pots, loc, start, ground, K['frames'] - 4, wall=side)
+    if eave:
+        made['tiles'] = tiles(*eave, slope=slope, start=start, rows=4 if big else 2, floor=ground, length=K['frames'], centre=(foot.x, foot.y, 0) if big else (loc.x, loc.y, 0), wall=side)
+    return made
+
+
 # ------------------------------------------------------------------ what is left, for a game
 def export_wreck(name, path, triangles=9000, pieces=5, image=1024):
     """Writes the burnt-out hull and its biggest torn panels, lying where they fell, as one .glb with a single material."""
     bpy.context.scene.render.fps = 24
     kind = KIND[name]
     K = sb.KINDS[kind]
+    loose = planks(length=K['frames'], wall=(0, 1, 0, K['wall'])) if name == 'timber_stack' else []
     root = target(name)
-    hull, bits = sb.wreck(root, None, 1.0, 1, K['frames'], K['throw'] * 0.3, 0.0, wall=(0, 1, 0, K['wall']), hold=K.get('hold', 0.45), big=K.get('big', 0.42), core=K.get('core'))
+    hull, bits = ([], []) if loose else sb.wreck(root, None, 0.8 if name == 'tour_van' else 1.0, 1, K['frames'], K['throw'] * 0.3, 0.0, wall=(0, 1, 0, K['wall']), hold=K.get('hold', 0.45), big=K.get('big', 0.42), core=K.get('core'))
     bpy.context.scene.frame_set(1 + K['frames'])
     dg = bpy.context.evaluated_depsgraph_get()
 
@@ -374,7 +606,10 @@ def export_wreck(name, path, triangles=9000, pieces=5, image=1024):
         return mat
     steel, char = material('burnt_steel', 0.62, 0.3), material('charred', 0.13, 0.0)
     size = lambda o: Vector(o.dimensions).length
-    keep = [(f'{name}_hull', hull[0], triangles)] + [(f'{name}_panel_{i + 1}', o, 700) for i, o in enumerate(sorted(bits, key=size, reverse=True)[:pieces])]
+    if loose:                                                               # thrown planks end where they fell; the pile stays together
+        bpy.data.objects.remove(root.children[0])
+        root.matrix_world = Matrix()
+    keep = [(f'{name}_plank_{i + 1}', o, 300) for i, o in enumerate(o for o in loose if size(o) > 0.8)] if loose else [(f'{name}_hull', hull[0], triangles)] + [(f'{name}_panel_{i + 1}', o, 700) for i, o in enumerate(sorted(bits, key=size, reverse=True)[:pieces])]
     out = bpy.data.objects.new(f'{name}_wreck', None)
     bpy.context.scene.collection.objects.link(out)
     total = 0
@@ -383,17 +618,19 @@ def export_wreck(name, path, triangles=9000, pieces=5, image=1024):
         me.transform(root.matrix_world.inverted() @ o.matrix_world)
         import bmesh
         names = [x.name if x else '' for x in me.materials]
-        soft = [any(k in x for k in ('rubber', 'dark', 'timber', 'cloth')) for x in names]
+        soft = [any(k in x for k in ('rubber', 'dark', 'timber', 'narra', 'cloth')) for x in names]
         bm = bmesh.new()
         bm.from_mesh(me)
-        bmesh.ops.delete(bm, geom=[p for p in bm.faces if 'cloth' in names[p.material_index]], context='FACES')      # burnt away
+        bmesh.ops.delete(bm, geom=[p for p in bm.faces if 'cloth' in names[p.material_index] or 'glass' in names[p.material_index]], context='FACES')      # burnt away
         for p in bm.faces:
             p.material_index = int(soft[p.material_index])
         bm.to_mesh(me)
         bm.free()
+        slot = [p.material_index for p in me.polygons]
         me.materials.clear()
         me.materials.append(steel)
         me.materials.append(char)
+        me.polygons.foreach_set('material_index', slot)
         if not me.polygons:
             continue
         for a in list(me.color_attributes):
