@@ -1,0 +1,62 @@
+{
+ "place": "intramuros",
+ "seed": 4,
+ "time": "after_rain",
+ "fov_x_deg": 60,
+ "overscan": 1.4,
+ "width": 3840,
+ "height": 2160,
+ "camera_m": {
+  "at": [
+   -32,
+   -45,
+   2.2
+  ],
+  "looking": "north, level",
+  "axes": "Blender, Z up"
+ },
+ "layers": [
+  {
+   "name": "01 Foreground",
+   "file": "01_foreground.png",
+   "near_m": 0.05,
+   "far_m": 16.2,
+   "distance_m": 12
+  },
+  {
+   "name": "02 Street",
+   "file": "02_street.png",
+   "near_m": 16.2,
+   "far_m": 34,
+   "distance_m": 26
+  },
+  {
+   "name": "03 Landmark",
+   "file": "03_landmark.png",
+   "near_m": 34,
+   "far_m": 56,
+   "distance_m": 42
+  },
+  {
+   "name": "04 Far buildings",
+   "file": "04_far_buildings.png",
+   "near_m": 56,
+   "far_m": 3000,
+   "distance_m": 130
+  },
+  {
+   "name": "05 Clouds",
+   "file": "05_clouds.png",
+   "near_m": 2000,
+   "far_m": 20000,
+   "distance_m": 2500
+  },
+  {
+   "name": "06 Sky",
+   "file": "06_sky.png",
+   "near_m": 20000,
+   "far_m": 1000000.0,
+   "distance_m": 6000
+  }
+ ]
+}

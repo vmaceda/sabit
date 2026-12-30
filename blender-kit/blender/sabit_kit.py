@@ -410,7 +410,7 @@ def parallax_plates(folder=None, camera=None):
     if camera is None:
         cam = bpy.data.cameras.new('SABIT Parallax Camera')
         cam.angle_x = math.radians(spec['fov_x_deg'])
-        cam.clip_end = 5000
+        cam.clip_end = max(5000, 1.5 * max(l['distance_m'] for l in spec['layers']))
         camera = bpy.data.objects.new('SABIT Parallax Camera', cam)
         camera.rotation_euler = (math.pi / 2, 0, 0)
         sc.collection.objects.link(camera)
