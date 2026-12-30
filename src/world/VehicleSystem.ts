@@ -53,6 +53,8 @@ const RULES: Record<VehicleKind, Rules> = {
   canal_barge: { blast: 'barge', name: 'canal barge', hp: 480, radius: 10, damage: 190, middle: new Vector3(0, 0.8, 0), half: new Vector3(1.7, 0.8, 5), blasts: [{ at: new Vector3(0, 0.3, 1.5), delay: 0 }] },
   supply_truck: { blast: 'truck', name: 'supply truck', hp: 440, radius: 10, damage: 190, middle: new Vector3(0, 1.3, 0.05), half: new Vector3(1.05, 1.3, 2.65), blasts: [{ at: new Vector3(0, 0.1, 0.3), delay: 0 }] },
   genset: { blast: 'genset', name: 'generator', hp: 110, radius: 7, damage: 120, middle: new Vector3(0, 0.65, 0), half: new Vector3(0.85, 0.65, 0.5), blasts: [{ at: new Vector3(0, 0.1, 0), delay: 0 }] },
+  bus: { blast: 'jeepney', name: 'bus', hp: 620, radius: 12, damage: 210, middle: new Vector3(0, 1.55, 0), half: new Vector3(1.25, 1.55, 5.25), blasts: [{ at: new Vector3(0, 0.1, 1.5), delay: 0 }, { at: new Vector3(0, 0.1, -3.2), delay: 0.28 }] },
+  gas_tank_trailer: { blast: 'truck', name: 'gas tanker', hp: 380, radius: 13, damage: 230, middle: new Vector3(0, 1.5, 0), half: new Vector3(1.2, 1.5, 4), blasts: [{ at: new Vector3(0, 0.6, -1.4), delay: 0 }, { at: new Vector3(0, 0.6, 1.8), delay: 0.16 }] },
   timber_stack: { blast: 'genset', name: 'timber stack', hp: 260, radius: 6, damage: 110, surface: 'wood', middle: new Vector3(0, 0.52, 0), half: new Vector3(1.2, 0.52, 0.5), blasts: [{ at: new Vector3(0, 0.1, 0), delay: 0 }] },
 };
 /** Small fires. */

@@ -18,7 +18,7 @@ import { turn } from './Checks';
 import type { Item, PlacedWire } from './Kit';
 import { stageMaterials } from './StageTextures';
 import { breakables } from './Breakables';
-import { ModelPainter, type StageModels, rainfall } from './StageModels';
+import { ModelPainter, type StageModels, ashfall, rainfall } from './StageModels';
 import { type StagePlan, VEHICLE_SIZE } from './index';
 
 export { loadStageModels } from './StageModels';
@@ -71,6 +71,7 @@ export class StageBuilder {
       this.group.add(painted);
     }
     if (plan.look.rain) this.group.add(rainfall(plan.look.rain));
+    if (plan.look.ash) this.group.add(ashfall(plan.look.ash.fall, plan.look.ash.embers));
     if (!drawn) for (const l of kit.lights) {
       const p = new PointLight(l.color, l.power, l.reach, 2);
       p.position.set(l.x, l.y, l.z);

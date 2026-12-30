@@ -30,7 +30,7 @@ export function createSky(sunDir: Vector3): Mesh<SphereGeometry, ShaderMaterial>
     depthWrite: false,
     fog: false,
     uniforms: {
-      sunDir: { value: sunDir }, time: { value: 0 }, zenith: v(), mid: v(), low: v(), east: v(), glow: v(), cloudLit: v(), cloudDark: v(),
+      sunDir: { value: sunDir }, time: { value: 0 }, disc: { value: 26 }, zenith: v(), mid: v(), low: v(), east: v(), glow: v(), cloudLit: v(), cloudDark: v(),
       cover: { value: 0.5 }, steps: { value: 0 }, tNoise: { value: (noise ??= cloudNoise()) },
     },
     vertexShader: /* glsl */ `
@@ -42,6 +42,7 @@ export function createSky(sunDir: Vector3): Mesh<SphereGeometry, ShaderMaterial>
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
+      uniform float disc;
       uniform vec3 sunDir, zenith, mid, low, east, glow, cloudLit, cloudDark;
       uniform float time, cover;
       uniform int steps;
@@ -71,7 +72,7 @@ export function createSky(sunDir: Vector3): Mesh<SphereGeometry, ShaderMaterial>
         vec3 col = mix(horizon, mid, smoothstep(0.0, 0.22, y));
         col = mix(col, zenith, smoothstep(0.12, 0.62, y));
         col += glow * (pow(mu, 12.0) * 0.55 + pow(mu, 90.0) * 1.2);
-        col += vec3(1.0, 0.82, 0.55) * smoothstep(0.9992, 0.9997, mu) * 26.0;
+        col += vec3(1.0, 0.82, 0.55) * smoothstep(0.9992, 0.9997, mu) * disc;
         if (steps > 0 && d.y > 0.035) {
           float from = 0.9 / d.y;
           float ds = 0.8 / d.y / float(steps);
@@ -122,6 +123,7 @@ export function dressSky(sky: Mesh<SphereGeometry, ShaderMaterial>, look: Look, 
   for (const [key, c] of [['zenith', s.zenith], ['mid', s.mid], ['low', s.low], ['east', s.far], ['glow', s.glow], ['cloudLit', s.cloudLit], ['cloudDark', s.cloudDark]] as const) {
     (u[key]?.value as Vector3).set(...c);
   }
+  (u.disc as { value: number }).value = look.sun.hidden ? 0 : 26;
   (u.cover as { value: number }).value = s.cover;
   (u.steps as { value: number }).value = s.volume ? steps : 0;
 }

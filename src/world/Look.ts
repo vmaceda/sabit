@@ -4,7 +4,8 @@ export type RGB = [number, number, number];
 export interface Look {
   id: string;
   name: string;
-  sun: { direction: RGB; color: string; power: number };
+  /** `hidden`: the light comes from there, but no disc is seen. */
+  sun: { direction: RGB; color: string; power: number; hidden?: boolean };
   sky: {
     zenith: RGB;
     mid: RGB;
@@ -29,6 +30,8 @@ export interface Look {
   lamps?: number;
   /** How hard it rains, 0..1. */
   rain?: number;
+  /** How thick the ash falls, 0..1, and how many of its flakes still glow. */
+  ash?: { fall: number; embers: number };
   grade: { gain: RGB; lift: RGB; saturation: number; contrast: number };
 }
 

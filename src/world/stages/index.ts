@@ -4,6 +4,7 @@ import type { Look } from '../Look.ts';
 import { NavGrid } from '../NavGrid.ts';
 import { type Report, check } from './Checks.ts';
 import { type Layout, type ModuleSpec, layOut } from './Grid.ts';
+import { ABO } from './Abo.ts';
 import { BINONDO } from './Binondo.ts';
 import { DIVISORIA } from './Divisoria.ts';
 import * as intramuros from './Intramuros.ts';
@@ -34,6 +35,7 @@ export const LOCATIONS: Record<string, Location> = {
   vigan: VIGAN,
   binondo: BINONDO,
   divisoria: DIVISORIA,
+  abo: ABO,
 };
 
 export interface StagePlan {
@@ -56,7 +58,7 @@ const hash = (seed: number, salt: number): number => Math.imul((seed ^ (salt * 0
 
 /** Width, height and length of everything that parks. */
 export const VEHICLE_SIZE: Record<PlacedVehicle['kind'], readonly [number, number, number]> = { jeepney: [2, 2.6, 6], tricycle: [1.9, 1.9, 1.9], tour_van: [1.9, 2.1, 4.8], delivery_truck: [2.1, 2.9, 5.6], delivery_trike: [1.3, 1.7, 2.6], canal_barge: [3.4, 1.6, 10],
-  supply_truck: [2.1, 2.6, 5.3], genset: [1.7, 1.3, 1], timber_stack: [2.4, 1.05, 1],
+  supply_truck: [2.1, 2.6, 5.3], genset: [1.7, 1.3, 1], timber_stack: [2.4, 1.05, 1], bus: [2.5, 3.1, 10.5], gas_tank_trailer: [2.4, 3, 8],
 };
 
 export function propSolids(kit: Kit, footprint: Location['footprint']): Solid[] {

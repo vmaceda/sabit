@@ -161,7 +161,8 @@ function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
   k.model('skyline');
   // Every street block brings vehicles. All of them would be one long traffic jam that goes up in a chain, so the best spread few stay.
   k.shuffle(parked);
-  const stay = spread(parked, VEHICLES, parked.filter((v) => v.y < 0));
+  // Boats, and what only this place has, come before the jeepneys.
+  const stay = spread(parked, VEHICLES, [...parked.filter((v) => v.y < 0), ...spread(parked.filter((v) => v.kind === 'bus' || v.kind === 'gas_tank_trailer'), 4)]);
   // A few of the timber stacks go up in flames; the rest are only something to hide behind.
   const dry = spread(stacks, DRY_STACKS);
   [...stay, ...dry].forEach((v, i) => k.vehicle(v.kind, v.x, v.z, v.yaw, i, v.y));

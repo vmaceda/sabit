@@ -14,6 +14,7 @@ const RECIPES: Record<string, Recipe> = {
   vigan: { damp: 0.8, dirt: 1, weeds: 0.8, leaves: 0.8, litter: 0.1, pots: 0.75, bags: 0.04, blossom: 0.4, cables: 0.7, washing: 0.3, pails: 0.15 },
   binondo: { damp: 0.8, dirt: 0.7, weeds: 0.25, leaves: 0.1, litter: 0.7, pots: 0.2, bags: 0.4, blossom: 0, cables: 0.35, washing: 0.4, pails: 0.35 },
   divisoria: { damp: 0.9, dirt: 0.8, weeds: 0.12, leaves: 0.1, litter: 1, pots: 0.05, bags: 0.55, blossom: 0, cables: 0.6, washing: 0.3, pails: 0.6 },
+  abo: { damp: 0.25, dirt: 1, weeds: 0, leaves: 0, litter: 0.45, pots: 0, bags: 0.2, blossom: 0, cables: 0.35, washing: 0.05, pails: 0.35 },
 };
 
 const LEAF = ['#7a5a26', '#8f7430', '#5d5a24', '#6b4320', '#a08438'];

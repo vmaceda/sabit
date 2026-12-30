@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type InterleavedBufferAttribute, LineSegments, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type InterleavedBufferAttribute, LineSegments, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Points, RepeatWrapping,
   SRGBColorSpace, ShaderMaterial, type Texture, TextureLoader, Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -69,6 +69,21 @@ export async function loadStageModels(id: string): Promise<StageModels> {
   return { models, pictures };
 }
 
+/** Surfaces whose texture is laid on from the sides and from above, and the metres one picture covers: their files hold no coordinates. */
+const PLACED: Record<string, number> = { volcanic_ash: 3, lava_rock: 3, scorched_plaster: 2, adobe_block: 2, viaduct_concrete: 2 };
+
+function placed(position: ArrayLike<number>, normal: ArrayLike<number>, tile: number, flat: boolean): Float32Array {
+  const uv = new Float32Array((position.length / 3) * 2);
+  for (let i = 0; i < position.length / 3; i++) {
+    const [x, y, z] = [position[i * 3], position[i * 3 + 1], position[i * 3 + 2]] as [number, number, number];
+    const [a, b, c] = [normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]].map((v) => Math.abs(v as number)) as [number, number, number];
+    const up = flat || (b >= a && b >= c);
+    uv[i * 2] = (up || c >= a ? x : z) / tile;
+    uv[i * 2 + 1] = (up ? z : -y) / tile;
+  }
+  return uv;
+}
+
 function read(mesh: Mesh): Part {
   const g = mesh.geometry as BufferGeometry;
   const flat = (name: string, size: number, scale = 1): Float32Array | null => {
@@ -79,9 +94,12 @@ function read(mesh: Mesh): Part {
     return out;
   };
   const position = new BufferAttribute(flat('position', 3) as Float32Array, 3).applyMatrix4(mesh.matrixWorld);
+  const material = (mesh.material as Material).name;
+  const normal = flat('normal', 3) as Float32Array;
+  const tile = PLACED[material];
   return {
-    material: (mesh.material as Material).name, position: position.array as Float32Array, normal: flat('normal', 3) as Float32Array,
-    uv: flat('uv', 2, UV_SPAN), color: flat('color', 3), index: (g.index as BufferAttribute).array,
+    material, position: position.array as Float32Array, normal,
+    uv: flat('uv', 2, UV_SPAN) ?? (tile ? placed(position.array, normal, tile, material === 'volcanic_ash') : null), color: flat('color', 3), index: (g.index as BufferAttribute).array,
   };
 }
 
@@ -148,7 +166,7 @@ class Merge {
 }
 
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
-const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|leaf_cards)$/;
+const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards)$/;
 const UP = new Vector3(0, 1, 0);
 const matrixOf = (m: { x: number; y: number; z: number; yaw: number }): Matrix4 => new Matrix4().makeRotationAxis(UP, m.yaw).setPosition(m.x, m.y, m.z);
 
@@ -169,6 +187,12 @@ export class ModelPainter {
     if (name === 'glow' || name === 'glow_red') {
       const c = name === 'glow' ? new Color(1, 0.62, 0.3) : new Color(1, 0.1, 0.05);
       return new MeshBasicMaterial({ color: c.multiplyScalar(0.7 + 2.1 * lamps), vertexColors: true });
+    }
+    if (name === 'lava') {
+      const m = new MeshBasicMaterial({ vertexColors: true });
+      m.onBeforeCompile = this.crust(lamps > 0 ? 1.15 : 1.6);
+      m.customProgramCacheKey = () => `lava-${lamps > 0}`;
+      return m;
     }
     const map = picture('base');
     if (name === 'car_paint') return new MeshPhysicalMaterial({ roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.07, vertexColors: true });
@@ -191,6 +215,7 @@ export class ModelPainter {
     // Turned over like the pictures themselves: glTF space runs the other way.
     m.normalScale.set(1, -1);
     if (name === 'leaf_cards') { m.alphaTest = 0.45; m.side = DoubleSide; }
+    if (name === 'volcanic_ash') m.normalScale.multiplyScalar(0.38);
     if (name === 'tarp_blue') m.side = DoubleSide;
     if (name === 'narra_wood') m.userData.shaderPatch = rooms(lamps);
     if (name === 'rain_asphalt' || name === 'market_floor_wet') {
@@ -235,6 +260,33 @@ export class ModelPainter {
         }`).replace('#include <opaque_fragment>', `#include <opaque_fragment>
         // The mirrored flash of an explosion right above would be too bright to store.
         gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(24.0));`);
+    };
+  }
+
+  /** Molten rock: the model's colour says how hot it is, dark plates of crust drift over it. */
+  private crust(power: number): NonNullable<Material['onBeforeCompile']> {
+    return (shader) => {
+      shader.uniforms.waveTime = this.time;
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 lavaAt;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nlavaAt = (modelMatrix * vec4(position, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
+        uniform float waveTime;
+        varying vec3 lavaAt;
+        float lavaHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+        float lavaNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(lavaHash(i), lavaHash(i + vec2(1.0, 0.0)), f.x), mix(lavaHash(i + vec2(0.0, 1.0)), lavaHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        void main() {`).replace('#include <color_fragment>', `
+        {
+          // Far off, on the volcano, the same pattern in a larger size.
+          float wide = length(lavaAt.xz) > 90.0 ? 0.04 : 1.0;
+          vec2 p = (lavaAt.xz + lavaAt.y * vec2(0.7, 0.4)) * wide + vec2(0.0, waveTime * 0.12);
+          float n = lavaNoise(p * 2.3) * 0.6 + lavaNoise(p * 6.1 + 7.0) * 0.4;
+          float open = smoothstep(0.62, 0.36, abs(n - 0.45) * 2.6);
+          float beat = 0.88 + 0.12 * sin(waveTime * 1.3 + lavaAt.x * 0.4 + lavaAt.z * 0.3);
+          diffuseColor.rgb = vColor.rgb * (0.22 + 1.5 * open) * beat * ${power.toFixed(2)} * 2.0;
+        }`);
     };
   }
 
@@ -365,7 +417,7 @@ export class ModelPainter {
       mesh.geometry.computeBoundingBox();
       min.min((mesh.geometry.boundingBox as { min: Vector3 }).min);
       max.max((mesh.geometry.boundingBox as { max: Vector3 }).max);
-      mesh.receiveShadow = !/^glow/.test(name);
+      mesh.receiveShadow = !/^(glow|lava)/.test(name);
       mesh.castShadow = shadows && name === 'leaf_cards';
       g.add(mesh);
     }
@@ -444,6 +496,53 @@ function rooms(lamps: number): NonNullable<Material['onBeforeCompile']> {
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += roomLight;');
   };
+}
+
+/** Flakes of ash that sink and drift around the camera wherever it goes. Some still glow. */
+export function ashfall(strength: number, embers: number): Points {
+  const n = Math.round(2200 * strength);
+  const at = new Float32Array(n * 3);
+  const kind = new Float32Array(n * 2);
+  const random = mulberry32(11);
+  for (let i = 0; i < n; i++) {
+    at.set([random(), random(), random()], i * 3);
+    kind.set([random(), random() < embers * 0.25 ? 1 : 0], i * 2);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(at, 3));
+  g.setAttribute('kind', new BufferAttribute(kind, 2));
+  const time = { value: 0 };
+  const ash = new Points(g, new ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { time, shade: { value: embers > 0 ? new Color(0.2, 0.15, 0.13) : new Color(0.3, 0.29, 0.28) } },
+    vertexShader: `
+      attribute vec2 kind;
+      uniform float time;
+      varying float fade;
+      varying float hot;
+      void main() {
+        vec3 box = vec3(24.0, 13.0, 24.0);
+        float s = kind.x * 40.0;
+        vec3 p = position * box + vec3(0.45 * time + 0.35 * sin(time * 0.9 + s), (kind.y > 0.5 ? 0.35 : -0.55) * time * (0.7 + 0.6 * kind.x), 0.2 * time + 0.35 * cos(time * 0.7 + s * 1.3));
+        p = mod(p - cameraPosition, box) - box * vec3(0.5, 0.45, 0.5) + cameraPosition;
+        float d = distance(p, cameraPosition);
+        fade = smoothstep(12.0, 5.0, d) * smoothstep(0.8, 2.0, d);
+        hot = kind.y * (0.6 + 0.4 * sin(time * 7.0 + s));
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+        gl_PointSize = clamp((10.0 + 12.0 * kind.x) / max(d, 0.5), 1.0, 9.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 shade;
+      varying float fade;
+      varying float hot;
+      void main() {
+        float r = length(gl_PointCoord - 0.5) * 2.0;
+        gl_FragColor = vec4(mix(shade, vec3(2.4, 0.75, 0.16), hot), fade * smoothstep(1.0, 0.2, r) * (0.5 + 0.45 * hot));
+      }`,
+  }));
+  ash.frustumCulled = false;
+  ash.renderOrder = 900;
+  ash.onBeforeRender = () => { time.value = (performance.now() / 1000) % 1000; };
+  return ash;
 }
 
 /** Streaks that fall around the camera wherever it goes. */
