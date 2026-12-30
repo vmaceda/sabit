@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type InterleavedBufferAttribute, LineSegments, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type InterleavedBufferAttribute, LineSegments, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping,
   SRGBColorSpace, ShaderMaterial, type Texture, TextureLoader, Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -148,7 +148,7 @@ class Merge {
 }
 
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
-const NO_SHADOW = /^(cobble_dry|rain_asphalt|water|canal_mud|glow|glow_red|leaf_cards)$/;
+const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|leaf_cards)$/;
 const UP = new Vector3(0, 1, 0);
 const matrixOf = (m: { x: number; y: number; z: number; yaw: number }): Matrix4 => new Matrix4().makeRotationAxis(UP, m.yaw).setPosition(m.x, m.y, m.z);
 
@@ -171,6 +171,12 @@ export class ModelPainter {
       return new MeshBasicMaterial({ color: c.multiplyScalar(0.7 + 2.1 * lamps), vertexColors: true });
     }
     const map = picture('base');
+    if (name === 'car_paint') return new MeshPhysicalMaterial({ roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.07, vertexColors: true });
+    if (name === 'chrome' || name === 'car_glass') {
+      const m = new MeshStandardMaterial({ roughness: name === 'chrome' ? 0.14 : 0.05, metalness: name === 'chrome' ? 1 : 0, vertexColors: true });
+      m.envMapIntensity = name === 'chrome' ? 1.2 : 1.7;
+      return m;
+    }
     if (!map) {
       const [roughness, metalness] = ({ metal: [0.42, 0.85], paint: [0.45, 0], water: [0.05, 0], rubber: [0.9, 0], dark: [0.25, 0.1], cloth: [0.88, 0] } as Record<string, [number, number]>)[name] ?? [0.8, 0];
       const m = new MeshStandardMaterial({ roughness, metalness, vertexColors: true, side: name === 'cloth' ? DoubleSide : 0 });
@@ -185,7 +191,8 @@ export class ModelPainter {
     // Turned over like the pictures themselves: glTF space runs the other way.
     m.normalScale.set(1, -1);
     if (name === 'leaf_cards') { m.alphaTest = 0.45; m.side = DoubleSide; }
-    if (name === 'rain_asphalt') {
+    if (name === 'tarp_blue') m.side = DoubleSide;
+    if (name === 'rain_asphalt' || name === 'market_floor_wet') {
       // Seen flat along the street, its full relief would look like a ploughed field.
       m.normalScale.multiplyScalar(0.4);
       m.userData.shaderPatch = this.mats.puddlesInPlace();

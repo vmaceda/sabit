@@ -103,6 +103,10 @@ export class WeaponSystem {
     this.flash.group.visible = false;
     this.resetAmmo();
     this.show('ar15');
+    // The other guns are put together while nothing else happens, so the first swap does not stutter.
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 400));
+    const warm = (rest: WeaponId[]): void => { if (rest.length) idle(() => { this.factory.get(rest[0]!); warm(rest.slice(1)); }); };
+    warm(WEAPON_ORDER.filter((w) => w !== 'ar15'));
     this.factory.onReplaced = (id) => { if (id === this.current) this.show(id); };
     engine.onPreRender = (r) => this.renderScope(r);
     this.resizeScope();

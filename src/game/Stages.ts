@@ -6,7 +6,7 @@ export interface StageChoice {
 
 export const FIXED = 'manila';
 /** Locations that are put together afresh for every match. */
-export const RANDOM = ['intramuros', 'vigan', 'binondo'] as const;
+export const RANDOM = ['intramuros', 'vigan', 'binondo', 'divisoria'] as const;
 const known = (id: string | null): id is string => id === FIXED || (RANDOM as readonly string[]).includes(id ?? '');
 
 /** Reads `?stage=<location>&seed=<number>`. Without a seed the location is fixed but every match is new. */

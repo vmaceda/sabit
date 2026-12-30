@@ -1,14 +1,13 @@
 import {
-  AdditiveBlending, BoxGeometry, type BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide,
-  ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, Path, PlaneGeometry, Quaternion, Euler,
-  ShaderMaterial, Shape, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3,
+  AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide,
+  ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, type Object3D, Path, PlaneGeometry, Quaternion, Euler,
+  ShaderMaterial, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { normalizeGeometry } from '../world/Batcher';
-import { TileNoise, bakePBR } from '../world/Textures';
-import { lerp, smoothstep } from '../core/math';
+import { type MatName, type Mats, buildMaterials, chamfered, engraving, machined, wornMaterials } from './WeaponSurface';
 import { HandRig } from './HandRig';
 import type { WeaponId } from './WeaponDefs';
 
@@ -33,98 +32,37 @@ export interface WeaponModel {
   triangles: number;
 }
 
-interface Mats {
-  gunmetal: MeshStandardMaterial;
-  black: MeshStandardMaterial;
-  anodized: MeshStandardMaterial;
-  bronze: MeshStandardMaterial;
-  polymer: MeshStandardMaterial;
-  tan: MeshStandardMaterial;
-  knurl: MeshStandardMaterial;
-  steel: MeshStandardMaterial;
-  brass: MeshStandardMaterial;
-  accent: MeshStandardMaterial;
-}
-
-function buildMaterials(): Mats {
-  const n = new TileNoise(404);
-  // Machined steel: long directional scratches, slightly polished on the high spots.
-  const brushed = bakePBR(512, 0.11, 0.7, (u, v, t) => {
-    const s = n.sample(u * 0.06, v, 256) * 0.6 + n.sample(u * 0.2, v, 128) * 0.4;
-    const wear = smoothstep(0.62, 0.8, n.fbm(u, v, 6, 4));
-    const k = 0.78 + s * 0.2 + wear * 0.12;
-    t.r = t.g = t.b = k;
-    t.height = s * 0.35;
-    t.rough = 0.34 + s * 0.2 - wear * 0.12;
-    t.metal = 0.96;
-  });
-  // Bead-blasted, dyed aluminium.
-  const blasted = bakePBR(512, 0.06, 0.45, (u, v, t) => {
-    const g = n.sample(u, v, 220);
-    const smudge = n.fbm(u, v, 5, 4);
-    t.r = t.g = t.b = 0.88 + g * 0.1 - smudge * 0.08;
-    t.height = g * 0.5;
-    t.rough = 0.44 + smudge * 0.2 + g * 0.06;
-    t.metal = 0.82;
-  });
-  // Moulded polymer with laser stippling.
-  const stipple = bakePBR(512, 0.035, 1.6, (u, v, t) => {
-    const x = (u * 20 + (Math.floor(v * 20) % 2) * 0.5) % 1;
-    const y = (v * 20) % 1;
-    const dot = 1 - smoothstep(0.2, 0.42, Math.hypot(x - 0.5, y - 0.5));
-    t.r = t.g = t.b = 0.86 + dot * 0.12;
-    t.height = dot;
-    t.rough = lerp(0.78, 0.58, dot);
-    t.metal = 0;
-  });
-  const smoothPoly = bakePBR(256, 0.05, 0.5, (u, v, t) => {
-    const g = n.sample(u, v, 128);
-    t.r = t.g = t.b = 0.9 + g * 0.08;
-    t.height = g * 0.4;
-    t.rough = 0.56 + g * 0.12;
-    t.metal = 0;
-  });
-  // Diamond knurling for turrets, controls and grips.
-  const diamond = bakePBR(256, 0.012, 5, (u, v, t) => {
-    const a = Math.abs((((u + v) * 6) % 1) - 0.5);
-    const b = Math.abs((((u - v + 2) * 6) % 1) - 0.5);
-    const h = Math.min(a, b) * 2;
-    t.r = t.g = t.b = 0.8 + h * 0.2;
-    t.height = h;
-    t.rough = 0.4;
-    t.metal = 0.9;
-  });
-  const make = (m: { map: Texture; normalMap: Texture; ormMap: Texture }, color: string, ns: number, extra: object = {}): MeshStandardMaterial => {
-    const mat = new MeshStandardMaterial({
-      map: m.map, normalMap: m.normalMap, roughnessMap: m.ormMap, metalnessMap: m.ormMap, roughness: 1, metalness: 1, color, ...extra,
-    });
-    mat.normalScale.set(ns, ns);
-    return mat;
-  };
-  return {
-    gunmetal: make(brushed, '#4c5157', 0.35),
-    black: make(blasted, '#24272b', 0.4),
-    anodized: make(blasted, '#3a4148', 0.4),
-    bronze: make(blasted, '#96683c', 0.4),
-    polymer: make(stipple, '#25282b', 0.8),
-    tan: make(smoothPoly, '#a98d66', 0.5),
-    knurl: make(diamond, '#3b3f44', 0.9),
-    steel: make(brushed, '#b9bfc4', 0.35),
-    brass: make(brushed, '#d8a548', 0.25),
-    accent: new MeshStandardMaterial({ color: '#ff8a1e', roughness: 0.4, metalness: 0.2, emissive: '#ff6a00', emissiveIntensity: 0.35 }),
-  };
-}
-
-type MatName = keyof Mats;
 type V2 = [number, number];
 
 /** Kitbash helper: +f is towards the muzzle (-Z), +u is up, +x is right. */
 class Kit {
   private readonly bins = new Map<PartName, Map<MatName, BufferGeometry[]>>();
+  private readonly marks: [PartName, Mesh][] = [];
   part: PartName = 'body';
+  /** Thin round bars bend everywhere, so their finish does not wear as an edge does. */
+  private round = false;
 
-  add(mat: MatName, geo: BufferGeometry, x = 0, u = 0, f = 0, rot?: Euler): this {
+  /** `lite` leaves out everything too small to see on a gun in someone else's hands. */
+  constructor(readonly lite = false) {}
+
+  add(mat: MatName, geo: BufferGeometry, x = 0, u = 0, f = 0, rot?: Euler, keepNormals = false): this {
+    if (this.lite) {
+      geo.computeBoundingSphere();
+      if (geo.boundingSphere!.radius < 0.009) return this;
+    }
     const g = normalizeGeometry(geo, null);
+    if (!this.lite) {
+      machined(g, keepNormals, this.round ? 0.45 : 1);
+      // Grain and scratches run along the gun on top as they do on its sides.
+      const n = g.getAttribute('normal');
+      const uv = g.getAttribute('uv');
+      for (let i = 0; i < n.count; i += 3) {
+        const y = Math.abs(n.getY(i) + n.getY(i + 1) + n.getY(i + 2));
+        if (y > Math.abs(n.getX(i) + n.getX(i + 1) + n.getX(i + 2)) && y > Math.abs(n.getZ(i) + n.getZ(i + 1) + n.getZ(i + 2))) {
+          for (let k = i; k < i + 3; k++) uv.setXY(k, uv.getY(k), uv.getX(k));
+        }
+      }
+    }
     g.applyMatrix4(new Matrix4().compose(new Vector3(x, u, -f), rot ? new Quaternion().setFromEuler(rot) : new Quaternion(), new Vector3(1, 1, 1)));
     const bin = this.bins.get(this.part) ?? new Map<MatName, BufferGeometry[]>();
     const list = bin.get(mat) ?? [];
@@ -136,8 +74,15 @@ class Kit {
 
   /** Rounded block: width (x), height (u), length (f). */
   block(mat: MatName, x: number, u: number, f: number, w: number, h: number, l: number, r = 0.002, rot?: Euler): this {
+    if (this.lite) return this.add(mat, new BoxGeometry(w, h, l), x, u, f, rot);
     const rr = Math.min(r, w / 2.05, h / 2.05, l / 2.05);
-    return this.add(mat, new RoundedBoxGeometry(w, h, l, 3, rr), x, u, f, rot);
+    return this.add(mat, new RoundedBoxGeometry(w, h, l, Math.max(w, h, l) < 0.03 ? 2 : 3, rr), x, u, f, rot, true);
+  }
+
+  /** Engraved lettering that moves with the current part. */
+  mark(...args: Parameters<typeof engraving>): this {
+    if (!this.lite) this.marks.push([this.part, engraving(...args)]);
+    return this;
   }
 
   /** Side-profile plate extruded across the gun, with real bevels. */
@@ -151,9 +96,9 @@ class Kit {
     } else {
       shape.setFromPoints(pts);
     }
-    for (const h of holes) shape.holes.push(new Path(h.map(([a, b]) => new Vector2(a, b))));
+    if (!this.lite) for (const h of holes) shape.holes.push(new Path(h.map(([a, b]) => new Vector2(a, b))));
     const g = new ExtrudeGeometry(shape, {
-      depth: Math.max(0.0005, width - bevel * 2), bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.9, bevelOffset: -bevel * 0.9, bevelSegments: 3, curveSegments: 14,
+      depth: Math.max(0.0005, width - bevel * 2), bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.9, bevelOffset: -bevel * 0.9, bevelSegments: this.lite ? 1 : 3, curveSegments: this.lite ? 3 : 14,
     });
     g.translate(0, 0, -(width - bevel * 2) / 2);
     g.rotateY(Math.PI / 2);
@@ -162,13 +107,14 @@ class Kit {
 
   /** Turned part on the bore axis from [forward, radius] stations. */
   turned(mat: MatName, stations: V2[], x = 0, u = 0, seg = 40): this {
-    const g = new LatheGeometry(stations.map(([f, r]) => new Vector2(Math.max(r, 0.00001), f)), seg);
+    const g = new LatheGeometry(this.lite ? stations.map(([f, r]) => new Vector2(Math.max(r, 0.00001), f)) : chamfered(stations), this.lite ? 8 : seg);
     g.rotateX(-Math.PI / 2);
     return this.add(mat, g, x, u, 0);
   }
 
   /** Barrel section with milled flutes. */
   fluted(mat: MatName, f0: number, f1: number, r: number, depth: number, flutes: number, u = 0): this {
+    if (this.lite) return this.turned(mat, [[f0, r], [f1, r]], 0, u);
     const shape = new Shape();
     const N = flutes * 12;
     for (let i = 0; i <= N; i++) {
@@ -188,6 +134,7 @@ class Kit {
     const up = new Vector3(0, 1, 0).applyAxisAngle(new Vector3(0, 0, 1), roll);
     const rot = new Euler(0, 0, roll);
     this.block(mat, x + up.x * 0.002, u + up.y * 0.002, (f0 + f1) / 2, 0.0158, 0.004, len, 0.0006, rot);
+    if (this.lite) return this.block(mat, x + up.x * 0.005, u + up.y * 0.005, (f0 + f1) / 2, 0.02, 0.006, len, 0, rot);
     const n = Math.floor(len / 0.0101);
     for (let i = 0; i < n; i++) {
       this.block(mat, x + up.x * 0.0055, u + up.y * 0.0055, f0 + 0.005 + i * 0.0101, 0.0211, 0.0042, 0.0052, 0.0009, rot);
@@ -197,7 +144,10 @@ class Kit {
 
   /** Side-to-side cylinder: pins, turrets, selectors. */
   pin(mat: MatName, x: number, u: number, f: number, r: number, len: number, seg = 24): this {
-    return this.add(mat, new CylinderGeometry(r, r, len, seg, 1), x, u, f, new Euler(0, 0, Math.PI / 2));
+    const c = Math.min(0.0005, len * 0.3, r * 0.3);
+    const h = len / 2;
+    const g = this.lite ? new CylinderGeometry(r, r, len, 8, 1) : new LatheGeometry([[0.00001, -h], [r - c, -h], [r, c - h], [r, h - c], [r - c, h], [0.00001, h]].map(([a, b]) => new Vector2(a, b)), seg);
+    return this.add(mat, g, x, u, f, new Euler(0, 0, Math.PI / 2));
   }
 
   screw(x: number, u: number, f: number, r = 0.0032): this {
@@ -207,9 +157,12 @@ class Kit {
   }
 
   tube(mat: MatName, points: [number, number, number][], r: number, seg = 22): this {
+    if (this.lite) seg = 8;
     const curve = new CatmullRomCurve3(points.map(([x, u, f]) => new Vector3(x, u, -f)));
-    this.add(mat, new TubeGeometry(curve, seg, r, 12));
+    this.round = true;
+    this.add(mat, new TubeGeometry(curve, seg, r, this.lite ? 5 : 12));
     for (const p of [points[0], points[points.length - 1]] as [number, number, number][]) this.add(mat, new SphereGeometry(r, 12, 10), p[0], p[1], p[2]);
+    this.round = false;
     return this;
   }
 
@@ -217,18 +170,45 @@ class Kit {
     const root = new Group();
     const parts: Partial<Record<PartName, Group>> = {};
     let triangles = 0;
+    const meshes: Mesh[] = [];
+    const used = new Map<Mesh, MatName>();
     for (const [name, bin] of this.bins) {
       const group = new Group();
       group.name = name;
       for (const [mat, list] of bin) {
         const merged = mergeGeometries(list);
         triangles += merged.getAttribute('position').count / 3;
-        group.add(new Mesh(merged, mats[mat]));
+        const mesh = new Mesh(merged);
+        mesh.name = mat;
+        used.set(mesh, mat);
+        meshes.push(mesh);
+        group.add(mesh);
       }
       parts[name] = group;
       root.add(group);
     }
+    const worn = wornMaterials(mats, [...new Set(used.values())], meshes);
+    for (const [mesh, mat] of used) mesh.material = worn[mat]!;
+    for (const [part, mesh] of this.marks) parts[part]?.add(mesh);
     return { root, parts, triangles };
+  }
+
+  /** Everything as one coloured piece, for the fighters' hands. */
+  flat(mats: Mats): BufferGeometry {
+    const all: BufferGeometry[] = [];
+    for (const bin of this.bins.values()) {
+      for (const [mat, list] of bin) {
+        const c = mat === 'wood' ? new Color('#5c3a22') : mats[mat].color;
+        for (const g of list) {
+          const n = g.getAttribute('position').count;
+          const color = new Float32Array(n * 3);
+          for (let i = 0; i < n; i++) c.toArray(color, i * 3);
+          g.setAttribute('color', new BufferAttribute(color, 3));
+          all.push(g);
+        }
+      }
+    }
+    return mergeGeometries(all);
   }
 }
 
@@ -316,16 +296,22 @@ function lensMaterial(): ShaderMaterial {
 }
 
 export class WeaponModelFactory {
-  readonly mats = buildMaterials();
+  private static shared: Mats | null = null;
+  private static readonly inHand = new Map<WeaponId, BufferGeometry>();
+  readonly mats = (WeaponModelFactory.shared ??= buildMaterials());
   private readonly models = new Map<WeaponId, WeaponModel>();
   private readonly loader = new GLTFLoader();
   /** Fired once a custom model has replaced the procedural one. */
   onReplaced: ((id: WeaponId) => void) | null = null;
 
+  private assemble(id: WeaponId, k: Kit): WeaponModel {
+    return { kestrel: () => this.kestrel(k), ar15: () => this.ar15(k), volk: () => this.volk(k), summit: () => this.summit(k) }[id]();
+  }
+
   get(id: WeaponId): WeaponModel {
     let m = this.models.get(id);
     if (!m) {
-      m = { kestrel: () => this.kestrel(), ar15: () => this.ar15(), volk: () => this.volk(), summit: () => this.summit() }[id]();
+      m = this.assemble(id, new Kit());
       m.root.traverse((o) => { o.frustumCulled = false; });
       this.models.set(id, m);
     }
@@ -373,7 +359,7 @@ export class WeaponModelFactory {
   // ------------------------------------------------------------------ shared assemblies
 
   private pistolGrip(k: Kit, mat: MatName, f = 0, w = 0.03): void {
-    k.plate(mat, [[f + 0.026, 0.004], [f + 0.022, -0.02], [f + 0.012, -0.034], [f + 0.014, -0.05], [f + 0.002, -0.066], [f + 0.003, -0.082], [f - 0.008, -0.104], [f - 0.046, -0.1], [f - 0.034, -0.06], [f - 0.03, -0.02], [f - 0.036, 0.004]], w, { bevel: 0.007 });
+    k.plate(mat === 'polymer' ? 'grip' : mat, [[f + 0.026, 0.004], [f + 0.022, -0.02], [f + 0.012, -0.034], [f + 0.014, -0.05], [f + 0.002, -0.066], [f + 0.003, -0.082], [f - 0.008, -0.104], [f - 0.046, -0.1], [f - 0.034, -0.06], [f - 0.03, -0.02], [f - 0.036, 0.004]], w, { bevel: 0.007 });
     k.block('black', 0, -0.103, f - 0.027, w * 0.9, 0.006, 0.04, 0.002);
   }
 
@@ -419,9 +405,10 @@ export class WeaponModelFactory {
   }
 
   private finish(k: Kit, info: Omit<WeaponModel, 'root' | 'parts' | 'hands' | 'triangles' | 'lens' | 'rounds'> & { lens?: ShaderMaterial }, extra?: (root: Group) => void): WeaponModel {
+    if (k.lite) return { ...info, root: new Group(), parts: {}, hands: null as never, triangles: 0, lens: null, rounds: null };      // only its shape is wanted
     const b = k.build(this.mats);
     extra?.(b.root);
-    const rounds = b.parts.mag?.children.find((o) => (o as Mesh).material === this.mats.brass) ?? null;
+    const rounds = b.parts.mag?.getObjectByName('brass') ?? null;
     const hands = { left: new HandRig('left'), right: new HandRig('right') };
     b.root.add(hands.left.root, hands.right.root);
     return { ...info, ...b, hands, triangles: b.triangles + hands.left.triangles + hands.right.triangles, lens: info.lens ?? null, rounds };
@@ -429,8 +416,7 @@ export class WeaponModelFactory {
 
   // ------------------------------------------------------------------ the arsenal
 
-  private ar15(): WeaponModel {
-    const k = new Kit();
+  private ar15(k: Kit): WeaponModel {
     const bore = 0.047;
     // Upper receiver, forged profile with ejection port, brass deflector and forward assist.
     k.plate('anodized', [[-0.075, 0.018], [0.125, 0.018], [0.128, 0.07], [-0.07, 0.07], [-0.078, 0.06]], 0.033, { bevel: 0.0035 });
@@ -447,6 +433,9 @@ export class WeaponModelFactory {
     k.pin('knurl', 0.0165, 0.004, 0.067, 0.0055, 0.004);
     k.plate('black', [[-0.03, 0.002], [-0.006, 0.006], [-0.006, 0.012], [-0.03, 0.01]], 0.004, { x: -0.0168, bevel: 0.001 });
     k.plate('black', [[0.036, 0.0], [0.05, 0.0], [0.048, 0.018], [0.04, 0.018]], 0.004, { x: -0.0168, bevel: 0.001 });
+    k.mark(['SABIT ARMS WORKS', 'MOD. AR-15   CAL 5.56 MM', 'SER. NO. SA 048217'], -1, 0.01665, 0.089, -0.0135, 0.052);
+    k.mark(['SAFE'], -1, 0.0153, -0.002, 0.0125, 0.0062).mark(['SEMI'], -1, 0.0153, -0.018, 0.0165, 0.0062).mark(['AUTO'], -1, 0.0153, -0.037, 0.0125, 0.0062);
+    k.mark(['5.56 MM'], 1, 0.0153, 0.1, -0.012, 0.022);
     // Charging handle.
     k.block('black', 0, 0.0655, -0.077, 0.044, 0.008, 0.012, 0.0025);
     k.block('black', -0.02, 0.0655, -0.07, 0.012, 0.009, 0.018, 0.002);
@@ -458,10 +447,10 @@ export class WeaponModelFactory {
     const hg1 = 0.385;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      const slots = i === 0 ? [] : [0, 1, 2, 3, 4, 5].map((s) => slot(hg0 + 0.02 + s * 0.039, hg0 + 0.05 + s * 0.039, -0.0036, 0.0036));
+      const slots = i === 0 || k.lite ? [] : [0, 1, 2, 3, 4, 5].map((s) => slot(hg0 + 0.02 + s * 0.039, hg0 + 0.05 + s * 0.039, -0.0036, 0.0036));
       const shape = new Shape([new Vector2(hg0, -0.0102), new Vector2(hg1 - (i % 2 ? 0.006 : 0), -0.0102), new Vector2(hg1 - (i % 2 ? 0.006 : 0), 0.0102), new Vector2(hg0, 0.0102)]);
       for (const s of slots) shape.holes.push(new Path(s.map(([x, y]) => new Vector2(x, y))));
-      const g = new ExtrudeGeometry(shape, { depth: 0.0022, bevelEnabled: true, bevelSize: 0.0007, bevelThickness: 0.0007, bevelSegments: 2, curveSegments: 6 });
+      const g = new ExtrudeGeometry(shape, { depth: 0.0022, bevelEnabled: true, bevelSize: 0.0007, bevelThickness: 0.0007, bevelSegments: k.lite ? 1 : 2, curveSegments: 6 });
       g.rotateX(-Math.PI / 2);
       g.rotateY(Math.PI / 2);
       g.translate(0, 0.0212, 0);
@@ -477,7 +466,8 @@ export class WeaponModelFactory {
     // Buffer tube and adjustable stock.
     k.turned('anodized', [[-0.2, 0.0001], [-0.2, 0.0145], [-0.09, 0.0145], [-0.088, 0.018], [-0.078, 0.018], [-0.078, 0.001]], 0, 0.042);
     k.plate('polymer', [[-0.12, 0.066], [-0.262, 0.07], [-0.268, 0.064], [-0.264, -0.052], [-0.252, -0.056], [-0.236, -0.05], [-0.19, 0.012], [-0.13, 0.02]], 0.034, { bevel: 0.006, holes: [[[-0.232, -0.02], [-0.205, 0.012], [-0.24, 0.014]]] });
-    k.block('black', 0, 0.006, -0.268, 0.035, 0.12, 0.012, 0.005);
+    k.block('rubber', 0, 0.006, -0.268, 0.035, 0.12, 0.012, 0.005);
+    for (let i = 0; i < 9; i++) k.block('rubber', 0, -0.044 + i * 0.0125, -0.2745, 0.027, 0.005, 0.003, 0.0012);
     // Angled foregrip and weapon light.
     k.plate('polymer', [[0.2, 0.024], [0.3, 0.024], [0.292, 0.016], [0.24, -0.006], [0.222, -0.008], [0.204, 0.012]], 0.024, { bevel: 0.005 });
     k.turned('black', [[0.33, 0.001], [0.33, 0.009], [0.352, 0.009], [0.356, 0.0125], [0.378, 0.0125], [0.38, 0.011], [0.378, 0.001]], 0.034, bore + 0.006, 32);
@@ -507,8 +497,7 @@ export class WeaponModelFactory {
     }, holo.add);
   }
 
-  private kestrel(): WeaponModel {
-    const k = new Kit();
+  private kestrel(k: Kit): WeaponModel {
     const bore = 0.03;
     // Frame with dust-cover rail.
     k.plate('polymer', [[-0.05, 0.014], [0.125, 0.014], [0.125, 0.002], [0.12, -0.004], [0.06, -0.006], [0.028, -0.004], [-0.034, -0.002], [-0.058, 0.008]], 0.0265, { bevel: 0.003 });
@@ -527,6 +516,7 @@ export class WeaponModelFactory {
     k.plate('anodized', [[-0.06, 0.0155], [0.13, 0.0155], [0.13, 0.036], [0.124, 0.043], [-0.054, 0.043], [-0.06, 0.038]], 0.0262, { bevel: 0.003, holes: [win(0.072), win(0.098)] });
     for (let i = 0; i < 8; i++) for (const s of [-1, 1]) k.block('gunmetal', s * 0.0131, 0.029, -0.052 + i * 0.0046, 0.0012, 0.022, 0.0024, 0.0005, new Euler(0.22, 0, 0));
     for (let i = 0; i < 4; i++) for (const s of [-1, 1]) k.block('gunmetal', s * 0.0131, 0.024, 0.107 + i * 0.0046, 0.0012, 0.013, 0.0024, 0.0005, new Euler(0.22, 0, 0));
+    k.mark(['KESTREL 9'], -1, 0.01325, 0.045, 0.0262, 0.036).mark(['CAL 9 MM   KS 20714'], -1, 0.01325, 0.045, 0.0205, 0.03).mark(['SABIT ARMS WORKS'], 1, 0.01325, 0.02, 0.0215, 0.036);
     k.block('steel', 0.0095, 0.0388, 0.034, 0.0085, 0.0095, 0.036, 0.001);
     k.block('black', 0, 0.0455, -0.046, 0.02, 0.0065, 0.01, 0.0012);
     for (const s of [-1, 1]) {
@@ -544,8 +534,7 @@ export class WeaponModelFactory {
     });
   }
 
-  private volk(): WeaponModel {
-    const k = new Kit();
+  private volk(k: Kit): WeaponModel {
     const bore = 0.034;
     // Monolithic bullpup-ish shell with skeleton cut-outs.
     k.plate('tan', [[-0.09, 0.058], [0.16, 0.058], [0.178, 0.046], [0.178, 0.012], [0.16, 0.0], [0.06, -0.004], [-0.04, -0.002], [-0.09, 0.004]], 0.04, {
@@ -558,6 +547,7 @@ export class WeaponModelFactory {
       for (const [f, u] of [[-0.07, 0.018], [-0.07, 0.044], [0.062, 0.05], [0.166, 0.04]] as V2[]) k.screw(s * 0.0208, u, f);
       k.block('knurl', s * 0.0225, 0.004, -0.012, 0.004, 0.008, 0.018, 0.0015);
     }
+    k.mark(['VOLK', '5.7 MM   VK 33092'], -1, 0.0229, -0.03, 0.031, 0.036).mark(['SABIT ARMS WORKS'], 1, 0.0229, -0.03, 0.031, 0.042);
     k.block('gunmetal', 0.0208, bore + 0.004, 0.046, 0.002, 0.016, 0.05, 0.001);
     this.pistolGrip(k, 'polymer', -0.018, 0.032);
     this.triggerGroup(k, 0.032, -0.004);
@@ -565,11 +555,11 @@ export class WeaponModelFactory {
     // Ported compensator.
     k.turned('black', [[0.21, 0.008], [0.212, 0.0155], [0.224, 0.0155], [0.226, 0.013], [0.232, 0.013], [0.234, 0.0155], [0.246, 0.0155], [0.248, 0.013], [0.254, 0.013], [0.256, 0.0155], [0.272, 0.0155], [0.276, 0.0125], [0.276, 0.0045], [0.23, 0.0045]], 0, bore, 48);
     // Vertical foregrip.
-    k.turned('polymer', [[-0.001, 0.0001], [0, 0.012], [0.006, 0.0145], [0.03, 0.0125], [0.055, 0.0145], [0.068, 0.013], [0.07, 0.0001]], 0, 0, 28);
+    k.turned('grip', [[-0.001, 0.0001], [0, 0.012], [0.006, 0.0145], [0.03, 0.0125], [0.055, 0.0145], [0.068, 0.013], [0.07, 0.0001]], 0, 0, 28);
     // Side-folding wire stock.
     k.tube('black', [[0.014, 0.048, -0.085], [0.014, 0.05, -0.19], [0.014, 0.044, -0.205], [0.014, -0.034, -0.212], [0.014, -0.046, -0.206]], 0.0042, 40);
     k.tube('black', [[-0.014, 0.048, -0.085], [-0.014, 0.05, -0.19], [-0.014, 0.044, -0.205], [-0.014, -0.034, -0.212], [-0.014, -0.046, -0.206]], 0.0042, 40);
-    k.block('polymer', 0, 0.002, -0.213, 0.038, 0.1, 0.012, 0.005);
+    k.block('rubber', 0, 0.002, -0.213, 0.038, 0.1, 0.012, 0.005);
     k.block('gunmetal', 0, 0.034, -0.092, 0.036, 0.036, 0.012, 0.004);
     // Compact reflex on a riser.
     k.block('black', 0, 0.079, 0.01, 0.024, 0.014, 0.034, 0.003);
@@ -607,18 +597,18 @@ export class WeaponModelFactory {
     });
   }
 
-  private summit(): WeaponModel {
-    const k = new Kit();
+  private summit(k: Kit): WeaponModel {
     const bore = 0.05;
     // Chassis with skeletonised fore-end.
     k.plate('anodized', [[-0.1, 0.032], [0.2, 0.032], [0.205, 0.008], [0.19, -0.004], [0.05, -0.006], [-0.03, -0.002], [-0.1, 0.004]], 0.04, { bevel: 0.0045 });
-    k.plate('tan', [[0.2, 0.042], [0.43, 0.042], [0.44, 0.03], [0.42, 0.01], [0.2, 0.004]], 0.042, {
+    k.plate('wood', [[0.2, 0.042], [0.43, 0.042], [0.44, 0.03], [0.42, 0.01], [0.2, 0.004]], 0.042, {
       bevel: 0.005, holes: [0, 1, 2, 3, 4].map((i) => slot(0.222 + i * 0.041, 0.254 + i * 0.041, 0.017, 0.029)),
     });
     k.turned('gunmetal', [[-0.095, 0.001], [-0.095, 0.017], [-0.09, 0.019], [0.15, 0.019], [0.155, 0.017], [0.2, 0.0155], [0.2, 0.001]], 0, bore, 48);
     k.block('black', 0.0185, bore + 0.003, 0.03, 0.004, 0.018, 0.086, 0.001);
     k.rail('black', -0.085, 0.19, bore + 0.016);
     k.rail('black', 0.25, 0.42, 0.01, 0, Math.PI);
+    k.mark(['SUMMIT', 'CAL .338   SM 00417'], -1, 0.0202, 0.11, 0.0145, 0.056).mark(['SABIT ARMS WORKS'], 1, 0.0202, 0.11, 0.0145, 0.06);
     // Heavy fluted barrel and clamshell brake.
     k.turned('gunmetal', [[0.19, 0.0155], [0.26, 0.0135], [0.27, 0.0128]], 0, bore, 40);
     k.fluted('gunmetal', 0.265, 0.66, 0.0126, 0.003, 7, bore);
@@ -629,8 +619,8 @@ export class WeaponModelFactory {
     k.plate('anodized', [[-0.1, 0.05], [-0.3, 0.054], [-0.312, 0.044], [-0.314, -0.07], [-0.298, -0.076], [-0.28, -0.068], [-0.262, -0.03], [-0.18, 0.004], [-0.1, 0.006]], 0.034, {
       bevel: 0.005, holes: [[[-0.27, -0.012], [-0.2, 0.018], [-0.2, 0.034], [-0.285, 0.034], [-0.29, 0.0]]],
     });
-    k.plate('polymer', [[-0.13, 0.062], [-0.262, 0.066], [-0.27, 0.056], [-0.13, 0.052]], 0.04, { bevel: 0.005 });
-    k.block('polymer', 0, -0.012, -0.32, 0.04, 0.13, 0.018, 0.007);
+    k.plate('wood', [[-0.13, 0.062], [-0.262, 0.066], [-0.27, 0.056], [-0.13, 0.052]], 0.04, { bevel: 0.005 });
+    k.block('rubber', 0, -0.012, -0.32, 0.04, 0.13, 0.018, 0.007);
     for (const f of [-0.16, -0.236]) k.pin('knurl', 0.021, 0.046, f, 0.0075, 0.008);
     // Folded bipod.
     k.block('black', 0, -0.004, 0.405, 0.036, 0.014, 0.03, 0.003);
@@ -712,22 +702,16 @@ export class WeaponModelFactory {
     return g;
   }
 
-  /** Simplified silhouettes for bots: same proportions, a fraction of the cost. */
+  /** The same gun for other fighters' hands, without the parts nobody can see from there. */
   static botWeapon(id: WeaponId): BufferGeometry {
-    const parts: BufferGeometry[] = [];
-    const c = new Color('#24272b');
-    const b = (w: number, h: number, l: number, u: number, f: number, col = c): void => {
-      const g = new BoxGeometry(w, h, l);
-      g.translate(0, u, -f);
-      parts.push(normalizeGeometry(g, col));
-    };
-    if (id === 'summit') {
-      b(0.05, 0.08, 0.5, 0.03, 0.02); b(0.03, 0.03, 0.75, 0.05, 0.55); b(0.05, 0.05, 0.3, 0.12, 0.05, new Color('#111417')); b(0.05, 0.13, 0.05, -0.05, -0.02); b(0.04, 0.12, 0.2, 0.0, -0.3);
-    } else if (id === 'volk') {
-      b(0.055, 0.08, 0.3, 0.03, 0.05, new Color('#8d7450')); b(0.03, 0.03, 0.14, 0.035, 0.25); b(0.06, 0.1, 0.09, -0.07, 0.09); b(0.04, 0.11, 0.05, -0.06, -0.02);
-    } else {
-      b(0.045, 0.09, 0.26, 0.025, 0.02); b(0.05, 0.05, 0.27, 0.045, 0.27, new Color('#80603a')); b(0.02, 0.02, 0.12, 0.045, 0.45); b(0.03, 0.16, 0.06, -0.08, 0.09); b(0.04, 0.11, 0.05, -0.06, -0.03); b(0.04, 0.1, 0.18, 0.02, -0.18);
+    let g = WeaponModelFactory.inHand.get(id);
+    if (!g) {
+      const k = new Kit(true);
+      const f = new WeaponModelFactory();
+      f.assemble(id, k);
+      g = k.flat(f.mats);
+      WeaponModelFactory.inHand.set(id, g);
     }
-    return mergeGeometries(parts);
+    return g;
   }
 }

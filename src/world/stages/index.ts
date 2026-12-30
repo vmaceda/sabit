@@ -5,6 +5,7 @@ import { NavGrid } from '../NavGrid.ts';
 import { type Report, check } from './Checks.ts';
 import { type Layout, type ModuleSpec, layOut } from './Grid.ts';
 import { BINONDO } from './Binondo.ts';
+import { DIVISORIA } from './Divisoria.ts';
 import * as intramuros from './Intramuros.ts';
 import { Kit, type PlacedVehicle, type Solid } from './Kit.ts';
 import { VIGAN } from './Vigan.ts';
@@ -32,6 +33,7 @@ export const LOCATIONS: Record<string, Location> = {
   intramuros: { id: 'intramuros', name: 'Intramuros', modules: intramuros.MODULES, footprint: intramuros.FOOTPRINT, looks: intramuros.LOOKS, assemble: intramuros.assemble, proven: [2, 3, 8], extras: true, masonry: { dust: '#d8cfbd', chips: '#f1eada', tiles: '#a65a3c' } },
   vigan: VIGAN,
   binondo: BINONDO,
+  divisoria: DIVISORIA,
 };
 
 export interface StagePlan {

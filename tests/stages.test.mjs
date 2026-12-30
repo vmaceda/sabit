@@ -95,7 +95,7 @@ test('a download that fails twice is tried a third time, and then given up', asy
 });
 
 test('a wreck lies the way its vehicle stood', () => {
-  for (const [id, kinds] of [['intramuros', ['supply_truck']], ['vigan', ['tour_van']], ['binondo', ['delivery_truck', 'canal_barge']]]) {
+  for (const [id, kinds] of [['intramuros', ['supply_truck']], ['vigan', ['tour_van']], ['binondo', ['delivery_truck', 'canal_barge']], ['divisoria', ['delivery_truck']]]) {
     const file = readFileSync(new URL(`../src/assets/stages/${id}.glb`, import.meta.url));
     const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
     // Blown up lying along x in Blender; the game's vehicles point along z.
