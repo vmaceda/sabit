@@ -151,6 +151,33 @@ def studs():
     save('studs', cut((r - 1) * .17), 0 * r, np.sqrt(np.clip(1 - r ** 2, 0, 1)) * .8 + .1)
 
 
+def loom_bands():
+    """A loom-woven band across: stepped lozenges in a row, checks either side, thin weft lines at the edges."""
+    n = 32
+    i, j = np.floor(U * n), np.floor(V * n)                                # woven, so every shape is made of steps
+    x, y = np.abs((i + .5) % (n / 2) - n / 4), np.abs(j + .5 - n / 2)
+    d = x + y
+    a = ((d < 7) & (d > 4)) | (d < 2)
+    b = (d > 9) & (y < 8) & ((i + j) % 2 == 0)
+    edge = (y > 9) & (y < 11)
+    check = (y > 12) & (y < 15) & ((np.floor(i / 2) + np.floor(j / 1.5)) % 2 == 0)
+    warp = .5 + .5 * np.sin(U * n * 4 * 2 * np.pi)
+    save('loom_bands', a | edge, b | check, .45 + .35 * blur(a | b | edge | check, .002) + .2 * warp)
+
+
+def brick_course():
+    """Four courses of flat brick in bond. Red is each brick's own tint, green the lime joint."""
+    row = np.floor(V * 4)
+    u = U * 2 + (row % 2) * .5
+    i = np.floor(u) % 2
+    d = np.minimum(np.minimum(u % 1, 1 - u % 1) / 2, np.minimum(V * 4 % 1, 1 - V * 4 % 1) / 4)
+    t = np.modf(np.abs(np.sin(i * 12.99 + row * 78.23 + 4) * 43758.55))[0]
+    grain = blur(np.random.default_rng(5).random((M, M)), .003)
+    grain = (grain - grain.min()) / np.ptp(grain)
+    joint = cut(d - .013 - .008 * (grain - .5))
+    save('brick_course', .2 + .6 * t + .2 * grain, joint, (1 - joint) * (.7 + .3 * grain) * np.clip(d / .03, .6, 1))
+
+
 if __name__ == '__main__':
-    for f in (floor_tile, cane_weave, roof_tiles, drawn_thread, shell_window, studs):
+    for f in (floor_tile, cane_weave, roof_tiles, drawn_thread, shell_window, studs, loom_bands, brick_course):
         f()

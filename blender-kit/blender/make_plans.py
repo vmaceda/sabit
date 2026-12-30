@@ -183,6 +183,15 @@ class Place:
         for x in (-9.2, -4.6, 4.6, 9.2):
             b.box(s.wall, x - 0.3, x + 0.3, 0, 4.2, -4.2, -3.6)
 
+    def screen(s, b):
+        """A free-standing wall and two short ones at the road mouth: the bases face each other down one street, and must not see each other."""
+        e = 15.9 if s.name == 'terraces' else s.road + s.setback          # low fields beside the road: the wall runs right across
+        b.box(s.wall, -4.8, 4.8, 0, 3.4, 5.2, 6.0)
+        for x in (-1, 1):
+            x0, x1 = sorted((x * 4.6, x * e))
+            b.box(s.wall, x0, x1, 0, 3.4, 15.0, 15.8)
+        b.d['covers'].append(dict(x=0, y=0., z=4.6))
+
     def build(s):
         made = [s.landmark_block()]
         for name, (role, sides) in SIDES.items():
@@ -198,6 +207,7 @@ class Place:
             r = b.rng
             if role == 'base':
                 s.shelter(b)
+                s.screen(b)
                 b.d['spawns'][1] = [dict(x=x, y=0.2, z=-6.4) for x in (8, 5.7, 3.4, 1.1, -1.1, -3.4, -5.7, -8)]
                 for x in (-6.4, 0, 6.4):
                     b.prop(s.cover[0], x, -2.4, cover=True)
@@ -920,7 +930,9 @@ def check(plan):
             walks = [([(-16, z) for z in frange(-15.8, 15.8)], 1.2), ([(16, z) for z in frange(-15.8, 15.8)], 0.6)]
         elif m['sides']:
             for k, (dx, dz) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
-                if m['sides'][k] != 'wall':
+                if m['role'] == 'base' and k == 2:                # round either end of the screen
+                    walks += [([(0, z) for z in frange(7, 15.8)], 1.2)] + [([(x, z) for z in frange(0, 7.2)], 0.5) for x in (-5.5, 5.5)] + [([(x, 6.8) for x in frange(-5.5, 5.5)], 0.5)]
+                elif m['sides'][k] != 'wall':
                     walks.append(([(dx * t, dz * t) for t in frange(3.4 if m['role'] == 'plaza' else 0, 15.8)], 1.2 if m['sides'][k] == 'road' else 0.6))
         for line, half in walks:
             for x, z in line:
@@ -961,6 +973,47 @@ def frange(a, b, step=0.4):
     return [a + (b - a) * i / n for i in range(n + 1)]
 
 
+def bases(plan, seeds=range(1, 101)):
+    """Stages in which someone at one start can see someone at the other, eye to eye. Uses the street nets of Vigan's stage.json."""
+    import sabit_nets as nets
+    M = {m['name']: m for m in plan['modules']}
+    seen = []
+    for seed in seeds:
+        S = nets.stage(str(seed))
+        solids, starts = [], [[], []]
+
+        def place(name, x, z, q, team=None):
+            c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][q]
+            for b in M[name]['solids']:
+                if abs(b['y'] - 1.6) < b['hy'] + abs(math.sin(b['rx'])) * b['hz'] + abs(math.sin(b['rz'])) * b['hx']:
+                    solids.append((x + b['x'] * c - b['z'] * s, z + b['x'] * s + b['z'] * c, b['yaw'] - q * PI / 2, b['hx'], b['hz']))
+            if team is not None:
+                starts[team] = [(x + p['x'] * c - p['z'] * s, z + p['x'] * s + p['z'] * c) for p in M[name]['spawns'][1]]
+        place('landmark', (S['gate'] + S['postern'] - 4) * 16, 0, 0 if S['gate'] < S['postern'] else 2)
+        for i, (name, need) in enumerate(S['cells']):
+            if name not in ('gate', 'postern'):
+                place(name, (i % 5 - 2) * 32, (i // 5 - 2) * 32, nets.turned([w[0] for w in M[name]['sides']], need), (i < 5) if name == 'base' else None)
+
+        def clear(a, b):
+            for x, z, yaw, hx, hz in solids:
+                c, s = math.cos(yaw), math.sin(yaw)
+                p, d = ((a[0] - x) * c - (a[1] - z) * s, (a[0] - x) * s + (a[1] - z) * c), ((b[0] - a[0]) * c - (b[1] - a[1]) * s, (b[0] - a[0]) * s + (b[1] - a[1]) * c)
+                t0, t1 = 0., 1.
+                for o, v, h in ((p[0], d[0], hx), (p[1], d[1], hz)):
+                    if abs(v) < 1e-9:
+                        if abs(o) > h:
+                            t1 = -1.
+                        continue
+                    u, w = sorted(((-h - o) / v, (h - o) / v))
+                    t0, t1 = max(t0, u), min(t1, w)
+                if t0 < t1:
+                    return False
+            return True
+        if any(clear(a, b) for a in starts[0] for b in starts[1]):
+            seen.append(seed)
+    return seen
+
+
 def tidy(v):
     return round(v, 3) if isinstance(v, float) else {k: tidy(q) for k, q in v.items()} if isinstance(v, dict) else [tidy(q) for q in v] if isinstance(v, list) else v
 
@@ -973,6 +1026,9 @@ if __name__ == '__main__':
         os.makedirs(d, exist_ok=True)
         json.dump(plan, open(os.path.join(d, 'modules.json'), 'w'), separators=(',', ':'))
         bad = check(plan)
+        seen = bases(plan)
+        if seen:
+            bad.append(f'{n}: the bases can see each other in stages {seen}')
         wrong += len(bad)
         print(n, len(plan['modules']), 'blocks', sum(len(m['items']) for m in plan['modules']), 'shapes', len(bad), 'problems')
         for b in bad[:20]:
