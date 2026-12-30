@@ -275,7 +275,7 @@ export class PauseMenu {
       row(label, s);
     };
     const v = this.settings.values;
-    const toggle = (label: string, key: 'motionBlur' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
+    const toggle = (label: string, key: 'motionBlur' | 'gore' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
       seg(label, [['on', 'On'], ['off', 'Off']], v[key] !== flip ? 'on' : 'off', (o) => this.settings.set(key, (o === 'on') !== flip));
     const range = (label: string, key: NumericKey, min: number, max: number, step: number, show: (n: number) => string): void => {
       const out = el('output', '', { text: show(v[key]) });
@@ -290,6 +290,7 @@ export class PauseMenu {
     }
     seg<Quality>('Graphics quality', [['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v.quality, (q) => this.settings.set('quality', q));
     toggle('Motion blur', 'motionBlur');
+    toggle('Blood and gore', 'gore');
     toggle('Invert Y-axis', 'invertY');
     toggle('Controller vibration', 'vibration');
     range('Mouse sensitivity', 'mouseSensitivity', 0.1, 4, 0.05, (n) => n.toFixed(2));

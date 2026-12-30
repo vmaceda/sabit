@@ -145,6 +145,7 @@ export class Game {
     this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), ...plateMaterials('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
     this.engine.registerScene();
     this.engine.initPipeline(mats.puddles, mats.wetness);
+    this.engine.atmosphere.marks = this.fx.marks;
 
     this.hud = new HUD(ui);
     this.touch = new TouchOverlay(ui, this.input);
@@ -756,7 +757,7 @@ export class Game {
     if (hit) {
       const fast = clamp((speed - 8) / 30, 0, 1);
       const damage = 65 + fast * 190;
-      this.fx.hitBurst(hit.position, dir, fast > 0.3);
+      this.fx.gore.wound(hit.position, dir, damage, fast > 0.3);
       this.bots.damage(hit.id, damage, { headshot: false, at: hit.position, dir, weapon: 'melee', throughCover: false, force: 7 + speed * 0.4 });
       this.input.rumble(0.9, 0.5, 130);
       player.addShake(0.25);
@@ -938,7 +939,7 @@ export class Game {
 
     this.projectiles.onBotHit = (h, id, head) => {
       const dir = h.hit.point.clone().sub(h.shot.origin).normalize();
-      fx.hitBurst(h.hit.point, dir, head);
+      fx.gore.wound(h.hit.point, dir, h.damage, head);
       const { owner } = h.shot;
       this.bots.damage(id, owner < 0 ? h.damage : h.damage * BOT_ON_BOT, { by: owner, headshot: head, at: h.hit.point, dir, weapon: h.shot.weapon, throughCover: h.throughCover, force: h.shot.impulse * 0.55 });
     };
@@ -993,7 +994,9 @@ export class Game {
     };
     this.bots.onShot = (w: WeaponId, at) => audio.gun(w, at);
     const ground = (at: Vector3, surface: SurfaceKind): Ground => (surface === 'metal' ? 'metal' : this.mats.wetAt(at) ? 'water' : 'concrete');
-    this.bots.ragdolls.onLand = (kind, at, surface, speed, first) => audio.bodyFall(kind, at, ground(at, surface), speed, first);
+    this.bots.ragdolls.onLand = (kind, at, surface, speed, first) => { audio.bodyFall(kind, at, ground(at, surface), speed, first); if (first) fx.gore.pool(at); };
+    this.bots.ragdolls.gore = fx.gore;
+    fx.gore.onSplat = (at, size) => audio.splat(at, size);
     this.pickups.onLand = (kind, at, surface, bounce) => {
       if (isGrenade(kind)) audio.grenadeDrop(kind, at, ground(at, surface), bounce);
       else if (bounce === 0) audio.lootDrop(kind, at, ground(at, surface));
@@ -1083,6 +1086,7 @@ export class Game {
     const q = this.settings.preset;
     this.destruction.setCap(q.debrisCap);
     this.fx.setParticleCap(q.particleCap);
+    this.fx.gore.enabled = this.settings.values.gore;
     this.engine.registerScene();
   }
 

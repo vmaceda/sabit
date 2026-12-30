@@ -4,6 +4,7 @@ import type { EventBus, KillInfo } from '../core/EventBus';
 import { CharacterBody, Layer, type Physics, SOLID, groups } from '../core/Physics';
 import { angleDelta, clamp, damp, jitterDirection, lerp, pick, rand, smoothstep } from '../core/math';
 import type { Effects } from '../fx/Effects';
+import type { Death } from '../fx/Gore';
 import type { PlayerController } from '../player/PlayerController';
 import { Cable } from '../player/ZipLineSystem';
 import { PLAYER } from '../game/Match';
@@ -378,8 +379,8 @@ export class BotManager {
       if (b.kind === 'enforcer' && b.state === 'peek' && amount > 30) { b.state = 'cover'; b.timer = rand(0.6, 1.2); }
       return false;
     }
-    const heavy = opts.weapon === 'explosion' || opts.weapon === 'melee' || (opts.weapon === 'summit' && opts.headshot);
-    this.ragdolls.spawn(b.model, b.vel.clone(), opts.dir.clone().multiplyScalar(opts.force), opts.headshot ? 'head' : 'torso', heavy);
+    const death: Death = opts.weapon === 'explosion' || (opts.weapon === 'melee' && amount > 140) ? 'pieces' : opts.headshot ? 'head' : opts.weapon === 'summit' || opts.weapon === 'melee' || Math.random() < 0.4 ? 'limb' : 'whole';
+    this.ragdolls.spawn(b.model, b.vel.clone(), opts.dir.clone().multiplyScalar(opts.force), opts.headshot ? 'head' : 'torso', death, opts.at);
     if (by === PLAYER) this.events.emit('botKilled', { kind: b.kind, position: b.pos.clone().setY(b.pos.y + 1), headshot: opts.headshot, weapon: opts.weapon, throughCover: opts.throughCover });
     this.dispose(b);
     this.bots = this.bots.filter((x) => x !== b);

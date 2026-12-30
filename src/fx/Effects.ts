@@ -5,7 +5,7 @@ import {
 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, SOLID, groups } from '../core/Physics';
-import { clamp, lerp, mulberry32, rand } from '../core/math';
+import { clamp, lerp, rand } from '../core/math';
 import type { AtmospherePass } from '../world/AtmospherePass';
 import type { WeaponId } from '../weapons/WeaponDefs';
 import { type GrenadeKind } from './BlastAssets';
@@ -14,16 +14,19 @@ import type { BookMaps } from './BlastAssets';
 import { Blasts, SMOKE_AIR, SMOKE_HAZE, lightSmoke } from './Blasts';
 import type { StreetBook } from './PlaceAssets';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
+import marksUrl from '../assets/marks.webp?url';
+import { Gore } from './Gore';
+import { Marks } from './Marks';
 
 const MAX_PARTICLES = 1600;
-const MAX_DECALS = 160;
+const MAX_CRACKS = 40;
 const MAX_CASINGS = 28;
 const MAX_MAGAZINES = 5;
 const FORWARD = new Vector3(0, 0, 1);
 const UP = new Vector3(0, 1, 0);
 const ZERO = new Vector3();
 
-interface ParticleSpec {
+export interface ParticleSpec {
   pos: Vector3;
   vel: Vector3;
   color: Color;
@@ -235,8 +238,10 @@ export interface CarBlast { first: boolean; middle: Vector3; along: Vector3 }
 export class Effects {
   readonly group = new Group();
   private readonly particles = new Particles();
-  private readonly decals: InstancedMesh;
-  private decalNext = 0;
+  readonly marks: Marks;
+  readonly gore: Gore;
+  private readonly cracks = glassHoles();
+  private crackNext = 0;
   private readonly casingMesh: InstancedMesh;
   private readonly casings: Casing[] = Array.from({ length: MAX_CASINGS }, () => ({ body: null, life: 0, bounced: false }));
   private casingNext = 0;
@@ -253,19 +258,15 @@ export class Effects {
 
   constructor(private readonly physics: Physics) {
     this.blasts = new Blasts(physics);
-    this.group.add(this.blasts.group, this.particles.mesh);
-    const decalMat = new MeshStandardMaterial({
-      map: bulletHoleTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.9,
-    });
-    this.decals = new InstancedMesh(new PlaneGeometry(1, 1), decalMat, MAX_DECALS);
-    this.decals.frustumCulled = false;
-    this.decals.receiveShadow = true;
+    this.marks = new Marks(physics);
+    this.gore = new Gore(physics, this.marks, (s) => this.particles.add(s));
+    this.group.add(this.blasts.group, this.particles.mesh, this.gore.group);
     this.casingMesh = new InstancedMesh(WeaponModelFactory.casing(), new MeshStandardMaterial({ color: '#d9a441', metalness: 1, roughness: 0.28 }), MAX_CASINGS);
     this.casingMesh.frustumCulled = false;
     const hidden = new Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < MAX_DECALS; i++) this.decals.setMatrixAt(i, hidden);
+    for (let i = 0; i < MAX_CRACKS; i++) this.cracks.setMatrixAt(i, hidden);
     for (let i = 0; i < MAX_CASINGS; i++) this.casingMesh.setMatrixAt(i, hidden);
-    this.group.add(this.decals, this.casingMesh);
+    this.group.add(this.cracks, this.casingMesh);
     for (let i = 0; i < 3; i++) {
       const light = new PointLight('#ffb060', 0, 18, 2);
       this.group.add(light);
@@ -370,7 +371,7 @@ export class Effects {
   }
 
   /** Impact response differs by surface: sparks, dust and scar, spall, or splinters. */
-  impact(at: Vector3, normal: Vector3, surface: SurfaceKind, power = 1): void {
+  impact(at: Vector3, normal: Vector3, surface: SurfaceKind, power = 1, handle = -1): void {
     const out = (spread: number, speed: number): Vector3 =>
       normal.clone().multiplyScalar(speed).add(new Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(speed * spread));
     const P = this.particles;
@@ -384,21 +385,12 @@ export class Effects {
       P.add({ pos: at.clone(), vel: out(0.3, 0.8), color: C.wood, size: 0.16, grow: 0.7, life: 0.5, drag: 3, alpha: 0.4 });
     } else {
       const wet = surface === 'asphalt';
-      for (let i = 0; i < 4 * power; i++) P.add({ pos: at.clone(), vel: out(0.45, rand(0.8, 2.6)), color: wet ? C.dark : C.dust, size: 0.12, grow: 1.2, life: rand(0.45, 0.95), drag: 3.2, gravity: -0.3, alpha: 0.5 });
+      for (let i = 0; i < 4 * power; i++) P.add({ pos: at.clone(), vel: out(0.45, rand(0.8, 2.6)), color: wet ? C.dark : C.dust, size: 0.09, grow: 1.1, life: rand(0.4, 0.85), drag: 3.6, gravity: -0.2, alpha: 0.26 });
       for (let i = 0; i < 7 * power; i++) P.add({ pos: at.clone(), vel: out(0.8, rand(2, 6)), color: wet ? C.water : C.dust, size: rand(0.015, 0.035), life: rand(0.3, 0.7), gravity: 16, stretch: 0.02 });
       for (let i = 0; i < 2; i++) P.add({ pos: at.clone(), vel: out(1, rand(3, 8)), color: C.spark, size: 0.014, life: 0.18, gravity: 12, glow: 1, stretch: 0.03 });
     }
-    if (surface !== 'glass') this.decal(at, normal, surface === 'metal' ? 0.09 * power : 0.17 * power);
-  }
-
-  hitBurst(at: Vector3, dir: Vector3, head: boolean): void {
-    const n = head ? 18 : 9;
-    for (let i = 0; i < n; i++) {
-      this.particles.add({
-        pos: at.clone(), vel: dir.clone().multiplyScalar(rand(-2, 5)).add(new Vector3(rand(-2.5, 2.5), rand(-0.5, 3), rand(-2.5, 2.5))),
-        color: i % 3 ? C.blood : C.energy, size: i % 3 ? rand(0.05, 0.12) : 0.03, grow: i % 3 ? 0.25 : 0, life: rand(0.25, 0.6), gravity: 9, glow: i % 3 ? 0 : 1, stretch: 0.025, alpha: 0.9,
-      });
-    }
+    if (surface === 'glass') this.crack(at, normal);
+    else this.marks.hole(at, normal, surface, power, handle);
   }
 
   steam(at: Vector3, dir: Vector3, amount: number): void {
@@ -641,6 +633,8 @@ export class Effects {
   }
 
   update(dt: number, atmosphere: AtmospherePass): void {
+    this.gore.update(dt);
+    this.marks.update(dt);
     this.particles.update(dt);
     this.blasts.update(dt, this.eye);
     this.updateMagazines(dt);
@@ -681,52 +675,35 @@ export class Effects {
 
   clear(): void {
     this.particles.clear();
+    this.marks.clear();
+    this.gore.clear();
     this.blasts.clear();
     while (this.magazines.length) this.removeMagazine(0);
     const hidden = new Matrix4().makeScale(0, 0, 0);
-    for (let i = 0; i < MAX_DECALS; i++) this.decals.setMatrixAt(i, hidden);
-    this.decals.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < MAX_CRACKS; i++) this.cracks.setMatrixAt(i, hidden);
+    this.cracks.instanceMatrix.needsUpdate = true;
   }
 
-  private decal(at: Vector3, normal: Vector3, size: number): void {
+  private crack(at: Vector3, normal: Vector3): void {
     const q = new Quaternion().setFromUnitVectors(FORWARD, normal).multiply(new Quaternion().setFromAxisAngle(FORWARD, rand(0, 6.28)));
-    const s = clamp(size * rand(0.8, 1.25), 0.05, 0.6);
-    this.decals.setMatrixAt(this.decalNext, new Matrix4().compose(at.clone().addScaledVector(normal, 0.006), q, new Vector3(s, s, s)));
-    this.decalNext = (this.decalNext + 1) % MAX_DECALS;
-    this.decals.instanceMatrix.needsUpdate = true;
+    const s = rand(0.22, 0.38);
+    this.cracks.setMatrixAt(this.crackNext, new Matrix4().compose(at.clone().addScaledVector(normal, 0.006), q, new Vector3(s, s, s)));
+    this.crackNext = (this.crackNext + 1) % MAX_CRACKS;
+    this.cracks.instanceMatrix.needsUpdate = true;
   }
 }
 
-function bulletHoleTexture(): CanvasTexture {
+/** Cracked panes keep a hole of their own: glass is seen through, so it cannot be marked like a wall. */
+function glassHoles(): InstancedMesh {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  const r = mulberry32(6);
-  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 60);
-  grad.addColorStop(0, 'rgba(8,7,6,1)');
-  grad.addColorStop(0.18, 'rgba(20,18,16,.95)');
-  grad.addColorStop(0.3, 'rgba(150,142,130,.75)');
-  grad.addColorStop(0.55, 'rgba(120,112,102,.3)');
-  grad.addColorStop(1, 'rgba(120,112,102,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = 'rgba(15,13,12,.7)';
-  for (let i = 0; i < 9; i++) {
-    let a = r() * 6.28;
-    let x = 64;
-    let y = 64;
-    g.lineWidth = 1 + r() * 1.4;
-    g.beginPath();
-    g.moveTo(x, y);
-    for (let k = 0; k < 4; k++) {
-      a += (r() - 0.5) * 0.9;
-      x += Math.cos(a) * (5 + r() * 9);
-      y += Math.sin(a) * (5 + r() * 9);
-      g.lineTo(x, y);
-    }
-    g.stroke();
-  }
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
+  c.width = c.height = 256;
+  const map = new CanvasTexture(c);
+  map.colorSpace = SRGBColorSpace;
+  const picture = new Image();
+  picture.onload = () => { (c.getContext('2d') as CanvasRenderingContext2D).drawImage(picture, 384 * 3, 384 * 2, 384, 384, 0, 0, 256, 256); map.needsUpdate = true; };
+  picture.src = marksUrl;
+  const mat = new MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.3 });
+  const m = new InstancedMesh(new PlaneGeometry(1, 1), mat, MAX_CRACKS);
+  m.frustumCulled = false;
+  return m;
 }

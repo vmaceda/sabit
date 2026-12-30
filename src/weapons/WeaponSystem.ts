@@ -1,4 +1,5 @@
 import {
+  DepthTexture,
   DirectionalLight, Group, HalfFloatType, HemisphereLight, Matrix4, type Mesh, type Object3D, PerspectiveCamera, PointLight, Quaternion, type ShaderMaterial, Vector2, Vector3,
   WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
@@ -92,7 +93,8 @@ export class WeaponSystem {
   private offhandHold: OffhandHold | null = null;
   private offhandWeight = 0;
   private readonly scopeCam = new PerspectiveCamera(SCOPE_FOV, 1, 0.3, 620);
-  private readonly scopeTarget = new WebGLRenderTarget(768, 768, { type: HalfFloatType });
+  private readonly scopeTarget = new WebGLRenderTarget(768, 768, { type: HalfFloatType, depthTexture: new DepthTexture(768, 768) });
+  private readonly scopeMarked = new WebGLRenderTarget(768, 768, { type: HalfFloatType, depthBuffer: false });
 
   constructor(
     private readonly engine: Engine,
@@ -551,6 +553,7 @@ export class WeaponSystem {
   private resizeScope(): void {
     const r = this.settings.preset.scopeResolution;
     this.scopeTarget.setSize(r, r);
+    this.scopeMarked.setSize(r, r);
   }
 
   /** Dual render: a true second camera feeds the scope glass. Shadow maps are reused, not redrawn. */
@@ -566,8 +569,10 @@ export class WeaponSystem {
     renderer.setRenderTarget(this.scopeTarget);
     renderer.clear();
     renderer.render(this.engine.scene, cam);
+    const marked = this.fx.marks.count > 0;
+    if (marked) this.fx.marks.over(renderer, cam, this.scopeTarget, this.scopeMarked);
     renderer.setRenderTarget(null);
     renderer.shadowMap.autoUpdate = auto;
-    (lens.uniforms.tScope as { value: unknown }).value = this.scopeTarget.texture;
+    (lens.uniforms.tScope as { value: unknown }).value = (marked ? this.scopeMarked : this.scopeTarget).texture;
   }
 }

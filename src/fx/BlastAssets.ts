@@ -357,7 +357,7 @@ function dress({ material: m, kind, worn: w }: { material: MeshStandardMaterial;
   w.uPaint.value = worn?.[kind].team ?? maps.map;
 }
 
-/** Baked Cycles PBR finish for one of the three fighter types. `team` recolors the armor and lights the outline. */
+/** Baked Cycles PBR finish for one of the three fighter types. `team` dyes the outfit; nothing on it shines. */
 export function fighterMaterial(kind: FighterKind, team?: string): MeshStandardMaterial {
   const key = `${kind}${team ?? ''}`;
   let hit = fighterMats.get(key);
@@ -377,12 +377,10 @@ export function fighterMaterial(kind: FighterKind, team?: string): MeshStandardM
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 painted = diffuseColor.rgb + texture2D(uPaint, vMapUv).g * uTeam;
           ${team ? `float teamLight = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-          diffuseColor.rgb = mix(diffuseColor.rgb, uTeam * (0.3 + 1.6 * teamLight), 0.68 * smoothstep(0.02, 0.12, teamLight));` : ''}
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(uTeam, vec3(0.3, 0.59, 0.11))), uTeam, 0.75) * (0.08 + 1.5 * teamLight), 0.5 * smoothstep(0.03, 0.2, teamLight));` : ''}
           diffuseColor.rgb = mix(diffuseColor.rgb, painted, uOutfit);`)
         // One picture holds both, so it is read once. That leaves room for the paint among the 16 a shader may use.
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b;')
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          ${team ? 'totalEmissiveRadiance += uTeam * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.6) * 1.35;' : ''}`);
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b;');
     };
     hit = { material: m, kind, worn: uniforms };
     dress(hit);

@@ -720,6 +720,16 @@ export class ProceduralAudio {
     if (out && !this.sample('fall_water', out, 1.2, 30, true)) this.underneath(out, 'water', 1);
   }
 
+  /** Something wet lands. `size` 1 is a fistful. */
+  splat(at: Vector3, size: number): void {
+    const out = this.spot(at, 26);
+    if (!out) return;
+    const g = clamp(size, 0.3, 1.3);
+    this.burst(out, 'lowpass', 900, 1.4, 0.07, 0.5 * g, { to: 260 });
+    this.burst(out, 'bandpass', 2100, 1.1, 0.05, 0.16 * g, { delay: 0.012, to: 700, attack: 0.008 });
+    this.burst(out, 'bandpass', 620, 3, 0.09, 0.2 * g, { delay: 0.035, to: 300, attack: 0.02 });
+  }
+
   /** A fighter hits the ground, `speed` m/s down. The recordings start before the body lands, so they play from the impact. */
   bodyFall(kind: BotKind, at: Vector3, ground: Ground, speed: number, first: boolean): void {
     const out = this.spot(at, 42);

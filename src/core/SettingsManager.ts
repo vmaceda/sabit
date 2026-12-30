@@ -3,6 +3,8 @@ export type Quality = 'ultra' | 'high' | 'medium';
 export interface Settings {
   quality: Quality;
   motionBlur: boolean;
+  /** Blood, wounds and flying parts. */
+  gore: boolean;
   invertY: boolean;
   vibration: boolean;
   touchControls: 'auto' | 'on' | 'off';
@@ -57,6 +59,7 @@ const isTouchDevice = (): boolean => matchMedia('(pointer: coarse)').matches && 
 const defaults = (): Settings => ({
   quality: isTouchDevice() ? 'medium' : 'high',
   motionBlur: true,
+  gore: true,
   invertY: false,
   vibration: true,
   touchControls: 'auto',

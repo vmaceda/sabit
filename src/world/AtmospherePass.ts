@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { CSM } from 'three/addons/csm/CSM.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+import type { Marks } from '../fx/Marks';
 import { type Look, MANILA_LOOK } from './Look';
 import { PUDDLE_TILE } from './Textures';
 
@@ -108,6 +109,8 @@ ${COMMON}
 uniform sampler2D tColor;
 uniform sampler2D tFog;
 uniform sampler2D tView;
+uniform sampler2D tMarks;
+uniform float marked;
 uniform sampler2D tPuddles;
 uniform vec2 fogTexel;
 uniform mat4 viewProj;
@@ -130,6 +133,7 @@ vec4 fogSample(float depth) {
 void main() {
   vec4 base = texture2D(tColor, vUv);
   vec3 col = base.rgb;
+  if (marked > 0.5) { vec4 m = texture2D(tMarks, vUv); col = col * (1.0 - m.a) + m.rgb; }
   // Smoke writes no depth, so it stores how much it hides in alpha. Fog and reflections belong to what is behind it.
   float open = clamp(base.a, 0.0, 1.0);
   float depth = texture2D(tDepth, vUv).x;
@@ -208,6 +212,8 @@ export interface FogLight {
 export class AtmospherePass extends Pass {
   readonly lights: FogLight[] = Array.from({ length: MAX_FOG_LIGHTS }, () => ({ position: new Vector3(), color: new Color(), intensity: 0 }));
   time = 0;
+  /** Bullet holes and blood. */
+  marks: Marks | null = null;
   private readonly fogTarget: Target;
   private fogMat: ShaderMaterial;
   private compMat: ShaderMaterial;
@@ -295,6 +301,8 @@ export class AtmospherePass extends Pass {
     renderer.setRenderTarget(this.fogTarget);
     this.quad.render(renderer);
 
+    c.tMarks!.value = this.marks?.layer(renderer, this.camera, this.sceneTarget) ?? null;
+    c.marked!.value = c.tMarks!.value ? 1 : 0;
     c.tFog!.value = this.fogTarget.texture;
     c.tColor!.value = this.sceneTarget.texture;
     c.tView!.value = this.viewTarget.texture;
@@ -331,7 +339,7 @@ export class AtmospherePass extends Pass {
       depthWrite: false,
       uniforms: {
         tDepth: { value: null }, invViewProj: { value: this.invViewProj }, camPos: { value: new Vector3() }, viewProj: { value: this.viewProj },
-        tColor: { value: null }, tFog: { value: null }, tView: { value: null }, tPuddles: { value: this.puddles },
+        tColor: { value: null }, tFog: { value: null }, tView: { value: null }, tMarks: { value: null }, marked: { value: 0 }, tPuddles: { value: this.puddles },
         fogTexel: { value: new Vector2() }, time: { value: 0 }, wetness: this.wetness, reflectSteps: { value: 18 },
       },
     });

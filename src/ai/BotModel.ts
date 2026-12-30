@@ -1,9 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { type BufferGeometry, CanvasTexture, Group, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, SpriteMaterial, Vector3 } from 'three';
+import { type BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, SpriteMaterial, Vector3 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, groups } from '../core/Physics';
 import { clamp, damp, rand } from '../core/math';
 import { fighterJointGeometry, fighterMaterial, gearMaterial, launcherPair } from '../fx/BlastAssets';
+import type { Death, Gore } from '../fx/Gore';
 import { TEAMS } from '../game/Match';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 import type { BotKind } from './BotManager';
@@ -48,11 +49,9 @@ export const JOINTS: Record<JointName, JointDef> = {
 const JOINT_NAMES = Object.keys(JOINTS) as JointName[];
 
 export const botArmorMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
-const visorMaterials: Record<BotKind, MeshStandardMaterial> = {
-  enforcer: new MeshStandardMaterial({ color: '#000', emissive: PALETTE.enforcer.visor, emissiveIntensity: 4 }),
-  marksman: new MeshStandardMaterial({ color: '#000', emissive: PALETTE.marksman.visor, emissiveIntensity: 4.5 }),
-  raider: new MeshStandardMaterial({ color: '#000', emissive: PALETTE.raider.visor, emissiveIntensity: 4 }),
-};
+/** Smoked glass with a trace of its colour in it, not a lamp. */
+const visor = (kind: BotKind): MeshStandardMaterial => new MeshStandardMaterial({ color: new Color('#0b0c0e').lerp(new Color(PALETTE[kind].visor), 0.12), emissive: PALETTE[kind].visor, emissiveIntensity: 0.06, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.6 });
+const visorMaterials: Record<BotKind, MeshStandardMaterial> = { enforcer: visor('enforcer'), marksman: visor('marksman'), raider: visor('raider') };
 
 const KINDS: BotKind[] = ['enforcer', 'marksman', 'raider'];
 
@@ -204,6 +203,15 @@ interface Rag {
 
 const MAX_RAGDOLLS = 7;
 
+/** The arm or leg nearest to where the round went in. */
+function nearestLimb(model: BotModel, at: Vector3): JointName {
+  const p = v(0, 0, 0);
+  const far = (n: JointName): number => model.nodes[n].getWorldPosition(p).distanceToSquared(at) * rand(0.7, 1.3);
+  return (['armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR'] as JointName[]).map((n) => [far(n), n] as const).reduce((a, b) => (b[0] < a[0] ? b : a))[1];
+}
+
+const bodyPoint = (torso: Group, at: Vector3): Vector3 => torso.worldToLocal(at.clone()).clamp(v(-0.18, 0.05, -0.13), v(0.18, 0.5, 0.13));
+
 /** Converts a dead bot's own meshes into jointed (or, for heavy hits, separated) rigid bodies. */
 export class RagdollPool {
   readonly group = new Group();
@@ -213,7 +221,19 @@ export class RagdollPool {
 
   constructor(private readonly physics: Physics) {}
 
-  spawn(model: BotModel, velocity: Vector3, impulse: Vector3, struck: JointName, shatter: boolean): void {
+  /** Blood, if there is to be any. */
+  gore: Gore | null = null;
+
+  /** `at` is where the last blow landed. */
+  spawn(model: BotModel, velocity: Vector3, impulse: Vector3, struck: JointName, death: Death, at: Vector3): void {
+    const gore = this.gore?.enabled ? this.gore : null;
+    const shatter = death === 'pieces';
+    const headless = !!gore && (death === 'head' || (shatter && Math.random() < 0.5));
+    const lost = gore && death === 'limb' ? nearestLimb(model, at) : null;
+    /** Does the joint above this part give way? */
+    const torn = (name: JointName): boolean => shatter || name === lost;
+    const middle = model.nodes.torso.getWorldPosition(v(0, 0, 0)).add(v(0, 0.25, 0));
+    gore?.death(death, middle, struck === 'head' ? model.nodes.head.getWorldPosition(v(0, 0, 0)).add(v(0, 0.12, 0)) : at, impulse.clone().normalize(), velocity.clone().multiplyScalar(0.6));
     while (this.rags.length >= MAX_RAGDOLLS) this.remove(this.rags.shift() as Rag);
     model.root.updateMatrixWorld(true);
     const world = this.physics.world;
@@ -227,7 +247,9 @@ export class RagdollPool {
     });
     for (const { name, pos, quat } of poses) {
       const def = JOINTS[name];
+      if (name === 'head' && headless) { model.nodes.head.removeFromParent(); continue; }
       const vel = velocity.clone().addScaledVector(impulse, name === struck ? 1 : 0.4);
+      if (name === lost) vel.add(v(rand(-2, 2), rand(1.5, 4), rand(-2, 2)));
       if (shatter) vel.add(v(rand(-4, 4), rand(1, 6), rand(-4, 4)));
       const body = world.createRigidBody(
         RAPIER.RigidBodyDesc.dynamic().setTranslation(pos.x, pos.y, pos.z).setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
@@ -250,10 +272,24 @@ export class RagdollPool {
       this.group.add(node);
       pieces.push({ node, body });
     }
+    if (gore) {
+      for (const name of JOINT_NAMES) {
+        const def = JOINTS[name];
+        if (!def.parent || !(torn(name) || (name === 'head' && headless))) continue;
+        const way = def.at.clone().sub(JOINTS[def.parent].center).normalize();
+        const r = Math.max(def.half.x, 0.05) * (name === 'head' ? 0.62 : 1.05);
+        gore.stump(model.nodes[def.parent], def.at, r, way);
+        gore.leak(bodies[def.parent], def.at, way, name === 'head' ? 4.5 : 2.6, name === 'head' ? 4.6 : 3);
+        if (!bodies[name]) continue;
+        gore.stump(model.nodes[name], v(0, 0, 0), r, v(0, name === 'head' ? -1 : 1, 0));
+        gore.leak(bodies[name], v(0, 0, 0), v(0, name === 'head' ? -1 : 1, 0), 1.8, 2.2);
+      }
+      if (death === 'whole') gore.leak(bodies.torso, bodyPoint(model.nodes.torso, at), v(0, 0.2, 1), 2.4, 2);
+    }
     if (!shatter) {
       for (const name of JOINT_NAMES) {
         const def = JOINTS[name];
-        if (!def.parent) continue;
+        if (!def.parent || !bodies[name] || torn(name)) continue;
         world.createImpulseJoint(RAPIER.JointData.spherical(def.at, { x: 0, y: 0, z: 0 }), bodies[def.parent], bodies[name], true);
       }
     }

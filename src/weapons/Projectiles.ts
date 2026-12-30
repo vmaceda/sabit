@@ -196,7 +196,7 @@ export class Projectiles {
         return false;
       case 'prop': {
         const broke = this.destruction.damage(hit.tag.propId, s.propDamage, dir.clone().multiplyScalar(s.impulse), hit.point, s.owner);
-        this.fx.impact(hit.point, hit.normal, hit.tag.surface, broke ? 1.4 : 1);
+        this.fx.impact(hit.point, hit.normal, hit.tag.surface, broke ? 1.4 : 1, hit.handle);
         const vehicle = this.destruction.props[hit.tag.propId]?.vehicle;
         if (vehicle !== undefined) this.onVehicleHit?.(info, vehicle, damage);
         this.onSurface?.(info);
@@ -211,12 +211,12 @@ export class Projectiles {
         return false;
       }
       case 'vehicle':
-        this.fx.impact(hit.point, hit.normal, 'metal', s.weapon === 'summit' ? 2 : 1);
+        this.fx.impact(hit.point, hit.normal, 'metal', s.weapon === 'summit' ? 2 : 1, hit.handle);
         this.onVehicleHit?.(info, hit.tag.vehicleId, damage);
         this.onSurface?.(info);
         return false;
       default:
-        this.fx.impact(hit.point, hit.normal, hit.tag.surface, s.weapon === 'summit' ? 2 : 1);
+        this.fx.impact(hit.point, hit.normal, hit.tag.surface, s.weapon === 'summit' ? 2 : 1, hit.handle);
         this.onSurface?.(info);
         return false;
     }
