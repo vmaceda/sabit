@@ -23,7 +23,7 @@ CELL = 32.0
 LIMIT = 25000                    # triangles in a block, seen from near
 TILE = {'adobe_block': 2.0, 'cobble_wet': 2.0, 'clay_roof_tile': 2.0, 'capiz_shell': 0.64, 'lime_plaster': 2.0, 'dark_timber': 2.0, 'rampart_grass': 2.0, 'leaf_cards': 1.0}
 ADOBE, PLASTER, TIMBER, SHELL, ROOF, COBBLE, GRASS, LEAF = 'adobe_block', 'lime_plaster', 'dark_timber', 'capiz_shell', 'clay_roof_tile', 'cobble_wet', 'rampart_grass', 'leaf_cards'
-METAL, CLOTH, GLOW, DARK, WATER, RUBBER = 'metal', 'cloth', 'glow', 'dark', 'water', 'rubber'
+METAL, CLOTH, GLOW, DARK, WATER, RUBBER, TOWER = 'metal', 'cloth', 'glow', 'dark', 'water', 'rubber', 'tower'
 IRON = (0.022, 0.024, 0.026)
 CREAM = (0.80, 0.72, 0.55)
 I3 = np.eye(3)
@@ -420,6 +420,21 @@ def material(name):
     look = {METAL: (0.42, 1.0), CLOTH: (0.88, 0.0), DARK: (0.25, 0.0), WATER: (0.04, 0.0), RUBBER: (0.75, 0.0)}.get(name)
     if look:
         b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = look
+    if name == TOWER:
+        # The modern city far away: floors and windows from position alone.
+        g = sk.Graph(t)
+        geo = g.node('ShaderNodeNewGeometry')
+        x, y, z = g.split(geo.outputs['Position'])
+        n = g.split(geo.outputs['Normal'])
+        along = g.m('ADD', g.m('MULTIPLY', x, g.m('ABSOLUTE', n[1])), g.m('MULTIPLY', y, g.m('ABSOLUTE', n[0])))
+        cell = lambda v, k: g.m('FRACT', g.m('DIVIDE', v, k))
+        win = g.m('MULTIPLY', g.m('LESS_THAN', cell(z, 3.4), 0.56), g.m('LESS_THAN', cell(along, 2.7), 0.72))
+        win = g.m('MULTIPLY', win, g.m('LESS_THAN', g.m('ABSOLUTE', n[2]), 0.5))
+        rand = g.node('ShaderNodeTexWhiteNoise', {'noise_dimensions': '2D'}, Vector=g.xyz(g.m('FLOOR', g.m('DIVIDE', along, 2.7)), g.m('FLOOR', g.m('DIVIDE', z, 3.4)))).outputs[0]
+        g.feed(b, 'Base Color', g.mix(g.mix(tint.outputs[0], (0.50, 0.49, 0.47, 1), 1.0, 'MULTIPLY'), (0.05, 0.065, 0.08, 1), g.m('MULTIPLY', win, 0.9)))
+        g.feed(b, 'Roughness', g.m('SUBTRACT', 0.85, g.m('MULTIPLY', win, 0.70)))
+        g.feed(b, 'Emission Color', (1.0, 0.72, 0.40, 1))
+        g.feed(b, 'Emission Strength', g.m('MULTIPLY', win, g.m('GREATER_THAN', rand, 0.86)))
     if name == GLOW:
         t.links.new(tint.outputs[0], b.inputs['Emission Color'])
         b.inputs['Emission Strength'].default_value = 2.4
@@ -1140,6 +1155,8 @@ def _item(m, i, blocked, state):
     small = min(w, h, d)
     if kind == 'box' and mat in ('paver', 'adobe') and abs(i['rz']) > 0.2:
         _ramp(m, i, mat, c)
+    elif mat.startswith('facade') and kind == 'box':
+        m.box(TOWER, w, h, d, at, R, c, skip=('-y',))
     elif kind == 'facade':
         (ground_floor(m, i, blocked) if mat == 'stoneface' else upper_floor(m, i, blocked, state))
     elif kind == 'leaves':

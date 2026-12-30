@@ -1,0 +1,24 @@
+{
+ "place": "intramuros",
+ "note": "Colours are linear light. Angles in degrees, lengths in metres. sun_from is a compass bearing. sun_light and sky_light are the light on a surface facing the sun and on level ground.",
+ "times": {
+  "late_gold": {
+   "name": "Late gold",
+   "sky": {"sun_height": 13, "sun_from": 262, "sun_color": [1.0, 0.60, 0.27], "sun_light": 5.4, "sky_light": 1.0, "air": 1.0, "dust": 1.6, "haze": [0.95, 0.66, 0.42], "haze_height": 9.0, "haze_mix": 0.62, "haze_length": 9000, "glow": 0.9},
+   "clouds": {"cover": 0.45, "base": 900, "thickness": 760, "extinction": 0.06, "seed": 11, "shift": [7260, 4668], "ambient": 0.8, "bounce": [0.05, 0.035, 0.03], "gain": 3.0},
+   "fog": {"density": 0.009, "height": 16, "toward_sun": 0.72, "color": [1.0, 0.80, 0.58]},
+   "ground": {"wet": 0.35, "waves": 0.002, "wavelength": 0.32, "wind": 0.6},
+   "motion_blur": {"fps": 24, "shutter": 0.5},
+   "grade": {"exposure": 0.55, "contrast": 1.10, "highlights": [1.06, 1.0, 0.90], "shadows": [0.94, 1.01, 1.05], "saturation": 1.04}
+  },
+  "after_rain": {
+   "name": "After rain",
+   "sky": {"sun_height": 30, "sun_from": 235, "sun_color": [1.0, 0.86, 0.67], "sun_light": 4.6, "sky_light": 1.35, "air": 1.0, "dust": 0.7, "haze": [0.62, 0.68, 0.76], "haze_height": 5.0, "haze_mix": 0.55, "haze_length": 14000, "glow": 0.5},
+   "clouds": {"cover": 0.60, "base": 900, "thickness": 1050, "extinction": 0.065, "seed": 23, "shift": [5756, 2780], "ambient": 0.75, "bounce": [0.04, 0.045, 0.05], "gain": 2.6},
+   "fog": {"density": 0.0045, "height": 16, "toward_sun": 0.60, "color": [0.92, 0.97, 1.0]},
+   "ground": {"wet": 1.0, "waves": 0.002, "wavelength": 0.32, "wind": 0.6},
+   "motion_blur": {"fps": 24, "shutter": 0.5},
+   "grade": {"exposure": 0.2, "contrast": 1.10, "highlights": [1.03, 1.0, 0.95], "shadows": [0.96, 1.01, 1.04], "saturation": 1.08}
+  }
+ }
+}
