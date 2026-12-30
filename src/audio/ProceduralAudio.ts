@@ -14,6 +14,37 @@ import { VoiceMix } from './VoiceMix';
 /** What something lands on, as far as the ear can tell. */
 export type Ground = 'concrete' | 'metal' | 'water';
 
+export type MatchSound =
+  | 'tdm_kill_team'
+  | 'tdm_lost_mate'
+  | 'tdm_lead_taken'
+  | 'tdm_lead_lost'
+  | 'tdm_last_minute'
+  | 'tdm_countdown_tick'
+  | 'tdm_sudden_death'
+  | 'tdm_win'
+  | 'tdm_lose'
+  | 'respawn_in'
+  | 'spawn_shield_off'
+  | 'scoreboard_open'
+  | 'stage_reveal';
+
+const MATCH_SOUND_GAIN: Record<MatchSound, number> = {
+  tdm_kill_team: 0.5,
+  tdm_lost_mate: 0.5,
+  tdm_lead_taken: 0.65,
+  tdm_lead_lost: 0.65,
+  tdm_last_minute: 0.65,
+  tdm_countdown_tick: 0.45,
+  tdm_sudden_death: 0.65,
+  tdm_win: 0.75,
+  tdm_lose: 0.75,
+  respawn_in: 0.55,
+  spawn_shield_off: 0.55,
+  scoreboard_open: 0.45,
+  stage_reveal: 0.65,
+};
+
 interface GunVoice {
   crack: number;
   body: number;
@@ -918,6 +949,18 @@ export class ProceduralAudio {
   ui(kind: 'move' | 'accept' | 'back'): void {
     if (this.ctx && this.bank.play(this.ctx, `ui_${kind}`, this.sfx, { gain: 0.45 })) return;
     this.tone(kind === 'accept' ? 720 : kind === 'back' ? 360 : 520, 0.05, { type: 'square', gain: 0.05 });
+  }
+
+  /** Plays a team-match or stage-reveal cue from the SFX bank with a subtle synth fallback. */
+  matchCue(cue: MatchSound): void {
+    if (this.ctx && this.bank.play(this.ctx, cue, this.sfx, { gain: MATCH_SOUND_GAIN[cue] })) return;
+    if (cue === 'scoreboard_open' || cue === 'tdm_countdown_tick') {
+      this.tone(cue === 'tdm_countdown_tick' ? 980 : 620, 0.04, { type: 'triangle', gain: 0.08 });
+    } else if (cue === 'tdm_win' || cue === 'tdm_lead_taken' || cue === 'stage_reveal') {
+      this.tone(523, 0.16, { type: 'triangle', to: 784, gain: 0.12 });
+    } else if (cue === 'tdm_lose' || cue === 'tdm_lead_lost' || cue === 'tdm_lost_mate') {
+      this.tone(392, 0.18, { type: 'triangle', to: 262, gain: 0.1 });
+    }
   }
 
   horn(): void {

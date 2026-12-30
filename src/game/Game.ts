@@ -93,6 +93,9 @@ export class Game {
   private readonly lastSpawn = new Map<number, Vector3>();
   private spawnedAt: Vector3 | undefined;
   private boardFor = 0;
+  private lastCountdownSec = -1;
+  private wasProtected = false;
+  private boardOpen = false;
   /** Fighter behind the damage the player is about to take, and what with. */
   private attacker: { id: number; weapon: KillInfo['weapon'] } = { id: PLAYER, weapon: 'explosion' };
   private spawnQueue: BotKind[] = [];
@@ -199,6 +202,7 @@ export class Game {
     const name = to.id === FIXED ? 'Metro Manila' : to.id.charAt(0).toUpperCase() + to.id.slice(1);
     this.travelScreen.replaceChildren(el('span', 'boot-board', { text: name.toUpperCase() }), el('span', '', { text: 'Laying out the streets' }));
     this.travelScreen.hidden = false;
+    this.audio.matchCue('stage_reveal');
     try {
       const stages = to.id === FIXED ? null : await Promise.all([import('../world/stages/index'), import('../world/stages/StageBuilder')]);
       // Two frames, so the name is on screen before the work starts.
@@ -291,6 +295,9 @@ export class Game {
     this.input.scoreboard = !!this.match;
     this.touch.setScores(!!this.match);
     this.boardFor = 0;
+    this.lastCountdownSec = -1;
+    this.wasProtected = false;
+    this.boardOpen = false;
     this.lastSpawn.clear();
     this.spawnedAt = undefined;
     if (this.match) this.lineUp(this.match);
@@ -416,6 +423,7 @@ export class Game {
     f.alive = true;
     f.wait = 0;
     if (f.kind === null) {
+      if (!base && this.clock > 0.5) this.audio.matchCue('respawn_in');
       this.place(at, Math.atan2(at.x, at.z));
       this.player.protect = PROTECTION;
       return;
@@ -437,6 +445,11 @@ export class Game {
     this.engine.timeScale = this.focus.scale;
     if (this.player.alive) this.player.fixedUpdate(body);
     this.player.protect = Math.max(0, this.player.protect - dt);
+    if (this.player.protect > 0 && Number.isFinite(this.player.protect)) this.wasProtected = true;
+    else if (this.wasProtected) {
+      this.wasProtected = false;
+      if (this.state === 'playing' && this.player.alive) this.audio.matchCue('spawn_shield_off');
+    }
     this.weapons.fixedUpdate(body);
     this.projectiles.listener.copy(this.player.eyePosition);
     this.bots.fixedUpdate(world);
@@ -610,8 +623,14 @@ export class Game {
   private versus(m: Match, world: number, real: number): void {
     const { due, cues } = m.tick(real, world);
     this.call(cues);
+    const sec = Math.ceil(m.timeLeft);
+    if (!m.over && sec <= 10 && sec > 0 && sec !== this.lastCountdownSec) {
+      this.lastCountdownSec = sec;
+      this.audio.matchCue('tdm_countdown_tick');
+    }
     if (m.over) {
       const won = m.winner === 0;
+      if (m.winner !== null) this.audio.matchCue(won ? 'tdm_win' : 'tdm_lose');
       this.commentator.cue(m.winner === null ? 'over' : won ? 'victory' : 'defeat');
       this.finish(m.winner === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT');
       return;
@@ -622,10 +641,17 @@ export class Game {
   }
 
   private call(cues: MatchCue[]): void {
-    const { hud, commentator } = this;
+    const { hud, commentator, audio } = this;
     for (const c of cues) commentator.cue(c);
-    if (cues.includes('suddenDeath')) hud.announce('NEXT KILL WINS');
-    else if (cues.includes('lastMinute')) hud.announce('LAST MINUTE');
+    if (cues.includes('leadTaken')) audio.matchCue('tdm_lead_taken');
+    else if (cues.includes('leadLost')) audio.matchCue('tdm_lead_lost');
+    if (cues.includes('suddenDeath')) {
+      audio.matchCue('tdm_sudden_death');
+      hud.announce('NEXT KILL WINS');
+    } else if (cues.includes('lastMinute')) {
+      audio.matchCue('tdm_last_minute');
+      hud.announce('LAST MINUTE');
+    }
   }
 
   private versusHud(dt: number): void {
@@ -633,8 +659,11 @@ export class Game {
     const { input, player } = this;
     this.boardFor -= dt;
     if (m && input.device === 'gamepad' && input.pressed('scores')) this.boardFor = this.boardFor > 0 ? 0 : BOARD_SECONDS;
+    const showBoard = this.boardFor > 0 || (input.device !== 'gamepad' && input.held('scores'));
+    if (m && showBoard && !this.boardOpen) this.audio.matchCue('scoreboard_open');
+    this.boardOpen = !!m && showBoard;
     const note = !m ? '' : !player.alive ? `Back in ${Math.max(1, Math.ceil(m.you.wait))}` : player.protect > 0 ? 'Protected' : m.sudden ? 'Next kill wins' : `First to ${m.rules.target}`;
-    this.hud.match(m, note, this.boardFor > 0 || (input.device !== 'gamepad' && input.held('scores')));
+    this.hud.match(m, note, showBoard);
   }
 
   /** Scores a death in a deathmatch and tells everybody. */
@@ -642,6 +671,10 @@ export class Game {
     const m = this.match;
     if (!m || m.over) return;
     const { assists, cues } = m.kill(by, victim);
+    if (m.rules.teams) {
+      if (by !== PLAYER && victim !== PLAYER && m.get(by).side === 0 && !m.friends(by, victim)) this.audio.matchCue('tdm_kill_team');
+      else if (victim !== PLAYER && m.get(victim).side === 0) this.audio.matchCue('tdm_lost_mate');
+    }
     this.hud.versusFeed(m, by, this.how(weapon, headshot), victim);
     if (assists.includes(PLAYER)) {
       this.accolades.award(ASSIST_POINTS);
@@ -853,6 +886,7 @@ export class Game {
     events.on('matchStart', ({ mode }) => {
       hud.announce(mode === 'teams' ? `${TEAMS[0].name} vs ${TEAMS[1].name}`.toUpperCase() : mode === 'deathmatch' ? 'FREE FOR ALL' : 'GAME ON!');
       audio.horn();
+      if (this.stage.id !== FIXED) commentator.stageCue(this.stage.id);
       commentator.cue(mode === 'teams' ? 'tdmStart' : mode === 'deathmatch' ? 'dmStart' : 'matchStart');
     });
     events.on('waveStart', ({ wave }) => { hud.announce(`WAVE ${wave}`); if (wave > 1) commentator.cue('waveStart'); });

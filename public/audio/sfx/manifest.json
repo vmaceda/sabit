@@ -473,5 +473,190 @@
   "armor_low": [
     "armor_low_1.ogg",
     "armor_low_2.ogg"
+  ],
+  "fall_water": [
+    "fall_water_v1.ogg",
+    "fall_water_v2.ogg"
+  ],
+  "fall_metal": [
+    "fall_metal_v1.ogg",
+    "fall_metal_v2.ogg"
+  ],
+  "fall_gear_settle": [
+    "fall_gear_settle_v1.ogg",
+    "fall_gear_settle_v2.ogg"
+  ],
+  "loot_armor_drop_metal": [
+    "loot_armor_drop_metal_v1.ogg",
+    "loot_armor_drop_metal_v2.ogg"
+  ],
+  "loot_armor_drop_water": [
+    "loot_armor_drop_water_v1.ogg",
+    "loot_armor_drop_water_v2.ogg"
+  ],
+  "loot_ammo_can_metal": [
+    "loot_ammo_can_metal_v1.ogg",
+    "loot_ammo_can_metal_v2.ogg"
+  ],
+  "loot_ammo_can_water": [
+    "loot_ammo_can_water_v1.ogg",
+    "loot_ammo_can_water_v2.ogg"
+  ],
+  "loot_health_drop_concrete": [
+    "loot_health_drop_concrete_v1.ogg",
+    "loot_health_drop_concrete_v2.ogg"
+  ],
+  "loot_health_drop_metal": [
+    "loot_health_drop_metal_v1.ogg",
+    "loot_health_drop_metal_v2.ogg"
+  ],
+  "loot_health_drop_water": [
+    "loot_health_drop_water_v1.ogg",
+    "loot_health_drop_water_v2.ogg"
+  ],
+  "tdm_kill_team": [
+    "tdm_kill_team_v1.ogg",
+    "tdm_kill_team_v2.ogg"
+  ],
+  "tdm_lost_mate": [
+    "tdm_lost_mate_v1.ogg",
+    "tdm_lost_mate_v2.ogg"
+  ],
+  "tdm_lead_taken": [
+    "tdm_lead_taken.ogg"
+  ],
+  "tdm_lead_lost": [
+    "tdm_lead_lost.ogg"
+  ],
+  "tdm_last_minute": [
+    "tdm_last_minute.ogg"
+  ],
+  "tdm_countdown_tick": [
+    "tdm_countdown_tick.ogg"
+  ],
+  "tdm_sudden_death": [
+    "tdm_sudden_death.ogg"
+  ],
+  "tdm_win": [
+    "tdm_win.ogg"
+  ],
+  "tdm_lose": [
+    "tdm_lose.ogg"
+  ],
+  "respawn_in": [
+    "respawn_in_v1.ogg",
+    "respawn_in_v2.ogg"
+  ],
+  "spawn_shield_off": [
+    "spawn_shield_off_v1.ogg",
+    "spawn_shield_off_v2.ogg"
+  ],
+  "scoreboard_open": [
+    "scoreboard_open.ogg"
+  ],
+  "stage_reveal": [
+    "stage_reveal.ogg"
+  ],
+  "amb_intramuros": [
+    "amb_intramuros.ogg"
+  ],
+  "step_cobble": [
+    "step_cobble_v1.ogg",
+    "step_cobble_v2.ogg"
+  ],
+  "break_adobe": [
+    "break_adobe_v1.ogg",
+    "break_adobe_v2.ogg"
+  ],
+  "break_roof_tiles": [
+    "break_roof_tiles_v1.ogg",
+    "break_roof_tiles_v2.ogg"
+  ],
+  "break_clay_jar": [
+    "break_clay_jar_v1.ogg",
+    "break_clay_jar_v2.ogg"
+  ],
+  "break_capiz": [
+    "break_capiz_v1.ogg",
+    "break_capiz_v2.ogg"
+  ],
+  "tiles_debris_rain": [
+    "tiles_debris_rain_v1.ogg",
+    "tiles_debris_rain_v2.ogg"
+  ],
+  "kalesa_roll": [
+    "kalesa_roll.ogg"
+  ],
+  "kalesa_break": [
+    "kalesa_break_v1.ogg",
+    "kalesa_break_v2.ogg"
+  ],
+  "cannon_hit": [
+    "cannon_hit_v1.ogg",
+    "cannon_hit_v2.ogg"
+  ],
+  "well_bucket": [
+    "well_bucket.ogg"
+  ],
+  "planter_break": [
+    "planter_break_v1.ogg",
+    "planter_break_v2.ogg"
+  ],
+  "stall_break": [
+    "stall_break_v1.ogg",
+    "stall_break_v2.ogg"
+  ],
+  "crate_break": [
+    "crate_break_v1.ogg",
+    "crate_break_v2.ogg"
+  ],
+  "genset_run": [
+    "genset_run.ogg"
+  ],
+  "genset_blast": [
+    "genset_blast_v1.ogg",
+    "genset_blast_v2.ogg"
+  ],
+  "supply_truck_blast": [
+    "supply_truck_blast_v1.ogg",
+    "supply_truck_blast_v2.ogg"
+  ],
+  "gas_bottle_leak": [
+    "gas_bottle_leak.ogg"
+  ],
+  "gas_bottle_blast": [
+    "gas_bottle_blast_v1.ogg",
+    "gas_bottle_blast_v2.ogg"
+  ],
+  "capiz_window_slide": [
+    "capiz_window_slide_v1.ogg",
+    "capiz_window_slide_v2.ogg"
+  ],
+  "star_lantern_break": [
+    "star_lantern_break_v1.ogg",
+    "star_lantern_break_v2.ogg"
+  ],
+  "gate_tunnel_echo": [
+    "gate_tunnel_echo_v1.ogg",
+    "gate_tunnel_echo_v2.ogg"
+  ],
+  "roof_tile_step": [
+    "roof_tile_step_v1.ogg",
+    "roof_tile_step_v2.ogg"
+  ],
+  "cobble_land": [
+    "cobble_land_v1.ogg",
+    "cobble_land_v2.ogg"
+  ],
+  "rain_tin_roof": [
+    "rain_tin_roof.ogg"
+  ],
+  "thunder_near": [
+    "thunder_near_v1.ogg",
+    "thunder_near_v2.ogg"
+  ],
+  "thunder_far": [
+    "thunder_far_v1.ogg",
+    "thunder_far_v2.ogg"
   ]
 }

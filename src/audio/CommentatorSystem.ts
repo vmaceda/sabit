@@ -66,12 +66,21 @@ const LINES = {
   defeat: ['Not today! Rematch, anyone?', 'Beaten, but what a fight!'],
   teamWipe: ['The whole team is down!', 'Clean sweep of the street!'],
   savedMate: ['Saved a teammate! That is how you do it!', 'Right on time for a friend!'],
+  stage_intramuros: ['Tonight, inside the old walls. Intramuros!'],
+  stage_binondo: ['Lanterns, rain and rooftops. Binondo!'],
+  stage_divisoria: ['The market is open late. Divisoria!'],
+  stage_vigan: ['Cobbles and carriage doors. Vigan!'],
+  stage_terraces: ['High in the Cordillera. The rice terraces!'],
+  stage_palawan: ['Hook the cliffs, mind the water. Palawan!'],
+  stage_laot: ['Nothing but planks between you and the sea. The stilt village!'],
+  stage_abo: ['Ash in the air, fire on the hill. Welcome to Bicol!'],
 } as const;
 
 export type Cue = keyof typeof LINES;
 
 const PRIORITY: Partial<Record<Cue, number>> = { matchStart: 9, died: 10, over: 10, firstBlood: 7, waveClear: 8, waveStart: 7, low: 8, multi: 7, triple: 6, focusStreak: 7,
   dmStart: 9, tdmStart: 9, leadTaken: 7, leadLost: 7, tied: 6, tenToGo: 8, lastMinute: 9, suddenDeath: 10, victory: 10, defeat: 10, teamWipe: 8, savedMate: 6,
+  stage_intramuros: 9, stage_binondo: 9, stage_divisoria: 9, stage_vigan: 9, stage_terraces: 9, stage_palawan: 9, stage_laot: 9, stage_abo: 9,
 };
 
 const PLAYER_TAUNTS = [
@@ -129,7 +138,14 @@ export class CommentatorSystem {
     const options = LINES[name];
     const idx = Math.floor(Math.random() * options.length);
     const text = options[idx] as string;
-    this.say(text, 'announcer', PRIORITY[name] ?? 5, 2.6, `${name}_${idx}`);
+    const ttl = name.startsWith('stage_') || name === 'tdmStart' || name === 'dmStart' ? 5.5 : 2.6;
+    this.say(text, 'announcer', PRIORITY[name] ?? 5, ttl, `${name}_${idx}`);
+  }
+
+  /** Announces a stage by ID when a matching stage_* cue exists. */
+  stageCue(stageId: string): void {
+    const key = `stage_${stageId}` as Cue;
+    if (key in LINES) this.cue(key);
   }
 
   playerTaunt(): string {

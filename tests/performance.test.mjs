@@ -64,7 +64,7 @@ test('SFX manifest and OGG files are present in public and dist within size budg
 
   const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'));
   const keys = Object.keys(manifest);
-  assert.ok(keys.length >= 143, `expected at least 143 SFX cues, got ${keys.length}`);
+  assert.ok(keys.length >= 193, `expected at least 193 SFX cues, got ${keys.length}`);
 
   const gearKeys = [
     'hook_claws_open', 'hook_bite_concrete', 'hook_bite_steel',
@@ -82,7 +82,22 @@ test('SFX manifest and OGG files are present in public and dist within size budg
     'loot_armor_drop_concrete', 'loot_grenades_spill_concrete', 'loot_ammo_can_concrete',
     'loot_ring_on', 'pickup_grenade', 'armor_bar_fill', 'armor_low',
   ];
-  for (const k of [...gearKeys, ...lootKeys]) {
+  const stageAndMatchKeys = [
+    'fall_water', 'fall_metal', 'fall_gear_settle',
+    'loot_armor_drop_metal', 'loot_armor_drop_water',
+    'loot_ammo_can_metal', 'loot_ammo_can_water',
+    'loot_health_drop_concrete', 'loot_health_drop_metal', 'loot_health_drop_water',
+    'tdm_kill_team', 'tdm_lost_mate', 'tdm_lead_taken', 'tdm_lead_lost',
+    'tdm_last_minute', 'tdm_countdown_tick', 'tdm_sudden_death', 'tdm_win', 'tdm_lose',
+    'respawn_in', 'spawn_shield_off', 'scoreboard_open', 'stage_reveal',
+    'amb_intramuros', 'step_cobble', 'break_adobe', 'break_roof_tiles', 'break_clay_jar', 'break_capiz',
+    'tiles_debris_rain', 'kalesa_roll', 'kalesa_break', 'cannon_hit', 'well_bucket', 'planter_break',
+    'stall_break', 'crate_break', 'genset_run', 'genset_blast', 'supply_truck_blast',
+    'gas_bottle_leak', 'gas_bottle_blast', 'capiz_window_slide', 'star_lantern_break',
+    'gate_tunnel_echo', 'roof_tile_step', 'cobble_land',
+    'rain_tin_roof', 'thunder_near', 'thunder_far',
+  ];
+  for (const k of [...gearKeys, ...lootKeys, ...stageAndMatchKeys]) {
     assert.ok(Array.isArray(manifest[k]) && manifest[k].length > 0, `missing SFX cue ${k} in manifest`);
   }
 
@@ -111,7 +126,21 @@ test('announcer manifest and clips exist in public and dist with clean naming an
 
   const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'));
   const entries = Object.entries(manifest);
-  assert.ok(entries.length >= 35, `announcer manifest must contain all 35 announcer clips, got ${entries.length}`);
+  assert.ok(entries.length >= 67, `announcer manifest must contain at least 67 announcer clips, got ${entries.length}`);
+
+  const newAnnouncerKeys = [
+    'dmStart_0', 'dmStart_1', 'tdmStart_0', 'tdmStart_1',
+    'leadTaken_0', 'leadTaken_1', 'leadLost_0', 'leadLost_1',
+    'tied_0', 'tied_1', 'tenToGo_0', 'tenToGo_1',
+    'lastMinute_0', 'lastMinute_1', 'suddenDeath_0', 'suddenDeath_1',
+    'victory_0', 'victory_1', 'defeat_0', 'defeat_1',
+    'teamWipe_0', 'teamWipe_1', 'savedMate_0', 'savedMate_1',
+    'stage_intramuros_0', 'stage_binondo_0', 'stage_divisoria_0', 'stage_vigan_0',
+    'stage_terraces_0', 'stage_palawan_0', 'stage_laot_0', 'stage_abo_0',
+  ];
+  for (const k of newAnnouncerKeys) {
+    assert.equal(typeof manifest[k], 'string', `missing announcer clip ${k} in manifest`);
+  }
 
   let totalBytes = 0;
   for (const [key, file] of entries) {
