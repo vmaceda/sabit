@@ -61,7 +61,7 @@ export const CHAIN_AT = 1.52;
 
 export type ArmorCue = 'aside' | 'draw' | 'grip' | 'seat' | 'slide' | 'home' | 'pat' | 'back';
 export const ARMOR_CUES: readonly (readonly [number, ArmorCue])[] = [
-  [0.05, 'aside'], [0.3, 'draw'], [0.58, 'grip'], [0.94, 'seat'], [0.96, 'slide'], [PLATE_HOME_AT, 'home'], [1.41, 'pat'], [1.78, 'back'],
+  [0.05, 'aside'], [0.3, 'draw'], [0.58, 'grip'], [0.94, 'seat'], [0.96, 'slide'], [PLATE_HOME_AT, 'home'], [1.41, 'pat'], [1.7, 'back'],
 ];
 
 /** Smooth path through the rows: passes inner keys without stopping, rests at both ends, and holds still between equal keys. */

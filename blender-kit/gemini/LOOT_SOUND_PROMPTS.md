@@ -37,7 +37,13 @@ If your tools cannot read the JSON file, paste the prompts below one at a time i
 - No sound contains a voice.
 - Loops join without a click.
 
-**To put them in the game:** save as OGG in `public/audio/sfx/` and add each name to `manifest.json` there. The game already looks for `pickup_armor` and uses a built-in sound until it finds one.
+**To put them in the game:** save as OGG in `public/audio/sfx/` and add each name to `manifest.json` there. The game uses a built-in sound for each of these until it finds a recording:
+
+- **Armour:** `armor_gun_aside`, `armor_plate_draw`, `armor_plate_grip`, `armor_plate_seat`, `armor_plate_slide`, `armor_plate_home`, `armor_chest_pat`, `armor_hand_back`, `armor_equip_cancel`, `armor_empty_deny`, `armor_hit_plate`, `armor_break` and `pickup_armor`.
+- **Bodies:** `fall_enforcer_concrete`, `fall_raider_concrete`, `fall_marksman_concrete`, `fall_water`, `fall_metal` and `fall_gear_settle`. In the game a body can take any time to reach the ground, so it skips the first 0.85 s and plays the landing at the moment of impact.
+- **Drops:** `loot_armor_release`, `loot_grenades_release`, `loot_ammo_release`, and `loot_armor_drop_` or `loot_ammo_can_` followed by `concrete`, `metal` or `water`.
+
+Enemies in the game drop one grenade at a time, so it plays `grenade_bounce_sabog`, `grenade_bounce_usok` or `grenade_bounce_kidlat` from `GEAR_SOUND_PROMPTS.md` in place of the three-grenade spill. The other sounds in this list are for the finished Blender animations.
 
 ## Putting armour on: full animation
 

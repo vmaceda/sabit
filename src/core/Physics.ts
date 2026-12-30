@@ -104,6 +104,12 @@ export class Physics {
     };
   }
 
+  /** What a downward ray finds, or null within `reach`. */
+  groundBelow(x: number, y: number, z: number, reach: number): { point: Vector3; surface: SurfaceKind } | null {
+    const hit = this.raycast(new Vector3(x, y, z), new Vector3(0, -1, 0), reach, SOLID);
+    return hit && { point: hit.point, surface: 'surface' in hit.tag ? hit.tag.surface : 'concrete' };
+  }
+
   /** True when nothing solid lies between the two points. */
   lineOfSight(a: Vector3, b: Vector3, mask: number = SOLID): boolean {
     const dir = new Vector3().subVectors(b, a);

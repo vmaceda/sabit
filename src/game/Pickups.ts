@@ -1,5 +1,6 @@
 import { AdditiveBlending, BoxGeometry, type BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, Vector3 } from 'three';
-import { type Physics, SOLID } from '../core/Physics';
+import type { SurfaceKind } from '../core/EventBus';
+import type { Physics } from '../core/Physics';
 import { ARMOR_GLOW, GRENADE_KINDS, type GrenadeKind, buildGrenade, buildPlate } from '../fx/BlastAssets';
 
 /** Each grenade is its own kind, so the drop shows what you will get. */
@@ -18,10 +19,27 @@ interface Pickup {
   pos: Vector3;
   life: number;
   vy: number;
+  /** Height of the middle while touching the ground, and while hovering over it. */
+  rest: number;
   floor: number;
+  surface: SurfaceKind;
+  /** Times it has hit the ground; after the last one it lifts off and hovers. */
+  hits: number;
 }
 
+const GRAVITY = 12;
+const BOX_BOUNCES = [0.3, 0.1] as const;
+/** Half height of each drop, and the seconds between its bounces. The recordings of armor and ammo follow the same times. */
+const LANDING: Record<PickupKind, { half: number; bounces: readonly [number, number] }> = {
+  health: { half: 0.24, bounces: BOX_BOUNCES }, mega: { half: 0.34, bounces: BOX_BOUNCES }, ammo: { half: 0.13, bounces: BOX_BOUNCES }, armor: { half: 0.32, bounces: [0.35, 0.12] },
+  sabog: { half: 0.24, bounces: [0.32, 0.14] }, usok: { half: 0.3, bounces: [0.32, 0.14] }, kidlat: { half: 0.3, bounces: [0.32, 0.14] },
+};
+/** Speed it lifts off with after the last bounce. */
+const LIFT = 2.6;
+
 export class Pickups {
+  /** A drop hit the ground, for the first time (0) or on a bounce. */
+  onLand: ((kind: PickupKind, at: Vector3, surface: SurfaceKind, bounce: number) => void) | null = null;
   readonly group = new Group();
   readonly material = new MeshStandardMaterial({ color: '#20262b', roughness: 0.4, metalness: 0.6 });
   private items: Pickup[] = [];
@@ -67,13 +85,14 @@ export class Pickups {
     return node;
   }
 
-  drop(kind: PickupKind, at: Vector3): void {
+  drop(kind: PickupKind, at: Vector3): PickupKind {
     if (this.items.length > 14) this.remove(this.items[0] as Pickup);
     const node = (this.models.get(kind) as Group).clone();
     node.position.copy(at);
     this.group.add(node);
-    const hit = this.physics.raycast(at, new Vector3(0, -1, 0), 80, SOLID);
-    this.items.push({ kind, node, pos: at.clone(), life: 28, vy: 3, floor: hit ? hit.point.y + 0.6 : 0.6 });
+    const hit = this.physics.groundBelow(at.x, at.y, at.z, 80);
+    this.items.push({ kind, node, pos: at.clone(), life: 28, vy: 3, rest: (hit?.point.y ?? 0) + LANDING[kind].half, floor: (hit?.point.y ?? 0) + 0.6, surface: hit?.surface ?? 'concrete', hits: 0 });
+    return kind;
   }
 
   /** `wanted` says whether the player has room for it; what is not wanted stays on the ground. */
@@ -81,16 +100,26 @@ export class Pickups {
     const t = performance.now() / 1000;
     for (const p of [...this.items]) {
       p.life -= dt;
-      p.vy -= 12 * dt;
+      p.vy -= GRAVITY * dt;
       p.pos.y += p.vy * dt;
-      if (p.pos.y < p.floor) { p.pos.y = p.floor; p.vy = 0; }
+      const hovering = p.hits > 2;
+      if (hovering && p.vy < 0 && p.pos.y < p.floor) {
+        p.pos.y = p.floor;
+        p.vy = 0;
+      } else if (!hovering && p.pos.y < p.rest) {
+        p.pos.y = p.rest;
+        const gap = LANDING[p.kind].bounces[p.hits];
+        p.vy = gap ? (GRAVITY * gap) / 2 : LIFT;
+        this.onLand?.(p.kind, p.pos.clone().setY(p.rest - LANDING[p.kind].half), p.surface, p.hits);
+        p.hits++;
+      }
       const to = new Vector3(player.x - p.pos.x, player.y + 0.9 - p.pos.y, player.z - p.pos.z);
       const d = to.length();
       const near = d < 6 && wanted(p.kind);
       // Generous magnet radius: nobody should have to stop mid-swing for a drop.
       if (near) p.pos.addScaledVector(to, Math.min(1, ((7 - d) * 2.4 * dt) / Math.max(d, 0.3)));
       p.node.position.copy(p.pos);
-      p.node.position.y += Math.sin(t * 2.4 + p.life) * 0.06;
+      if (p.hits > 2) p.node.position.y += Math.sin(t * 2.4 + p.life) * 0.06;
       p.node.rotation.y = t * 1.7;
       p.node.visible = p.life > 5 || Math.sin(p.life * 14) > -0.3;
       if (near && d < 1.7) { collect(p.kind, p.pos); this.remove(p); } else if (p.life <= 0) this.remove(p);

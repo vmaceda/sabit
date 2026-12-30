@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { type BufferGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, groups } from '../core/Physics';
 import { clamp, damp, rand } from '../core/math';
 import { fighterJointGeometry, fighterMaterial, gearMaterial, launcherPair } from '../fx/BlastAssets';
@@ -159,6 +160,14 @@ interface RagPiece {
 interface Rag {
   pieces: RagPiece[];
   life: number;
+  kind: BotKind;
+  torso: RAPIER.RigidBody;
+  /** Fastest fall since it last hit something, m/s. */
+  fall: number;
+  /** Downward speed a frame ago, seconds since the last hit, and how many there have been. */
+  sink: number;
+  since: number;
+  hits: number;
 }
 
 const MAX_RAGDOLLS = 7;
@@ -166,6 +175,8 @@ const MAX_RAGDOLLS = 7;
 /** Converts a dead bot's own meshes into jointed (or, for heavy hits, separated) rigid bodies. */
 export class RagdollPool {
   readonly group = new Group();
+  /** A body hit the ground. */
+  onLand: ((kind: BotKind, at: Vector3, surface: SurfaceKind, speed: number, first: boolean) => void) | null = null;
   private rags: Rag[] = [];
 
   constructor(private readonly physics: Physics) {}
@@ -214,7 +225,7 @@ export class RagdollPool {
         world.createImpulseJoint(RAPIER.JointData.spherical(def.at, { x: 0, y: 0, z: 0 }), bodies[def.parent], bodies[name], true);
       }
     }
-    this.rags.push({ pieces, life: 7 });
+    this.rags.push({ pieces, life: 7, kind: model.kind, torso: bodies.torso, fall: 0, sink: 0, since: 0, hits: 0 });
   }
 
   update(dt: number): void {
@@ -229,8 +240,26 @@ export class RagdollPool {
         p.node.quaternion.set(q.x, q.y, q.z, q.w);
         p.node.scale.setScalar(s);
       }
+      if (dt > 0 && r.life > 0.7) this.land(r, dt);
       return true;
     });
+  }
+
+  /** Notices the moment the trunk stops falling with ground right under it. */
+  private land(r: Rag, dt: number): void {
+    const sink = -r.torso.linvel().y;
+    r.since += dt;
+    r.fall = Math.max(r.fall, sink);
+    const stopped = r.sink > 0.5 ? sink < r.sink * 0.6 : sink < 0.5;
+    r.sink = sink;
+    // After the first hit only a real second drop counts, not the body settling.
+    if (!stopped || r.fall < (r.hits ? 4.5 : 1.2) || (r.hits > 0 && r.since < 0.5)) return;
+    const t = r.torso.translation();
+    const hit = this.physics.groundBelow(t.x, t.y + 0.1, t.z, 0.65);
+    if (!hit) return;
+    this.onLand?.(r.kind, hit.point, hit.surface, r.fall, r.hits === 0);
+    r.hits++;
+    r.fall = r.since = 0;
   }
 
   clear(): void {

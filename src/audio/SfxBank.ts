@@ -6,6 +6,10 @@ export interface PlayOpts {
   rate?: number;
   detuneRange?: number;
   loop?: boolean;
+  /** Seconds into the recording to start from. */
+  from?: number;
+  /** Seconds to wait before it plays. */
+  delay?: number;
 }
 
 /** Lazily loads sample-backed SFX listed in public/audio/sfx/manifest.json. */
@@ -55,7 +59,7 @@ export class SfxBank {
     } else {
       src.connect(out);
     }
-    src.start();
+    src.start(ctx.currentTime + (opts.delay ?? 0), Math.min(opts.from ?? 0, buf.duration));
     return true;
   }
 

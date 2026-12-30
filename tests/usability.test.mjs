@@ -109,3 +109,19 @@ test('armor plates can be put on from every input device, and the controls list 
   assert.match(read('ui', 'TouchOverlay.ts'), /action:\s*'armor',\s*label:\s*'Armor'/);
   assert.match(read('ui', 'PauseMenu.ts'), /'Put on an armor plate[^']*',\s*'Z',\s*'Hold Y',\s*'Armor'/);
 });
+
+test('fallen fighters and their drops are heard when they reach the ground', () => {
+  const read = (...p) => fs.readFileSync(path.join(root, 'src', ...p), 'utf8');
+  const game = read('game', 'Game.ts');
+  assert.match(game, /ragdolls\.onLand = .*audio\.bodyFall\(/);
+  assert.match(game, /audio\.lootRelease\(/);
+  assert.match(game, /audio\.lootDrop\(/);
+  assert.match(game, /audio\.grenadeDrop\(/);
+  // Every recording the sound guide lists for these must be the name the game asks for.
+  const sounds = JSON.parse(fs.readFileSync(path.join(root, 'blender-kit', 'gemini', 'loot_sounds.json'), 'utf8'));
+  const files = JSON.stringify(sounds);
+  const keys = ['fall_gear_settle', 'fall_water', 'fall_metal', 'loot_armor_release', 'loot_grenades_release', 'loot_ammo_release'];
+  for (const kind of ['enforcer', 'raider', 'marksman']) keys.push(`fall_${kind}_concrete`);
+  for (const ground of ['concrete', 'metal', 'water']) keys.push(`loot_armor_drop_${ground}`, `loot_ammo_can_${ground}`);
+  for (const key of keys) assert.ok(files.includes(`"${key}.wav"`), key);
+});

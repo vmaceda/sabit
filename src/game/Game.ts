@@ -3,9 +3,9 @@ import { BOT_NAMES, type BotKind, BotManager } from '../ai/BotManager';
 import { BotModel } from '../ai/BotModel';
 import { CommentatorSystem } from '../audio/CommentatorSystem';
 import { MusicPlayer } from '../audio/MusicPlayer';
-import { ProceduralAudio } from '../audio/ProceduralAudio';
+import { type Ground, ProceduralAudio } from '../audio/ProceduralAudio';
 import { Engine } from '../core/Engine';
-import { EventBus, type KillInfo } from '../core/EventBus';
+import { EventBus, type KillInfo, type SurfaceKind } from '../core/EventBus';
 import type { Physics } from '../core/Physics';
 import { SettingsManager } from '../core/SettingsManager';
 import { clamp, damp, pick, rand, smoothstep } from '../core/math';
@@ -68,6 +68,7 @@ export class Game {
   readonly menu: PauseMenu;
   readonly touch: TouchOverlay;
   readonly district: District;
+  private readonly mats = new MaterialLibrary();
   state: State = 'title';
   mode: GameMode = 'survival';
   wave = 0;
@@ -93,7 +94,7 @@ export class Game {
     this.music = new MusicPlayer(this.settings);
     this.commentator = new CommentatorSystem(this.settings, this.audio, this.events);
 
-    const mats = new MaterialLibrary();
+    const { mats } = this;
     this.destruction = new DestructionSystem(physics, this.events);
     this.district = new ManilaDistrictBuilder(physics, this.destruction, mats).build();
     this.vehicles = new VehicleSystem(physics, this.destruction, this.district.vehicles);
@@ -572,7 +573,8 @@ export class Game {
     else if (s.demolition && Math.random() < 0.7) c.cue('demolition');
     else if (s.time && Math.random() < 0.6) c.cue('time');
 
-    this.pickups.drop(this.loot(), k.position);
+    const kind = this.pickups.drop(this.loot(), k.position);
+    this.audio.lootRelease(isGrenade(kind) ? 'grenades' : kind === 'armor' || kind === 'ammo' ? kind : null, k.position);
   }
 
   // ------------------------------------------------------------------ wiring
@@ -667,6 +669,12 @@ export class Game {
       else this.flashbang(at, g.radius);
     };
     this.bots.onShot = (w: WeaponId, at) => audio.gun(w, at);
+    const ground = (at: Vector3, surface: SurfaceKind): Ground => (surface === 'metal' ? 'metal' : this.mats.wetAt(at) ? 'water' : 'concrete');
+    this.bots.ragdolls.onLand = (kind, at, surface, speed, first) => audio.bodyFall(kind, at, ground(at, surface), speed, first);
+    this.pickups.onLand = (kind, at, surface, bounce) => {
+      if (isGrenade(kind)) audio.grenadeDrop(kind, at, ground(at, surface), bounce);
+      else if (bounce === 0) audio.lootDrop(kind, at, ground(at, surface));
+    };
     this.bots.onLock = (at) => audio.laserLock(at);
     this.bots.onJet = (at) => audio.jet(at);
     this.zip.onLaunch = (side) => { audio.hookLaunch(side); input.rumble(0.2, 0.5, 45); };

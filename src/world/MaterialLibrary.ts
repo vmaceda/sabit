@@ -1,4 +1,4 @@
-import { Color, DoubleSide, type Material, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { type Vector3, Color, DoubleSide, type Material, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import {
   ASPHALT_TILE, PUDDLE_TILE, type PBRMaps, asphaltMaps, carPaintMaps, concreteMaps, facadeMaps, paintedMetalMaps, paverMaps, rubbleMaps, stainlessMaps, steelMaps, woodMaps,
 } from './Textures';
@@ -114,5 +114,13 @@ export class MaterialLibrary {
     };
     this.facades.forEach((f, i) => { t[`facade${i}`] = f; });
     return t;
+  }
+
+  /** Whether standing water covers a point on the street, from the same mask the reflections use. */
+  wetAt(p: Vector3): boolean {
+    if (Math.abs(p.y) > 0.06) return false;
+    const { data, width } = this.puddles.image as { data: Uint8Array; width: number };
+    const texel = (v: number): number => Math.floor((((v / PUDDLE_TILE) % 1) + 1) % 1 * width) % width;
+    return (data[(texel(p.z) * width + texel(p.x)) * 4] as number) > 128;
   }
 }

@@ -2,12 +2,16 @@ import { Vector3 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import type { SettingsManager } from '../core/SettingsManager';
 import { clamp, lerp, rand } from '../core/math';
+import type { BotKind } from '../ai/BotManager';
 import type { WeaponId } from '../weapons/WeaponDefs';
 import type { ArmorCue } from '../weapons/ArmorMotion';
 import type { ReloadCue } from '../weapons/ReloadClips';
 import type { GrenadeKind } from '../fx/BlastAssets';
 import type { BlastKind } from '../fx/Effects';
 import { SfxBank } from './SfxBank';
+
+/** What something lands on, as far as the ear can tell. */
+export type Ground = 'concrete' | 'metal' | 'water';
 
 interface GunVoice {
   crack: number;
@@ -17,6 +21,9 @@ interface GunVoice {
   tail: number;
   gain: number;
 }
+
+/** In the fall recordings the back meets the ground at 0.86 s; start just ahead of it. */
+const FALL_LANDS_AT = 0.85;
 
 const GUNS: Record<WeaponId, GunVoice> = {
   kestrel: { crack: 0.9, body: 0.09, bodyFreq: 1900, thump: [210, 62, 0.09, 0.8], tail: 0.35, gain: 0.55 },
@@ -591,8 +598,8 @@ export class ProceduralAudio {
   }
 
   /** Plays a recording if it has been added to the sound bank. */
-  private sample(key: string, out: AudioNode, gain: number, detuneRange = 0): boolean {
-    return !!this.ctx && this.bank.play(this.ctx, key, out, { gain, rate: this.pitch, detuneRange });
+  private sample(key: string, out: AudioNode, gain: number, detuneRange = 0, from = 0): boolean {
+    return !!this.ctx && this.bank.play(this.ctx, key, out, { gain, rate: this.pitch, detuneRange, from });
   }
 
   // ------------------------------------------------------------------ grenades
@@ -644,6 +651,111 @@ export class ProceduralAudio {
     this.deaf = Math.max(this.deaf, near);
     const ring = this.spot(null);
     if (ring && !this.sample('kidlat_ear_ring', ring, 0.4 * near)) this.tone(3400, 2.6 * near + 0.6, { gain: 0.05 * near, out: ring });
+  }
+
+  // ------------------------------------------------------------------ bodies and loot
+
+  /** The ground's part of a landing: steel booms, water slaps and rains back. `size` 0..1. */
+  private underneath(out: AudioNode, ground: Ground, size: number, delay = 0): void {
+    if (ground === 'metal') {
+      this.tone(96 + (1 - size) * 70, 0.42, { type: 'triangle', to: 84 + (1 - size) * 60, gain: 0.55 * size + 0.12, delay, out });
+      this.tone(233, 0.26, { to: 221, gain: 0.12, delay, out });
+      this.burst(out, 'bandpass', 1150, 2.2, 0.16, 0.28, { delay });
+    } else if (ground === 'water') {
+      this.burst(out, 'highpass', 1500, 0.5, 0.13, 0.55 * size + 0.15, { to: 3600, delay });
+      this.burst(out, 'bandpass', 520, 0.8, 0.3, 0.45 * size + 0.1, { to: 260, attack: 0.02, delay });
+      for (let i = 0; i < 7; i++) this.tone(rand(900, 2300), 0.03, { to: rand(1500, 3200), gain: 0.03, delay: delay + rand(0.1, 0.45), out });
+    }
+  }
+
+  /** A fighter hits the ground, `speed` m/s down. The recordings start at the shot, so only their landing is played. */
+  bodyFall(kind: BotKind, at: Vector3, ground: Ground, speed: number, first: boolean): void {
+    const out = this.spot(at, 42);
+    if (!out) return;
+    const g = clamp(speed / 5, 0.45, 1.25) * (first ? 1 : 0.7);
+    const key = ground === 'concrete' ? `fall_${kind}_concrete` : `fall_${ground}`;
+    if (this.sample(key, out, g, 30, FALL_LANDS_AT)) {
+      if (this.ctx) this.bank.play(this.ctx, 'fall_gear_settle', out, { gain: 0.4, rate: this.pitch, detuneRange: 40, delay: 0.3 });
+      return;
+    }
+    // Well under the player's own rifle, so a fall never masks a fight.
+    out.gain.value *= g * 0.6;
+    this.underneath(out, ground, { enforcer: 1, raider: 0.7, marksman: 0.6 }[kind]);
+    const heels = rand(0.11, 0.17);
+    const cloth = (freq: number, dur: number, gain: number, delay: number): void => this.burst(out, 'bandpass', freq, 0.6, dur, gain, { to: freq * 0.5, attack: dur * 0.3, delay });
+    if (kind === 'enforcer') {
+      this.tone(92, 0.2, { to: 38, gain: 1, out });
+      this.burst(out, 'lowpass', 620, 0.5, 0.13, 1);
+      // Hard armor clattering, each plate a little later than the last.
+      for (const d of [0.006, 0.03, 0.055]) {
+        this.burst(out, 'bandpass', rand(1100, 2100), 3.5, 0.035, 0.45, { delay: d });
+        this.tone(rand(300, 480), 0.06, { type: 'triangle', to: 250, gain: 0.16, delay: d, out });
+      }
+    } else if (kind === 'raider') {
+      this.tone(118, 0.15, { to: 52, gain: 0.75, out });
+      this.burst(out, 'lowpass', 850, 0.5, 0.1, 0.75);
+      for (const d of [0.004, 0.04]) this.tone(rand(520, 760), 0.09, { type: 'triangle', to: 480, gain: 0.2, delay: d, out });
+      // The jet pack winds down.
+      if (first) this.tone(2300, 0.65, { to: 340, gain: 0.05, attack: 0.03, delay: 0.05, out });
+    } else {
+      this.tone(104, 0.17, { to: 46, gain: 0.6, out });
+      this.burst(out, 'lowpass', 480, 0.5, 0.14, 0.7);
+      cloth(1400, 0.24, 0.24, 0.01);
+      this.tone(265, 0.06, { type: 'triangle', to: 215, gain: 0.26, delay: 0.035, out });
+      cloth(900, 0.32, 0.12, 0.18);
+    }
+    // Gloves and heels, then the last of the gear.
+    for (const d of [heels, heels + 0.045]) this.burst(out, 'lowpass', 1100, 0.7, 0.045, 0.4, { delay: d });
+    cloth(2100, 0.12, 0.09, 0.42);
+    this.burst(out, 'bandpass', 3600, 6, 0.02, 0.1, { delay: 0.55 });
+  }
+
+  /** Something tears loose from a falling fighter. Null for what has no recording of its own. */
+  lootRelease(kind: 'armor' | 'grenades' | 'ammo' | null, at: Vector3): void {
+    const out = this.spot(at, 28);
+    if (!out || (kind && this.sample(`loot_${kind}_release`, out, 0.7, 40))) return;
+    // Hook-and-loop tape, then a strap or stud giving way.
+    this.burst(out, 'bandpass', 2700, 0.9, 0.12, 0.3, { to: 4200, attack: 0.03 });
+    if (kind === 'ammo') this.tone(2650, 0.12, { type: 'triangle', to: 2500, gain: 0.1, delay: 0.1, out });
+    else for (const d of kind === 'grenades' ? [0.1, 0.14] : [0.12]) this.burst(out, 'bandpass', 3100, 5, 0.02, 0.4, { delay: d });
+  }
+
+  /** Armor, ammunition or a medkit lands and bounces twice; the times match the bounces on screen. */
+  lootDrop(kind: 'armor' | 'ammo' | 'health' | 'mega', at: Vector3, ground: Ground): void {
+    const out = this.spot(at, 34);
+    if (!out) return;
+    const key = { armor: `loot_armor_drop_${ground}`, ammo: `loot_ammo_can_${ground}`, health: `loot_health_drop_${ground}`, mega: `loot_health_drop_${ground}` }[kind];
+    if (this.sample(key, out, 0.9, 30)) return;
+    const hits = kind === 'armor' ? [[0, 1], [0.35, 0.45], [0.47, 0.55]] : [[0, 1], [0.3, 0.42], [0.4, 0.4]];
+    for (const [d, g] of hits as [number, number][]) {
+      this.underneath(out, ground, 0.55 * g, d);
+      if (kind === 'armor') {
+        // Dense and dead, like a paving tile wrapped in rubber.
+        this.tone(142, 0.09, { to: 92, gain: 0.75 * g, delay: d, out });
+        this.tone(rand(690, 740), 0.04, { type: 'triangle', to: 620, gain: 0.32 * g, delay: d, out });
+        this.burst(out, 'bandpass', 1500, 1.2, 0.035, 0.6 * g, { delay: d });
+      } else if (kind === 'ammo') {
+        // A full steel box, with the rounds jolting inside.
+        this.tone(242, 0.13, { type: 'triangle', to: 226, gain: 0.5 * g, delay: d, out });
+        this.tone(97, 0.08, { to: 60, gain: 0.5 * g, delay: d, out });
+        this.burst(out, 'bandpass', 1900, 2, 0.04, 0.6 * g, { delay: d });
+        for (let i = 0; i < 4; i++) this.tone(rand(3100, 5400), 0.035, { gain: 0.05 * g, delay: d + rand(0.008, 0.07), out });
+      } else {
+        const low = kind === 'mega' ? 0.8 : 1;
+        this.tone(205 * low, 0.07, { to: 120 * low, gain: 0.45 * g, delay: d, out });
+        this.burst(out, 'bandpass', 950 * low, 1.4, 0.05, 0.6 * g, { delay: d });
+      }
+    }
+    // The wire handle flops over.
+    if (kind === 'ammo') this.burst(out, 'bandpass', 3300, 6, 0.02, 0.25, { delay: 0.47 });
+  }
+
+  /** One grenade lands, pin in. `bounce` counts from 0. */
+  grenadeDrop(kind: GrenadeKind, at: Vector3, ground: Ground, bounce: number): void {
+    const size = [1, 0.5, 0.25][bounce] ?? 0.2;
+    const out = ground === 'concrete' ? null : this.spot(at, 32);
+    if (out) this.underneath(out, ground, 0.4 * size);
+    this.grenadeBounce(kind, at, 7 * size);
   }
 
   // ------------------------------------------------------------------ feedback
