@@ -9,6 +9,7 @@ import type { SurfaceKind } from '../core/EventBus';
 import type { Physics } from '../core/Physics';
 import { rand } from '../core/math';
 import { SMOKE_AIR } from './Blasts';
+import { Grime } from './Grime';
 
 const MAX = 420;
 /** Pixels across one picture of the 4 x 4 sheet. */
@@ -33,6 +34,8 @@ interface Mark {
  */
 export class Marks {
   count = 0;
+  /** The dirt of the stage, underneath. */
+  readonly grime = new Grime();
   private readonly scene = new Scene();
   private readonly material: ShaderMaterial;
   private readonly geometry: InstancedBufferGeometry;
@@ -132,7 +135,7 @@ export class Marks {
     });
     const mesh = new Mesh(g, this.material);
     mesh.frustumCulled = false;
-    this.scene.add(mesh);
+    this.scene.add(this.grime.mesh, mesh);
     this.copy = new FullScreenQuad(new ShaderMaterial({
       uniforms: { t: { value: null } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }', fragmentShader: 'varying vec2 vUv; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, vUv); }',
@@ -202,26 +205,33 @@ export class Marks {
     this.dirty = true;
   }
 
+  get any(): boolean {
+    return this.count > 0 || this.grime.count > 0;
+  }
+
   private draw(renderer: WebGLRenderer, camera: PerspectiveCamera, from: WebGLRenderTarget, to: WebGLRenderTarget): void {
     if (this.dirty) {
       this.geometry.instanceCount = this.count;
       for (const a of this.attrs) a.needsUpdate = true;
       this.dirty = false;
     }
-    const u = this.material.uniforms as Record<string, { value: unknown }>;
-    u.tDepth!.value = from.depthTexture;
-    u.tColor!.value = from.texture;
     this.unproject.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
-    (u.eye!.value as Vector3).setFromMatrixPosition(camera.matrixWorld);
-    (u.screen!.value as Vector2).set(to.width, to.height);
-    u.pixel!.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / to.height / camera.zoom;
+    for (const m of [this.material, this.grime.mesh.material]) {
+      const u = m.uniforms as Record<string, { value: unknown }>;
+      u.tDepth!.value = from.depthTexture;
+      u.tColor!.value = from.texture;
+      (u.unproject!.value as Matrix4).copy(this.unproject);
+      (u.eye!.value as Vector3).setFromMatrixPosition(camera.matrixWorld);
+      (u.screen!.value as Vector2).set(to.width, to.height);
+      u.pixel!.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / to.height / camera.zoom;
+    }
     renderer.setRenderTarget(to);
     renderer.render(this.scene, camera);
   }
 
   /** Marks over an empty picture the size of `from`, to be laid over it. Null when there are none. */
   layer(renderer: WebGLRenderer, camera: PerspectiveCamera, from: WebGLRenderTarget): Texture | null {
-    if (!this.count) return null;
+    if (!this.any) return null;
     this.target ??= new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false });
     if (this.target.width !== from.width || this.target.height !== from.height) this.target.setSize(from.width, from.height);
     renderer.setRenderTarget(this.target);

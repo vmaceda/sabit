@@ -1,8 +1,9 @@
 import { type Vector3, Color, DoubleSide, type Material, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import {
-  ASPHALT_TILE, PUDDLE_TILE, type PBRMaps, asphaltMaps, carPaintMaps, concreteMaps, facadeMaps, paintedMetalMaps, paverMaps, rubbleMaps, stainlessMaps, steelMaps, woodMaps,
+  ASPHALT_TILE, PUDDLE_TILE, type PBRMaps, asphaltMaps, carPaintMaps, concreteMaps, paintedMetalMaps, paverMaps, rubbleMaps, stainlessMaps, steelMaps, woodMaps,
 } from './Textures';
 import { blastAssets } from '../fx/BlastAssets';
+import { cityAssets } from './CityAssets';
 
 const pbr = (m: PBRMaps, normalScale = 1, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial => {
   const mat = new MeshStandardMaterial({
@@ -38,6 +39,8 @@ export class MaterialLibrary {
   /** Unlit vertex colours above 1.0, for lamps and window strips that should bloom. */
   readonly glow: MeshBasicMaterial;
   readonly facades: MeshStandardMaterial[];
+  /** Shop fronts and shop boards on one sheet, for geometry with its own texture coordinates. */
+  readonly shops: MeshStandardMaterial;
   /** Fluted stainless train sides, climbing rope and wire rope from the Blender kit. */
   readonly trainShell: MeshStandardMaterial;
   readonly rope: MeshStandardMaterial;
@@ -83,19 +86,16 @@ export class MaterialLibrary {
     });
     this.rope = new MeshStandardMaterial({ map: rope.map, normalMap: rope.normalMap, roughness: 0.85, metalness: 0, vertexColors: true });
     this.cable = new MeshStandardMaterial({ map: cable, roughness: 0.42, metalness: 0.55, vertexColors: true });
-    const styles = [
-      { wall: '#8d9296', frame: '#2a2f33', glass: '#28414f', seed: 3, lit: 0.55, strip: true },
-      { wall: '#c7b08c', frame: '#5b4634', glass: '#22323a', seed: 9, lit: 0.45, strip: false },
-      { wall: '#a9685a', frame: '#e5dccb', glass: '#1e2a33', seed: 21, lit: 0.5, strip: false },
-      { wall: '#7ba39c', frame: '#efe9dc', glass: '#1f3138', seed: 33, lit: 0.4, strip: false },
-    ];
-    this.facades = styles.map((s) => {
-      const m = facadeMaps(s);
-      return new MeshStandardMaterial({
-        map: m.map, emissiveMap: m.emissiveMap, emissive: '#ffffff', emissiveIntensity: 1.15,
-        roughnessMap: m.ormMap, metalnessMap: m.ormMap, roughness: 1, metalness: 1, vertexColors: true,
+    const city = cityAssets();
+    this.facades = city.facades.map((m) => {
+      const mat = new MeshStandardMaterial({
+        map: m.map, normalMap: m.normalMap, emissiveMap: m.light, emissive: '#ffffff', emissiveIntensity: 1.25,
+        aoMap: m.orm, roughnessMap: m.orm, metalnessMap: m.orm, roughness: 1, metalness: 1, vertexColors: true,
       });
+      mat.normalScale.set(1.1, 1.1);
+      return mat;
     });
+    this.shops = new MeshStandardMaterial({ map: city.shops, emissiveMap: city.shopsLight, emissive: '#ffffff', emissiveIntensity: 0.62, roughness: 0.6, metalness: 0, vertexColors: true });
   }
 
   /** Standing water for a street whose picture repeats every `tile` metres. */
@@ -133,7 +133,7 @@ export class MaterialLibrary {
   table(): Record<string, Material> {
     const t: Record<string, Material> = {
       concrete: this.concrete, asphalt: this.asphalt, paver: this.paver, paint: this.paint, steel: this.steel,
-      wood: this.wood, darkGlass: this.darkGlass, rubber: this.rubber, cloth: this.cloth, glow: this.glow,
+      wood: this.wood, darkGlass: this.darkGlass, rubber: this.rubber, cloth: this.cloth, glow: this.glow, shops: this.shops,
       autoPaint: this.autoPaint, chrome: this.chrome, vinyl: this.vinyl, glass: this.glass, trainShell: this.trainShell, rope: this.rope, cable: this.cable,
     };
     this.facades.forEach((f, i) => { t[`facade${i}`] = f; });

@@ -1,6 +1,6 @@
 import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Euler, Group, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, PointLight, Quaternion, TubeGeometry, Vector3,
+  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Euler, Group, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, TubeGeometry, Vector3,
 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics } from '../core/Physics';
@@ -9,6 +9,8 @@ import { blastAssets } from '../fx/BlastAssets';
 import { Batcher, normalizeGeometry } from './Batcher';
 import type { DestructionSystem, Prop } from './DestructionSystem';
 import { defineCommonProps } from './CommonProps';
+import { potPlant } from './Dressing';
+import { SHOP_BOARDS, SHOP_FRONTS, shopCell } from './CityAssets';
 import { boxPoly } from './Fracture';
 import type { JeepneyStyle } from './Jeepney';
 import { type Look, MANILA_LOOK } from './Look';
@@ -37,6 +39,8 @@ export interface District {
   coverProps: CoverSpot[];
   /** Small vehicle trim, hidden beyond the distance where it would still be a pixel wide. */
   trims: { center: Vector3; meshes: Object3D[] }[];
+  /** Walls nobody lets go: shop fronts are wiped down. */
+  clean?: (p: Vector3) => boolean;
   /** Everything that can be blown up as a whole. */
   vehicles: VehicleSpec[];
   /** Camera path for the title screen. */
@@ -76,6 +80,7 @@ export class ManilaDistrictBuilder {
   private readonly nav = new NavGrid();
   private readonly perches: Vector3[] = [];
   private readonly trims: District['trims'] = [];
+  private readonly shopWalls: { yaw: number; cx: number; cz: number; len: number }[] = [];
   private readonly coverProps: Prop[] = [];
   private signCount = 0;
   private readonly parking: Parking;
@@ -120,6 +125,7 @@ export class ManilaDistrictBuilder {
       ],
       coverProps: this.coverProps,
       trims: this.trims,
+      clean: (p) => p.y < 4.8 && this.shopWalls.some((f) => Math.abs((p.x - f.cx) * Math.sin(f.yaw) + (p.z - f.cz) * Math.cos(f.yaw)) < 0.6 && Math.abs((p.x - f.cx) * Math.cos(f.yaw) - (p.z - f.cz) * Math.sin(f.yaw)) < f.len / 2),
       vehicles: this.vehicles,
       look: MANILA_LOOK,
       flyover: new CatmullRomCurve3([
@@ -496,26 +502,13 @@ export class ManilaDistrictBuilder {
       { yaw: z > 0 ? Math.PI : 0, cx: x, cz: z - Math.sign(z) * (d / 2), len: w },
       { yaw: x > 0 ? -Math.PI / 2 : Math.PI / 2, cx: x - Math.sign(x) * (w / 2), cz: z, len: d },
     ];
+    this.shopWalls.push(...faces);
     for (const f of faces) {
       this.b.setFrame(f.cx, 0.15, f.cz, f.yaw);
       const bays = Math.floor(f.len / 4.6);
       for (let i = 0; i < bays; i++) {
         const bx = (i - (bays - 1) / 2) * 4.6;
-        const open = r() < 0.45;
-        this.b.box('concrete', bx, 1.6, 0.02, 4.4, 3.2, 0.12, '#6e675d');
-        if (open) {
-          this.b.box('glow#nocast', bx, 1.4, 0.09, 3.7, 2.5, 0.05, r() < 0.5 ? '#d9a050' : '#9ec4b8');
-          for (let s = 0; s < 3; s++) this.b.box('wood', bx, 0.7 + s * 0.65, 0.14, 3.7, 0.06, 0.2, '#6b4a2c');
-          for (let s = 0; s < 14; s++) {
-            const c = [PAINT.red, PAINT.yellow, PAINT.green, PAINT.blue, PAINT.cream][Math.floor(r() * 5)] as string;
-            this.b.box('paint', bx - 1.7 + r() * 3.4, 0.86 + Math.floor(r() * 3) * 0.65, 0.17, 0.16 + r() * 0.14, 0.24, 0.12, c);
-          }
-        } else {
-          const c = [PAINT.green, PAINT.blue, '#8b8f91', '#9a4a34'][Math.floor(r() * 4)] as string;
-          for (let k = 0; k < 13; k++) this.b.box('paint', bx, 0.2 + k * 0.2, 0.1 + (k % 2) * 0.02, 3.8, 0.19, 0.05, c);
-        }
-        const aw = [PAINT.red, PAINT.teal, PAINT.yellow, PAINT.tarp, PAINT.orange][Math.floor(r() * 5)] as string;
-        for (let k = 0; k < 6; k++) this.b.box('cloth', bx - 1.83 + k * 0.73, 2.95, 0.85, 0.72, 0.04, 1.7, k % 2 ? aw : PAINT.cream, new Euler(0.32, 0, 0));
+        this.shopBay(bx, r);
       }
       this.b.resetFrame();
       // Projecting neon, hung perpendicular to the wall so it reads along the street.
@@ -530,6 +523,66 @@ export class ManilaDistrictBuilder {
     }
   }
 
+  /** One shop in the current frame: piers, a recessed front, its board standing on the canopy, and what is left out on the pavement. */
+  private shopBay(bx: number, r: () => number): void {
+    const picture = (kind: 'front' | 'board', n: number, y: number, z: number, w: number, h: number, tilt = 0): void => {
+      const g = new PlaneGeometry(w, h);
+      const [u0, v0, u1, v1] = shopCell(kind, n);
+      const uv = g.getAttribute('uv') as BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) ? u1 : u0, uv.getY(i) ? v1 : v0);
+      this.b.addMapped('shops', g, '#ffffff', new Matrix4().makeRotationX(tilt).setPosition(bx, y, z));
+    };
+    const tile = ['#7d8f8a', '#8a6f5c', '#a39a86', '#6f7f92'][Math.floor(r() * 4)] as string;
+    for (const s of [-1, 1]) {
+      this.b.box('concrete', bx + s * 1.93, 1.62, 0.16, 0.74, 3.25, 0.4, '#a39d92');
+      this.b.box('vinyl', bx + s * 1.93, 0.5, 0.18, 0.78, 1, 0.4, tile);
+    }
+    this.b.box('concrete', bx, 3.05, 0.16, 3.2, 0.62, 0.4, '#a39d92');
+    this.b.box('concrete', bx, 0.06, 0.24, 3.12, 0.12, 0.5, '#8d877c');
+    const n = Math.floor(r() * SHOP_FRONTS);
+    picture('front', n, 1.43, 0.06, 3.12, 2.62);
+    // The rolled-up shutter in its housing and the rails it runs in.
+    this.b.box('steel', bx, 2.66, 0.22, 3.12, 0.2, 0.22, '#8f9496');
+    for (const s of [-1, 1]) this.b.box('steel', bx + s * 1.53, 1.4, 0.2, 0.06, 2.6, 0.1, '#7c8183');
+    // What is on the shelves has to match the board; the closed ones can be anything else.
+    picture('board', [2, 1, 3, 0, 4, 6, 5, 7][n] ?? 8 + Math.floor(r() * (SHOP_BOARDS - 8)), 4.14, 1.66, 4.1, 0.98, -0.06);
+    this.b.box('steel', bx, 4.14, 1.6, 4.16, 1.04, 0.06, '#4a4d4f', new Euler(-0.06, 0, 0));
+    if (r() < 0.6) {
+      const aw = [PAINT.red, PAINT.teal, PAINT.tarp, PAINT.orange, '#3d5a3a'][Math.floor(r() * 5)] as string;
+      const striped = r() < 0.5;
+      for (let k = 0; k < 12; k++) {
+        const c = striped && k % 2 ? '#cfc6b2' : aw;
+        this.b.box('cloth', bx - 1.87 + k * 0.34, 2.93, 1.02, 0.34, 0.02, 1.5, c, new Euler(0.3, 0, 0));
+        this.b.box('cloth', bx - 1.87 + k * 0.34, 2.6, 1.75, 0.34, 0.2 + (k % 2) * 0.03, 0.015, c);
+      }
+      for (const s of [-1, 1]) this.b.beam('steel', new Vector3(bx + s * 1.95, 2.35, 0.36), new Vector3(bx + s * 1.95, 2.72, 1.72), 0.03, '#6f6f6c');
+    }
+    // Lamp under the canopy, and stock put out on the step.
+    this.b.box('glow#nocast', bx, 3.42, 0.95, 1.2, 0.035, 0.05, '#fff1d6');
+    this.b.box('vinyl#nocast', bx, 3.46, 0.95, 1.26, 0.05, 0.1, '#d8d8d2');
+    if (n >= SHOP_FRONTS - 4) return;
+    for (const s of [-1, 1]) {
+      if (r() < 0.35) continue;
+      const sx = bx + s * (1.75 + r() * 0.1);
+      const kind = r();
+      if (kind < 0.4) {
+        // Plastic pails nested in a stack.
+        const c = [PAINT.blue, PAINT.red, PAINT.green, '#d8d3c4'][Math.floor(r() * 4)] as string;
+        for (let k = 0; k < 4; k++) this.cyl('vinyl', sx, 0.17 + k * 0.1, 0.62, 0.15, 0.3, c, 14, 0.19);
+      } else if (kind < 0.75) {
+        // Sacks, slumped.
+        for (let k = 0; k < 3; k++) {
+          const g = new SphereGeometry(0.27, 12, 8);
+          g.scale(1.15, 0.55, 0.8);
+          this.b.add('cloth', g, k % 2 ? '#b9ab8c' : '#a8987a', new Matrix4().makeRotationY(r()).setPosition(sx, 0.15 + k * 0.25, 0.66));
+        }
+      } else {
+        potPlant(this.b, this.rnd, sx, 0.4, 0.62);
+        this.cyl('paint', sx, 0.2, 0.62, 0.17, 0.4, '#8a4a30', 14, 0.21);
+      }
+    }
+  }
+
   private balconies(t: TowerSpec): void {
     const { x, z, w, d, h } = t;
     const s = -Math.sign(z);
@@ -541,7 +594,7 @@ export class ManilaDistrictBuilder {
         for (let k = 0; k <= 8; k++) this.b.box('steel', x + bx - 1.28 + k * 0.32, y + 0.33, fz + s * 1.46, 0.03, 0.56, 0.03, '#2c2c2c');
         if (this.rnd() < 0.5) {
           this.cyl('paint', x + bx + 0.8, y + 0.28, fz + s * 1, 0.2, 0.36, '#a5502f', 12, 0.25);
-          this.b.add('cloth', new ConeGeometry(0.36, 0.8, 7), '#2f6b34', new Matrix4().makeTranslation(x + bx + 0.8, y + 0.8, fz + s * 1));
+          potPlant(this.b, this.rnd, x + bx + 0.8, y + 0.44, fz + s * 1);
         }
       }
     }
@@ -903,7 +956,7 @@ export class ManilaDistrictBuilder {
 
   private neonLights(): void {
     const lights: [string, number, number, number, number, number][] = [
-      ['#ffb066', 0, 9.5, 14, 160, 26], ['#ff5a7d', -15, 5, 22, 90, 20], ['#4fd6ff', 14, 5.4, -21, 90, 20],
+      ['#ffb066', 0, 9.5, 14, 160, 26], ['#ff8fa0', -15, 5, 22, 26, 16], ['#a5e4f2', 14, 5.4, -21, 26, 16],
     ];
     for (const [c, x, y, z, i, d] of lights) {
       const l = new PointLight(c, i, d, 2);

@@ -192,6 +192,7 @@ export class ModelPainter {
     m.normalScale.set(1, -1);
     if (name === 'leaf_cards') { m.alphaTest = 0.45; m.side = DoubleSide; }
     if (name === 'tarp_blue') m.side = DoubleSide;
+    if (name === 'narra_wood') m.userData.shaderPatch = rooms(lamps);
     if (name === 'rain_asphalt' || name === 'market_floor_wet') {
       // Seen flat along the street, its full relief would look like a ploughed field.
       m.normalScale.multiplyScalar(0.4);
@@ -385,6 +386,64 @@ export class ModelPainter {
       (cell.userData.shades as Mesh[]).forEach((m, i) => { m.visible = i === (d < 40 ? 0 : 1); });
     }
   }
+}
+
+/**
+ * Rooms behind windows that are only a board painted all but black in the model. Each pixel looks on into a room of 3.4 x 3.1 x 3 m behind it: plaster walls with a
+ * wooden dado, a boarded floor, a beamed ceiling, furniture along the back. `lamps` lights some of them.
+ */
+function rooms(lamps: number): NonNullable<Material['onBeforeCompile']> {
+  return (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
+      vec3 roomLight;
+      float roomHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      vec3 room(vec3 at, vec3 ray, vec3 n) {
+        vec3 along = vec3(-n.z, 0.0, n.x);
+        const vec3 S = vec3(3.4, 3.1, 3.0);
+        vec3 p = vec3(dot(at, along), at.y, 0.0);
+        vec3 d = vec3(dot(ray, along), ray.y, max(-dot(ray, n), 0.02));
+        vec2 id = floor(p.xy / S.xy);
+        vec3 q = vec3(p.xy - id * S.xy, 0.0);
+        vec3 t = vec3((d.x > 0.0 ? S.x - q.x : -q.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x), (d.y > 0.0 ? S.y - q.y : -q.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y), S.z / d.z);
+        float h = roomHash(id + floor(dot(at, n) * 0.5 + 0.25));
+        float k = min(t.x, min(t.y, t.z));
+        vec3 e = q + d * k;
+        vec3 paint = mix(vec3(0.60, 0.52, 0.38), vec3(0.38, 0.48, 0.44), step(0.5, fract(h * 7.0)));
+        vec3 wood = vec3(0.16, 0.085, 0.045);
+        vec3 c;
+        if (k == t.y) c = d.y > 0.0 ? mix(vec3(0.30, 0.22, 0.14), wood, step(0.72, fract(e.x * 1.9))) : wood * (1.1 + 0.5 * roomHash(vec2(floor(e.x * 6.0), id.y)));
+        else {
+          float u = k == t.z ? e.x : e.z;
+          c = e.y < 0.95 ? wood * (0.9 + 0.5 * step(0.06, fract(u * 3.0))) : paint;
+          if (k == t.z) {
+            // Against the back wall: a cabinet, a doorway or framed pictures.
+            float x = u - 0.5 - h * 1.3;
+            if (h < 0.4) { if (x > 0.0 && x < 1.1 && e.y < 1.95) c = wood * (1.7 - 0.9 * step(0.93, fract(e.y * 2.1)) - 0.5 * step(0.47, abs(x - 0.55) / 1.1)); }
+            else if (h < 0.7) { if (x > 0.0 && x < 0.9 && e.y < 2.1) c = vec3(0.02, 0.016, 0.012); else if (x > -0.09 && x < 0.99 && e.y < 2.19) c = wood * 1.6; }
+            else { vec2 f = abs(vec2(fract(u / 1.1) * 1.1 - 0.55, e.y - 1.75)); if (f.x < 0.26 && f.y < 0.34) c = f.x < 0.2 && f.y < 0.28 ? vec3(0.32, 0.30, 0.22) * (0.6 + 0.5 * roomHash(floor(vec2(u, e.y) * 9.0))) : wood; }
+          }
+        }
+        float lit = step(roomHash(id * 1.7 + 3.1), 0.45) * ${lamps.toFixed(3)};
+        vec3 lampAt = vec3(S.x * 0.5, 2.5, 1.5);
+        roomLight = c * vec3(1.0, 0.66, 0.36) * lit * 0.75 / (0.6 + dot(e - lampAt, e - lampAt));
+        // Daylight falls off away from the opening and pools on the floor just inside.
+        float day = exp(-e.z * 0.75) * (k == t.y && d.y < 0.0 ? 1.3 : 0.85);
+        return c * day * (0.6 + 0.4 * smoothstep(0.0, 0.35, min(min(e.x, S.x - e.x), min(e.y, S.y - e.y))));
+      }
+      void main() {`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        roomLight = vec3(0.0);
+        {
+          vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix);
+          // The model's own direction: one worked out from neighbouring pixels breaks down on slivers.
+          vec3 n = vNormal * mat3(viewMatrix);
+          vec3 ray = normalize(at - cameraPosition);
+          if (dot(n, ray) > 0.0) n = -n;
+          if (dot(n.xz, n.xz) > 0.5 && max(vColor.r, max(vColor.g, vColor.b)) < 0.045) diffuseColor.rgb = clamp(room(at, ray, normalize(vec3(n.x, 0.0, n.z))) * 0.42, 0.0, 1.0);
+          roomLight = clamp(roomLight, 0.0, 4.0);
+        }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += roomLight;');
+  };
 }
 
 /** Streaks that fall around the camera wherever it goes. */

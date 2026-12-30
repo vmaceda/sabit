@@ -40,11 +40,11 @@ export interface QualityPreset {
 export const QUALITY_PRESETS: Record<Quality, QualityPreset> = {
   ultra: {
     cascades: 3, shadowMapSize: 4096, shadowDistance: 170, fogSteps: 32, reflectionSteps: 28,
-    pixelRatio: 2, msaa: 4, bloom: true, debrisCap: 180, particleCap: 1600, scopeResolution: 1024, cloudSteps: 18, motionBlur: true,
+    pixelRatio: 2, msaa: 4, bloom: true, debrisCap: 180, particleCap: 1600, scopeResolution: 1024, cloudSteps: 28, motionBlur: true,
   },
   high: {
     cascades: 3, shadowMapSize: 2048, shadowDistance: 140, fogSteps: 20, reflectionSteps: 18,
-    pixelRatio: 1.25, msaa: 2, bloom: true, debrisCap: 100, particleCap: 1000, scopeResolution: 768, cloudSteps: 11, motionBlur: true,
+    pixelRatio: 1.25, msaa: 2, bloom: true, debrisCap: 100, particleCap: 1000, scopeResolution: 768, cloudSteps: 14, motionBlur: true,
   },
   medium: {
     cascades: 2, shadowMapSize: 1024, shadowDistance: 90, fogSteps: 10, reflectionSteps: 0,

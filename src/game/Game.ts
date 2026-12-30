@@ -27,6 +27,7 @@ import { Projectiles } from '../weapons/Projectiles';
 import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
 import { WeaponSystem } from '../weapons/WeaponSystem';
 import { DestructionSystem } from '../world/DestructionSystem';
+import { dress } from '../world/Dressing';
 import { type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBuilder';
 import type { StageModels } from '../world/stages/StageModels';
 import { VehicleSystem } from '../world/VehicleSystem';
@@ -141,6 +142,7 @@ export class Game {
     this.pickups = new Pickups(physics);
     this.accolades = new Accolades(this.events);
 
+    this.dress();
     this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.zip.group, this.bots.group, this.pickups.group);
     this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), ...plateMaterials('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
     this.engine.registerScene();
@@ -245,6 +247,7 @@ export class Game {
     mats.wetness.value = district.look.wet;
     this.audio.rain = district.look.rain ?? 0;
     engine.scene.add(district.group);
+    this.dress();
     engine.registerScene();
     engine.setLook(district.look);
     wear(place?.outfit ?? null);
@@ -252,6 +255,14 @@ export class Game {
     this.physics.step(1 / 60);
     if (district.lamps && district.look.lamps) engine.lamps.set(district.lamps, district.look.lamps, (a, b) => this.physics.lineOfSight(a, b));
     else engine.lamps.free();
+  }
+
+  /** Dirt, plants and washing, put where the walls and floors of this map turn out to be. */
+  private dress(): void {
+    this.physics.step(1 / 60);
+    const { group, stains } = dress(this.stage.id, this.physics, this.district.nav, this.mats.table(), this.stage.seed, this.district.clean);
+    this.district.group.add(group);
+    this.fx.marks.grime.set(stains);
   }
 
   private tearDown(): void {

@@ -1,7 +1,7 @@
 """Shop interiors and windows for Binondo's streets, modelled here and rendered straight on, one picture each.
 
     SABIT_FONTS=<folder with NotoSerifTC_900Black.ttf> python blender/render_binondo_fronts.py <folder> glyphs      (needs Pillow as well)
-    python blender/render_binondo_fronts.py <folder> shop|window [first] [last]
+    python blender/render_binondo_fronts.py <folder> shop|window [first] [last]          (SABIT_ENGLISH=1: without the Chinese lettering)
 
 Then `generate_binondo_textures.py textures shop_front window_wall` (SABIT_FRONTS=<folder>) puts them together as two texture sets.
 Everything is made of plain shapes built below: no photographs, no brands. Metres, Z up; the opening lies in the plane y = 0, the room behind it.
@@ -87,7 +87,19 @@ def _glyph(ch, m):
     return MATS[key]
 
 
+ENGLISH = {'請勿停車': 'NO PARKING', '休息': 'CLOSED', '出租': 'FOR RENT'}
+
+
 def words(text, at, size, m, turn=(math.pi / 2, 0, 0), down=False):
+    if os.environ.get('SABIT_ENGLISH'):                           # the same shops for streets outside Chinatown: plain notices only
+        if text in ENGLISH:
+            q = bpy.data.curves.new('t', 'FONT')
+            q.body, q.align_x, q.align_y, q.size = ENGLISH[text], 'CENTER', 'CENTER', size * (0.68 if len(ENGLISH[text]) > 6 else 0.8)
+            q.materials.append(m)
+            o = bpy.data.objects.new('t', q)
+            o.location, o.rotation_euler = at, turn
+            bpy.context.scene.collection.objects.link(o)
+        return
     if 'sheet' not in bpy.data.meshes:
         q = bpy.data.meshes.new('sheet')
         q.from_pydata([(-0.5, -0.5, 0), (0.5, -0.5, 0), (0.5, 0.5, 0), (-0.5, 0.5, 0)], [], [(0, 1, 2, 3)])

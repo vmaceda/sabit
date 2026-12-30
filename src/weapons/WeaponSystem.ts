@@ -569,7 +569,7 @@ export class WeaponSystem {
     renderer.setRenderTarget(this.scopeTarget);
     renderer.clear();
     renderer.render(this.engine.scene, cam);
-    const marked = this.fx.marks.count > 0;
+    const marked = this.fx.marks.any;
     if (marked) this.fx.marks.over(renderer, cam, this.scopeTarget, this.scopeMarked);
     renderer.setRenderTarget(null);
     renderer.shadowMap.autoUpdate = auto;

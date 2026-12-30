@@ -50,13 +50,14 @@ export function createSky(sunDir: Vector3): Mesh<SphereGeometry, ShaderMaterial>
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += n(p) * a; p = p * 2.03 + 17.0; a *= 0.5; } return s; }
+      // "wide" is how far apart the samples are: detail finer than that would only turn into dots.
       // Cloud layer from 0.9 to 1.7 km. Height inside the layer picks how much of the noise survives, which rounds the tops and flattens the bases.
-      float density(vec3 p) {
+      float density(vec3 p, float wide) {
         float y = clamp((p.y - 0.9) / 0.8, 0.0, 1.0);
         vec2 drift = vec2(time * 0.0009, time * 0.0004);
-        float big = texture2D(tNoise, p.xz * 0.11 + drift).r;
-        float puff = texture2D(tNoise, p.xz * 0.37 + drift * 2.0 + y * 0.13).r;
-        float edge = texture2D(tNoise, vec2(p.x + p.y * 0.7, p.z - p.y * 0.6) * 1.15 + drift * 3.0).r;
+        float big = textureLod(tNoise, p.xz * 0.11 + drift, max(0.0, log2(wide * 0.11 * 256.0))).r;
+        float puff = textureLod(tNoise, p.xz * 0.37 + drift * 2.0 + y * 0.13, max(0.0, log2(wide * 0.37 * 256.0))).r;
+        float edge = textureLod(tNoise, vec2(p.x + p.y * 0.7, p.z - p.y * 0.6) * 1.15 + drift * 3.0, max(0.0, log2(wide * 1.15 * 256.0))).r;
         float shape = big * 0.62 + puff * 0.38 - (1.0 - cover) * 0.92 + 0.06;
         float profile = smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.35, 1.0, y));
         return clamp(shape * 2.4 * profile - (1.0 - profile) * 0.18 - edge * 0.26, 0.0, 1.0);
@@ -76,13 +77,14 @@ export function createSky(sunDir: Vector3): Mesh<SphereGeometry, ShaderMaterial>
           float ds = 0.8 / d.y / float(steps);
           float trans = 1.0;
           vec3 light = vec3(0.0);
-          float t = from + ds * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          float wide = min(ds, 2.0) * 0.75;
+          float t = from + ds * (0.3 + 0.4 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));
           float rim = pow(mu, 6.0);
           for (int i = 0; i < steps; i++) {
             vec3 p = d * t;
-            float k = density(p);
+            float k = density(p, wide);
             if (k > 0.004) {
-              float shade = density(p + sunDir * 0.16) + density(p + sunDir * 0.4) * 0.8;
+              float shade = density(p + sunDir * 0.16, wide) + density(p + sunDir * 0.4, wide) * 0.8;
               float beer = exp(-shade * 3.2);
               vec3 c = mix(cloudDark, cloudLit, beer * (0.72 + 0.28 * clamp((p.y - 0.9) / 0.8, 0.0, 1.0))) + cloudLit * rim * beer * 1.1;
               float a = 1.0 - exp(-k * min(ds, 0.9) * 13.0);
