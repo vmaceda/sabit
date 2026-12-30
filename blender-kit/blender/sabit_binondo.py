@@ -985,7 +985,7 @@ def _set_binondo_lamps(placed_blocks, time_name, looks):
         idx += 1
 
 
-def render_look(scratch_dir):
+def render_look(scratch_dir, times=('blue_hour', 'rainy_night'), views=('wide', 'street', 'roof'), closeups=True, out_dir=None):
     import sabit_look as sl
     from mathutils import Vector
 
@@ -1009,7 +1009,7 @@ def render_look(scratch_dir):
         root.location = (bx, by, 0.0)
         placed.append((m_data, bx, by))
 
-    out_dir = os.path.join(os.path.dirname(_HERE), 'stages', 'binondo', 'renders')
+    out_dir = out_dir or os.path.join(os.path.dirname(_HERE), 'stages', 'binondo', 'renders')
     os.makedirs(out_dir, exist_ok=True)
     sc = bpy.context.scene
     cam_data = bpy.data.cameras.new('LookCam')
@@ -1018,43 +1018,39 @@ def render_look(scratch_dir):
     sc.camera = cam
 
     cams = brief['cameras_for_landmark_blender_axes']
-    for time_name in ('blue_hour', 'rainy_night'):
+    for time_name in times:
         sl.look('binondo', time_name)
-        horizon = bpy.data.objects.get('SABIT Look Horizon')
-        if horizon:
-            horizon.hide_render = True
-            horizon.hide_viewport = True
         _set_binondo_lamps(placed, time_name, looks)
         _setup_cycles_gpu(samples=64, width=1920, height=1080)
         sc.render.image_settings.file_format = 'JPEG'
         sc.render.image_settings.quality = 94
 
-        for cam_name in ('wide', 'street', 'roof'):
+        for cam_name in views:
             cfg = cams[cam_name]
             loc, tgt = Vector(cfg['at']), Vector(cfg['to'])
-            if cam_name == 'roof':
-                # Original [-27, -13, 11] sits inside a 14.2 m corner shophouse; shift +4.0 m in Z above roof
-                loc = Vector((cfg['at'][0], cfg['at'][1], cfg['at'][2] + 4.0))
+            if cam_name == 'roof':                     # over the parapet of the 14.2 m corner shophouse, down to the bridge
+                loc, tgt = Vector((-21.5, -9.0, 16.4)), Vector((-13.0, 6.0, 6.0))
             cam_data.lens = cfg['lens']
             cam.location = loc
             cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
             sc.render.filepath = os.path.join(out_dir, f'{time_name}_{cam_name}.jpg')
             bpy.ops.render.render(write_still=True)
 
-    # 3 material closeups under blue_hour
+    if not closeups:
+        return
+    # 3 material closeups under blue_hour, brighter than the views
     sl.look('binondo', 'blue_hour')
-    horizon = bpy.data.objects.get('SABIT Look Horizon')
-    if horizon:
-        horizon.hide_render = True
-        horizon.hide_viewport = True
     _set_binondo_lamps(placed, 'blue_hour', looks)
     _setup_cycles_gpu(samples=64, width=960, height=640)
-    closeups = [
+    sc.view_settings.exposure += 1.0
+    close = [
         ('close_shophouse.jpg', Vector((-17.5, 22.0, 3.6)), Vector((-24.5, 28.0, 4.2)), 42),
         ('close_shutter.jpg', Vector((-16.5, 24.0, 1.5)), Vector((-23.8, 29.0, 1.6)), 40),
         ('close_canal.jpg', Vector((-4.0, -7.5, 1.2)), Vector((6.0, 0.0, -1.2)), 38),
     ]
-    for fname, loc, tgt, lens in closeups:
+    base = sc.view_settings.exposure
+    for fname, loc, tgt, lens in close:
+        sc.view_settings.exposure = base + (1.2 if 'shutter' in fname else 0.0)
         cam_data.lens = lens
         cam.location = loc
         cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
