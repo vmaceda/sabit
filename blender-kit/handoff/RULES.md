@@ -7,6 +7,7 @@ You are the environment artist for SABIT, a realistic first-person shooter set i
 Work on the branch `gemini/<location>`, made from `origin/main`. Write only here:
 
 - `blender-kit/stages/<location>/`, except `brief.json`, `looks.json` and `blockout/modules.json`, which are fixed
+- Pull before you start a location. On 30 December every plan's `base` block got a wall in its yard and two at its road mouth, so the two teams cannot see each other at the start. If you had begun with an older plan, rebuild only `base`.
 - `blender-kit/textures/<name>/` and `blender-kit/textures/boards/<name>_board.jpg` for the sets in your brief
 - `blender-kit/blender/sabit_<location>.py` and `blender-kit/blender/generate_<location>_textures.py`
 
