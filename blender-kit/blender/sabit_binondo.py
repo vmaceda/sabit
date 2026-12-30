@@ -27,6 +27,7 @@ if bpy is not None:
     import sabit_intramuros as si
     import sabit_kit as sk
     import sabit_vehicles as sv
+    import sabit_chinatown as sc
     import sabit_stage as ss
     si.TILE.update({
         'deco_plaster': 3.0,
@@ -37,6 +38,9 @@ if bpy is not None:
         'dark_timber': 2.0,
         'viaduct_concrete': 2.0,
         'rusted_yero': 2.0,
+        'sign_board': 1.0,
+        'gate_paint': 3.2,
+        'bridge_steel': 2.0,
     })
 else:
     si = sk = ss = None
@@ -71,7 +75,11 @@ TILE = {
     ASPHALT: 2.0,
     TIMBER: 2.0,
     CONCRETE: 2.0,
+    'sign_board': 1.0,
+    'gate_paint': 3.2,
+    'bridge_steel': 2.0,
 }
+MOST_SETS, LARGE, BIG = 10, ('sign_board',), 64000     # there is one landmark to a stage, and its gate and bridges are what people look at
 
 IRON = (0.032, 0.035, 0.038)
 STEEL_COL = (0.20, 0.24, 0.27)
@@ -101,7 +109,7 @@ def binondo_material(name):
     if m:
         return m
     if name in TILE:
-        weather = {MUD: 0.15, GLAZED: 0.10, SHUTTER: 0.12, DECO: 0.22, ASPHALT: 0.0}.get(name, 0.18)
+        weather = {MUD: 0.15, GLAZED: 0.10, SHUTTER: 0.12, DECO: 0.22, ASPHALT: 0.0, 'sign_board': 0.0, 'gate_paint': 0.0, 'bridge_steel': 0.08}.get(name, 0.18)
         m = sk.pbr(name, relief='bump', weather=weather)
         m.name = name
     else:
@@ -130,6 +138,9 @@ def binondo_material(name):
     else:
         t.links.new(tint.outputs[0], colour)
 
+    if name == 'sign_board':                              # lit from inside
+        t.links.new(colour.links[0].from_socket, b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = 0.9
     if name == METAL:
         b.inputs['Roughness'].default_value = 0.42
         b.inputs['Metallic'].default_value = 0.88
@@ -275,87 +286,24 @@ def _painted_shutter_item(m, i, lean=False):
         m.box(METAL, w + 0.08, 0.24, d + 0.16, at + R @ np.array([0, h / 2.0 + 0.05, 0]), R, STEEL_COL)
 
 
-def _archway_landmark(m, i, lean=False):
-    """Binondo painted Welcome Archway (paifang): red columns, two-tier glazed oxblood roofs, geometric panels."""
-    w, h, d = abs(i['w']), abs(i['h']), abs(i['d'])
-    at = np.array([i['x'], i['y'], i['z']], float)
-    R = ss._turn(i['yaw'], i['rx'], i['rz'])
-    mat = i['material'].partition('#')[0]
-    if mat == GLAZED:
-        # Upturned Chinese-Filipino glazed barrel roof tier
-        m.box(GLAZED, w + 0.25, h * 0.72, d + 0.35, at - np.array([0, h * 0.10, 0]), R, (1.0, 1.0, 1.0), bevel=0.03)
-        m.box(GLAZED, w * 0.88, h * 0.45, d * 0.55, at + np.array([0, h * 0.24, 0]), R, (1.1, 0.95, 0.85), bevel=0.02)
-        if not lean:
-            m.box(GLOW, w * 0.92, 0.10, 0.18, at + R @ np.array([0, h * 0.48, 0]), R, lin('#c99a35'))
-    else:
-        # Painted red column or beam with geometric gold/jade panel bands. Paint, not tinted shutter: a game cannot tint above 1
-        col = lin('#a32a22') if mat == 'lantern' else lin('#8f2820')
-        m.box(PAINT, w, h, d, at, R, col, bevel=0.02)
-        if not lean and w > 4.0 and h > 0.6:
-            m.box(GLOW, w * 0.72, h * 0.42, d + 0.06, at, R, lin('#c99a35'))
-
-
-def _steel_bridge_item(m, i, lean=False):
-    """Riveted steel arch bridge rib, hanger, or cross-bracing."""
-    w, h, d = abs(i['w']), abs(i['h']), abs(i['d'])
-    at = np.array([i['x'], i['y'], i['z']], float)
-    R = ss._turn(i['yaw'], i['rx'], i['rz'])
-    m.box(METAL, w, h, d, at, R, STEEL_COL, bevel=0.012 if min(w, h, d) > 0.08 else 0.0)
-
-
-SHOPS = ['NOODLES', 'HERBS', 'PEARLS', 'BAKERY', 'TAILOR', 'PRINTS', 'CLOCKS', 'JADE', 'INCENSE', 'TEAS', 'HOTEL', 'SILKS', 'DUMPLING', 'TOOLS', 'RICE', 'LANTERNS']
-_letters = {}
-
-
-def _letter(ch):
-    """One flat capital, 1 high and centred: (points, triangles)."""
-    if ch not in _letters:
-        c = bpy.data.curves.new('letter', 'FONT')
-        c.body, c.align_x, c.align_y, c.resolution_u, c.size, c.offset = ch, 'CENTER', 'CENTER', 1, 1.0, 0.03
-        o = bpy.data.objects.new('letter', c)
-        bpy.context.scene.collection.objects.link(o)
-        bpy.context.view_layer.update()
-        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        me.calc_loop_triangles()
-        v = np.array([p.co[:] for p in me.vertices])
-        lo, hi = v.min(0), v.max(0)
-        v = (v - (lo + hi) / 2) / (hi[1] - lo[1])
-        _letters[ch] = (v[:, :2], [tuple(q.vertices) for q in me.loop_triangles])
-        bpy.data.objects.remove(o)
-        bpy.data.curves.remove(c)
-    return _letters[ch]
-
-
-def _lit_sign(m, i, at, R, w, h, d):
-    """A lit shop sign with its trade spelled out on both faces, downwards when it is tall. Every third one is red."""
-    k = int(_rnd(round(i['x'], 1), round(i['z'], 1), 3) * 997)
-    red = k % 3 == 0
-    m.box(METAL, w + 0.08, h + 0.08, d + 0.04, at, R, IRON)
-    m.box(GLOW_RED if red else GLOW, w * 0.88, h * 0.94, d + 0.06, at, R, lin('#a8231c') if red else lin('#d9a73e'))
-    word, mat, tint = SHOPS[k % len(SHOPS)], GLOW if red else PAINT, lin('#e8c27a') if red else lin('#5a0f0c')
-    along = w >= d                                        # which way the wide face looks
-    wide, tall = (w if along else d) * 0.88, h * 0.94
-    down = tall > wide
-    step = min(0.62 if down else 0.9, (tall if down else wide) * 0.94 / len(word))
-    size = min(step * (0.80 if down else 1.15), (wide if down else tall) * 0.66)
-    for face in (0, math.pi) if along else (math.pi / 2, -math.pi / 2):
-        F = R @ _turn_y(face)
-        out = (d if along else w) / 2 + 0.045
-        for n, ch in enumerate(word):
-            v, f = _letter(ch)
-            o = ((len(word) - 1) / 2 - n) * step
-            p = np.array([[x * size + (0 if down else -o), y * size + (o if down else 0), out] for x, y in v])
-            m.add(mat, p, f, np.array(at, float), F, tint)
-
-
 def _block_extras(m, data, lean=False):
-    """Signature extras: canal steps on plaza, pipe hangers on high, lantern/wire hooks."""
+    """The gate, the bridges, the shop signs and the canal steps: things made of more than one shape of the plan."""
     bname = data.get('name', '')
-    if bname == 'landmark' and not lean:
-        # Riveted cross-bracing tie bars across the twin steel arch ribs (x = -22 and -10, y ~ 6..7.5)
-        for sz in (-3.2, 0.0, 3.2):
-            m.box(METAL, 12.2, 0.22, 0.22, (-16.0, 7.1 - abs(sz) * 0.22, sz), I3, STEEL_COL)
-    elif bname == 'plaza' and not lean:
+    if bname == 'landmark':
+        sc.gate(m)
+        sc.arch_bridge(m)
+        sc.stone_bridge(m)
+    elif bname == 'high':
+        sc.pipe_bridge(m)
+    first = sum(map(ord, bname))
+    kinds = {k: [i for i in data['items'] if i['material'].split('#')[0] == k] for k in ('sign', 'glazed_tile')}
+    for n, i in enumerate(kinds['sign']):
+        sc.hanging_sign(m, i, data['items'], (first + n * 5) % 16)
+    if not lean:
+        for n, i in enumerate(kinds['glazed_tile']):
+            if i['h'] < 0.2:
+                sc.shop_board(m, i, data['items'], (first + n) % 6)
+    if bname == 'plaza' and not lean:
         # Stepped concrete descent along the east sidewalk
         for step_i in range(4):
             m.box(ASPHALT, 0.45, 0.14, 5.2, (2.2 + step_i * 0.42, 0.07 + step_i * 0.02, 0.0), I3, lin('#b5ab98'))
@@ -371,9 +319,9 @@ def _item(m, i, bname, bounds, lean=False):
     R = ss._turn(i['yaw'], i['rx'], i['rz'])
     c = lin(i['color'])
 
-    if shape == 'cylinder':
+    if shape == 'cylinder' and mat != 'steel':
         top = abs(i.get('top', w))
-        bmat = METAL if mat == 'steel' else (PAINT if mat == 'lantern' else DECO)
+        bmat = PAINT if mat == 'lantern' else DECO
         c = lin('#a32a22') if mat == 'lantern' else c
         m.lathe(bmat, [(w / 2, -h / 2), (top / 2, h / 2)], 10 if lean else 14, at, R, c, caps=(True, True))
         return
@@ -385,6 +333,8 @@ def _item(m, i, bname, bounds, lean=False):
         v = [(i['x'] - w / 2 + w * a / nx, i['y'] + h / 2, i['z'] - d / 2 + d * c2 / nz) for c2 in range(nz + 1) for a in range(nx + 1)]
         m.add(ASPHALT, v, [(j * (nx + 1) + a, (j + 1) * (nx + 1) + a, (j + 1) * (nx + 1) + a + 1, j * (nx + 1) + a + 1) for j in range(nz) for a in range(nx)], tint=(0.95, 0.95, 0.96))
         return
+    if bname == 'landmark' and (mat == 'lantern' or mat == 'glazed_tile' and i['z'] == -14.1 or mat == 'paver' and h > 0.9):
+        return                                            # the gate and the balustrade, see _block_extras
     if mat == 'paver':
         # Raised concrete/paver sidewalk (reuses rain_asphalt with concrete tint cleanly within 8-mat limit)
         m.box(ASPHALT, w, h, d, at, R, lin('#aba496'), bevel=0.015, skip=('-y',))
@@ -397,10 +347,9 @@ def _item(m, i, bname, bounds, lean=False):
         m.box(WATER, w, 0.04, d, (i['x'], i['y'] + h / 2.0, i['z']), R, lin('#3b4a3c'), skip=('-y',))
         return
     if mat == 'steel':
-        _steel_bridge_item(m, i, lean)
-        return
-    if mat == 'glazed_tile' or (bname == 'landmark' and mat == 'lantern' and h > 0.5):
-        _archway_landmark(m, i, lean)
+        return                                            # the bridges, see _block_extras
+    if mat == 'glazed_tile':
+        m.box(GLAZED, w, h, d, at, R, (1.0, 1.0, 1.0), bevel=0.02)
         return
     if mat == 'painted_shutter':
         _painted_shutter_item(m, i, lean)
@@ -409,8 +358,7 @@ def _item(m, i, bname, bounds, lean=False):
         _shophouse_body(m, i, lean, bname)
         return
     if mat == 'sign':
-        _lit_sign(m, i, at, R, w, h, d)
-        return
+        return                                            # see _block_extras
     if mat == 'lantern':
         m.box(GLOW_RED, w, h, d, at, R, lin('#d8352a'), bevel=0.02)
         return
@@ -615,7 +563,7 @@ def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=
         _item(m, i, name, None, lean)
     _block_extras(m, data, lean)
 
-    if data.get('cells') and m.triangles() > (50000 if data.get('cells', 1) > 1 else LIMIT) and not lean:
+    if data.get('cells') and m.triangles() > (BIG if data.get('cells', 1) > 1 else LIMIT) and not lean:
         return block(data, name, props, floor, far, detail, True)
 
     root = m.objects(name)

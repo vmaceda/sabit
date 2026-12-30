@@ -51,9 +51,9 @@ def use(location):
     brief = json.load(open(os.path.join(HERE, '..', 'stages', location, 'brief.json')))
     have = [s for s in P.TILE if os.path.isdir(os.path.join(HERE, '..', 'textures', s))]
     mine = [s['name'] for s in brief['textures']]
-    # Eight sets at most: the location's own first. lime_plaster stands in for nothing once a location brings its own wall.
+    # Eight sets at most, unless a location says otherwise: the location's own first. lime_plaster stands in for nothing once a location brings its own wall.
     order = [s for s in have if s in mine] + [s for s in have if s not in mine and s != 'lime_plaster']
-    SETS = order[:8]
+    SETS = order[:getattr(P, 'MOST_SETS', 8)]
     GAIN = GAINS.get(location, {})
 
 
@@ -72,9 +72,9 @@ def sign_lights(m):
             break
         out.append(q)
     out = [dict(x=x, y=y, z=z, color=LAMP[k % 3], power=38, reach=14) for k, (x, y, z) in enumerate(out)]
-    for i in m['items']:                                     # and one red light under a painted gate
-        if i['material'].split('#')[0] == 'lantern' and i['w'] > 12:
-            out.append(dict(x=i['x'], y=i['y'] - 1.2, z=i['z'], color=LAMP[2], power=60, reach=18))
+    for i in m['items']:                                     # and two that light the faces of a painted gate
+        if i['material'].split('#')[0] == 'lantern' and i['w'] > 15 and i['h'] < 1:
+            out += [dict(x=i['x'], y=5.3, z=i['z'] + s * 2.6, color=[1.0, 0.70, 0.40], power=60, reach=15) for s in (-1, 1)]
     return out
 
 
@@ -364,7 +364,7 @@ def block(K, name, folder):
     d = {**m, 'footprint': K['footprint']}
     clean()
     root = empty(name, (0, 0, 0))
-    tris = levels(name, lambda n, k: _named(d, n, k), NEAR * max(1, m['cells']), root)
+    tris = levels(name, lambda n, k: _named(d, n, k), getattr(P, 'BIG', NEAR * m['cells']) if m['cells'] > 1 else NEAR, root)
     for o in [o for o in root.children if '_LOD' in o.name]:
         join(o)
     cols = collision(m['solids'], root)
@@ -573,11 +573,12 @@ def textures(folder):
     total = 0
     for s in SETS:
         side = (512, 512) if s in getattr(P, 'SMALL', ()) else (1024, 1024)
+        full = 2048 if s in getattr(P, 'LARGE', ()) else 1024                                    # a sheet of lettering keeps its colours sharp
         src = os.path.join(HERE, '..', 'textures', s, s)
         out = os.path.join(folder, 'textures', s)
         base = Image.open(f'{src}_basecolor.{"png" if s == si.LEAF else "jpg"}')
         alpha = base.getchannel('A') if base.mode == 'RGBA' else None
-        a = np.asarray(base.convert('RGB').resize((1024, 1024), Image.LANCZOS), np.float32) / 255
+        a = np.asarray(base.convert('RGB').resize((full, full), Image.LANCZOS), np.float32) / 255
         a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4) * GAIN.get(s, 1.0)
         if os.path.exists(f"{src}_puddle_mask.jpg"):                                         # dark puddles every two metres would show from the roofs: they keep their shine and lose most of the dark
             pool = np.asarray(Image.open(f'{src}_puddle_mask.jpg').convert('L').resize((1024, 1024), Image.LANCZOS), np.float32)[..., None] / 255
@@ -598,7 +599,7 @@ def textures(folder):
         a = np.clip(a, 0, 1)
         a = np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
         im = Image.fromarray((a * 255 + 0.5).astype(np.uint8))
-        im = im.resize(side, Image.LANCZOS)
+        im = im.resize((full, full) if full > 1024 else side, Image.LANCZOS)
         if alpha:
             im.putalpha(alpha.resize(side, Image.LANCZOS))
         im.save(f'{out}_base.webp', quality=62 if s == si.GRASS else 80, method=6)

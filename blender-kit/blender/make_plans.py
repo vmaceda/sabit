@@ -331,6 +331,9 @@ class Binondo(Place):
         for y, w in ((7.4, 17.4), (8.9, 12.0)):
             b.box('glazed_tile', -16 - w / 2, -16 + w / 2, y, y + 0.4, -15.4, -12.8)
             b.box('lantern', -16 - w / 2 + 1, -16 + w / 2 - 1, y + 0.4, y + 1.2, -14.5, -13.7)
+        b.box('lantern', -23.4, -8.6, 6.1, 7.4, -14.35, -13.85)      # its beams
+        for x in (13.73, 18.27):                                  # the footbridge has a balustrade
+            b.box('paver', x - 0.12, x + 0.12, 0, 0.92, -6.4, 6.4)
         b.hook(-19, 7.2, -12.6)
         b.hook(-13, 7.2, -12.6)
         for x0, x1 in ((-32, -24.4), (-7.6, 13.4), (18.6, 32)):
