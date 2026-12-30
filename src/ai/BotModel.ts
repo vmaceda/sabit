@@ -1,13 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import {
-  type BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, Euler, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3,
-} from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { type BufferGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { Layer, type Physics, groups } from '../core/Physics';
 import { clamp, damp, rand } from '../core/math';
-import { gearMaterial, launcherPair } from '../fx/BlastAssets';
-import { normalizeGeometry } from '../world/Batcher';
+import { fighterJointGeometry, fighterMaterial, gearMaterial, launcherPair } from '../fx/BlastAssets';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 import type { BotKind } from './BotManager';
 
@@ -57,100 +52,6 @@ const visorMaterials: Record<BotKind, MeshStandardMaterial> = {
   raider: new MeshStandardMaterial({ color: '#000', emissive: PALETTE.raider.visor, emissiveIntensity: 4 }),
 };
 
-type PartGeo = { body: BufferGeometry; glow: BufferGeometry | null };
-const cache = new Map<BotKind, Record<JointName, PartGeo>>();
-
-function buildParts(kind: BotKind): Record<JointName, PartGeo> {
-  const hit = cache.get(kind);
-  if (hit) return hit;
-  const p = PALETTE[kind];
-  const heavy = kind === 'enforcer';
-  const out = {} as Record<JointName, PartGeo>;
-  let solid: BufferGeometry[] = [];
-  let glow: BufferGeometry[] = [];
-  const put = (g: BufferGeometry, color: string | null, x: number, y: number, z: number, rot?: Euler): void => {
-    const n = normalizeGeometry(g, color ? new Color(color) : null);
-    n.applyMatrix4(new Matrix4().compose(v(x, y, z), rot ? new Quaternion().setFromEuler(rot) : new Quaternion(), v(1, 1, 1)));
-    (color ? solid : glow).push(n);
-  };
-  const box = (c: string | null, x: number, y: number, z: number, w: number, h: number, d: number, r = 0.02, rot?: Euler): void =>
-    put(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), c, x, y, z, rot);
-  const cap = (c: string, x: number, y: number, z: number, r: number, l: number, rot?: Euler): void => put(new CapsuleGeometry(r, l, 5, 12), c, x, y, z, rot);
-  const done = (name: JointName): void => {
-    out[name] = { body: mergeGeometries(solid), glow: glow.length ? mergeGeometries(glow) : null };
-    solid = [];
-    glow = [];
-  };
-
-  // Torso: undersuit, plate carrier, pouches, role-specific back gear. -Z is forward.
-  cap(p.cloth, 0, 0.12, 0, 0.145, 0.12);
-  box(p.cloth, 0, 0.36, 0, 0.36, 0.34, 0.22, 0.08);
-  const w = heavy ? 0.4 : 0.34;
-  box(p.armor, 0, 0.36, -0.105, w, 0.32, 0.075, 0.03);
-  box(p.armor, 0, 0.36, 0.105, w, 0.34, 0.07, 0.03);
-  box(p.accent, 0, 0.45, -0.147, w * 0.62, 0.045, 0.012, 0.005);
-  for (let i = -1; i <= 1; i++) box(p.dark, i * 0.095, 0.2, -0.15, 0.078, 0.12, 0.05, 0.012);
-  box(p.dark, 0, 0.05, 0, 0.33, 0.055, 0.25, 0.02);
-  box(p.dark, -0.18, 0.02, 0, 0.05, 0.11, 0.1, 0.015);
-  cap(p.dark, 0, 0.55, 0, 0.065, 0.05);
-  if (heavy) {
-    for (const s of [-1, 1]) box(p.armor, s * 0.17, 0.53, 0, 0.1, 0.05, 0.22, 0.02);
-    box(p.dark, 0, 0.36, 0.17, 0.26, 0.28, 0.08, 0.03);
-    box(null, 0.09, 0.44, -0.148, 0.05, 0.02, 0.006, 0.002);
-  } else if (kind === 'marksman') {
-    // Rain poncho with a deep cowl.
-    put(new CylinderGeometry(0.17, 0.34, 0.42, 16, 1, true), p.cloth, 0, 0.36, 0.02);
-    put(new CylinderGeometry(0.14, 0.18, 0.1, 16, 1, true), p.accent, 0, 0.58, 0.01);
-    box(p.dark, 0.02, 0.3, 0.21, 0.09, 0.62, 0.09, 0.03, new Euler(0, 0, 0.35));
-  } else {
-    // Jump pack: twin turbines and stub winglets.
-    box(p.armor, 0, 0.36, 0.19, 0.24, 0.32, 0.12, 0.04);
-    for (const s of [-1, 1]) {
-      put(new CylinderGeometry(0.07, 0.058, 0.34, 18), p.dark, s * 0.15, 0.3, 0.23);
-      put(new CylinderGeometry(0.05, 0.075, 0.09, 18), p.accent, s * 0.15, 0.1, 0.23);
-      put(new CylinderGeometry(0.045, 0.045, 0.02, 16), null, s * 0.15, 0.06, 0.23);
-      box(p.accent, s * 0.3, 0.44, 0.22, 0.2, 0.02, 0.1, 0.008, new Euler(0, 0, s * 0.35));
-    }
-  }
-  done('torso');
-
-  put(new SphereGeometry(0.115, 20, 16), p.dark, 0, 0.13, 0);
-  box(p.armor, 0, 0.19, 0.01, 0.235, 0.13, 0.25, 0.055);
-  box(p.dark, 0, 0.065, -0.05, 0.15, 0.07, 0.13, 0.03);
-  if (kind === 'marksman') {
-    put(new SphereGeometry(0.155, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), p.cloth, 0, 0.13, 0.035);
-    put(new CylinderGeometry(0.032, 0.028, 0.05, 16), null, 0.035, 0.145, -0.125, new Euler(Math.PI / 2, 0, 0));
-    put(new SphereGeometry(0.013, 8, 8), null, -0.045, 0.145, -0.122);
-  } else {
-    box(null, 0, 0.145, -0.112, heavy ? 0.17 : 0.2, heavy ? 0.032 : 0.05, 0.03, 0.012);
-    for (const s of [-1, 1]) box(p.accent, s * 0.12, 0.15, 0.02, 0.025, 0.08, 0.09, 0.01);
-    if (!heavy) box(p.accent, 0, 0.27, 0.05, 0.02, 0.06, 0.2, 0.008);
-  }
-  done('head');
-
-  for (const side of ['L', 'R'] as const) {
-    const s = side === 'L' ? -1 : 1;
-    cap(p.cloth, 0, -0.14, 0, 0.055, 0.2);
-    box(p.armor, s * 0.02, -0.05, 0, heavy ? 0.16 : 0.12, 0.15, 0.15, 0.04);
-    box(p.accent, s * (heavy ? 0.1 : 0.08), -0.05, 0, 0.01, 0.07, 0.07, 0.004);
-    done(`arm${side}`);
-    cap(p.cloth, 0, -0.13, 0, 0.044, 0.18);
-    box(p.armor, 0, -0.13, 0.01, 0.1, 0.17, 0.1, 0.025);
-    box(p.dark, 0, -0.27, 0, 0.075, 0.1, 0.085, 0.03);
-    done(`fore${side}`);
-    cap(p.cloth, 0, -0.22, 0, 0.082, 0.3);
-    box(p.armor, s * 0.02, -0.18, -0.045, 0.14, 0.22, 0.09, 0.03);
-    done(`leg${side}`);
-    cap(p.cloth, 0, -0.2, 0, 0.06, 0.28);
-    box(p.armor, 0, -0.03, -0.05, 0.12, 0.13, 0.07, 0.03);
-    box(p.dark, 0, -0.2, -0.03, 0.115, 0.22, 0.1, 0.025);
-    box(p.dark, 0, -0.43, -0.04, 0.115, 0.1, 0.27, 0.03);
-    done(`shin${side}`);
-  }
-  cache.set(kind, out);
-  return out;
-}
-
 const weaponGeo = new Map<string, BufferGeometry>();
 
 export interface BotPose {
@@ -173,17 +74,17 @@ export class BotModel {
   private readonly smooth = { crouch: 0, air: 0, pitch: 0 };
 
   constructor(readonly kind: BotKind) {
-    const parts = buildParts(kind);
+    const mat = fighterMaterial(kind);
     for (const name of JOINT_NAMES) {
       const def = JOINTS[name];
       const node = new Group();
       node.position.copy(def.at);
-      const body = new Mesh(parts[name].body, botArmorMaterial);
+      const part = fighterJointGeometry(kind, name);
+      const body = new Mesh(part.body, mat);
       body.castShadow = true;
       body.receiveShadow = true;
       node.add(body);
-      const g = parts[name].glow;
-      if (g) node.add(new Mesh(g, visorMaterials[kind]));
+      if (part.glow) node.add(new Mesh(part.glow, visorMaterials[kind]));
       (def.parent ? this.nodes[def.parent] : this.root).add(node);
       this.nodes[name] = node;
     }
@@ -205,7 +106,7 @@ export class BotModel {
   }
 
   static materials(): MeshStandardMaterial[] {
-    return [botArmorMaterial, gearMaterial('rig', 'world'), ...Object.values(visorMaterials)];
+    return [botArmorMaterial, fighterMaterial('enforcer'), fighterMaterial('marksman'), fighterMaterial('raider'), gearMaterial('rig', 'world'), ...Object.values(visorMaterials)];
   }
 
   hit(): void {

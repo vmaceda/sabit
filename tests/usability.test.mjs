@@ -79,3 +79,25 @@ test('UI, taunts, voice selection, and 3D signage use English-only player-facing
     }
   }
 });
+
+test('4-way enemy drops, player armor HUD, and Blender fighter models are wired', () => {
+  const player = fs.readFileSync(path.join(root, 'src', 'player', 'PlayerController.ts'), 'utf8');
+  assert.match(player, /export const MAX_ARMOR\s*=\s*100/);
+  assert.match(player, /this\.armor\s*=\s*0/);
+  assert.match(player, /addArmor\(/);
+
+  const hud = fs.readFileSync(path.join(root, 'src', 'ui', 'HUD.ts'), 'utf8');
+  assert.match(hud, /MAX_ARMOR/);
+  assert.match(hud, /text:\s*'armor'/);
+
+  const pickups = fs.readFileSync(path.join(root, 'src', 'game', 'Pickups.ts'), 'utf8');
+  assert.match(pickups, /'armor'/);
+  assert.match(pickups, /buildGrenade/);
+
+  const game = fs.readFileSync(path.join(root, 'src', 'game', 'Game.ts'), 'utf8');
+  assert.match(game, /this\.pickups\.drop\(this\.loot\(\)/);
+
+  const botModel = fs.readFileSync(path.join(root, 'src', 'ai', 'BotModel.ts'), 'utf8');
+  assert.match(botModel, /fighterJointGeometry/);
+  assert.match(botModel, /fighterMaterial/);
+});

@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, type Group, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, type Texture,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DoubleSide, FrontSide, type Group, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, type Texture,
   TextureLoader,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -17,6 +17,16 @@ import fireTrainUrl from '../assets/blast_train.webp?url';
 import lightTrainUrl from '../assets/blast_train_light.webp?url';
 import fireVehicleUrl from '../assets/blast_vehicle.webp?url';
 import lightVehicleUrl from '../assets/blast_vehicle_light.webp?url';
+import fighterEnforcerBaseUrl from '../assets/fighter_enforcer_base.webp?url';
+import fighterEnforcerNormalUrl from '../assets/fighter_enforcer_normal.webp?url';
+import fighterEnforcerOrmUrl from '../assets/fighter_enforcer_orm.webp?url';
+import fighterMarksmanBaseUrl from '../assets/fighter_marksman_base.webp?url';
+import fighterMarksmanNormalUrl from '../assets/fighter_marksman_normal.webp?url';
+import fighterMarksmanOrmUrl from '../assets/fighter_marksman_orm.webp?url';
+import fighterRaiderBaseUrl from '../assets/fighter_raider_base.webp?url';
+import fighterRaiderNormalUrl from '../assets/fighter_raider_normal.webp?url';
+import fighterRaiderOrmUrl from '../assets/fighter_raider_orm.webp?url';
+import fightersUrl from '../assets/fighters.glb?url';
 import grenadesUrl from '../assets/grenades.glb?url';
 import grenadesBaseUrl from '../assets/grenades_base.webp?url';
 import grenadesNormalUrl from '../assets/grenades_normal.webp?url';
@@ -39,6 +49,7 @@ import { normalizeGeometry } from '../world/Batcher';
 
 export type GrenadeKind = 'sabog' | 'usok' | 'kidlat';
 export const GRENADE_KINDS: readonly GrenadeKind[] = ['sabog', 'usok', 'kidlat'];
+export type FighterKind = 'enforcer' | 'marksman' | 'raider';
 
 export interface WreckPiece { geometry: BufferGeometry; position: Mesh['position'] }
 export type BookName = 'grenade' | 'vehicle' | 'train';
@@ -52,8 +63,10 @@ export interface Wreck { hull: BufferGeometry; pieces: WreckPiece[] }
 interface BlastAssets {
   rig: Group;
   grenades: Group;
+  fighters: Group;
   /** Baked colour, normal and occlusion-roughness-metal maps. */
   skins: Record<'rig' | 'grenades', { map: Texture; normalMap: Texture; orm: Texture }>;
+  fighterSkins: Record<FighterKind, { map: Texture; normalMap: Texture; orm: Texture }>;
   ropes: Record<'rope_coil' | 'wire_coil' | 'rope_knot', BufferGeometry>;
   rope: { map: Texture; normalMap: Texture };
   /** Lit picture of the wire rope, running up the image. */
@@ -108,10 +121,13 @@ export async function loadBlastAssets(): Promise<void> {
     return maps;
   };
   const [models, pictures, books] = await Promise.all([
-    Promise.all([rigUrl, grenadesUrl, ropesUrl, trainUrl, wrecksUrl].map((u) => gltf.loadAsync(u))),
+    Promise.all([rigUrl, grenadesUrl, ropesUrl, trainUrl, wrecksUrl, fightersUrl].map((u) => gltf.loadAsync(u))),
     Promise.all([
       load(rigBaseUrl, 'picture', 'mesh'), load(rigNormalUrl, 'data', 'mesh'), load(rigOrmUrl, 'data', 'mesh'),
       load(grenadesBaseUrl, 'picture', 'mesh'), load(grenadesNormalUrl, 'data', 'mesh'), load(grenadesOrmUrl, 'data', 'mesh'),
+      load(fighterEnforcerBaseUrl, 'picture', 'mesh'), load(fighterEnforcerNormalUrl, 'data', 'mesh'), load(fighterEnforcerOrmUrl, 'data', 'mesh'),
+      load(fighterMarksmanBaseUrl, 'picture', 'mesh'), load(fighterMarksmanNormalUrl, 'data', 'mesh'), load(fighterMarksmanOrmUrl, 'data', 'mesh'),
+      load(fighterRaiderBaseUrl, 'picture', 'mesh'), load(fighterRaiderNormalUrl, 'data', 'mesh'), load(fighterRaiderOrmUrl, 'data', 'mesh'),
       load(ropeUrl, 'picture', 'tile'), load(ropeNormalUrl, 'data', 'tile'), load(cableUrl, 'picture', 'tile'),
       load(shellUrl, 'picture', 'tile'), load(shellNormalUrl, 'data', 'tile'), load(shellOrmUrl, 'data', 'tile'),
       load(craterUrl, 'picture'), load(craterNormalUrl, 'data'), load(craterEmberUrl, 'picture'),
@@ -119,9 +135,11 @@ export async function loadBlastAssets(): Promise<void> {
     ] as const),
     Promise.all([book(fireGrenadeUrl, lightGrenadeUrl), book(fireVehicleUrl, lightVehicleUrl), book(fireTrainUrl, lightTrainUrl)]),
   ]);
-  const [rig, grenades, ropes, train, wrecks] = models.map((m) => m.scene) as [Group, Group, Group, Group, Group];
+  const [rig, grenades, ropes, train, wrecks, fighters] = models.map((m) => m.scene) as [Group, Group, Group, Group, Group, Group];
   const [
-    rigBase, rigNormal, rigOrm, grenBase, grenNormal, grenOrm, rope, ropeNormal, cable, shell, shellNormal, shellOrm, crater, craterNormal, craterEmber, scorch, scorchNormal, burnt, burntNormal,
+    rigBase, rigNormal, rigOrm, grenBase, grenNormal, grenOrm,
+    enfBase, enfNormal, enfOrm, mrkBase, mrkNormal, mrkOrm, rdrBase, rdrNormal, rdrOrm,
+    rope, ropeNormal, cable, shell, shellNormal, shellOrm, crater, craterNormal, craterEmber, scorch, scorchNormal, burnt, burntNormal,
   ] = pictures;
   const mesh = (root: Object3D, name: string): Mesh => {
     const m = root.getObjectByName(name);
@@ -149,8 +167,13 @@ export async function loadBlastAssets(): Promise<void> {
     return { hull: normalizeGeometry(hull.geometry, null), pieces };
   };
   assets = {
-    rig, grenades,
+    rig, grenades, fighters,
     skins: { rig: { map: rigBase, normalMap: rigNormal, orm: rigOrm }, grenades: { map: grenBase, normalMap: grenNormal, orm: grenOrm } },
+    fighterSkins: {
+      enforcer: { map: enfBase, normalMap: enfNormal, orm: enfOrm },
+      marksman: { map: mrkBase, normalMap: mrkNormal, orm: mrkOrm },
+      raider: { map: rdrBase, normalMap: rdrNormal, orm: rdrOrm },
+    },
     ropes: { rope_coil: floats(mesh(ropes, 'rope_coil').geometry), wire_coil: floats(mesh(ropes, 'wire_coil').geometry), rope_knot: floats(mesh(ropes, 'rope_knot').geometry) },
     rope: { map: rope, normalMap: ropeNormal }, cable,
     train: { front: car('car_front'), mid: car('car_mid'), rear: car('car_rear') },
@@ -265,4 +288,39 @@ export function buildGrenade(kind: GrenadeKind, layer: Layer): GrenadeModel {
   lever.position.set(0, 0, 0);
   root.add(pin, lever);
   return { root, pin, lever };
+}
+
+const fighterMats = new Map<FighterKind, MeshStandardMaterial>();
+/** Baked Cycles PBR finish for one of the three enemy fighter types. */
+export function fighterMaterial(kind: FighterKind): MeshStandardMaterial {
+  let m = fighterMats.get(kind);
+  if (!m) {
+    const { map, normalMap, orm } = blastAssets().fighterSkins[kind];
+    m = new MeshStandardMaterial({
+      map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMapIntensity: 1.8,
+      side: kind === 'marksman' ? DoubleSide : FrontSide,
+    });
+    m.normalScale.set(1, -1);
+    fighterMats.set(kind, m);
+  }
+  return m;
+}
+
+const fighterGeos = new Map<string, { body: BufferGeometry; glow: BufferGeometry | null }>();
+/** Jointed body and optional emissive visor/light geometry from `fighters.glb`. */
+export function fighterJointGeometry(kind: FighterKind, joint: string): { body: BufferGeometry; glow: BufferGeometry | null } {
+  const key = `${kind}_${joint}`;
+  let hit = fighterGeos.get(key);
+  if (!hit) {
+    const root = blastAssets().fighters;
+    const bodyMesh = root.getObjectByName(key);
+    if (!(bodyMesh instanceof Mesh)) throw new Error(`fighters.glb has no mesh "${key}"`);
+    const glowObj = root.getObjectByName(`${key}_glow`);
+    hit = {
+      body: floats(bodyMesh.geometry as BufferGeometry),
+      glow: glowObj instanceof Mesh ? floats(glowObj.geometry as BufferGeometry) : null,
+    };
+    fighterGeos.set(key, hit);
+  }
+  return hit;
 }
