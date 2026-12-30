@@ -1,0 +1,19 @@
+{
+ "near_m": 4.0,
+ "far_m": 63.0,
+ "white": "near",
+ "black": "nothing there (sky)",
+ "metres": "near + (1 - value) / 0.995 * (far - near), value from 0 to 1",
+ "depth": "along the view axis, not along the ray",
+ "normals": "camera space: red right, green up, blue towards the camera; 0.5 is zero",
+ "files": [
+  "binondo_street_depth_16bit.png",
+  "binondo_street_depth.jpg",
+  "binondo_street_normal.png"
+ ],
+ "size": [
+  3840,
+  2160
+ ],
+ "note": "The street view of the environment sheet (stages/binondo/renders/blue_hour_street.jpg), at 3840 x 2160"
+}

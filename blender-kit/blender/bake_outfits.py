@@ -170,7 +170,12 @@ def bake(kind, place='intramuros', size=2048, out=None):
         a = np.clip(a, 0, 1).copy()
         if kind == 'marksman':                                             # five cape triangles have all their UVs on the corner (0, 0)
             q, c = lambda f: int(f * size), size // 51
-            a[:c, :c] = {'team': 0.0, 'normal': (0.5, 0.5, 1.0)}.get(name, np.quantile(a[q(0.02):q(0.13), q(0.05):q(0.11)].reshape(-1, 3), 0.75 if name == 'base' else 0.5, axis=0))
+            cape = a[q(0.02):q(0.13), q(0.05):q(0.11)].reshape(-1, 3)
+            bins = np.minimum((cape.mean(1) ** 0.45 * 7).astype(int), 6)         # the commonest shade is the plain cloth, not its print
+            plain = cape[bins == np.bincount(bins).argmax()].mean(0)
+            fill = {'team': 0.0, 'normal': (0.5, 0.5, 1.0), 'orm': (1.0, 0.92, 0.0)}.get(name, plain)      # matte: flat triangles glare
+            e = size // 256                                                # a lookup at exactly (0, 0) blends all four corners
+            a[:c, :c] = a[:e, -e:] = a[-e:, :e] = a[-e:, -e:] = fill
         if srgb:
             a = np.where(a <= 0.0031308, a * 12.92, 1.055 * np.maximum(a, 1e-9) ** (1 / 2.4) - 0.055)
         img = bpy.data.images.new('save', size, size, alpha=False)
