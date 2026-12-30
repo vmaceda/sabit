@@ -40,6 +40,7 @@ Then open the address Vite prints. For a static build, `npm run build` type-chec
 | Tactical strike | V or middle click | R3 | Strike |
 | Reload | R | X | Reload |
 | Swap weapon | X, wheel, or 1 to 4 | Y (next), D-pad right (previous) | Swap |
+| Put on an armor plate (keep holding for more) | Z | Hold Y | Armor |
 | Fire mode | B | D-pad left | Not mapped |
 | Taunt | T | D-pad down | Taunt |
 | Pause | Esc or P | Start | Pause icon |
@@ -59,9 +60,11 @@ Every enemy drops something when they go down, more often what you are short of.
 | --- | --- |
 | Green cross | 35 health |
 | Big amber cross (rare) | 100 health, up to 150 |
-| Violet plate | 50 armor, up to 100. Armor takes 65% of each hit while it lasts |
+| Violet plate | An armor plate to carry, up to 3. You start with one |
 | Blue ammo box | Two magazines for every gun |
 | Grenade | One more of the grenade shown |
+
+Armor plates do nothing until you put them on. Press Z (hold Y, or tap Armor) and the left hand pushes a plate into your vest for 50 armor, up to 100. Armor takes 65% of each hit while it lasts. It takes about two seconds, and the armor counts from the moment the plate is pushed home. Firing, aiming, reloading, swapping, striking or a grenade breaks it off, and you keep the plate.
 
 Grenades (cleared waves add one of each):
 

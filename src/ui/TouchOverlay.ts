@@ -28,6 +28,7 @@ const BUTTONS: ButtonSpec[] = [
   { action: 'fire', label: 'Fire', x: 60, y: 238, side: 'left', cls: '' },
   { action: 'melee', label: 'Strike', x: 132, y: 238, side: 'left' },
   { action: 'taunt', label: 'Taunt', x: 204, y: 238, side: 'left' },
+  { action: 'armor', label: 'Armor', x: 276, y: 238, side: 'left', cls: 'plateb' },
   { action: 'grenade', label: 'Hold throw', x: 306, y: 118, cls: 'nade' },
   { action: 'grenadeType', label: 'Next type', x: 306, y: 48 },
 ];

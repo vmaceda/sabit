@@ -147,3 +147,14 @@ test('Blender-baked fighter character assets ship and stay within size budget', 
   }
   assert.ok(total < 4.5 * 1024 * 1024, `fighter assets should stay under 4.5 MB, got ${(total / (1024 * 1024)).toFixed(2)} MB`);
 });
+
+test('armor plate and vest assets ship and stay small', () => {
+  const assets = fs.readdirSync(path.join(distDir, 'assets'));
+  let total = 0;
+  for (const name of ['armor', 'armor_base', 'armor_normal', 'armor_orm']) {
+    const file = assets.find((f) => new RegExp(`^${name}-[^.]+\\.(glb|webp)$`).test(f));
+    assert.ok(file, `${name} is missing from the build`);
+    total += fs.statSync(path.join(distDir, 'assets', file)).size;
+  }
+  assert.ok(total < 1.2 * 1024 * 1024, `armor assets should stay under 1.2 MB, got ${(total / (1024 * 1024)).toFixed(2)} MB`);
+});

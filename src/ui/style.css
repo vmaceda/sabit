@@ -71,7 +71,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .vitals .plate .bar { flex: 1; height: 6px; margin: 0; }
 .vitals .plate .bar i { background: #b9a4ff; }
 .vitals .plate b { min-width: 20px; text-align: right; }
-.vitals.bare .plate { opacity: .45; }
+.vitals .plate .plates { display: flex; gap: 3px; }
+.vitals .plate .plates i { width: 11px; height: 13px; background: #b9a4ff; clip-path: polygon(24% 0, 76% 0, 100% 30%, 100% 88%, 86% 100%, 14% 100%, 0 88%, 0 30%); opacity: .22; }
+.vitals .plate .plates i.have { opacity: 1; }
+.vitals .plate em { font-style: normal; color: #cdbdff; }
+.vitals .plate.denied .plates i { background: var(--danger); opacity: .8; }
+.vitals.bare .plate > .bar, .vitals.bare .plate > b { opacity: .45; }
 .gas { display: flex; gap: 5px; margin-top: 7px; align-items: center; font: 700 12px/1 var(--body); }
 .gas i { flex: 1; height: 5px; background: rgba(10,14,18,.6); transform: skewX(-18deg); overflow: hidden; }
 .gas i::after { content: ""; display: block; height: 100%; width: 100%; background: var(--cyan); transform-origin: left; transform: scaleX(var(--v, 0)); }
@@ -181,11 +186,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .tb.on { background: rgba(246,198,40,.8); color: #1a1402; border-color: var(--yellow); }
 .tb.fire { width: 84px; height: 84px; border-color: var(--danger); background: rgba(195,32,26,.42); font-size: 15px; }
 .tb.nade { border-color: var(--yellow); }
+.tb.plateb { border-color: #b9a4ff; }
 .tb.hookb { width: 72px; height: 72px; border-color: var(--cyan); }
 .pausebtn { position: absolute; top: var(--safe-t); right: var(--safe-r); width: 44px; height: 44px; pointer-events: auto; border: 0; background: rgba(10,14,18,.5); border-radius: 4px; cursor: pointer; display: grid; place-items: center; }
 .pausebtn::before { content: ""; width: 14px; height: 18px; border: solid #fff; border-width: 0 5px; }
 .touching .vitals { bottom: auto; top: calc(var(--safe-t) + 44px); width: 170px; }
 .touching .vitals .hp b { font-size: 30px; }
+.touching .vitals .plate > span { display: none; }
 .touching .ammo { bottom: auto; top: calc(var(--safe-t) + 50px); }
 .touching .ammo .count { font-size: 36px; }
 .touching .ammo em { display: none; }

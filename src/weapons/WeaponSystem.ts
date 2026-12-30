@@ -36,6 +36,8 @@ export interface OffhandHold {
   open: number;
   /** Shift and turn of the gun: x, y, z, pitch, yaw, roll. */
   gun: readonly [number, number, number, number, number, number];
+  /** The hand is on its way back: the gun works again. */
+  yields?: boolean;
 }
 
 export class WeaponSystem {
@@ -147,9 +149,13 @@ export class WeaponSystem {
     for (const s of this.slots.values()) s.reserve = Math.min(s.def.reserve, s.reserve + s.def.magazine * 2);
   }
 
-  /** Takes the left hand off the gun. False while the guns are being swapped. */
-  freeLeftHand(): boolean {
+  /** The left hand is busy, so the gun cannot be used. */
+  private get handBusy(): boolean { return !!this.offhand && !this.offhandHold?.yields; }
+
+  /** Takes the left hand off the gun for `item`. False while the guns are being swapped or the hand holds something else. */
+  freeLeftHand(item: Object3D | null = null): boolean {
     if (this.swapTo || this.melee > 0) return false;
+    if (item && this.offhand && this.offhand !== item) return false;
     this.breakOffReload();
     this.burstLeft = 0;
     this.flourish = 0;
@@ -169,13 +175,13 @@ export class WeaponSystem {
 
   /** Little spin-and-catch used by taunts. */
   playFlourish(): void {
-    if (this.reloading <= 0 && this.melee <= 0) this.flourish = 1;
+    if (this.reloading <= 0 && this.melee <= 0 && !this.offhand) this.flourish = 1;
   }
 
   /** Per frame, real time: input edges and viewmodel animation. */
   update(dt: number, simDt: number): void {
     const { input, player } = this;
-    if (this.offhand) this.triggerQueued = 0;
+    if (this.handBusy) this.triggerQueued = 0;
     else if (player.alive) {
       if (input.pressed('fire')) this.triggerQueued = 0.1;
       if (input.pressed('reload')) this.startReload();
@@ -193,7 +199,7 @@ export class WeaponSystem {
         this.breakOffReload();
       }
     }
-    const wantAds = player.alive && !this.offhand && input.held('ads') && !this.swapTo && !(this.reloading > 0 && this.model.lens) && this.melee <= 0;
+    const wantAds = player.alive && !this.handBusy && input.held('ads') && !this.swapTo && !(this.reloading > 0 && this.model.lens) && this.melee <= 0;
     this.ads = clamp(this.ads + ((wantAds ? 1 : -1) * dt) / this.def.adsTime, 0, 1);
     player.aiming = this.ads > 0.4;
     player.mobility = this.def.mobility;
@@ -231,7 +237,7 @@ export class WeaponSystem {
       this.runCues();
       return;
     }
-    if (!this.player.alive || this.melee > 0.05 || this.offhand) return;
+    if (!this.player.alive || this.melee > 0.05 || this.handBusy) return;
     // A melee broke the reload off with the gun open: finish it before anything else.
     if (this.slot.pending) { this.startReload(); return; }
     const mode = this.fireMode;

@@ -3,14 +3,14 @@ import { clamp } from '../core/math';
 
 export const ACTIONS = [
   'fire', 'ads', 'hookL', 'hookR', 'jump', 'slide', 'sprint', 'reload', 'swap', 'prevWeapon', 'focus', 'taunt',
-  'melee', 'fireMode', 'grenade', 'grenadeType', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'pause',
+  'melee', 'fireMode', 'grenade', 'grenadeType', 'armor', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'pause',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export type InputDevice = 'kbm' | 'gamepad' | 'touch';
 
 const KEYMAP: Record<string, Action> = {
   KeyQ: 'hookL', KeyE: 'hookR', Space: 'jump', ControlLeft: 'slide', KeyC: 'slide', ShiftLeft: 'sprint',
-  KeyR: 'reload', KeyX: 'swap', KeyF: 'focus', KeyT: 'taunt', KeyV: 'melee', KeyB: 'fireMode', KeyG: 'grenade', KeyH: 'grenadeType',
+  KeyR: 'reload', KeyX: 'swap', KeyF: 'focus', KeyT: 'taunt', KeyV: 'melee', KeyB: 'fireMode', KeyG: 'grenade', KeyH: 'grenadeType', KeyZ: 'armor',
   Digit1: 'weapon1', Digit2: 'weapon2', Digit3: 'weapon3', Digit4: 'weapon4', Escape: 'pause', KeyP: 'pause',
 };
 
@@ -19,6 +19,10 @@ const PADMAP: Partial<Record<number, Action>> = {
   0: 'jump', 1: 'slide', 2: 'reload', 3: 'swap', 4: 'hookL', 5: 'hookR', 6: 'ads', 7: 'fire', 8: 'grenade', 9: 'pause',
   10: 'sprint', 11: 'melee', 12: 'focus', 13: 'taunt', 14: 'fireMode', 15: 'prevWeapon',
 };
+
+/** Y on the pad has two jobs, so it waits to see which one is meant. */
+const SWAP_BUTTON = 3;
+const HOLD_SECONDS = 0.28;
 
 export type MenuCommand = 'up' | 'down' | 'left' | 'right' | 'accept' | 'back';
 
@@ -58,6 +62,8 @@ export class InputManager {
   private dragLook = false;
   private now = new Set<Action>();
   private prev = new Set<Action>();
+  /** Seconds the Y button has been down: a tap swaps, a hold puts on armor. */
+  private padSwap = 0;
   private menuPrev: boolean[] = [];
   private menuRepeat = 0;
   private stickRamp = 0;
@@ -207,8 +213,15 @@ export class InputManager {
       }
       pad.buttons.forEach((b, i) => {
         const a = PADMAP[i];
-        if (a && (b.pressed || b.value > 0.35)) this.now.add(a);
+        if (a && i !== SWAP_BUTTON && (b.pressed || b.value > 0.35)) this.now.add(a);
       });
+      if (pad.buttons[SWAP_BUTTON]?.pressed) {
+        this.padSwap += dt;
+        if (this.padSwap >= HOLD_SECONDS) this.now.add('armor');
+      } else {
+        if (this.padSwap > 0 && this.padSwap < HOLD_SECONDS) this.now.add('swap');
+        this.padSwap = 0;
+      }
       this.menuPrev = pad.buttons.map((b) => b.pressed);
     }
 

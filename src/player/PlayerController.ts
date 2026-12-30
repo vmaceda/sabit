@@ -18,6 +18,7 @@ export const GAS_CHARGES = 3;
 export const MAX_HEALTH = 100;
 export const OVERHEAL = 150;
 export const MAX_ARMOR = 100;
+export const ARMOR_PER_PLATE = 50;
 /** Share of every hit that armor takes, while it lasts. */
 const ARMOR_SHARE = 0.65;
 
@@ -123,6 +124,7 @@ export class PlayerController {
     if (!this.alive) return;
     const soaked = Math.min(this.armor, amount * ARMOR_SHARE);
     this.armor -= soaked;
+    if (soaked > 0) this.events.emit('armorHit', { amount: soaked, broken: this.armor <= 0 });
     this.health = Math.max(0, this.health - (amount - soaked));
     this.lastHurt = 0;
     this.addShake(clamp(amount / 60, 0.1, 0.6));

@@ -7,6 +7,7 @@ import type { BulletTimeSystem } from '../player/BulletTimeSystem';
 import type { ZipLineSystem } from '../player/ZipLineSystem';
 import type { WeaponSystem } from '../weapons/WeaponSystem';
 import { GRENADE_KINDS } from '../fx/BlastAssets';
+import { type ArmorSystem, MAX_PLATES } from '../weapons/ArmorSystem';
 import { GRENADES, type GrenadeSystem } from '../weapons/GrenadeSystem';
 import { WEAPONS, WEAPON_ORDER } from '../weapons/WeaponDefs';
 import { el, medalIcon, svg } from './dom';
@@ -48,6 +49,9 @@ export class HUD {
   private readonly hpBar = el('i');
   private readonly armor = el('b');
   private readonly armorBar = el('i');
+  private readonly plateRow = el('div', 'plate');
+  private readonly plates = Array.from({ length: MAX_PLATES }, () => el('i'));
+  private readonly plateKey = el('em');
   private readonly hpOver = el('i', 'over');
   private readonly gas: HTMLElement[] = [];
   private readonly count = el('div', 'count');
@@ -94,7 +98,8 @@ export class HUD {
       this.hooks.push({ root, dist: el('span', '', { parent: root }), shown: new Vector3() });
     }
     el('div', 'hp', { parent: this.vitals }, this.hp, el('span', '', { text: 'health' }));
-    el('div', 'plate', { parent: this.vitals }, el('div', 'bar', {}, this.armorBar), this.armor, el('span', '', { text: 'armor' }));
+    this.plateRow.append(el('div', 'bar', {}, this.armorBar), this.armor, el('span', '', { text: 'armor' }), el('div', 'plates', {}, ...this.plates), this.plateKey);
+    this.vitals.append(this.plateRow);
     el('div', 'bar', { parent: this.vitals }, this.hpBar, this.hpOver);
     const gasRow = el('div', 'gas', { parent: this.vitals }, el('span', '', { text: 'gas' }));
     for (let i = 0; i < GAS_CHARGES; i++) this.gas.push(el('i', '', { parent: gasRow }));
@@ -191,8 +196,8 @@ export class HUD {
   // ------------------------------------------------------------------ frame
 
   update(dt: number, s: {
-    camera: PerspectiveCamera; player: PlayerController; weapons: WeaponSystem; grenades: GrenadeSystem; zip: ZipLineSystem; focus: BulletTimeSystem; threats: Threat[];
-    score: number; kills: number; focusKey: string; fps: number;
+    camera: PerspectiveCamera; player: PlayerController; weapons: WeaponSystem; grenades: GrenadeSystem; armor: ArmorSystem; zip: ZipLineSystem; focus: BulletTimeSystem; threats: Threat[];
+    score: number; kills: number; focusKey: string; armorKey: string; fps: number;
   }): void {
     const { camera, player, weapons } = s;
     const w = this.root.clientWidth;
@@ -259,6 +264,9 @@ export class HUD {
     this.set(this.armor, String(Math.ceil(player.armor)));
     this.armorBar.style.transform = `scaleX(${clamp(player.armor / MAX_ARMOR, 0, 1)})`;
     this.vitals.classList.toggle('bare', player.armor <= 0);
+    this.plates.forEach((n, i) => n.classList.toggle('have', i < s.armor.plates));
+    this.plateRow.classList.toggle('denied', s.armor.denied > 0);
+    this.set(this.plateKey, s.armor.ready && !s.armor.busy ? s.armorKey : '');
     this.vitals.classList.toggle('low', player.health < 30);
     this.gas.forEach((g, i) => g.style.setProperty('--v', String(clamp(player.gas - i, 0, 1))));
     const slot = weapons.slot;

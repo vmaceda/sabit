@@ -101,3 +101,11 @@ test('4-way enemy drops, player armor HUD, and Blender fighter models are wired'
   assert.match(botModel, /fighterJointGeometry/);
   assert.match(botModel, /fighterMaterial/);
 });
+
+test('armor plates can be put on from every input device, and the controls list says how', () => {
+  const read = (...p) => fs.readFileSync(path.join(root, 'src', ...p), 'utf8');
+  assert.match(read('input', 'InputManager.ts'), /KeyZ:\s*'armor'/);
+  assert.match(read('input', 'InputManager.ts'), /padSwap >= HOLD_SECONDS\) this\.now\.add\('armor'\)/);
+  assert.match(read('ui', 'TouchOverlay.ts'), /action:\s*'armor',\s*label:\s*'Armor'/);
+  assert.match(read('ui', 'PauseMenu.ts'), /'Put on an armor plate[^']*',\s*'Z',\s*'Hold Y',\s*'Armor'/);
+});

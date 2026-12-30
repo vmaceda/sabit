@@ -13,13 +13,14 @@ import { type BlastKind, type CarBlast, Effects } from '../fx/Effects';
 import { InputManager } from '../input/InputManager';
 import { BulletTimeSystem } from '../player/BulletTimeSystem';
 import { HipLaunchers } from '../player/HipLaunchers';
-import { MAX_ARMOR, MAX_HEALTH, OVERHEAL, PlayerController } from '../player/PlayerController';
+import { ARMOR_PER_PLATE, MAX_HEALTH, OVERHEAL, PlayerController } from '../player/PlayerController';
 import { ZipLineSystem } from '../player/ZipLineSystem';
 import { HUD } from '../ui/HUD';
 import { type GameMode, PauseMenu, type RunSummary, toggleFullscreen } from '../ui/PauseMenu';
 import { TouchOverlay } from '../ui/TouchOverlay';
 import { el } from '../ui/dom';
-import { GRENADE_KINDS } from '../fx/BlastAssets';
+import { GRENADE_KINDS, plateMaterials } from '../fx/BlastAssets';
+import { ArmorSystem, MAX_PLATES } from '../weapons/ArmorSystem';
 import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
 import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
@@ -38,7 +39,6 @@ const INTERMISSION = 7;
 const RESPAWN = 2.6;
 const MELEE_RANGE = 3.6;
 /** One plate from the ground. */
-const ARMOR_DROP = 50;
 const TRIM_DISTANCE = 42;
 
 /** Owns every system, wires them together, and runs the two game modes. */
@@ -59,6 +59,7 @@ export class Game {
   readonly destruction: DestructionSystem;
   readonly vehicles: VehicleSystem;
   readonly grenades: GrenadeSystem;
+  readonly armor: ArmorSystem;
   readonly projectiles: Projectiles;
   readonly fx: Effects;
   readonly pickups: Pickups;
@@ -105,12 +106,13 @@ export class Game {
     this.focus = new BulletTimeSystem(this.events);
     this.weapons = new WeaponSystem(this.engine, this.settings, this.events, this.input, this.player, this.projectiles, this.fx);
     this.grenades = new GrenadeSystem(physics, this.engine, this.input, this.player, this.weapons, this.fx);
+    this.armor = new ArmorSystem(this.engine, this.input, this.player, this.weapons);
     this.bots = new BotManager(physics, this.events, this.district, this.player, this.projectiles, this.fx);
     this.pickups = new Pickups(physics);
     this.accolades = new Accolades(this.events);
 
     this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.zip.group, this.bots.group, this.pickups.group);
-    this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
+    this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), ...plateMaterials('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
     this.engine.registerScene();
     this.engine.initPipeline(mats.puddles);
 
@@ -210,6 +212,7 @@ export class Game {
     this.destruction.restoreAll();
     this.vehicles.restoreAll();
     this.grenades.clear();
+    this.armor.stop();
     this.focus.reset();
     this.zip.reset();
     this.commentator.stop();
@@ -237,6 +240,7 @@ export class Game {
       best = this.accolades.score;
     }
     this.focus.stop();
+    this.armor.stop();
     this.leavePlay();
     this.hud.root.hidden = true;
     const a = this.accolades;
@@ -253,6 +257,7 @@ export class Game {
     this.player.spawn(s.position, s.yaw);
     this.weapons.resetAmmo();
     this.grenades.reset();
+    this.armor.reset();
     this.deadFor = 0;
   }
 
@@ -292,15 +297,19 @@ export class Game {
       if (playing) focus.update(dt, player.speed, this.zip.attached > 0, player.airborne);
       const zoom = this.weapons.zoom;
       engine.setFov(damp(engine.camera.fov, player.applyCamera(engine.camera, this.state === 'paused' ? 1 : alpha, this.settings.values.fov, zoom), 16, dt));
-      const sway = this.weapons.cameraSway;
-      engine.camera.rotation.x += sway.x;
-      engine.camera.rotation.y += sway.y;
-      engine.camera.rotation.z += sway.z;
+      for (const sway of [this.weapons.cameraSway, this.armor.cameraSway]) {
+        engine.camera.rotation.x += sway.x;
+        engine.camera.rotation.y += sway.y;
+        engine.camera.rotation.z += sway.z;
+      }
       engine.camera.updateMatrixWorld();
       this.launchers.update(playing ? dt : 0, this.weapons.ads);
       if (playing) this.zip.update(dt, player, engine.camera);
       if (this.state !== 'paused') {
-        if (playing) this.grenades.update(dt * focus.playerScale);
+        if (playing) {
+          this.armor.update(dt * focus.playerScale);
+          this.grenades.update(dt * focus.playerScale);
+        }
         this.weapons.update(playing ? dt : 0.0001, dt * focus.playerScale);
         this.bots.render(sim, alpha);
       }
@@ -327,7 +336,7 @@ export class Game {
     engine.fx.focus = live ? focus.depth : 0;
     engine.fx.damage = live ? (player.alive ? this.hurtFx : 0.8) : 0;
     engine.fx.white = this.state === 'playing' && player.alive ? 0.94 * smoothstep(0, 0.62, this.dazzle) : 0;
-    engine.fx.soften = live && player.alive ? this.weapons.attention : 0;
+    engine.fx.soften = live && player.alive ? Math.max(this.weapons.attention, this.armor.attention) : 0;
     engine.fx.danger = live && player.alive ? clamp((32 - player.health) / 32, 0, 1) : 0;
     engine.fx.speed = damp(engine.fx.speed, live ? clamp((player.speed - 17) / 26, 0, 1) : 0, 6, dt);
 
@@ -339,8 +348,9 @@ export class Game {
     if (playing) {
       this.hud.setLockHint(this.input.device === 'kbm' && !this.input.locked && this.input.canLock);
       this.hud.update(dt, {
-        camera: engine.camera, player, weapons: this.weapons, grenades: this.grenades, zip: this.zip, focus, threats: this.bots.threats(), score: this.accolades.score, kills: this.accolades.kills,
-        focusKey: { kbm: '[F]', gamepad: 'D-pad up', touch: '' }[this.input.device], fps: engine.fps,
+        camera: engine.camera, player, weapons: this.weapons, grenades: this.grenades, armor: this.armor, zip: this.zip, focus, threats: this.bots.threats(), score: this.accolades.score, kills: this.accolades.kills,
+        focusKey: { kbm: '[F]', gamepad: 'D-pad up', touch: '' }[this.input.device],
+        armorKey: { kbm: '[Z]', gamepad: 'hold Y', touch: '' }[this.input.device], fps: engine.fps,
       });
     }
   }
@@ -489,7 +499,7 @@ export class Game {
     if (!player.alive) return false;
     if (kind === 'health') return player.health < MAX_HEALTH;
     if (kind === 'mega') return player.health < OVERHEAL;
-    if (kind === 'armor') return player.armor < MAX_ARMOR;
+    if (kind === 'armor') return this.armor.room > 0;
     if (kind === 'ammo') return this.weapons.needsAmmo;
     return this.grenades.room(kind) > 0;
   }
@@ -505,9 +515,9 @@ export class Game {
       audio.ammo();
       hud.killFeed('Ammo', 'picked up');
     } else if (kind === 'armor') {
-      player.addArmor(ARMOR_DROP);
+      this.armor.add();
       audio.armor();
-      hud.killFeed('Armor', `+${ARMOR_DROP}`);
+      hud.killFeed('Armor plate', `picked up, ${this.armor.plates} of ${MAX_PLATES}`);
     } else {
       if (kind === 'mega') player.heal(100, OVERHEAL);
       else player.heal(35);
@@ -523,11 +533,12 @@ export class Game {
     const { player, grenades } = this;
     if (Math.random() < 0.06) return 'mega';
     const low = this.weapons.slot.reserve < this.weapons.slot.def.magazine * 2;
+    const protection = player.armor + this.armor.plates * ARMOR_PER_PLATE;
     const kinds = GRENADE_KINDS.filter((k) => grenades.room(k) > 0);
     const none = GRENADE_KINDS.every((k) => grenades.count[k] <= 0);
     const table: [PickupKind, number][] = [
       ['health', player.health < 45 ? 5 : player.health < MAX_HEALTH ? 2.5 : 1],
-      ['armor', player.armor < 35 ? 3 : player.armor < MAX_ARMOR ? 2 : 0.5],
+      ['armor', protection < 50 ? 3 : this.armor.room > 0 ? 2 : 0.5],
       ['ammo', low ? 5 : this.weapons.needsAmmo ? 3 : 1],
       [pick(kinds.length ? kinds : GRENADE_KINDS), none ? 3.5 : kinds.length ? 2 : 0.5],
     ];
@@ -582,6 +593,7 @@ export class Game {
       audio.hurt(amount);
       input.rumble(clamp(amount / 35, 0.35, 1), 0.4, 160);
     });
+    events.on('armorHit', ({ amount, broken }) => audio.armorHit(amount, broken));
     events.on('lowHealth', () => commentator.cue('low'));
     events.on('playerDied', ({ killer }) => {
       this.killer = killer;
@@ -638,6 +650,11 @@ export class Game {
     };
     this.vehicles.onFire = (at, size, heat) => fx.burn(at, size, heat);
     this.bots.hidden = (a, b) => this.grenades.blocks(a, b);
+    this.armor.onCue = (cue) => {
+      audio.armorCue(cue);
+      if (cue === 'home') { input.rumble(0.7, 0.4, 110); player.addShake(0.12); }
+      if (cue === 'pat') input.rumble(0.25, 0.2, 50);
+    };
     this.grenades.onCue = (cue) => { audio.grenade(cue); if (cue === 'throw') input.rumble(0.35, 0.3, 90); };
     this.grenades.onBounce = (kind, at, speed) => { audio.grenadeBounce(kind, at, speed); if (kind === 'sabog') this.bots.alarm(at, 6); };
     this.grenades.onBurst = (kind, at) => {

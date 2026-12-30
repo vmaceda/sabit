@@ -5,6 +5,10 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import armorUrl from '../assets/armor.glb?url';
+import armorBaseUrl from '../assets/armor_base.webp?url';
+import armorNormalUrl from '../assets/armor_normal.webp?url';
+import armorOrmUrl from '../assets/armor_orm.webp?url';
 import burntUrl from '../assets/burnt.webp?url';
 import burntNormalUrl from '../assets/burnt_normal.webp?url';
 import cableUrl from '../assets/cable.webp?url';
@@ -63,9 +67,11 @@ export interface Wreck { hull: BufferGeometry; pieces: WreckPiece[] }
 interface BlastAssets {
   rig: Group;
   grenades: Group;
+  /** Armor plate, its lit trim, and the front of the vest. */
+  armor: Group;
   fighters: Group;
   /** Baked colour, normal and occlusion-roughness-metal maps. */
-  skins: Record<'rig' | 'grenades', { map: Texture; normalMap: Texture; orm: Texture }>;
+  skins: Record<'rig' | 'grenades' | 'armor', { map: Texture; normalMap: Texture; orm: Texture }>;
   fighterSkins: Record<FighterKind, { map: Texture; normalMap: Texture; orm: Texture }>;
   ropes: Record<'rope_coil' | 'wire_coil' | 'rope_knot', BufferGeometry>;
   rope: { map: Texture; normalMap: Texture };
@@ -120,8 +126,8 @@ export async function loadBlastAssets(): Promise<void> {
     }
     return maps;
   };
-  const [models, pictures, books] = await Promise.all([
-    Promise.all([rigUrl, grenadesUrl, ropesUrl, trainUrl, wrecksUrl, fightersUrl].map((u) => gltf.loadAsync(u))),
+  const [models, pictures, armorSkin, books] = await Promise.all([
+    Promise.all([rigUrl, grenadesUrl, ropesUrl, trainUrl, wrecksUrl, fightersUrl, armorUrl].map((u) => gltf.loadAsync(u))),
     Promise.all([
       load(rigBaseUrl, 'picture', 'mesh'), load(rigNormalUrl, 'data', 'mesh'), load(rigOrmUrl, 'data', 'mesh'),
       load(grenadesBaseUrl, 'picture', 'mesh'), load(grenadesNormalUrl, 'data', 'mesh'), load(grenadesOrmUrl, 'data', 'mesh'),
@@ -133,9 +139,10 @@ export async function loadBlastAssets(): Promise<void> {
       load(craterUrl, 'picture'), load(craterNormalUrl, 'data'), load(craterEmberUrl, 'picture'),
       load(scorchUrl, 'picture', 'tile'), load(scorchNormalUrl, 'data', 'tile'), load(burntUrl, 'picture', 'tile'), load(burntNormalUrl, 'data', 'tile'),
     ] as const),
+    Promise.all([load(armorBaseUrl, 'picture', 'mesh'), load(armorNormalUrl, 'data', 'mesh'), load(armorOrmUrl, 'data', 'mesh')] as const),
     Promise.all([book(fireGrenadeUrl, lightGrenadeUrl), book(fireVehicleUrl, lightVehicleUrl), book(fireTrainUrl, lightTrainUrl)]),
   ]);
-  const [rig, grenades, ropes, train, wrecks, fighters] = models.map((m) => m.scene) as [Group, Group, Group, Group, Group, Group];
+  const [rig, grenades, ropes, train, wrecks, fighters, armor] = models.map((m) => m.scene) as [Group, Group, Group, Group, Group, Group, Group];
   const [
     rigBase, rigNormal, rigOrm, grenBase, grenNormal, grenOrm,
     enfBase, enfNormal, enfOrm, mrkBase, mrkNormal, mrkOrm, rdrBase, rdrNormal, rdrOrm,
@@ -167,8 +174,8 @@ export async function loadBlastAssets(): Promise<void> {
     return { hull: normalizeGeometry(hull.geometry, null), pieces };
   };
   assets = {
-    rig, grenades, fighters,
-    skins: { rig: { map: rigBase, normalMap: rigNormal, orm: rigOrm }, grenades: { map: grenBase, normalMap: grenNormal, orm: grenOrm } },
+    rig, grenades, fighters, armor,
+    skins: { armor: { map: armorSkin[0], normalMap: armorSkin[1], orm: armorSkin[2] }, rig: { map: rigBase, normalMap: rigNormal, orm: rigOrm }, grenades: { map: grenBase, normalMap: grenNormal, orm: grenOrm } },
     fighterSkins: {
       enforcer: { map: enfBase, normalMap: enfNormal, orm: enfOrm },
       marksman: { map: mrkBase, normalMap: mrkNormal, orm: mrkOrm },
@@ -197,7 +204,7 @@ export function burntMaterial(): MeshStandardMaterial {
   });
 }
 
-type Skin = 'rig' | 'grenades';
+type Skin = 'rig' | 'grenades' | 'armor';
 type Layer = 'world' | 'view';
 const skins = new Map<string, MeshStandardMaterial>();
 /** The baked finish of the hook and launcher, or of the grenades. One per `layer`, because the world and first-person scenes are lit differently. */
@@ -288,6 +295,43 @@ export function buildGrenade(kind: GrenadeKind, layer: Layer): GrenadeModel {
   lever.position.set(0, 0, 0);
   root.add(pin, lever);
   return { root, pin, lever };
+}
+
+/** Lit edge and bars of an armor plate. */
+export const ARMOR_GLOW = '#a78bff';
+const trims = new Map<Layer, MeshStandardMaterial>();
+
+/** Materials of the armor plate, for the shadow cascades. */
+export function plateMaterials(layer: Layer): MeshStandardMaterial[] {
+  let trim = trims.get(layer);
+  if (!trim) {
+    trim = new MeshStandardMaterial({ color: '#8f6bff', roughness: 0.5, emissive: layer === 'world' ? '#7038ff' : ARMOR_GLOW, emissiveIntensity: layer === 'world' ? 2.6 : 0.3 });
+    trims.set(layer, trim);
+  }
+  return [gearMaterial('armor', layer), trim];
+}
+
+/** An armor plate, 25 by 30 cm, around its middle. The body side, with the label, faces -Z in the world and the player in the hand. */
+export function buildPlate(layer: Layer): Object3D {
+  const root = new Object3D();
+  const trim = part('armor', 'plate_trim', layer);
+  trim.traverse((o) => { if (o instanceof Mesh) o.material = plateMaterials(layer)[1] as MeshStandardMaterial; });
+  const turned = new Object3D();
+  if (layer === 'view') turned.rotation.y = Math.PI;
+  // On the ground the lit edge stands out all round, so the drop can be read from far off.
+  else trim.scale.set(1.09, 1.075, 1.5);
+  turned.add(part('armor', 'plate', layer), trim);
+  root.add(turned);
+  return root;
+}
+
+/** Front of the plate carrier and the chest behind it, as the wearer sees it looking down. Origin at the middle of the chest. */
+export function buildVest(): Object3D {
+  const root = new Object3D();
+  const vest = part('armor', 'vest', 'view');
+  root.rotation.y = Math.PI;
+  root.add(vest);
+  return root;
 }
 
 const fighterMats = new Map<FighterKind, MeshStandardMaterial>();

@@ -40,6 +40,7 @@ const CONTROLS: [string, string, string, string][] = [
   ['Reload / swap weapon', 'R, X or wheel or 1-4', 'X, Y', 'Reload, Swap'],
   ['Grenade: hold to aim, let go to throw', 'G', 'View', 'Hold throw'],
   ['Change grenade', 'H, or wheel while holding', 'Y while holding', 'Next type'],
+  ['Put on an armor plate (keep holding for more)', 'Z', 'Hold Y', 'Armor'],
   ['Fire mode', 'B', 'D-pad left', 'Not mapped'],
   ['Taunt', 'T', 'D-pad down', 'Taunt'],
   ['Pause', 'Esc or P', 'Start', 'Pause icon'],

@@ -59,6 +59,7 @@ export class GrenadeSystem {
   private state: 'idle' | 'ready' | 'throw' = 'idle';
   private t = 0;
   private weight = 0;
+  private holding = false;
   private pinned = true;
   private released = false;
   private readonly motion = new ThrowMotion();
@@ -125,10 +126,16 @@ export class GrenadeSystem {
     return true;
   }
 
+  /** Gives the hand back, unless something else has it. */
+  private free(): void {
+    if (this.holding) this.weapons.setOffhand(null, 0);
+    this.holding = false;
+  }
+
   private cancel(): void {
     this.state = 'idle';
     this.weight = 0;
-    this.weapons.setOffhand(null, 0);
+    this.free();
     this.dots.visible = this.mark.visible = false;
   }
 
@@ -169,7 +176,7 @@ export class GrenadeSystem {
     }
     const up = this.state === 'ready' || (this.state === 'throw' && this.t < 0.33);
     this.weight = damp(this.weight, up ? 1 : 0, up ? 24 : 13, dt);
-    if (this.state === 'idle' && this.weight < 0.01) this.weapons.setOffhand(null, 0);
+    if (this.state === 'idle' && this.weight < 0.01) this.free();
     else this.pose();
     this.arc();
   }
@@ -233,6 +240,7 @@ export class GrenadeSystem {
       m.pin.rotation.set(drop * 9, pull * 0.6, drop * 6);
       m.pin.position.copy(at).sub(RING[kind].clone().applyEuler(m.pin.rotation));
     }
+    this.holding = true;
     this.weapons.setOffhand(m.root, this.weight, { grip, elbow: p.elbow, open: this.released ? smoothstep(0, 0.05, this.t - RELEASE_AT) * 0.75 : 0, gun: p.gun });
   }
 

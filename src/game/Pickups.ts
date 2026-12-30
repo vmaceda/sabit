@@ -1,13 +1,13 @@
-import { AdditiveBlending, BoxGeometry, type BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, Shape, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, type BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, Vector3 } from 'three';
 import { type Physics, SOLID } from '../core/Physics';
-import { GRENADE_KINDS, type GrenadeKind, buildGrenade } from '../fx/BlastAssets';
+import { ARMOR_GLOW, GRENADE_KINDS, type GrenadeKind, buildGrenade, buildPlate } from '../fx/BlastAssets';
 
 /** Each grenade is its own kind, so the drop shows what you will get. */
 export type PickupKind = 'health' | 'mega' | 'ammo' | 'armor' | GrenadeKind;
 
 const KINDS: PickupKind[] = ['health', 'mega', 'ammo', 'armor', ...GRENADE_KINDS];
 export const PICKUP_COLOR: Record<PickupKind, string> = {
-  health: '#4dff8a', mega: '#ffb02e', ammo: '#56c8ff', armor: '#a78bff', sabog: '#ff6b3d', usok: '#ff6b3d', kidlat: '#ff6b3d',
+  health: '#4dff8a', mega: '#ffb02e', ammo: '#56c8ff', armor: ARMOR_GLOW, sabog: '#ff6b3d', usok: '#ff6b3d', kidlat: '#ff6b3d',
 };
 
 export const isGrenade = (k: PickupKind): k is GrenadeKind => (GRENADE_KINDS as readonly PickupKind[]).includes(k);
@@ -21,21 +21,6 @@ interface Pickup {
   floor: number;
 }
 
-/** Outline of a chest plate: cut shoulders, tapered waist. */
-function plate(w: number, h: number): Shape {
-  const s = new Shape();
-  s.moveTo(-w * 0.55, h);
-  s.lineTo(w * 0.55, h);
-  s.lineTo(w, h * 0.5);
-  s.lineTo(w * 0.9, -h * 0.75);
-  s.lineTo(w * 0.6, -h);
-  s.lineTo(-w * 0.6, -h);
-  s.lineTo(-w * 0.9, -h * 0.75);
-  s.lineTo(-w, h * 0.5);
-  s.closePath();
-  return s;
-}
-
 export class Pickups {
   readonly group = new Group();
   readonly material = new MeshStandardMaterial({ color: '#20262b', roughness: 0.4, metalness: 0.6 });
@@ -47,8 +32,7 @@ export class Pickups {
     const ring = new RingGeometry(0.42, 0.47, 40).rotateX(-Math.PI / 2).translate(0, -0.5, 0);
     for (const k of KINDS) {
       const base = new Color(PICKUP_COLOR[k]);
-      // The plate is a large lit area, and would bleach at the strength the small lights need.
-      const color = base.clone().multiplyScalar(k === 'armor' ? 1.1 : 2.4);
+      const color = base.clone().multiplyScalar(2.4);
       const model = this.model(k, new MeshBasicMaterial({ color }));
       model.add(new Mesh(ring, new MeshBasicMaterial({ color: base, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide })));
       this.models.set(k, model);
@@ -69,14 +53,11 @@ export class Pickups {
       add(new BoxGeometry(0.46, 0.26, 0.28), this.material);
       for (let i = -1; i <= 1; i++) add(new CapsuleGeometry(0.035, 0.16, 4, 10).translate(i * 0.12, 0.2, 0), glow);
     } else if (kind === 'armor') {
-      const cut = (w: number, h: number, depth: number): BufferGeometry =>
-        new ExtrudeGeometry(plate(w, h), { depth, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 }).translate(0, 0, -depth / 2);
-      add(cut(0.23, 0.28, 0.07), this.material);
-      // A lit chest plate, split down the middle and across the belly.
-      add(cut(0.165, 0.21, 0.11), glow);
-      add(new BoxGeometry(0.03, 0.46, 0.17), this.material);
-      add(new BoxGeometry(0.36, 0.03, 0.17).translate(0, -0.06, 0), this.material);
-      for (const s of [-1, 1]) add(new BoxGeometry(0.09, 0.2, 0.05).translate(s * 0.15, 0.3, 0), this.material);
+      const p = buildPlate('world');
+      // About twice life size, like the other drops, and leaning back a little.
+      p.scale.setScalar(2);
+      p.rotation.x = -0.16;
+      node.add(p);
     } else {
       const s = kind === 'mega' ? 1.4 : 1;
       add(new CylinderGeometry(0.27 * s, 0.27 * s, 0.1 * s, 6).rotateX(Math.PI / 2), this.material);

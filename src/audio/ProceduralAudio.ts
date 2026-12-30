@@ -3,6 +3,7 @@ import type { SurfaceKind } from '../core/EventBus';
 import type { SettingsManager } from '../core/SettingsManager';
 import { clamp, lerp, rand } from '../core/math';
 import type { WeaponId } from '../weapons/WeaponDefs';
+import type { ArmorCue } from '../weapons/ArmorMotion';
 import type { ReloadCue } from '../weapons/ReloadClips';
 import type { GrenadeKind } from '../fx/BlastAssets';
 import type { BlastKind } from '../fx/Effects';
@@ -678,7 +679,76 @@ export class ProceduralAudio {
     this.tone(660, 0.1, { type: 'triangle', gain: 0.12, delay: 0.05 });
   }
 
-  /** Strapping on a plate: webbing, then a dull knock. */
+  /** Putting a plate in the vest, one sound for each thing the hand does. */
+  armorCue(cue: ArmorCue | 'cancel' | 'empty'): void {
+    const out = this.spot(null);
+    if (!out) return;
+    const key = {
+      aside: 'armor_gun_aside', draw: 'armor_plate_draw', grip: 'armor_plate_grip', seat: 'armor_plate_seat', slide: 'armor_plate_slide', home: 'armor_plate_home', pat: 'armor_chest_pat',
+      back: 'armor_hand_back', cancel: 'armor_equip_cancel', empty: 'armor_empty_deny',
+    }[cue];
+    if (this.sample(key, out, 0.85, 25)) return;
+    const cloth = (freq: number, to: number, dur: number, gain: number, delay = 0): void => this.burst(out, 'bandpass', freq, 0.7, dur, gain, { to, attack: dur * 0.3, delay });
+    const knock = (freq: number, gain: number, delay = 0): void => {
+      this.tone(freq, 0.1, { to: freq * 0.5, gain, delay, out });
+      this.burst(out, 'lowpass', freq * 5, 0.6, 0.06, gain * 0.8, { delay });
+    };
+    // Dense ceramic: short, dull and a little gritty.
+    const ceramic = (gain: number, delay = 0): void => {
+      this.tone(710, 0.045, { type: 'triangle', to: 640, gain, delay, out });
+      this.tone(1630, 0.025, { gain: gain * 0.4, delay, out });
+    };
+    if (cue === 'aside') {
+      cloth(1500, 700, 0.14, 0.2);
+      this.burst(out, 'bandpass', 3400, 6, 0.03, 0.12, { delay: 0.1 });
+    } else if (cue === 'draw') {
+      cloth(1300, 3200, 0.2, 0.42);
+      knock(160, 0.3, 0.17);
+      ceramic(0.12, 0.17);
+    } else if (cue === 'grip') {
+      ceramic(0.12);
+      ceramic(0.08, 0.06);
+    } else if (cue === 'seat') {
+      knock(210, 0.32);
+      cloth(1700, 900, 0.1, 0.2, 0.01);
+    } else if (cue === 'slide') cloth(2600, 1100, 0.16, 0.42);
+    else if (cue === 'home') {
+      knock(112, 0.95);
+      ceramic(0.16);
+      cloth(900, 400, 0.12, 0.4, 0.01);
+    } else if (cue === 'pat') {
+      knock(150, 0.45);
+      cloth(1100, 600, 0.07, 0.2);
+    } else if (cue === 'back') {
+      cloth(1800, 1000, 0.08, 0.2);
+      knock(240, 0.2, 0.04);
+    } else if (cue === 'cancel') {
+      cloth(2200, 900, 0.16, 0.3);
+      knock(170, 0.25, 0.14);
+    } else {
+      knock(190, 0.25);
+      knock(170, 0.2, 0.1);
+    }
+  }
+
+  /** A round stopped by the plate. `broken` when that was the last of it. */
+  armorHit(amount: number, broken: boolean): void {
+    const out = this.spot(null);
+    if (!out) return;
+    const gain = clamp(amount / 16, 0.35, 1);
+    if (broken) {
+      if (this.sample('armor_break', out, 0.9, 20)) return;
+      this.burst(out, 'highpass', 2400, 0.7, 0.22, 0.45, { to: 5200 });
+      for (const [f, d] of [[1900, 0], [1460, 0.03], [2350, 0.07], [1180, 0.11]] as const) this.tone(f, 0.05, { type: 'triangle', to: f * 0.8, gain: 0.12, delay: d, out });
+      this.tone(120, 0.2, { to: 50, gain: 0.6, out });
+      return;
+    }
+    if (this.sample('armor_hit_plate', out, gain * 0.8, 30)) return;
+    this.tone(820, 0.05, { type: 'triangle', to: 600, gain: gain * 0.2, out });
+    this.burst(out, 'bandpass', 2900, 2, 0.05, gain * 0.35);
+  }
+
+  /** Picking a plate up: webbing, then a dull knock. */
   armor(): void {
     const out = this.spot(null);
     if (!out) return;

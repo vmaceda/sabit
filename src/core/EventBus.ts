@@ -22,6 +22,7 @@ export interface GameEvents {
   botKilled: KillInfo;
   botAlert: { reason: 'spot' | 'suppress' | 'hit' | 'kill'; kind: BotKind; position: Vector3 };
   playerDamaged: { amount: number; from: Vector3; health: number };
+  armorHit: { amount: number; broken: boolean };
   playerDied: { killer: string };
   lowHealth: Record<string, never>;
   weaponFired: { weapon: WeaponId };
