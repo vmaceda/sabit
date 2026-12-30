@@ -55,7 +55,12 @@ DARK = 'dark'
 RUBBER = 'rubber'
 CLOTH = 'cloth'
 GLOW = 'glow'
+GLOW_RED = 'glow_red'
 WATER = 'water'
+COBBLE = ASPHALT                      # what build_kit.py treats as the street
+WALL_SETS = (DECO, CONCRETE)          # the walls that close an opening
+HORIZON = 'city'
+LEAN_FROM = 3                         # every level keeps its windows; the smallest pieces go first
 
 TILE = {
     DECO: 3.0,
@@ -84,6 +89,9 @@ def _rnd(*k):
 
 def _turn_y(a):
     return si._turn_y(a)
+
+
+WOOD = 1 / lin('#6d4d33') if si else 1        # the wood texture has this colour itself: a tint is what comes on top of it
 
 
 def binondo_material(name):
@@ -143,7 +151,7 @@ def binondo_material(name):
         b.inputs['Roughness'].default_value = 0.06
         b.inputs['Metallic'].default_value = 0.0
         b.inputs['IOR'].default_value = 1.333
-    elif name == GLOW:
+    elif name in (GLOW, GLOW_RED):
         b.inputs['Roughness'].default_value = 0.22
         b.inputs['Metallic'].default_value = 0.0
         t.links.new(tint.outputs[0], b.inputs['Emission Color'])
@@ -279,9 +287,9 @@ def _archway_landmark(m, i, lean=False):
         if not lean:
             m.box(GLOW, w * 0.92, 0.10, 0.18, at + R @ np.array([0, h * 0.48, 0]), R, lin('#c99a35'))
     else:
-        # Painted red column or beam with geometric gold/jade panel bands (uses SHUTTER to stay <= 8 block materials)
-        col = lin('#a32a22') / lin('#2f6d5f') if mat == 'lantern' else lin('#8f2820') / lin('#2f6d5f')
-        m.box(SHUTTER, w, h, d, at, R, col, bevel=0.02)
+        # Painted red column or beam with geometric gold/jade panel bands. Paint, not tinted shutter: a game cannot tint above 1
+        col = lin('#a32a22') if mat == 'lantern' else lin('#8f2820')
+        m.box(PAINT, w, h, d, at, R, col, bevel=0.02)
         if not lean and w > 4.0 and h > 0.6:
             m.box(GLOW, w * 0.72, h * 0.42, d + 0.06, at, R, lin('#c99a35'))
 
@@ -292,6 +300,51 @@ def _steel_bridge_item(m, i, lean=False):
     at = np.array([i['x'], i['y'], i['z']], float)
     R = ss._turn(i['yaw'], i['rx'], i['rz'])
     m.box(METAL, w, h, d, at, R, STEEL_COL, bevel=0.012 if min(w, h, d) > 0.08 else 0.0)
+
+
+SHOPS = ['NOODLES', 'HERBS', 'PEARLS', 'BAKERY', 'TAILOR', 'PRINTS', 'CLOCKS', 'JADE', 'INCENSE', 'TEAS', 'HOTEL', 'SILKS', 'DUMPLING', 'TOOLS', 'RICE', 'LANTERNS']
+_letters = {}
+
+
+def _letter(ch):
+    """One flat capital, 1 high and centred: (points, triangles)."""
+    if ch not in _letters:
+        c = bpy.data.curves.new('letter', 'FONT')
+        c.body, c.align_x, c.align_y, c.resolution_u, c.size, c.offset = ch, 'CENTER', 'CENTER', 1, 1.0, 0.03
+        o = bpy.data.objects.new('letter', c)
+        bpy.context.scene.collection.objects.link(o)
+        bpy.context.view_layer.update()
+        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        me.calc_loop_triangles()
+        v = np.array([p.co[:] for p in me.vertices])
+        lo, hi = v.min(0), v.max(0)
+        v = (v - (lo + hi) / 2) / (hi[1] - lo[1])
+        _letters[ch] = (v[:, :2], [tuple(q.vertices) for q in me.loop_triangles])
+        bpy.data.objects.remove(o)
+        bpy.data.curves.remove(c)
+    return _letters[ch]
+
+
+def _lit_sign(m, i, at, R, w, h, d):
+    """A lit shop sign with its trade spelled out on both faces, downwards when it is tall. Every third one is red."""
+    k = int(_rnd(round(i['x'], 1), round(i['z'], 1), 3) * 997)
+    red = k % 3 == 0
+    m.box(METAL, w + 0.08, h + 0.08, d + 0.04, at, R, IRON)
+    m.box(GLOW_RED if red else GLOW, w * 0.88, h * 0.94, d + 0.06, at, R, lin('#a8231c') if red else lin('#d9a73e'))
+    word, mat, tint = SHOPS[k % len(SHOPS)], GLOW if red else PAINT, lin('#e8c27a') if red else lin('#5a0f0c')
+    along = w >= d                                        # which way the wide face looks
+    wide, tall = (w if along else d) * 0.88, h * 0.94
+    down = tall > wide
+    step = min(0.62 if down else 0.9, (tall if down else wide) * 0.94 / len(word))
+    size = min(step * (0.80 if down else 1.15), (wide if down else tall) * 0.66)
+    for face in (0, math.pi) if along else (math.pi / 2, -math.pi / 2):
+        F = R @ _turn_y(face)
+        out = (d if along else w) / 2 + 0.045
+        for n, ch in enumerate(word):
+            v, f = _letter(ch)
+            o = ((len(word) - 1) / 2 - n) * step
+            p = np.array([[x * size + (0 if down else -o), y * size + (o if down else 0), out] for x, y in v])
+            m.add(mat, p, f, np.array(at, float), F, tint)
 
 
 def _block_extras(m, data, lean=False):
@@ -319,13 +372,17 @@ def _item(m, i, bname, bounds, lean=False):
 
     if shape == 'cylinder':
         top = abs(i.get('top', w))
-        bmat = METAL if mat == 'steel' else (SHUTTER if mat == 'lantern' else DECO)
+        bmat = METAL if mat == 'steel' else (PAINT if mat == 'lantern' else DECO)
+        c = lin('#a32a22') if mat == 'lantern' else c
         m.lathe(bmat, [(w / 2, -h / 2), (top / 2, h / 2)], 10 if lean else 14, at, R, c, caps=(True, True))
         return
 
     if mat == 'asphalt':
-        # Slightly beveled asphalt roadway
-        m.box(ASPHALT, w, h, d, at, R, (0.95, 0.95, 0.96), skip=('-y',))
+        # The roadway as a 2 m grid, so wear can vary across it; sides stay, for the kerb of the canal
+        m.box(ASPHALT, w, h, d, at, R, (0.95, 0.95, 0.96), skip=('-y', '+y'))
+        nx, nz = max(1, round(w / 2)), max(1, round(d / 2))
+        v = [(i['x'] - w / 2 + w * a / nx, i['y'] + h / 2, i['z'] - d / 2 + d * c2 / nz) for c2 in range(nz + 1) for a in range(nx + 1)]
+        m.add(ASPHALT, v, [(j * (nx + 1) + a, (j + 1) * (nx + 1) + a, (j + 1) * (nx + 1) + a + 1, j * (nx + 1) + a + 1) for j in range(nz) for a in range(nx)], tint=(0.95, 0.95, 0.96))
         return
     if mat == 'paver':
         # Raised concrete/paver sidewalk (reuses rain_asphalt with concrete tint cleanly within 8-mat limit)
@@ -351,15 +408,13 @@ def _item(m, i, bname, bounds, lean=False):
         _shophouse_body(m, i, lean, bname)
         return
     if mat == 'sign':
-        m.box(METAL, w + 0.08, h + 0.08, d + 0.04, at, R, IRON)
-        m.box(GLOW, w * 0.88, h * 0.88, d + 0.06, at, R, lin('#d9a73e'))
+        _lit_sign(m, i, at, R, w, h, d)
         return
     if mat == 'lantern':
-        m.box(GLOW, w, h, d, at, R, lin('#d8352a'), bevel=0.02)
+        m.box(GLOW_RED, w, h, d, at, R, lin('#d8352a'), bevel=0.02)
         return
     if mat == 'timber':
-        tmat = SHUTTER if bname == 'landmark' else TIMBER
-        m.box(tmat, w, h, d, at, R, lin('#5a3b28'), bevel=0.01)
+        m.box(TIMBER, w, h, d, at, R, (1.0, 1.0, 1.0), bevel=0.01)
         return
 
     m.box(DECO, w, h, d, at, R, c)
@@ -368,7 +423,7 @@ def _item(m, i, bname, bounds, lean=False):
 # ------------------------------------------------------------------ props & vehicles (13)
 def p_fruit_cart(m):
     """2.0 x 1.5 x 1.2 m wooden street vendor fruit cart with awning and fruit crates."""
-    wood = lin('#6d4429')
+    wood = lin('#6d4429') * WOOD
     canvas = lin('#b8392b')
     # Cart bed, pulling handles & spoked wheels (total width ~2.0 m)
     m.box(TIMBER, 1.36, 0.08, 1.06, (-0.18, 0.48, 0), tint=wood, bevel=0.01)
@@ -403,7 +458,7 @@ def p_concrete_block(m):
 
 def p_crate_stack(m):
     """1.4 x 1.5 x 1.2 m stacked timber cargo crates on a shipping pallet."""
-    wood = lin('#7a5132')
+    wood = lin('#7a5132') * WOOD
     m.box(TIMBER, 1.38, 0.10, 1.18, (0, 0.05, 0), tint=wood * 0.8)
     crates = [
         (-0.30, 0.44, -0.22, 0.74, 0.68, 0.68, 0.03),
@@ -426,7 +481,7 @@ def p_steel_drums(m):
 
 def p_jar_shelf(m):
     """1.6 x 1.7 x 0.5 m timber apothecary shelf stocked with glass & ceramic jars."""
-    wood = lin('#5a3521')
+    wood = lin('#5a3521') * WOOD
     for sx in (-0.76, 0.76):
         m.box(TIMBER, 0.06, 1.70, 0.48, (sx, 0.85, 0), tint=wood)
     m.box(TIMBER, 1.56, 1.66, 0.04, (0, 0.85, -0.22), tint=wood * 0.8)
@@ -444,7 +499,7 @@ def p_mirror_stand(m):
     m.box(METAL, 0.98, 0.06, 0.30, (0, 0.03, 0), tint=IRON)
     for sx in (-0.46, 0.46):
         m.box(METAL, 0.05, 1.76, 0.06, (sx, 0.90, 0), tint=IRON)
-    m.box(TIMBER, 0.94, 1.54, 0.07, (0, 1.02, 0), tint=lin('#5a3521'), bevel=0.01)
+    m.box(TIMBER, 0.94, 1.54, 0.07, (0, 1.02, 0), tint=lin('#5a3521') * WOOD, bevel=0.01)
     m.box(DARK, 0.82, 1.40, 0.09, (0, 1.02, 0), tint=(0.68, 0.72, 0.74))
 
 
@@ -476,7 +531,7 @@ def p_lantern_string(m):
         lx = -3.0 + 6.0 * f
         ly = 0.24 - 0.18 * 4 * f * (1 - f) - 0.18
         col = '#d8352a' if k % 2 == 0 else '#d89a2c'
-        m.lathe(GLOW, [(0.05, -0.15), (0.17, -0.06), (0.19, 0.0), (0.17, 0.06), (0.05, 0.15)], 10, (lx, ly, 0), I3, lin(col), caps=(True, True))
+        m.lathe(GLOW_RED if k % 2 == 0 else GLOW, [(0.05, -0.15), (0.17, -0.06), (0.19, 0.0), (0.17, 0.06), (0.05, 0.15)], 10, (lx, ly, 0), I3, lin(col), caps=(True, True))
 
 
 def p_wire_tangle(m):
@@ -518,7 +573,7 @@ def p_delivery_truck(m):
     m.box(METAL, 2.08, 0.12, 3.54, (0, 0.92, -1.00), tint=STEEL_COL)
     m.box(RUBBER, 2.02, 0.18, 0.14, (0, 0.60, -2.78), tint=bumper)
     for sx in (-0.76, 0.76):
-        m.box(GLOW, 0.24, 0.12, 0.05, (sx, 0.76, -2.76), tint=lin('#c8221c'))
+        m.box(GLOW_RED, 0.24, 0.12, 0.05, (sx, 0.76, -2.76), tint=lin('#c8221c'))
 
 
 def p_canal_barge(m):
@@ -531,7 +586,7 @@ def p_canal_barge(m):
         m.box(METAL, 2.90, 0.72, 1.10, (0, 0.52, sz * 4.45), tint=rust, bevel=0.06)
     # Cargo coaming + timber hatch covers
     m.box(METAL, 2.68, 0.42, 5.40, (0, 0.98, 0.55), tint=hull * 0.9)
-    m.box(TIMBER, 2.52, 0.10, 5.10, (0, 1.20, 0.55), tint=lin('#6d4429'), bevel=0.015)
+    m.box(TIMBER, 2.52, 0.10, 5.10, (0, 1.20, 0.55), tint=lin('#6d4429') * WOOD, bevel=0.015)
     # Rear wheelhouse cabin reaching y = 1.60
     m.box(PAINT, 2.04, 0.74, 1.85, (0, 1.22, -2.85), tint=lin('#d9cfbb'), bevel=0.03)
     m.box(PAINT, 2.18, 0.08, 2.02, (0, 1.58, -2.85), tint=lin('#2f6d5f'), bevel=0.02)
@@ -545,7 +600,7 @@ def p_canal_barge(m):
 def p_delivery_trike(m):
     """1.3 x 1.7 x 2.6 m Philippine three-wheeled cargo delivery trike (kuliglig)."""
     blue = lin('#1f5675')
-    wood = lin('#6d4429')
+    wood = lin('#6d4429') * WOOD
     chrome = (0.72, 0.74, 0.76)
     # Front steerable wheel + twin rear wheels
     si.tyre(m, 0.28, 0.12, (0.0, 0.28, 0.98), I3)
@@ -1092,6 +1147,7 @@ def _make_export_materials(root):
         CONCRETE: lin('#9e978b'),
         METAL: lin('#5a6a72'),
         GLOW: lin('#c99a35'),
+        GLOW_RED: lin('#d8352a'),
         WATER: lin('#3b4a3c'),
     }
     cache = {}
@@ -1122,7 +1178,7 @@ def _make_export_materials(root):
                     t.links.new(tint.outputs[0], b.inputs['Base Color'])
                 rough, metal = {
                     METAL: (0.42, 0.88), PAINT: (0.26, 0.12), DARK: (0.08, 0.08),
-                    RUBBER: (0.82, 0.0), CLOTH: (0.85, 0.0), GLOW: (0.22, 0.0),
+                    RUBBER: (0.82, 0.0), CLOTH: (0.85, 0.0), GLOW: (0.22, 0.0), GLOW_RED: (0.22, 0.0),
                     WATER: (0.06, 0.0), DECO: (0.84, 0.0), SHUTTER: (0.55, 0.2),
                     MUD: (0.52, 0.0), GLAZED: (0.28, 0.0), ASPHALT: (0.68, 0.0),
                     TIMBER: (0.65, 0.0), CONCRETE: (0.82, 0.0),

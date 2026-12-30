@@ -267,6 +267,8 @@ def build(location='intramuros', seed=2, time=None, detail=0, props=True, vehicl
         print(f'stage.json holds seeds 1 to {len(S)}: using {(seed - 1) % len(S) + 1} for {seed}')
         seed = (seed - 1) % len(S) + 1
     S = S[str(seed)]
+    time = time or S['look'].replace('-', '_')
+    lamps = json.load(open(os.path.join(here, 'looks.json')))['times'][time].get('lamps', 0)
     mods = {m['name']: m for m in data['modules']}
     root = bpy.data.objects.new(f'{data["name"]} {seed}', None)
     bpy.context.scene.collection.objects.link(root)
@@ -279,7 +281,15 @@ def build(location='intramuros', seed=2, time=None, detail=0, props=True, vehicl
         _put(glb(mods[name]['file']), name, (x, 0, z), -q * q90, root)
         c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][q]
         todo.extend((p[0], (x + p[1] * c - p[3] * s, p[2], z + p[1] * s + p[3] * c), p[4] - q * q90) for p in mods[name]['props'])
-        cars.extend((v[0], x + v[1] * c - v[2] * s, z + v[1] * s + v[2] * c, v[3] - q * q90) for v in mods[name].get('vehicles', []))
+        cars.extend((v[0], x + v[1] * c - v[2] * s, z + v[1] * s + v[2] * c, v[3] - q * q90, *v[4:]) for v in mods[name].get('vehicles', []))
+        for l in mods[name].get('lights', []) if lamps else []:
+            a, b, e = l['at']
+            d = bpy.data.lights.new('street light', 'POINT')
+            d.color, d.energy, d.shadow_soft_size = l['color'], l['candela'] * 4 * math.pi * lamps, 0.3
+            o = bpy.data.objects.new('street light', d)
+            o.location = (x + a * c - e * s, -(z + a * s + e * c), b)
+            bpy.context.scene.collection.objects.link(o)
+            o.parent = root
 
     mid = lambda i: (i - 2) * data['cell_m']
     place('landmark', (mid(S['gate']) + mid(S['postern'])) / 2, 0, 0 if S['gate'] < S['postern'] else 2)
@@ -319,10 +329,9 @@ def build(location='intramuros', seed=2, time=None, detail=0, props=True, vehicl
         for v in cars:
             f = next(q['file'] for q in data['vehicles'] if q['name'] == v[0])
             if os.path.exists(os.path.join(here, f)):
-                _put(glb(f), v[0], (v[1], 0, v[2]), v[3], root)
+                _put(glb(f), v[0], (v[1], v[4] if len(v) > 4 else 0, v[2]), v[3], root)
     if sky:
         import sabit_look as sl
-        time = time or S['look'].replace('-', '_')
         sl.look(location, time)
-    root['seed'], root['time'] = seed, time or S['look']
+    root['seed'], root['time'] = seed, time
     return root

@@ -29,10 +29,11 @@ SHARE = (1.0, 0.5, 0.15)                      # of the triangles, near to far
 NEAR, PROP = 25000, 3000
 # Tints go above 1 in Blender. In the game they may not, so the textures are made brighter by this much and the tints darker.
 GAIN = {'adobe_block': 1.25, 'lime_plaster': 1.0, 'dark_timber': 2.6, 'capiz_shell': 1.0, 'clay_roof_tile': 1.35, 'cobble_wet': 1.0, 'rampart_grass': 1.0, 'leaf_cards': 1.0}
-GAINS = {'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
+GAINS = {'binondo': {'deco_plaster': 1.3, 'glazed_tile': 1.1}, 'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
 SETS = list(GAIN)
 SIDE = 'NESW'
 SAME = {'capiz_unlit': 'capiz_shell'}         # materials that differ in Blender and share a texture set in the game
+LIT = {si.GLOW: [1, 0.72, 0.4], 'glow_red': [1, 0.13, 0.07]}      # what shines by itself
 SURVEY = None
 P, NAMES = si, ('Model', 'material')          # the location's own module, and what its mesh builder and material function are called
 
@@ -54,6 +55,27 @@ def use(location):
     GAIN = GAINS.get(location, {})
 
 
+NIGHT = ('binondo',)                          # locations played after dark, whose signs and lanterns light the street
+LAMP = [[1.0, 0.66, 0.30], [0.20, 0.85, 0.62], [1.0, 0.27, 0.18]]
+
+
+def sign_lights(m):
+    """A few lights per block under its shop signs, well apart, so a game can afford them. Power is in candela."""
+    at = [(i['x'], i['y'] - i['h'] / 2 - 0.35, i['z']) for i in m['items'] if i['material'].split('#')[0] == 'sign']
+    out = []
+    while at and len(out) < 4 * max(1, m['cells']):
+        far = lambda q: min([math.dist(q, o) for o in out] or [100 - abs(q[0]) - abs(q[2])])
+        q = max(at, key=far)
+        if far(q) < 8:
+            break
+        out.append(q)
+    out = [dict(x=x, y=y, z=z, color=LAMP[k % 3], power=38, reach=14) for k, (x, y, z) in enumerate(out)]
+    for i in m['items']:                                     # and one red light under a painted gate
+        if i['material'].split('#')[0] == 'lantern' and i['w'] > 12:
+            out.append(dict(x=i['x'], y=i['y'] - 1.2, z=i['z'], color=LAMP[2], power=60, reach=18))
+    return out
+
+
 def plan_of(location):
     """The same kind of file as export_kit.mjs writes, from the hand-made plan and the street nets the game lays out."""
     root = os.path.join(HERE, '..', 'stages')
@@ -64,6 +86,8 @@ def plan_of(location):
         m['solids'] = [s for s in m['solids'] if s['hx'] < 80]
         if m['role'] in often:
             m['weight'] = often[m['role']] * (0.7 if m['name'].startswith('crossing') else 1)
+        if not m['lights'] and location in NIGHT:
+            m['lights'] = sign_lights(m)
     pool = [m for m in M['modules'] if m['role'] in often]
     times = list(json.load(open(os.path.join(root, location, 'looks.json')))['times'])
     stages = {}
@@ -188,8 +212,8 @@ def plain(name):
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     rough, metal = {'paint': (0.45, 0.0), 'clay': (0.8, 0.0), si.METAL: (0.42, 1.0), si.CLOTH: (0.88, 0.0), si.DARK: (0.25, 0.0), si.WATER: (0.04, 0.0), si.RUBBER: (0.75, 0.0), si.TOWER: (0.8, 0.0)}.get(name, (1.0, 1.0 if name in SETS else 0.0))
     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = rough, metal
-    if name == si.GLOW:
-        b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = (1.0, 0.72, 0.4, 1), 1.0
+    if name in LIT:
+        b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = (*LIT[name], 1), 1.0
     m.use_backface_culling = name not in (si.LEAF, si.CLOTH)
     return m
 
@@ -298,8 +322,8 @@ def save(path, up='../'):
             pbr.update(metallicRoughnessTexture={'index': tex(f'{up}textures/{s}_orm.webp')}, roughnessFactor=1, metallicFactor=1)
             m['occlusionTexture'] = {'index': tex(f'{up}textures/{s}_orm.webp')}
             m['normalTexture'] = {'index': tex(f'{up}textures/{s}_normal.webp')}
-        if s == si.GLOW:
-            m['emissiveFactor'] = [1, 0.72, 0.4]
+        if s in LIT:
+            m['emissiveFactor'] = LIT[s]
     if images:
         j['images'] = [{'uri': f, 'mimeType': 'image/webp'} for f in images]
         j['textures'] = textures
@@ -321,7 +345,7 @@ def _named(d, name, level):
         m = getattr(P, NAMES[0])()
         m.add(P.COBBLE, [(-x, -0.01, -z), (x, -0.01, -z), (x, -0.01, z), (-x, -0.01, z)], [(3, 2, 1, 0)])
         street = m.objects(f'{name} street')
-    r = P.block(d, None if P is not si else name, props=False, lean=level > 0)
+    r = P.block(d, None if P is not si else name, props=False, lean=level >= getattr(P, 'LEAN_FROM', 1))
     r.name = name
     if street:
         for o in list(street.children):
@@ -372,7 +396,7 @@ def block(K, name, folder):
 
 def simple_pieces(K, folder):
     """Walls that close an opening and the land around the stage, for a location without its own."""
-    wall, cap = [s for s in SETS if s not in ('leaf_cards', 'capiz_shell', 'clay_roof_tile', getattr(P, 'COBBLE', ''))][:2]
+    wall, cap = getattr(P, 'WALL_SETS', None) or [s for s in SETS if s not in ('leaf_cards', 'capiz_shell', 'clay_roof_tile', getattr(P, 'COBBLE', ''))][:2]
     facts = {}
 
     def made(name, build, solids):
@@ -417,7 +441,27 @@ def simple_pieces(K, folder):
                 k2 = 0.8 + 0.3 * si._rnd(i, j, 3)
                 c.append(np.array([0.10, 0.135, 0.045] if up <= 0 else [0.055, 0.085, 0.04]) * k2)
         m.add(si.TOWER, v, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i)[::-1] for j in range(len(rings) - 1) for i in range(n)], tint=np.array(c), smooth=True)
-    made('skyline', land, [])
+
+    def city(m, k):
+        """Low roofs close by, towers further out, all in one colour with bands of windows, some lit."""
+        for x, z, w, d in ((0, -290, 1100, 402), (0, 290, 1100, 402), (-320, 0, 462, 178), (320, 0, 462, 178)):
+            m.box(si.TOWER, w, 0.4, d, (x, -0.35, z), tint=(0.055, 0.056, 0.06), skip=('-y', '-x', '+x', '-z', '+z'))
+        r = np.random.default_rng(23)
+        for ring, count, tall in ((112, 40, (9, 19)), (150, 40, (12, 30)), (215, 34, (20, 70)), (310, 30, (45, 150))):
+            for i in range(count):
+                a = (i + r.uniform(-0.3, 0.3)) / count * 2 * math.pi
+                reach = ring / max(abs(math.cos(a)), abs(math.sin(a)))
+                w, d, h = r.uniform(12, 20) * (1 + ring / 400), r.uniform(12, 18) * (1 + ring / 400), r.uniform(*tall)
+                c, lit = np.array([0.30, 0.27, 0.23]) * r.uniform(0.45, 1.0), r.random(64)
+                at = np.array([math.sin(a) * reach, h / 2 - 0.3, math.cos(a) * reach])
+                m.box(si.TOWER, w, h, d, at, si.I3, c, skip=('-y',))
+                if k < 2:
+                    rows = max(1, int(h / (3.6 if k == 0 else 7.2)))
+                    for q in range(rows):
+                        glass = np.array([0.03, 0.036, 0.045]) + (lit[q] > 0.78) * np.array([0.5, 0.33, 0.16])
+                        m.box(si.TOWER, w * 0.86, h / rows * 0.42, d + 0.3, at + (0, -h / 2 + h * (q + 0.55) / rows, 0), si.I3, glass, skip=('-y', '+y', '-x', '+x'))
+                        m.box(si.TOWER, w + 0.3, h / rows * 0.42, d * 0.86, at + (0, -h / 2 + h * (q + 0.55) / rows, 0), si.I3, glass, skip=('-y', '+y', '-z', '+z'))
+    made('skyline', city if getattr(P, 'HORIZON', '') == 'city' else land, [])
     return facts
 
 
@@ -567,7 +611,9 @@ def pack(K, folder, notes):
             o['often'] = dict(exactly=1)
         o['props'] = at(m['props'], 'id', 'x', 'y', 'z', 'yaw')
         if m['vehicles']:
-            o['vehicles'] = at(m['vehicles'], 'kind', 'x', 'z', 'yaw')
+            o['vehicles'] = [[v['kind'], v['x'], v['z'], v['yaw']] + ([v['y']] if abs(v['y']) > 0.05 else []) for v in m['vehicles']]
+        if m['lights'] and P is not si:
+            o['lights'] = [dict(at=[round(l[q], 2) for q in 'xyz'], color=l['color'], candela=l['power'], reach_m=l['reach']) for l in m['lights']]
         mods.append(o)
     colour = {}
     for m in K['modules']:
@@ -576,7 +622,7 @@ def pack(K, folder, notes):
             c = colour.setdefault({'adobe': 'stone', 'stoneface': 'stone', 'plaster': 'walls', 'tile': 'roofs', 'wood': 'timber', 'concrete': 'trim', 'leaf': 'leaves', 'cloth': 'cloth', 'paint': 'paint', 'steel': 'iron', 'glow': 'lamps'}.get(n, ''), {})
             c[i['color'].lower()] = c.get(i['color'].lower(), 0) + 1
     out = dict(
-        location=K['location'], name=K['name'], units='metres, Y up, north is -Z, yaw in radians, anticlockwise from above', cell_m=K['cell'], cells=[5, 5],
+        location=K['location'], name=K['name'], units='metres, Y up, north is -Z, yaw in radians, anticlockwise from above. A vehicle is kind, x, z, yaw, and its height where that is not 0', cell_m=K['cell'], cells=[5, 5],
         textures=[dict(name=s, size=1024, tile_m=P.TILE[s], files=[f'textures/{s}_{k}.webp' for k in (('base',) if s == si.LEAF else ('base', 'normal', 'orm'))]) for s in SETS],
         modules=mods, pieces=[dict(name=n, file=f'{n}.glb', triangles=f['triangles'], collision_shapes=f['collision'], bytes=f['bytes']) for n, f in facts['pieces'].items()],
         props=[dict(name=n, file=f'props/{n}.glb', does=f['does'], size_m=f['size'], footprint_m=K['footprint'].get(n), triangles=f['triangles'], bytes=f['bytes']) for n, f in facts['props'].items()],

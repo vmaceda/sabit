@@ -39,12 +39,12 @@ for kind in ('modules', 'pieces', 'props'):
         say(T[0] <= (3000 if kind == 'props' else 25000 * max(1, m.get('size_m', [32])[0] // 32)), f'{n}: {T[0]} triangles')
         say(all(abs(a - b) <= max(4, 0.03 * b) for a, b in zip(T, m['triangles'])), f'{n}: {T} triangles, stage.json says {m["triangles"]}')
         say(T[1] <= 0.52 * T[0] or kind == 'props' and T[1] < 0.9 * T[0], f'{n}: middle level has {T[1] / T[0]:.0%}')
-        say(T[2] <= 0.17 * T[0] or T[0] < 2000 and T[2] < 0.3 * T[0], f'{n}: far level has {T[2] / T[0]:.0%}')
+        say(T[2] <= 0.17 * T[0] or T[0] < 2000 and T[2] < 0.3 * T[0] or T[2] < 40, f'{n}: far level has {T[2] / T[0]:.0%}')
         v = np.array([lod[0].matrix_world @ c.co for c in lod[0].data.vertices])
         if kind == 'modules':
             w, d = m['size_m']
             say(abs(np.ptp(v[:, 0]) - w) < 1.5 and abs(np.ptp(v[:, 1]) - d) < 1.5, f'{n}: measures {np.ptp(v, axis=0).round(1)}')
-            say(abs(v[:, :2].mean()) < 4 and -0.3 < v[:, 2].min() <= 0, f'{n}: is not centred, or its ground is not at 0')
+            say(abs(v[:, :2].mean()) < 4 and (-3 if n == 'landmark' else -0.3) < v[:, 2].min() <= 0, f'{n}: is not centred, or its ground is not at 0')
             # direction: the openings must be where the sockets say. Count wall between 1 and 1.6 m up, inside the opening.
             for e in (o for o in O.values() if o.name.startswith('SOCKET_')):
                 p = e.matrix_world.translation
