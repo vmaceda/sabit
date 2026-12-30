@@ -300,3 +300,15 @@ test('all 13 team-match SFX and 20 match/stage commentator cues are wired', () =
     assert.ok(`${cue}_0` in annManifest, `announcer manifest must contain ${cue}_0`);
   }
 });
+
+test('player and enemy taunts use pre-generated audio bank with clean player playback and enemy radio framing', () => {
+  const commSrc = fs.readFileSync(path.join(root, 'src', 'audio', 'CommentatorSystem.ts'), 'utf8');
+  const tauntManifest = JSON.parse(fs.readFileSync(path.join(root, 'public', 'audio', 'taunts', 'manifest.json'), 'utf8'));
+
+  assert.ok(commSrc.includes('./audio/taunts/manifest.json'), 'CommentatorSystem must load ./audio/taunts/manifest.json');
+  assert.match(commSrc, /`player_\$\{chosen\.idx\}`/, 'playerTaunt must pass player_<idx> clipKey');
+  assert.match(commSrc, /`enemy_\$\{reason\}_\$\{chosen\.idx\}`/, 'botAlert must pass enemy_<reason>_<idx> clipKey');
+  assert.match(commSrc, /const radio = line\.who === 'enemy';/, 'radio clicks/bed should apply only to enemy taunts');
+  assert.match(commSrc, /this\.stopVoiceEl\(\)/, 'interrupting enemy chatter must stop active voice element');
+  assert.equal(Object.keys(tauntManifest).length, 30, 'taunt manifest must contain 30 entries');
+});

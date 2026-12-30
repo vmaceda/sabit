@@ -153,6 +153,41 @@ test('announcer manifest and clips exist in public and dist with clean naming an
   assert.ok(totalBytes < 5 * 1024 * 1024, `total announcer size should stay under 5 MB, got ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`);
 });
 
+test('taunt manifest and clips exist in public and dist with clean naming and size budget', () => {
+  const pubManifestPath = path.join(audioDir, 'taunts', 'manifest.json');
+  const distTauntsDir = path.join(distDir, 'audio', 'taunts');
+  const distManifestPath = path.join(distTauntsDir, 'manifest.json');
+  assert.ok(fs.existsSync(pubManifestPath), 'public/audio/taunts/manifest.json must exist');
+  assert.ok(fs.existsSync(distManifestPath), 'dist/audio/taunts/manifest.json must exist');
+
+  const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8'));
+  const entries = Object.entries(manifest);
+  assert.ok(entries.length >= 30, `taunt manifest must contain at least 30 taunt clips, got ${entries.length}`);
+
+  const expectedKeys = [
+    ...Array.from({ length: 12 }, (_, i) => `player_${i}`),
+    ...Array.from({ length: 5 }, (_, i) => `enemy_spot_${i}`),
+    ...Array.from({ length: 5 }, (_, i) => `enemy_suppress_${i}`),
+    ...Array.from({ length: 4 }, (_, i) => `enemy_hit_${i}`),
+    ...Array.from({ length: 4 }, (_, i) => `enemy_kill_${i}`),
+  ];
+  for (const k of expectedKeys) {
+    assert.equal(typeof manifest[k], 'string', `missing taunt clip ${k} in manifest`);
+  }
+
+  const forbiddenVoice = /unreal|cowboy|cowgirl|gru|optimus|irish|aladeen|scientist/i;
+  let totalBytes = 0;
+  for (const [key, file] of entries) {
+    assert.equal(typeof file, 'string');
+    assert.match(file, /\.ogg$/, `taunt file ${file} must be .ogg`);
+    assert.ok(!forbiddenVoice.test(file) && !forbiddenVoice.test(key), `forbidden voice name in taunt entry: ${key} -> ${file}`);
+    const p = path.join(distTauntsDir, file);
+    assert.ok(fs.existsSync(p), `missing dist/audio/taunts/${file}`);
+    totalBytes += fs.statSync(p).size;
+  }
+  assert.ok(totalBytes < 3 * 1024 * 1024, `total taunt size should stay under 3 MB, got ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`);
+});
+
 test('hook, grenade, wreck and blast assets ship and stay small', () => {
   const assets = fs.readdirSync(path.join(distDir, 'assets'));
   let total = 0;

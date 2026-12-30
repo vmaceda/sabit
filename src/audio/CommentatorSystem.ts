@@ -86,13 +86,14 @@ const PRIORITY: Partial<Record<Cue, number>> = { matchStart: 9, died: 10, over: 
 const PLAYER_TAUNTS = [
   'Catch the next train, boss.', 'Next stop! That is your exit.', 'You call that a barricade?', 'Too slow! Try keeping up!', 'Keep the change.', 'Too slow. Stuck in rush hour traffic.',
   'I have had scarier jeepney rides.', 'Next customer, please.',
+  'Watch the rooftops! Coming through!', 'Is that the best you have got?', 'Blink and you will miss me!', 'Do not bring armor to a grapple fight!',
 ];
 
 const ENEMY_TAUNTS = {
   spot: ['Contact! On the wires!', 'There! Right on the line!', 'Target spotted, moving in!', 'I see you up there!', 'Up on the viaduct!'],
-  suppress: ['Keep that head down!', 'Pin them down! Do not let them out!', 'Shred that cover!', 'Nowhere to hide, pal!'],
+  suppress: ['Keep that head down!', 'Pin them down! Do not let them out!', 'Shred that cover!', 'Nowhere to hide, pal!', 'Flush them off the roof!'],
   hit: ['Direct hit! That one hurt!', 'Got a piece of that one!', 'Good hit, good hit!', 'Bullseye!'],
-  kill: ['Target down. Game over!', 'That is how we do it in the metro.'],
+  kill: ['Target down. Game over!', 'That is how we do it in the metro.', 'Scratch one jumper!', 'Stay down next time!'],
 } as const;
 
 /**
@@ -111,11 +112,12 @@ export class CommentatorSystem {
   private readonly cooldown = new Map<string, number>();
   private readonly synth: SpeechSynthesis | null = 'speechSynthesis' in window ? window.speechSynthesis : null;
   private manifest: Record<string, string> = {};
-  private readonly announcerEl = new Audio();
+  private tauntManifest: Record<string, string> = {};
+  private readonly voiceEl = new Audio();
 
   constructor(private readonly settings: SettingsManager, private readonly audio: ProceduralAudio, events: EventBus) {
-    this.announcerEl.preload = 'none';
-    void this.loadManifest();
+    this.voiceEl.preload = 'none';
+    void this.loadManifests();
     if (this.synth) {
       const load = (): void => { this.voices = this.synth?.getVoices() ?? []; };
       load();
@@ -123,14 +125,23 @@ export class CommentatorSystem {
     }
     settings.onChange((s, k) => {
       if ((k === 'commentatorMuted' && s.commentatorMuted) || (k === 'tauntMuted' && s.tauntMuted)) this.stop();
-      if (k === 'masterVolume' || k === 'commentatorVolume') {
-        this.setAnnouncerVolume();
-        if (s.commentatorVolume === 0 && this.speaking?.who === 'announcer') this.audio.mix?.talk(null);
+      if (k === 'masterVolume' || k === 'commentatorVolume' || k === 'tauntVolume') {
+        if (this.speaking) {
+          this.setVoiceVolume(this.speaking.who);
+          const activeVol = this.speaking.who === 'announcer' ? s.commentatorVolume : s.tauntVolume;
+          if (activeVol === 0) this.audio.mix?.talk(null);
+        }
       }
     });
     events.on('botAlert', ({ reason, kind }) => {
       if (reason === 'spot' && kind === 'marksman' && this.ready('marksman', 40)) { this.cue('marksman'); return; }
-      if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : 11) && this.ready('enemy', 5.5)) this.say(pick(ENEMY_TAUNTS[reason].filter((t) => this.place === 'manila' || !t.includes('viaduct'))), 'enemy', reason === 'kill' ? 5 : 2, 1.6);
+      if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : 11) && this.ready('enemy', 5.5)) {
+        const pool = ENEMY_TAUNTS[reason]
+          .map((text, idx) => ({ text, idx }))
+          .filter((entry) => this.place === 'manila' || !entry.text.includes('viaduct'));
+        const chosen = pick(pool);
+        this.say(chosen.text, 'enemy', reason === 'kill' ? 5 : 2, 1.6, `enemy_${reason}_${chosen.idx}`);
+      }
     });
   }
 
@@ -149,9 +160,10 @@ export class CommentatorSystem {
   }
 
   playerTaunt(): string {
-    const text = pick(PLAYER_TAUNTS.filter((t) => t !== this.lastText));
-    this.say(text, 'player', 6, 1.2);
-    return text;
+    const eligible = PLAYER_TAUNTS.map((text, idx) => ({ text, idx })).filter((e) => e.text !== this.lastText);
+    const chosen = pick(eligible.length ? eligible : PLAYER_TAUNTS.map((text, idx) => ({ text, idx })));
+    this.say(chosen.text, 'player', 6, 1.2, `player_${chosen.idx}`);
+    return chosen.text;
   }
 
   stop(): void {
@@ -159,7 +171,7 @@ export class CommentatorSystem {
     this.token++;
     this.speaking = null;
     this.audio.mix?.talk(null);
-    this.stopAnnouncerEl();
+    this.stopVoiceEl();
     this.synth?.cancel();
   }
 
@@ -180,6 +192,7 @@ export class CommentatorSystem {
       this.token++;
       this.speaking = null;
       this.audio.mix?.talk(null);
+      this.stopVoiceEl();
       this.synth?.cancel();
     }
     this.queue.push({ text, who, priority, expires: performance.now() / 1000 + ttl, clipKey });
@@ -196,7 +209,7 @@ export class CommentatorSystem {
     const s = this.settings.values;
     const volume = (line.who === 'announcer' ? s.commentatorVolume : s.tauntVolume) * s.masterVolume;
     const estimate = 0.6 + line.text.length * 0.062;
-    const radio = line.who !== 'announcer';
+    const radio = line.who === 'enemy';
     const done = (): void => {
       if (token !== this.token) return;
       this.token++;
@@ -204,27 +217,32 @@ export class CommentatorSystem {
       this.speaking = null;
       this.audio.mix?.talk(null);
     };
-    if (volume > 0) this.audio.mix?.talk(radio ? 'radio' : 'announcer');
+    if (volume > 0) this.audio.mix?.talk(line.who === 'announcer' ? 'announcer' : 'radio');
     if (radio) {
       this.audio.radioClick(true, volume);
       this.audio.radioBed(estimate, volume);
     }
     this.onSubtitle?.({ text: line.text, who: line.who, seconds: estimate + 0.9 });
 
-    const clip = line.who === 'announcer' && line.clipKey ? this.manifest[line.clipKey] : undefined;
+    const clip = line.clipKey
+      ? line.who === 'announcer'
+        ? this.manifest[line.clipKey]
+        : this.tauntManifest[line.clipKey]
+      : undefined;
     if (clip) {
-      this.playAnnouncerClip(clip, volume, estimate, token, line, done);
+      const src = `./audio/${line.who === 'announcer' ? 'announcer' : 'taunts'}/${clip}`;
+      this.playVoiceClip(src, volume, estimate, token, line, done);
       return;
     }
 
     this.speakFallback(line, volume, estimate, token, done);
   }
 
-  private playAnnouncerClip(clip: string, volume: number, estimate: number, token: number, line: Line, done: () => void): void {
-    this.stopAnnouncerEl();
-    const el = this.announcerEl;
-    el.src = `./audio/announcer/${clip}`;
-    this.setAnnouncerVolume();
+  private playVoiceClip(src: string, volume: number, estimate: number, token: number, line: Line, done: () => void): void {
+    this.stopVoiceEl();
+    const el = this.voiceEl;
+    el.src = src;
+    this.setVoiceVolume(line.who);
     el.onloadedmetadata = () => {
       if (token !== this.token) return;
       if (Number.isFinite(el.duration) && el.duration > 0) {
@@ -232,22 +250,22 @@ export class CommentatorSystem {
       }
     };
     el.onended = () => {
-      this.clearAnnouncerHandlers();
+      this.clearVoiceHandlers();
       done();
     };
     el.onerror = () => {
-      this.clearAnnouncerHandlers();
+      this.clearVoiceHandlers();
       if (token !== this.token) return;
       this.speakFallback(line, volume, estimate, token, done);
     };
     void el.play().catch(() => {
-      this.clearAnnouncerHandlers();
+      this.clearVoiceHandlers();
       if (token !== this.token) return;
       this.speakFallback(line, volume, estimate, token, done);
     });
     setTimeout(() => {
       if (token !== this.token) return;
-      this.stopAnnouncerEl();
+      this.stopVoiceEl();
       done();
     }, (estimate * 2.2 + 2.5) * 1000);
   }
@@ -277,38 +295,48 @@ export class CommentatorSystem {
     }
   }
 
-  private setAnnouncerVolume(): void {
-    const { commentatorVolume, masterVolume } = this.settings.values;
+  private setVoiceVolume(who: Speaker): void {
+    const { commentatorVolume, tauntVolume, masterVolume } = this.settings.values;
+    const level = who === 'announcer' ? commentatorVolume : tauntVolume;
     const mix = this.audio.mix;
-    if (mix?.route(this.announcerEl, 'voice')) mix.setLevel('voice', commentatorVolume);
-    else this.announcerEl.volume = Math.min(1, commentatorVolume * masterVolume);
+    if (mix?.route(this.voiceEl, 'voice')) mix.setLevel('voice', level);
+    else this.voiceEl.volume = Math.min(1, level * masterVolume);
   }
 
-  private stopAnnouncerEl(): void {
-    this.clearAnnouncerHandlers();
-    this.announcerEl.pause();
-    this.announcerEl.currentTime = 0;
+  private stopVoiceEl(): void {
+    this.clearVoiceHandlers();
+    this.voiceEl.pause();
+    this.voiceEl.currentTime = 0;
   }
 
-  private clearAnnouncerHandlers(): void {
-    this.announcerEl.onended = null;
-    this.announcerEl.onerror = null;
-    this.announcerEl.onloadedmetadata = null;
+  private clearVoiceHandlers(): void {
+    this.voiceEl.onended = null;
+    this.voiceEl.onerror = null;
+    this.voiceEl.onloadedmetadata = null;
   }
 
-  private async loadManifest(): Promise<void> {
+  private async loadManifests(): Promise<void> {
+    const [announcer, taunts] = await Promise.all([
+      this.fetchManifest('./audio/announcer/manifest.json'),
+      this.fetchManifest('./audio/taunts/manifest.json'),
+    ]);
+    this.manifest = announcer;
+    this.tauntManifest = taunts;
+  }
+
+  private async fetchManifest(url: string): Promise<Record<string, string>> {
     try {
-      const res = await fetch('./audio/announcer/manifest.json', { cache: 'no-cache' });
-      if (!res.ok) return;
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (!res.ok) return {};
       const raw: unknown = await res.json();
-      if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return;
+      if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
       const clean: Record<string, string> = {};
       for (const [k, v] of Object.entries(raw)) {
         if (typeof v === 'string' && v && !v.includes('..')) clean[k] = v;
       }
-      this.manifest = clean;
+      return clean;
     } catch {
-      // Missing or invalid manifest: fall back to browser speechSynthesis/babble.
+      return {};
     }
   }
 
