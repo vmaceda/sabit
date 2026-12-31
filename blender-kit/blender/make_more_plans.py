@@ -339,7 +339,7 @@ class OceanPark(Mall):
                      hanging_ray=[3.0, 0.8, 2.4], coral_cluster=[1.6, 1.0, 1.4])
     vehicle_size = dict(pump_unit=[1.8, 1.7, 2.6], service_cart=[1.5, 1.9, 2.8])
     cars, cover, small = ('pump_unit', 'service_cart'), ('rock_planter', 'touch_pool', 'concrete_block', 'ticket_desk'), ('jelly_tube', 'info_stand', 'gift_shelf', 'dive_rack')
-    titles = {'landmark': 'The great tank with a glass tunnel through it', 'straight-a': 'River hall', 'straight-b': 'Reef hall', 'corner-a': 'Corner with a tall tank', 'corner-b': 'Corner with ray pool', 'tee-a': 'Tee', 'tee-b': 'Tee at the ice hall', 'crossing-a': 'Crossing under a whale skeleton', 'crossing-b': 'Crossing',
+    titles = {'landmark': 'The great tank with a glass tunnel through it', 'straight-a': 'River hall', 'straight-b': 'Reef hall', 'corner-a': 'Corner at the kelp forest', 'corner-b': 'Corner at the wing hall', 'tee-a': 'Tee', 'tee-b': 'Tee at the ice hall', 'crossing-a': 'Crossing under a whale skeleton', 'crossing-b': 'Crossing',
               'dense-a': 'Jellyfish passage', 'dense-b': 'Pump rooms', 'dense-c': 'Four dark galleries', 'plaza': 'Open-air show pool', 'high': 'Glass-floor bridges', 'base': 'Ticket hall', 'edge': 'Outer tanks', 'edge-corner': 'Corner tank'}
 
     def floor(s, b, sides):
@@ -370,6 +370,10 @@ class OceanPark(Mall):
         for z in range(-12, 13, 3):                             # the arch over the tunnel
             for x0, y0, x1, y1 in ((13.3, 2.4, 14.6, 3.5), (14.6, 3.5, 17.4, 3.5), (17.4, 3.5, 18.7, 2.4)):
                 b.put('box', 'tank_glass', (x0 + x1) / 2, (y0 + y1) / 2, z, math.hypot(x1 - x0, y1 - y0), 0.14, 3.0, rz=math.atan2(y1 - y0, x1 - x0), solid='glass')
+        b.box('tank_water', 13.5, 18.5, 3.75, h - 0.4, -12, 12, solid=None)      # and water over it: a tunnel through one tank
+        for z in (-12.2, 12.2):
+            b.box('tank_glass', 13.35, 18.65, 3.6, h, z - 0.15, z + 0.15, solid='glass')
+        b.box('steel', 13.2, 18.8, h, h + 0.3, -12.3, 12.3, solid='metal')
         for x, z, q in ((-3, 4, 2.4), (5, -5, 2.0), (9, 6, 1.6), (-5, -7, 1.7)):
             b.put('dome', 'coral', x, 0.3, z, q, q * 0.8, q, solid=None)
         for p in strips((-32, -24.2, -16, 16, 'E'), 8.0, b.rng):
@@ -790,7 +794,7 @@ def decor(plan, P):
                 if not q['cover'] and q['y'] < 1 and abs(a) < w / 2 + r and abs(e) < d / 2 + r:
                     q['z'] = round(v['z'] + math.copysign(d / 2 + r + 0.1, q['z'] - v['z']), 3)
     lid = P.storey * P.floors + 2.2
-    low, high = {'megamall': ('hanging_sign', 'sale_banner'), 'ali_mall': ('neon_sign', 'wire_tangle'), 'glorietta': ('hanging_plant', 'holiday_lights'), 'mall_of_asia': ('light_garland', None)}[P.name]
+    low, high = {'megamall': ('hanging_sign', 'sale_banner'), 'ali_mall': ('neon_sign', 'wire_tangle'), 'glorietta': ('hanging_plant', 'holiday_lights'), 'mall_of_asia': ('light_garland', None), 'ocean_park': (None, 'hanging_ray')}[P.name]
     for m in plan['modules']:
         if m['role'] in ('edge', 'dense', 'base'):
             continue
@@ -805,7 +809,7 @@ def decor(plan, P):
                 if n % 2 == 0:
                     e = max(i['w'], i['d']) / 2 - 0.8
                     add('palm_pot', i['x'] - side * 0.45 * along + e * (not along), 0, i['z'] - side * 0.45 * (not along) + e * along, n)
-            elif n % 2 == 0:
+            elif low and n % 2 == 0:
                 add(low, i['x'], P.storey - 0.3, i['z'], 0 if along else PI / 2)
         if not high:
             continue
@@ -813,7 +817,7 @@ def decor(plan, P):
         free = lambda x, z, a: not any(abs(x - i['x']) < i['w'] / 2 + a and abs(z - i['z']) < i['d'] / 2 + 0.3 for i in S)
         for z in (-12, 4) if high != 'holiday_lights' else (-12, -4, 4, 12):
             for x in (0,) if high != 'holiday_lights' else (-3, 3):
-                if free(x, z, 1.3) and not (m['role'] == 'landmark' and P.name in ('ali_mall', 'glorietta')):
+                if free(x, z, 1.3) and not (m['role'] == 'landmark' and P.name in ('ali_mall', 'glorietta', 'ocean_park')) and not (P.name == 'ocean_park' and m['name'] in ('plaza', 'crossing-a')):
                     add(high, x, lid - 1.0, z)
         if m['role'] == 'landmark' and high == 'sale_banner':
             for x in (-6, 10):

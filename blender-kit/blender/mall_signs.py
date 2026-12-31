@@ -32,6 +32,7 @@ def rgb(h):
 LOOKS = {
     'new': [('#e9e7e2', '#1d2329', '#ffffff', 'light', 12, 'cut'), ('#20242a', '#fff6e6', '#ffd9a0', 'sans', 6, 'halo'), ('#a5683a', '#fff2dc', '#ffcf90', 'serif', 3, 'halo'), ('#1f4f86', '#ffffff', '#a8d4ff', 'black', 4, 'face'), ('#f3efe6', '#b8322a', '#ffffff', 'black', 2, 'face'),
             ('#2f4a3a', '#f6ecd0', '#ffe0a0', 'italic', 2, 'halo'), ('#d8d3c8', '#6a4a30', '#fff4e0', 'serif', 8, 'cut'), ('#161618', '#ff6f91', '#ff6f91', 'thin', 10, 'halo'), ('#f0b83a', '#23201c', '#ffe9b0', 'black', 3, 'face'), ('#7a2a34', '#ffe9d8', '#ffb8a0', 'italic', 3, 'halo')],
+    'ocean_park': [('#0e3a56', '#e6f6fb', '#7fd0f0', 'black', 4, 'halo'), ('#0b2c40', '#f0d08a', '#ffd9a0', 'black', 4, 'halo'), ('#125a72', '#f2fbfc', '#a8ecff', 'black', 4, 'halo')],
     'old': [('#b8472a', '#fff0cf', '#ffb070', 'cond', 2, 'box'), ('#f0dfb4', '#7a2c1c', '#ffe9b8', 'dj', 1, 'box'), ('#2b1d14', '#ff7a4a', '#ff5a2a', 'cond', 5, 'neon'), ('#e0a93a', '#3a2114', '#ffe09a', 'black', 1, 'box'), ('#35503f', '#f4e6bb', '#d8ffb0', 'serif', 2, 'box'),
             ('#1c1a22', '#6fe0d0', '#4fd8c8', 'dj', 2, 'neon'), ('#7a4a2a', '#ffe6b8', '#ffc880', 'italic', 2, 'box'), ('#efe6d2', '#22507a', '#ffffff', 'cond', 3, 'box')],
 }
@@ -132,6 +133,48 @@ def sign(words, look, k, old):
     return im.resize((SW, SH), Image.LANCZOS)
 
 
+def ocean(d, k, w, h, mid):
+    """Labels of the ocean park: rules, feeding times, and drawings of what swims behind the glass."""
+    for y in range(h):
+        t = y / h
+        d.line((0, y, w, y), fill=(int(12 + 10 * (1 - t)), int(58 + 60 * (1 - t)), int(92 + 70 * (1 - t))))
+    pale, sand = (226, 242, 246), (240, 206, 130)
+
+    def swims(x, y, s, c, tall=0.5, way=1):
+        d.ellipse((x - s, y - s * tall, x + s, y + s * tall), fill=c)
+        d.polygon([(x - way * s * 0.85, y), (x - way * s * 1.5, y - s * tall), (x - way * s * 1.32, y), (x - way * s * 1.5, y + s * tall)], fill=c)
+        d.polygon([(x + way * s * 0.2, y - s * tall * 0.9), (x - way * s * 0.35, y - s * tall * 1.5), (x - way * s * 0.45, y - s * tall * 0.8)], fill=c)
+        d.ellipse((x + way * s * 0.62 - 5, y - s * tall * 0.3 - 5, x + way * s * 0.62 + 5, y - s * tall * 0.3 + 5), fill=(10, 24, 34))
+    if k == 2:
+        mid('FEEDING TIMES', 34, 'black', 54, sand)
+        mid('10:00   13:30   16:00', 130, 'black', 40, pale)
+        swims(w * 0.32, 256, 46, sand), swims(w * 0.58, 276, 30, pale), swims(w * 0.74, 240, 24, pale)
+    elif k == 4:
+        swims(w * 0.5, 120, 100, sand)
+        for q in (-50, 10):
+            d.rectangle((w * 0.5 + q, 76, w * 0.5 + q + 20, 164), fill=(40, 52, 60))
+        mid('BANDED REEF FISH', h - 104, 'black', 38, pale)
+        mid('sleeps in the coral', h - 52, 'sans', 26, pale)
+    elif k == 5:
+        for q in range(3):
+            x, y, s = w * (0.28 + 0.22 * q), 100 + 34 * (q % 2), 46
+            d.pieslice((x - s, y - s, x + s, y + s), 180, 360, fill=((236, 170, 214), (170, 206, 250), (250, 196, 150))[q])
+            for u in range(-3, 4):
+                d.line([(x + u * 12, y), (x + u * 12 + 8, y + 40), (x + u * 12 - 6, y + 84)], fill=pale, width=3)
+        mid('MOON JELLY', h - 104, 'black', 40, pale)
+        mid('no heart, no bones, no hurry', h - 52, 'sans', 26, pale)
+    elif k == 6:
+        c = w * 0.5
+        d.polygon([(c, 40), (c + 60, 70), (c + 190, 130), (c + 50, 145), (c, 190), (c - 50, 145), (c - 190, 130), (c - 60, 70)], fill=pale)
+        d.line((c, 180, c + 20, 236), fill=pale, width=6)
+        mid('GIANT RAY', h - 104, 'black', 40, sand)
+        mid('wings up to five metres wide', h - 52, 'sans', 26, pale)
+    else:
+        mid('PLEASE DO NOT', 70, 'black', 52, pale)
+        mid('TAP THE GLASS', 140, 'black', 52, sand)
+        mid('they feel every knock', 250, 'sans', 30, pale)
+
+
 def poster(k, place):
     """Eight small ones: exit, stairs, sale, map, and four made of shapes."""
     im = Image.new('RGB', (PW * 2, PH * 2))
@@ -150,6 +193,8 @@ def poster(k, place):
     elif k == 1:
         im.paste((150, 14, 14), (0, 0, w, h))
         mid('EXIT', 78, 'black', 150, (255, 226, 214))
+    elif place == 'ocean_park' and k != 3:
+        ocean(d, k, w, h, mid)
     elif k == 2:
         im.paste(pal[0], (0, 0, w, h))
         mid('SALE', 52, 'black', 165, (255, 250, 238))
@@ -186,15 +231,15 @@ def sheet(place, rooms):
     im = Image.new('RGB', (W, H))
     where = {'rooms': {}, 'signs': {}, 'posters': 8, 'size': [W, H]}
     old = STYLE[place]['old']
-    looks = LOOKS['old' if old else 'new']
+    looks = LOOKS.get(place) or LOOKS['old' if old else 'new']
     for i, k in enumerate(ROOMS[place]):
         x, y = i % 2 * RW, i // 2 * RH
         im.paste(Image.open(os.path.join(rooms, f'{place}_{k}.png')).convert('RGB').resize((RW, RH)), (x, y))
         where['rooms'][k] = [x, y, RW, RH]
-    extra = {'megamall': ['THE GRAND ATRIUM', 'LEVEL 2'], 'glorietta': ['GARDEN COURT', 'THE ROUND'], 'mall_of_asia': ['BAYWALK', 'GLOBE PLAZA'], 'ali_mall': ['EVENTS ATRIUM', 'PARKING RAMP'], 'bgc': ['CITY BOWL', 'TOWER LOBBY']}[place]
+    extra = {'megamall': ['THE GRAND ATRIUM', 'LEVEL 2'], 'glorietta': ['GARDEN COURT', 'THE ROUND'], 'mall_of_asia': ['BAYWALK', 'GLOBE PLAZA'], 'ali_mall': ['EVENTS ATRIUM', 'PARKING RAMP'], 'bgc': ['CITY BOWL', 'TOWER LOBBY'], 'ocean_park': ['THE GREAT TANK', 'TOUCH POOL']}[place]
     for i, (k, words) in enumerate([*[(k, NAMES[place][k]) for k in ROOMS[place]], ('hall_1', extra[0]), ('hall_2', extra[1])]):
         x, y = i % 2 * SW, 7 * RH + i // 2 * SH
-        im.paste(sign(words, looks[(i * 3 + len(place)) % len(looks)], i, old), (x, y))
+        im.paste(sign(words, looks[(i * (3 if len(looks) > 3 else 1) + len(place)) % len(looks)], i, old), (x, y))
         where['signs'][k] = [x, y, SW, SH]
     for k in range(8):
         im.paste(poster(k, place), (k * PW, 7 * RH + 8 * SH))

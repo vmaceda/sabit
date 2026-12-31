@@ -127,17 +127,25 @@ def tank(kind, path, samples=40):
         K.new(n.outputs[0], bump.inputs['Height'])
     m = si.Model()
     X, back = W / 2 + 1.0, -DEEP - 5
-    nx, nz = 60, 60                                                          # the bed
-    xs, zs = np.linspace(-X - 2, X + 2, nx), np.linspace(back, 0, nz)
+    nx, nz = 70, 70                                                          # the bed
+    xs, zs = np.linspace(-X - 2, X + 2, nx), np.linspace(back, 1.5, nz)
     sand = {'river': '#6b5434', 'deep': '#5c5a58', 'wreck': '#8a8060', 'ice': '#c8dce6', 'eels': '#4a4640', 'jellies': '#0a0c18'}.get(kind, '#cbb88e')
     V = [(x, 0.10 * math.sin(x * 1.3 + 2 * math.sin(z * 0.8)) + 0.04 * math.sin(z * 7 + 2 * math.sin(x * 2.1)) - 0.03 * z, z) for z in zs for x in xs]
     m.add('sand', V, [(j * nx + i, (j + 1) * nx + i, (j + 1) * nx + i + 1, j * nx + i + 1) for j in range(nz - 1) for i in range(nx - 1)], tint=lin(sand), smooth=True)
     m.box('paint', 2 * X + 14, 9, 0.1, (0, 3, back - 0.2), tint=(0.02, 0.03, 0.04))
+    def bend(P, n=14):                                                       # a smooth way through the points
+        P = np.array([2 * np.array(P[0]) - P[1], *P, 2 * np.array(P[-1]) - P[-2]], float)
+        out = []
+        for t in np.linspace(0, len(P) - 3 - 1e-6, n):
+            i, f = int(t), t % 1
+            a, b, c, d = P[i:i + 4]
+            out.append(tuple(0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3)))
+        return out
     away = lambda: g.choice((-1, 1)) * g.uniform(1.75, 2.5)                   # headings that turn a little away
-    F = lambda n, kind_, size, y0=0.8, y1=2.6, z0=-4.8, z1=-0.8: [sl.fish(m, (g.uniform(-X, X), g.uniform(y0, y1), g.uniform(z0, z1)), away(), size * g.uniform(0.8, 1.2), kind_, None, 'fish', g.uniform(-0.6, 0.6)) for _ in range(n)]
+    F = lambda n, kind_, size, y0=0.8, y1=2.6, z0=-4.8, z1=-0.8: [sl.fish(m, (g.uniform(-X, X), g.uniform(y0, y1), g.uniform(z0, z1)), away(), size * 1.45 * g.uniform(0.75, 1.25), kind_, None, 'fish', g.uniform(-0.6, 0.6)) for _ in range(n)]
     if kind == 'reef':
         sl.reef(m, -X, X, -5.0, -1.0, 0.05, 3, 2.2, 'stone', 1.35, many=3)
-        F(16, 1, 0.26), F(12, 3, 0.24), F(5, 2, 0.16, 0.5, 1.2)
+        F(22, 1, 0.24), F(18, 3, 0.22), F(5, 2, 0.16, 0.5, 1.2)
     elif kind == 'deep':
         sl.reef(m, -X, X, -5.0, -1.6, 0.05, 8, 1.6, 'stone', 1.8, (0.12, 0.12, 0.15), 2)
         F(4, 4, 0.9, 0.7, 1.9), F(22, 0, 0.28, 1.4, 2.8, -6, -3)
@@ -183,7 +191,7 @@ def tank(kind, path, samples=40):
         for i in range(12):                                                  # roots
             x = g.uniform(-X, X)
             z = g.uniform(-4.6, -1.4)
-            m.tube('paint', [(x, 3.4, z), (x + g.normal() * 0.3, 2.0, z + 0.2), (x + g.normal() * 0.6, 0.9, z + 0.3), (x + g.normal() * 0.9, -0.05, z + 0.5)], g.uniform(0.05, 0.13), 7, (0.13, 0.085, 0.05))
+            m.tube('paint', bend([(x, 3.4, z), (x + g.normal() * 0.2, 2.0, z + 0.2), (x + g.normal() * 0.35, 0.9, z + 0.3), (x + g.normal() * 0.8, -0.15, z + 0.5)]), g.uniform(0.04, 0.10), 9, (0.13, 0.085, 0.05))
         for i in range(16):
             sl.kelp(m, (g.uniform(-X, X), 0, g.uniform(-4, -0.8)), g.uniform(0.5, 1.3), i, hue='#5a8a30')
         for i in range(14):
@@ -195,7 +203,7 @@ def tank(kind, path, samples=40):
         for i in range(5):
             x, z, s = -3.0 + i * 1.5, -1.7 - 0.3 * (i % 2), 1 if i % 2 else -1
             P = [(x, 0.5 + 0.2 * i % 0.7, z - 0.5), (x + s * 0.2, 0.75 + 0.2 * i % 0.7, z), (x + s * 0.55, 0.80 + 0.2 * i % 0.7, z + 0.25), (x + s * 0.85, 1.0 + 0.2 * i % 0.7, z + 0.2)]
-            m.tube('fish', P, 0.065, 9, lin(('#7a7a34', '#8a5a2a', '#4a5a6a')[i % 3]))
+            m.tube('fish', bend(P, 18), 0.065, 10, lin(('#7a7a34', '#8a5a2a', '#4a5a6a')[i % 3]))
         sl.reef(m, -X, X, -2.0, -1.0, 0.0, 30, 1.0, 'stone', 0.7, many=2)
         F(8, 3, 0.2)
     elif kind == 'seagrass':
@@ -205,7 +213,7 @@ def tank(kind, path, samples=40):
             b = 0.25 * h * math.sin(x * 1.4 + z)
             v = [(x - c, 0, z - s), (x + c, 0, z + s), (x + c + b * 0.4, h * 0.6, z + s), (x - c + b * 0.4, h * 0.6, z - s), (x + b, h, z)]
             m.add('cloth', v, [(0, 1, 2, 3), (3, 2, 4), (3, 2, 1, 0), (4, 2, 3)], tint=lin('#5f9a3c') * g.uniform(0.6, 1.2))
-        F(20, 0, 0.2, 0.6, 2.2), F(6, 1, 0.24, 0.6, 1.8)
+        F(34, 0, 0.2, 0.6, 2.3), F(6, 1, 0.24, 0.6, 1.8)
         sl.ray(m, (1.2, 1.5, -2.8), 2.4, 1.1, 'fish', 0.3, '#6a6048')
     else:                                                                    # ice: a cold hall with nobody in it
         for i in range(24):

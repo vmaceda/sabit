@@ -100,7 +100,7 @@
   },
   {
    "name": "corner-a",
-   "title": "Corner with a tall tank",
+   "title": "Corner at the kelp forest",
    "role": "road",
    "size_m": [
     32,
@@ -113,12 +113,12 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 7,
    "max_triangles": 25000
   },
   {
    "name": "corner-b",
-   "title": "Corner with ray pool",
+   "title": "Corner at the wing hall",
    "role": "road",
    "size_m": [
     32,
@@ -131,7 +131,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 7,
    "max_triangles": 25000
   },
   {
@@ -275,7 +275,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 9,
+   "hooks": 8,
    "max_triangles": 25000
   },
   {
