@@ -464,7 +464,7 @@ def _rects(m, mat, tint, at, R, rects):
 def _reveal(m, mat, tint, at, R, line, depth):
     """Inside faces of an opening. line goes round it with the hole on its left."""
     v = [(a, y, z) for a, y in line for z in (0, -depth)]
-    m.add(mat, v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(line) - 1)], at, R, tint)
+    m.add(mat, v, [(2 * i + 2, 2 * i + 3, 2 * i + 1, 2 * i) for i in range(len(line) - 1)], at, R, tint)
 
 
 def _hole(m, mat, tint, at, R, a0, a1, h, o0, o1, p0, p1, depth):
