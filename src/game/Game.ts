@@ -27,6 +27,7 @@ import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
 import { ROCKET, Rockets } from '../weapons/Rockets';
 import { Cables } from '../world/Cables';
+import { Demolition, pickTarget } from './Demolition';
 import { Flood } from '../world/Flood';
 import { Mains } from '../world/Mains';
 import { Rain, Roofs } from '../world/Rain';
@@ -45,7 +46,7 @@ import { VehicleSystem } from '../world/VehicleSystem';
 import { MaterialLibrary } from '../world/MaterialLibrary';
 import { Match, PLAYER, TEAMS } from './Match';
 import { pickSpawn } from './Spawns';
-import { FIXED, type StageChoice, address, fromAddress, newSeed, pickStage } from './Stages';
+import { FIXED, type StageChoice, address, fromAddress, newSeed, BUILT, pickStage } from './Stages';
 import { Accolades } from './Accolades';
 import { PICKUP_COLOR, type PickupKind, Pickups, isGrenade } from './Pickups';
 
@@ -105,6 +106,12 @@ export class Game {
   private readonly gust = new Vector3();
   private heading = 0;
   private litter = 0;
+  /** The building of a demolition, by number, and where its marker floats. */
+  private target: number | null = null;
+  private goal: Vector3 | null = null;
+  private supply = 0;
+  private halfGone = false;
+  private lastShare = 0;
   readonly pickups: Pickups;
   readonly accolades: Accolades;
   readonly hud: HUD;
@@ -242,11 +249,12 @@ export class Game {
   private destination(mode: GameMode, fresh: boolean): StageChoice {
     if (!fresh && this.state !== 'title') return this.stage;
     const { asked } = this;
-    if (asked) {
+    if (asked && (mode !== 'demolition' || BUILT.includes(asked.id))) {
       // A seed in the address is for the first match only; a location without one stays.
       if (asked.seed !== null) this.asked = null;
       return { id: asked.id, seed: asked.id === FIXED ? 0 : asked.seed ?? newSeed() };
     }
+    if (mode === 'demolition') return pickStage(this.history, Math.random, BUILT);
     return mode === 'teams' || mode === 'deathmatch' ? pickStage(this.history) : { id: FIXED, seed: 0 };
   }
 
@@ -283,6 +291,7 @@ export class Game {
 
   /** Takes the old map down, frees its memory and puts up the new one. */
   private settle(to: StageChoice, name: string, stages: [typeof import('../world/stages/index'), typeof import('../world/stages/StageBuilder')] | null, models: StageModels | null = null, place: PlaceAssets | null = null): void {
+    this.setTarget(null);
     this.calm();
     // Planned first: if that fails, the old map still stands.
     const plan = stages?.[0].plan(to.id, to.seed);
@@ -368,7 +377,8 @@ export class Game {
     this.heading = rand(0, 6.283);
     this.destruction.restoreAll();
     this.vehicles.restoreAll();
-    if (mode === 'teams' || mode === 'deathmatch') this.history.push(this.stage.id);
+    const versus = mode === 'teams' || mode === 'deathmatch' || mode === 'demolition';
+    if (versus) this.history.push(this.stage.id);
     this.commentator.place = this.stage.id;
     this.engine.cut();
     this.accolades.reset();
@@ -384,7 +394,8 @@ export class Game {
     this.intermission = 3.5;
     this.spawnTimer = 3;
     this.lastKill = this.lastTaunt = -99;
-    this.match = mode === 'deathmatch' || mode === 'teams' ? new Match(mode) : null;
+    this.setTarget(null);
+    this.match = mode === 'demolition' ? new Demolition() : versus ? new Match(mode) : null;
     this.bots.difficulty = mode === 'survival' ? 0 : 3;
     this.input.scoreboard = !!this.match;
     this.touch.setScores(!!this.match);
@@ -397,6 +408,7 @@ export class Game {
     this.boardOpen = false;
     this.lastSpawn.clear();
     this.spawnedAt = undefined;
+    if (this.match instanceof Demolition) this.setTarget(pickTarget(this.structures.buildings));
     if (this.match) this.lineUp(this.match);
     else this.respawn(0);
     this.enterPlay();
@@ -434,6 +446,7 @@ export class Game {
   private quit(): void {
     this.state = 'title';
     this.match = null;
+    this.setTarget(null);
     this.leavePlay();
     this.bots.clear();
     this.projectiles.clear();
@@ -505,7 +518,72 @@ export class Game {
 
   private lineUp(m: Match): void {
     if (!this.streets.length) this.streets = this.district.nav.open();
-    for (const f of m.fighters) this.enter(m, f.id, m.rules.teams ? this.district.bases?.[f.side as 0 | 1] : undefined);
+    for (const f of m.fighters) this.enter(m, f.id, m.rules.teams ? this.district.bases?.[this.home(m, f.side)] : undefined);
+  }
+
+  /** Which half of the map is a side's own, 0 the south. In a demolition the defenders hold the half with the building, so that both rounds are the same. */
+  private home(m: Match, side: number): 0 | 1 {
+    if (!(m instanceof Demolition) || !this.goal) return side as 0 | 1;
+    const near = this.goal.z >= 0 ? 0 : 1;
+    return side === m.attackers ? ((1 - near) as 0 | 1) : near;
+  }
+
+  /** The building a demolition is about. */
+  private setTarget(i: number | null): void {
+    this.target = i;
+    const b = i === null ? null : this.structures.buildings[i];
+    this.goal = b ? new Vector3((b.min[0] + b.max[0]) / 2, Math.min(b.core.max[1] + 2, 16), (b.min[2] + b.max[2]) / 2) : null;
+    this.structures.spared = b ? (k, by) => k === i && this.match instanceof Demolition && (this.match.pause > 0 || this.match.over || this.match.get(by).side !== this.match.attackers) : null;
+    this.brief();
+    this.supply = 0;
+    this.halfGone = false;
+  }
+
+  private brief(): void {
+    const m = this.match;
+    const b = this.target === null ? null : this.structures.buildings[this.target];
+    this.bots.mission = b && m instanceof Demolition ? { side: m.attackers, building: this.target as number, min: b.core.min, max: b.core.max, at: (h) => this.structures.at(h) } : null;
+  }
+
+  /** Rounds, rockets and callouts of a demolition. */
+  private demolish(m: Demolition, dt: number): void {
+    const { target, player, commentator, hud } = this;
+    if (target === null) return;
+    const share = this.structures.gone(target);
+    if (share !== this.lastShare) {
+      this.lastShare = share;
+      m.damage(share);
+      if (share >= 0.5 && share < 1 && !this.halfGone) { this.halfGone = true; commentator.cue('demoHalf'); }
+    }
+    if (m.attackers === 0 && player.alive && m.pause <= 0 && (this.supply += dt) > 8) {
+      this.supply = 0;
+      this.weapons.addRocket();
+    }
+    for (const e of m.events.splice(0)) {
+      if (e === 'swap') this.swapSides(m);
+      else {
+        commentator.cue(e === 'felled' ? 'demoFelled' : 'demoHeld');
+        hud.announce(e === 'felled' ? 'BUILDING DOWN!' : 'IT STILL STANDS!');
+        if (e === 'felled') { this.accolades.award(500); this.audio.matchCue(m.attackers === 0 ? 'tdm_lead_taken' : 'tdm_lead_lost'); }
+      }
+    }
+  }
+
+  /** The map is made whole, everybody goes to the other end, and the others get to try. */
+  private swapSides(m: Demolition): void {
+    this.clearField();
+    this.structures.reset();
+    this.cables.reset();
+    this.destruction.restoreAll();
+    this.vehicles.restoreAll();
+    this.lastSpawn.clear();
+    this.spawnedAt = undefined;
+    this.lastShare = 0;
+    this.setTarget(this.target);
+    this.lineUp(m);
+    this.hud.announce('PROTECT THE BUILDING');
+    this.commentator.cue('demoDefend');
+    this.audio.horn();
   }
 
   /** Puts a fighter in the match, away from everybody who wants to shoot them. */
@@ -518,7 +596,7 @@ export class Game {
       seen: (s, e) => physics.lineOfSight(eye(s), e as Vector3),
       avoid: base ? [] : [this.lastSpawn.get(id), this.spawnedAt],
       // The train line or the city wall splits every map: Eagles hold the south, Crocs the north.
-      ...(m.rules.teams ? { home: (s) => (f.side === 0 ? s.z > 14 : s.z < -14) } : {}),
+      ...(m.rules.teams ? { home: (s) => (this.home(m, f.side) === 0 ? s.z > 14 : s.z < -14) } : {}),
       clear: (s) => (physics.groundBelow(s.x, 2.4, s.z, 4)?.point.y ?? 9) < 0.5,
     });
     this.lastSpawn.set(id, at);
@@ -829,12 +907,14 @@ export class Game {
 
   /** Launchers are rare, and the first waves come without. */
   private rocketeers(side: number): number {
+    if (this.match instanceof Demolition) return side === this.match.attackers ? 2 : 1;
     if (this.match) return +(this.match.rules.teams || side % 3 === 0);
     if (this.mode === 'survival') return this.wave < 3 ? 0 : this.wave < 7 ? 1 : 2;
     return this.clock > 45 ? 1 : 0;
   }
 
   private versus(m: Match, world: number, real: number): void {
+    if (m instanceof Demolition) this.demolish(m, real);
     const { due, cues } = m.tick(real, world);
     this.call(cues);
     this.quiet += real;
@@ -882,7 +962,9 @@ export class Game {
     const showBoard = this.boardFor > 0 || (input.device !== 'gamepad' && input.held('scores'));
     if (m && showBoard && !this.boardOpen) this.audio.matchCue('scoreboard_open');
     this.boardOpen = !!m && showBoard;
-    const note = !m ? '' : !player.alive ? `Back in ${Math.max(1, Math.ceil(m.you.wait))}` : player.protect > 0 ? 'Protected' : m.sudden ? 'Next kill wins' : `First to ${m.rules.target}`;
+    const note = !m ? '' : !player.alive ? `Back in ${Math.max(1, Math.ceil(m.you.wait))}` : player.protect > 0 ? 'Protected' : m instanceof Demolition ? (m.pause > 0 ? `Sides swap in ${Math.ceil(m.pause)}` : m.attackers === 0 ? 'Bring it down' : 'Protect it') : m.sudden ? 'Next kill wins' : `First to ${m.rules.target}`;
+    if (m instanceof Demolition && this.target !== null) this.hud.mark(m.pause > 0 ? null : this.goal, `${m.attackers === 0 ? 'Bring it down' : 'Protect'}: ${100 - Math.floor(this.structures.gone(this.target) * 100)}%`, m.attackers !== 0);
+    else this.hud.mark(null);
     this.hud.match(m, note, showBoard);
   }
 
@@ -903,6 +985,11 @@ export class Game {
       this.nemesis = null;
       cues.push('revenge');
     }
+    if (m instanceof Demolition) {
+      if (assists.includes(PLAYER)) this.assisted();
+      this.call(cues);
+      return;
+    }
     const lead = (m.scores[0] as number) - (m.scores[m.rivalSide()] as number);
     this.behind = Math.max(this.behind, -lead);
     if (lead >= 0 && this.behind >= 10) cues.push('comeback');
@@ -911,11 +998,13 @@ export class Game {
       this.halved = true;
       cues.push('halfway');
     }
-    if (assists.includes(PLAYER)) {
-      this.accolades.award(ASSIST_POINTS);
-      this.hud.points(ASSIST_POINTS, ['Assist']);
-    }
+    if (assists.includes(PLAYER)) this.assisted();
     this.call(cues);
+  }
+
+  private assisted(): void {
+    this.accolades.award(ASSIST_POINTS);
+    this.hud.points(ASSIST_POINTS, ['Assist']);
   }
 
   private botDown(d: Down): void {
@@ -1170,10 +1259,10 @@ export class Game {
       fx.crumble(position, surface);
     });
     events.on('matchStart', ({ mode }) => {
-      hud.announce(mode === 'teams' ? `${TEAMS[0].name} vs ${TEAMS[1].name}`.toUpperCase() : mode === 'deathmatch' ? 'FREE FOR ALL' : 'GAME ON!');
+      hud.announce(mode === 'demolition' ? 'BRING IT DOWN!' : mode === 'teams' ? `${TEAMS[0].name} vs ${TEAMS[1].name}`.toUpperCase() : mode === 'deathmatch' ? 'FREE FOR ALL' : 'GAME ON!');
       audio.horn();
       if (this.stage.id !== FIXED) commentator.stageCue(this.stage.id);
-      commentator.cue(mode === 'teams' ? 'tdmStart' : mode === 'deathmatch' ? 'dmStart' : 'matchStart');
+      commentator.cue(mode === 'demolition' ? 'demoAttack' : mode === 'teams' ? 'tdmStart' : mode === 'deathmatch' ? 'dmStart' : 'matchStart');
     });
     events.on('waveStart', ({ wave }) => { hud.announce(`WAVE ${wave}`); if (wave > 1) commentator.cue('waveStart'); });
     events.on('waveClear', ({ wave }) => { hud.announce(`WAVE ${wave} CLEAR`); commentator.cue('waveClear'); });

@@ -188,6 +188,7 @@ export class PauseMenu {
     this.button(list, 'Wave Survival', 'Endless waves, one life. Street, rooftop and sky.', () => { void toggleFullscreen(true); this.actions.start('survival'); });
     this.button(list, 'Team Deathmatch', 'Eagles against Crocs, 6 v 6. First team to 50 kills.', () => { void toggleFullscreen(true); this.actions.start('teams'); });
     this.button(list, 'Deathmatch', 'You against seven others. First to 25 kills.', () => { void toggleFullscreen(true); this.actions.start('deathmatch'); });
+    this.button(list, 'Demolition', 'Bring their building down in three minutes, then keep it standing.', () => { void toggleFullscreen(true); this.actions.start('demolition'); });
     this.button(list, 'Score Attack', 'Five minutes, unlimited respawns, highest score wins.', () => { void toggleFullscreen(true); this.actions.start('scoreattack'); });
     this.button(list, 'Settings', '', () => this.go('settings'));
     this.button(list, 'Controls', '', () => this.go('controls'));
@@ -238,7 +239,7 @@ export class PauseMenu {
     const you = m.you;
     const place = m.ranking().indexOf(you) + 1;
     const [best] = m.ranking();
-    this.board(col, s.title, m.rules.teams ? `${TEAMS[0].name} ${m.scores[0]}, ${TEAMS[1].name} ${m.scores[1]}` : `You finished ${ordinal(place)} of ${m.fighters.length}`);
+    this.board(col, s.title, m.mode === 'demolition' ? `Torn down: ${TEAMS[0].name} ${m.scores[0]}%, ${TEAMS[1].name} ${m.scores[1]}%` : m.rules.teams ? `${TEAMS[0].name} ${m.scores[0]}, ${TEAMS[1].name} ${m.scores[1]}` : `You finished ${ordinal(place)} of ${m.fighters.length}`);
     const dl = el('dl', 'stats', { parent: col });
     const stat = (k: string, v: string | number): void => { el('div', '', { parent: dl }, el('dt', '', { text: k }), el('dd', '', { text: String(v) })); };
     stat('Kills', you.kills);

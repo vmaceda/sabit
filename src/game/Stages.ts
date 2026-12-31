@@ -22,6 +22,9 @@ export const address = (base: string, s: StageChoice): string => `${base}?stage=
 
 export const newSeed = (random: () => number = Math.random): number => 1 + Math.floor(random() * 99_999);
 
+/** Where there is a building to bring down. */
+export const BUILT: readonly string[] = [FIXED, ...RANDOM.filter((id) => !['terraces', 'treetops', 'manila_zoo'].includes(id))];
+
 /** Next place for a team match: none of the last two if that can be helped, and never the fixed map twice in a row. */
 export function pickStage(history: readonly string[], random: () => number = Math.random, all: readonly string[] = [FIXED, ...RANDOM]): StageChoice {
   const recent = history.slice(-2);

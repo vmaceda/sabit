@@ -1,6 +1,6 @@
 import type { BotKind } from '../ai/BotManager';
 
-export type VersusMode = 'deathmatch' | 'teams';
+export type VersusMode = 'deathmatch' | 'teams' | 'demolition';
 
 /** The player's number. Bots are 0 and up. */
 export const PLAYER = -1;
@@ -20,7 +20,7 @@ export const TEAMS: readonly [Team, Team] = [
 
 export interface VersusRules {
   teams: boolean;
-  /** Kills that win the match. */
+  /** Kills that win the match. In a demolition, percent of the building. */
   target: number;
   seconds: number;
   respawn: number;
@@ -29,6 +29,8 @@ export interface VersusRules {
 export const VERSUS: Record<VersusMode, VersusRules> = {
   deathmatch: { teams: false, target: 25, seconds: 480, respawn: 3 },
   teams: { teams: true, target: 50, seconds: 600, respawn: 4 },
+  /** Per round. */
+  demolition: { teams: true, target: 100, seconds: 180, respawn: 4 },
 };
 
 const OVERTIME = 60;
@@ -68,10 +70,10 @@ export class Match {
   /** Winning side, or null for a draw. */
   winner: number | null = null;
   readonly mode: VersusMode;
-  private clock = 0;
+  protected clock = 0;
   private hits: { by: number; victim: number; amount: number; at: number }[] = [];
   private standing = 0;
-  private readonly said = new Map<MatchCue, number>();
+  protected readonly said = new Map<MatchCue, number>();
 
   constructor(mode: VersusMode) {
     this.mode = mode;
@@ -133,17 +135,37 @@ export class Match {
     if (scored) {
       const k = this.get(by);
       k.kills++;
-      const score = ++this.scores[k.side]!;
       for (const [id, amount] of dealt) if (amount >= ASSIST_DAMAGE && (!this.rules.teams || this.friends(id, by))) { this.get(id).assists++; assists.push(id); }
-      const lead = this.leader();
-      if (score >= this.rules.target || (this.sudden && lead !== null)) this.end(score >= this.rules.target ? k.side : lead);
-      else {
-        if (score === this.rules.target - 10) this.say(cues, 'tenToGo', Infinity);
-        this.compare(cues);
-      }
+      cues.push(...this.score(k.side));
     }
     if (!this.over && this.rules.teams && this.fighters.every((f) => f.side !== v.side || !f.alive)) this.say(cues, 'teamWipe', 30);
     return { scored, assists, cues };
+  }
+
+  /** A kill for this side. */
+  protected score(side: number): MatchCue[] {
+    const cues: MatchCue[] = [];
+    const score = ++this.scores[side]!;
+    const lead = this.leader();
+    if (score >= this.rules.target || (this.sudden && lead !== null)) this.end(score >= this.rules.target ? side : lead);
+    else {
+      if (score === this.rules.target - 10) this.say(cues, 'tenToGo', Infinity);
+      this.compare(cues);
+    }
+    return cues;
+  }
+
+  /** The clock has run out. */
+  protected timeUp(): MatchCue[] {
+    const cues: MatchCue[] = [];
+    const lead = this.leader();
+    if (lead !== null || this.sudden) this.end(lead);
+    else {
+      this.sudden = true;
+      this.timeLeft = OVERTIME;
+      this.say(cues, 'suddenDeath', Infinity);
+    }
+    return cues;
   }
 
   /** `real` runs the match clock and the player's respawn, `world` everybody else's. Returns who is due back. */
@@ -153,14 +175,8 @@ export class Match {
     this.clock += real;
     this.timeLeft -= real;
     if (this.timeLeft <= 0) {
-      const lead = this.leader();
-      if (lead !== null || this.sudden) {
-        this.end(lead);
-        return { due: [], cues };
-      }
-      this.sudden = true;
-      this.timeLeft = OVERTIME;
-      this.say(cues, 'suddenDeath', Infinity);
+      cues.push(...this.timeUp());
+      if (this.over || !this.sudden) return { due: [], cues };
     } else if (this.timeLeft <= 60 && !this.sudden) this.say(cues, 'lastMinute', Infinity);
     const due: number[] = [];
     for (const f of this.fighters) {
@@ -190,7 +206,10 @@ export class Match {
     return best;
   }
 
-  private end(winner: number | null): void {
+  /** A new round: what was called out may be called out again. */
+  protected renew(): void { this.said.clear(); }
+
+  protected end(winner: number | null): void {
     this.over = true;
     this.winner = winner;
   }
@@ -207,7 +226,7 @@ export class Match {
     else if (this.rules.teams) this.say(cues, 'tied', 25);
   }
 
-  private say(cues: MatchCue[], cue: MatchCue, gap: number): void {
+  protected say(cues: MatchCue[], cue: MatchCue, gap: number): void {
     const last = this.said.get(cue);
     if (last !== undefined && this.clock - last < gap) return;
     this.said.set(cue, this.clock);

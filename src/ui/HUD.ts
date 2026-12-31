@@ -41,6 +41,10 @@ export class HUD {
   private readonly hit = svg('<svg class="hitmark" viewBox="0 0 34 34"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>');
   private hitT = 0;
   private readonly arcs: SVGSVGElement;
+  private goalAt: Vector3 | null = null;
+  private readonly goalText = el('b');
+  private readonly goalFar = el('small');
+  private readonly goal = el('div', 'goal', { parent: this.root, attrs: { hidden: '' } }, svg('<svg viewBox="0 0 26 26"><path d="M13 2 24 13 13 24 2 13z"/></svg>'), this.goalText, this.goalFar);
   private readonly focusArc: SVGPathElement;
   private readonly speedArc: SVGPathElement;
   private readonly speedo = el('div', 'speedo', { parent: this.root });
@@ -193,13 +197,21 @@ export class HUD {
         ui.mark.replaceChildren(...(m.rules.teams ? [teamMark(team), document.createTextNode(team.name)] : [document.createTextNode(name)]));
         this.versus.classList.toggle('teams', m.rules.teams);
       }
-      this.set(ui.score, String(score));
+      this.set(ui.score, m.mode === 'demolition' ? `${score}%` : String(score));
       ui.bar.style.transform = `scaleX(${clamp(score / m.rules.target, 0, 1)})`;
     });
     this.set(this.matchClock, clockText(m.timeLeft));
     this.matchClock.classList.toggle('late', m.sudden || m.timeLeft < 60);
     this.set(this.matchNote, note);
     if (showBoard && this.changed(this.standings, m.fighters.map((f) => `${f.kills}/${f.deaths}/${f.assists}/${f.alive}`).join())) this.standings.replaceChildren(scoreTables(m));
+  }
+
+  /** Marks a place in the world: the building of a demolition. */
+  mark(at: Vector3 | null, text = '', ours = true): void {
+    this.goalAt = at;
+    this.goal.hidden = !at;
+    this.goal.classList.toggle('crocs', !ours);
+    this.set(this.goalText, text);
   }
 
   points(points: number, notes: string[]): void {
@@ -309,6 +321,19 @@ export class HUD {
       ui.root.style.transform = `translate(${ui.shown.x.toFixed(1)}px, ${ui.shown.y.toFixed(1)}px)`;
       this.set(ui.dist, target ? `${Math.round(target.distanceTo(player.eyePosition))} m` : '');
     });
+
+    if (this.goalAt) {
+      const ahead = project(this.goalAt, p);
+      // Behind the player it waits at the edge it is nearest to.
+      let [x, y] = ahead ? [p.x, p.y] : [w - p.x, h * 0.72];
+      if (!ahead) x = x < w / 2 ? 0 : w;
+      x = clamp(x, 70, w - 70);
+      // Clear of the kill feed in the corner.
+      y = clamp(y, x > w * 0.68 ? h * 0.36 : h * 0.2, h * 0.72);
+      this.goal.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      this.goal.style.opacity = String(1 - 0.75 * weapons.ads);
+      this.set(this.goalFar, `${Math.round(this.goalAt.distanceTo(player.eyePosition))} m`);
+    }
 
     // Vitals and ammo.
     this.set(this.hp, String(Math.ceil(player.health)));

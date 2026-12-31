@@ -135,6 +135,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .versus .clock.late { color: var(--danger); }
 .versus .note { font: 700 13px/1.2 var(--body); margin-top: 2px; white-space: nowrap; }
 .versus-on > .top { display: none; }
+.goal { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px; --side: #22a3a0; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.goal[hidden] { display: none; }
+.goal.crocs { --side: #e8711a; }
+.goal svg { width: 24px; height: 24px; }
+.goal path { fill: var(--side); stroke: #fff; stroke-width: 2; }
+.goal b { font: italic 900 17px/1 var(--board); }
+.goal small { font: 700 12px/1 var(--body); }
 
 .standings { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 94vw); max-height: 84vh; overflow: hidden; z-index: 5; background: rgba(10,14,18,.94); padding: 14px 18px; text-shadow: none; }
 .boards.two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }

@@ -66,6 +66,8 @@ export class Structures {
   /** Something of the map that others keep track of is gone. */
   onGone: ((building: Building, top: number) => void) | null = null;
   onReset: (() => void) | null = null;
+  /** Whose hits a building shrugs off: its own defenders cannot bring it down. */
+  spared: ((building: number, by: number) => boolean) | null = null;
   buildings: Building[] = [];
   private hits: number[] = [];
   /** By the handle of the collider. */
@@ -187,6 +189,12 @@ export class Structures {
     return i === undefined ? 0 : (this.hits[i] as number) / (this.buildings[i] as Building).limit;
   }
 
+  /** The same for a building by its number. */
+  gone(i: number): number { return (this.hits[i] as number) / (this.buildings[i] as Building).limit; }
+
+  /** Which building this collider belongs to. */
+  at(handle: number): number | undefined { return this.owner.get(handle); }
+
   /** A rocket has hit the map. Returns how far the building is gone, 0 to 1, or null when it was none. */
   rocket(at: Vector3, normal: Vector3, handle: number, by: number): number | null {
     let s = this.physics.statics.get(handle);
@@ -210,7 +218,7 @@ export class Structures {
     this.bite(at, normal, s);
     if (i === undefined) return null;
     const b = this.buildings[i] as Building;
-    if ((this.hits[i] as number) >= b.limit) return null;
+    if ((this.hits[i] as number) >= b.limit || this.spared?.(i, by)) return null;
     const n = this.hits[i] = (this.hits[i] as number) + 1;
     if (n >= b.limit) this.bringDown(i, by);
     else if (n >= b.limit * 0.55) this.warn(b, n / b.limit);
@@ -223,7 +231,7 @@ export class Structures {
     this.loosen(at, radius, 0.8, by);
     this.buildings.forEach((b, i) => {
       const n = this.hits[i] as number;
-      if (n >= b.limit) return;
+      if (n >= b.limit || this.spared?.(i, by)) return;
       const d = Math.hypot(...[at.x, at.y, at.z].map((v, k) => Math.max(0, (b.core.min[k] as number) - v, v - (b.core.max[k] as number))));
       if (d > radius) return;
       this.hits[i] = Math.min(b.limit, n + amount);

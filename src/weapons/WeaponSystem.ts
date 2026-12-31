@@ -170,6 +170,11 @@ export class WeaponSystem {
   }
 
   /** True when a rocket was among it. */
+  addRocket(): void {
+    const s = this.slots.get('rpg');
+    if (s && s.ammo + s.reserve < s.def.magazine + s.def.reserve) s.reserve++;
+  }
+
   addAmmo(): boolean {
     const rpg = this.slots.get('rpg');
     const before = rpg?.reserve ?? 0;

@@ -98,6 +98,11 @@ const LINES = {
   brownout: ['Brownout! Who forgot to pay the bill?', 'Lights out! Watch for the muzzle flash!', 'And there goes the power! Mind your step!'],
   powerBack: ['And we have power! Everybody cheers!', 'Lights are back! Now they can see you!'],
   stormOver: ['The storm is moving on. You are not!', 'Skies are clearing. Back to the bullets!'],
+  demoAttack: ['Bring that building down! Rockets, everybody!', 'See that building? I do not want to see that building!'],
+  demoDefend: ['Your turn to protect it! Not one brick!', 'They want it flat. You want it standing. Go!'],
+  demoHalf: ['Half of it is gone! Keep hitting it!', 'It is leaning! Can it take much more?'],
+  demoFelled: ['Timber! Down it goes!', 'That building has left the conversation!'],
+  demoHeld: ['It still stands! What a defence!', 'Time! And the roof is still on!'],
   nextMatch: ['New stage coming up. Check your ropes!', 'Same fighters, new address. Stay close!'],
 } as const;
 
@@ -106,7 +111,7 @@ export type Cue = keyof typeof LINES;
 const PRIORITY: Partial<Record<Cue, number>> = { matchStart: 9, died: 10, over: 10, firstBlood: 7, waveClear: 8, waveStart: 7, low: 8, multi: 7, triple: 6, focusStreak: 7,
   dmStart: 9, tdmStart: 9, leadTaken: 7, leadLost: 7, tied: 6, tenToGo: 8, lastMinute: 9, suddenDeath: 10, victory: 10, defeat: 10, teamWipe: 8, savedMate: 6,
   stage_intramuros: 9, stage_binondo: 9, stage_divisoria: 9, stage_vigan: 9, stage_terraces: 9, stage_palawan: 9, stage_laot: 9, stage_abo: 9, stage_megamall: 9, stage_ali_mall: 9, stage_glorietta: 9, stage_mall_of_asia: 9, stage_treetops: 9, stage_bgc: 9, stage_manila_zoo: 9, stage_ocean_park: 9,
-  fell: 7, headshot: 5, longshot: 6, melee: 5, grenade: 5, wrecked: 6, doubleBlast: 7, lastBullet: 6, revenge: 7, comeback: 7, halfway: 6, tenSeconds: 9, untouched: 8, legend: 9, ended: 10, comeOn: 5, nextMatch: 8, typhoon: 8, flood: 7, brownout: 8, powerBack: 6, stormOver: 6,
+  fell: 7, headshot: 5, longshot: 6, melee: 5, grenade: 5, wrecked: 6, doubleBlast: 7, lastBullet: 6, revenge: 7, comeback: 7, halfway: 6, tenSeconds: 9, untouched: 8, legend: 9, ended: 10, comeOn: 5, nextMatch: 8, demoAttack: 9, demoDefend: 9, demoHalf: 8, demoFelled: 10, demoHeld: 10, typhoon: 8, flood: 7, brownout: 8, powerBack: 6, stormOver: 6,
 };
 
 const PLAYER_TAUNTS = [

@@ -170,7 +170,12 @@ interface Tube {
   /** Seconds until they may use it again. */
   gap: number;
   rounds: number;
+  /** Where on the building he is aiming, when it is the building he is after. */
+  wall: Vector3 | null;
 }
+
+/** A building to tear down or to keep. */
+export interface Mission { side: number; building: number; min: readonly number[]; max: readonly number[]; at: (handle: number) => number | undefined }
 
 /** A building that is coming down, or close to it. */
 export interface Danger { min: readonly number[]; max: readonly number[]; falling: boolean }
@@ -207,6 +212,7 @@ export class BotManager {
   onRocket: ((from: Vector3, muzzle: Vector3, rear: Vector3, dir: Vector3, seat: number, side: number, pace: number) => void) | null = null;
   /** How many of a side may carry a launcher at a time. */
   rocketeers: (side: number) => number = () => 0;
+  mission: Mission | null = null;
   /** Buildings to get away from. */
   dangers: () => Danger[] = () => [];
   /** Holes near a point. */
@@ -336,8 +342,8 @@ export class BotManager {
       burst: 0, burstGap: rand(0.6, 1.4), shotTimer: 0, firing: 0, state: 'move', timer: 0, path: [], repath: 0, coverProp: null, stuck: 0, charge: -rand(0.4, 1.4), aim: at.clone(),
       locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(0.5, 1.5), jam: 0, anchor: null, lines, pull: 0, coast: 9, tumble: 0, brake: 0, stun: 0, flee: 0, bold: Math.random() < 0.35, tube: null,
     };
-    if (kind === 'enforcer' && this.bots.reduce((n, b) => n + +(b.side === side && b.tube !== null), 0) < this.rocketeers(side) && Math.random() < 0.4) {
-      bot.tube = { phase: 'back', t: 0, gap: rand(3, 7), rounds: 3 };
+    if (kind === 'enforcer' && this.bots.reduce((n, b) => n + +(b.side === side && b.tube !== null), 0) < this.rocketeers(side) && Math.random() < (this.mission?.side === side ? 1 : 0.4)) {
+      bot.tube = { phase: 'back', t: 0, gap: rand(3, 7), rounds: this.mission?.side === side ? 99 : 3, wall: null };
       model.giveLauncher();
     }
     this.bots.push(bot);
@@ -736,6 +742,19 @@ export class BotManager {
     if (!u) return false;
     const p = b.target;
     u.gap -= dt;
+    if (u.phase === 'back' && this.mission?.side === b.side && u.gap <= 0 && b.flee <= 0 && b.burst <= 0) {
+      u.wall = this.facade(b, this.mission);
+      if (u.wall) {
+        if (b.crouched) this.setCrouch(b, false);
+        u.phase = 'aim';
+        u.t = 0;
+        b.aim.copy(u.wall);
+        b.model.shoulder(true, true);
+        return true;
+      }
+      u.gap = rand(0.4, 0.9);
+      return false;
+    }
     if (u.phase === 'back') {
       if (u.gap > 0 || u.rounds <= 0 || !b.sees || b.seenFor < 0.35 || p.safe || b.flee > 0 || b.crouched || b.burst > 0) return false;
       const d = b.pos.distanceTo(p.position);
@@ -750,12 +769,12 @@ export class BotManager {
     }
     u.t += dt;
     if (u.phase === 'smoke') {
-      if (u.t > 0.7) this.lower(b, rand(8, 12));
+      if (u.t > 0.7) this.lower(b, u.wall ? rand(9, 14) : rand(8, 12));
       return true;
     }
     const time = TUBE_AIM * Math.max(0.75, 1 - this.difficulty * 0.02);
-    if (!p.alive || p.safe || b.flee > 0 || b.unseenFor > 1.1) { this.lower(b, rand(1.5, 3)); return false; }
-    if (u.t < time - TUBE_HOLD && b.sees) {
+    if (b.flee > 0 || (!u.wall && (!p.alive || p.safe || b.unseenFor > 1.1))) { this.lower(b, rand(1.5, 3)); return false; }
+    if (!u.wall && u.t < time - TUBE_HOLD && b.sees) {
       // Where it will be when the rocket gets there, but only half believed. On the street the ground at the feet does.
       const far = p.position.distanceTo(b.pos);
       const at = p.position.y < 3 ? p.position.clone().setY(p.position.y + 0.35) : p.chest;
@@ -769,7 +788,7 @@ export class BotManager {
     b.model.root.updateMatrixWorld();
     const from = this.eye(b);
     const dir = jitterDirection(b.aim.clone().sub(from).normalize(), 0.012);
-    this.onRocket?.(from, b.model.muzzle(), b.model.rear(), dir, b.seat, b.side, p === this.you ? TUBE_PACE : 0.8);
+    this.onRocket?.(from, b.model.muzzle(), b.model.rear(), dir, b.seat, b.side, p === this.you && !u.wall ? TUBE_PACE : 0.8);
     this.onShot?.('rpg', from);
     b.firing = 1;
     b.protect = 0;
@@ -780,10 +799,46 @@ export class BotManager {
     return true;
   }
 
+  /** A piece of the mission's building he can hit from where he stands, or null. */
+  private facade(b: Bot, m: Mission): Vector3 | null {
+    const from = this.eye(b);
+    const near = (k: 0 | 2, v: number): number => clamp(v, (m.min[k] as number) + 0.8, (m.max[k] as number) - 0.8);
+    const at = new Vector3(near(0, from.x + rand(-5, 5)), rand(1.5, Math.min(12, (m.max[1] as number) - 1)), near(2, from.z + rand(-5, 5)));
+    const d = at.distanceTo(from);
+    if (d < TUBE_NEAR - 2 || d > TUBE_FAR) return null;
+    const hit = this.physics.raycast(from, at.clone().sub(from).normalize(), d + 1, SOLID);
+    return hit && m.at(hit.handle) === m.building && this.clearShot(b, hit.point) ? hit.point : null;
+  }
+
+  /** Where the building decides it: whoever carries a rocket goes where they can hit it, the others go where they can keep them off. */
+  private post(b: Bot, m: Mission, safe: (c: Vector3) => boolean): Vector3 | null {
+    const nav = this.district.nav;
+    const attack = b.side === m.side;
+    const mid = [0, 2].map((k) => ((m.min[k] as number) + (m.max[k] as number)) / 2) as [number, number];
+    const wide = [0, 2].map((k) => ((m.max[k] as number) - (m.min[k] as number)) / 2) as [number, number];
+    const base = Math.atan2(b.pos.z - mid[1], b.pos.x - mid[0]);
+    let best: Vector3 | null = null;
+    for (let i = 0; i < 12; i++) {
+      const a = base + rand(-1, 1) * (attack ? 1.3 : 3.1);
+      const r = attack ? rand(15, 34) : rand(4, 17);
+      const c = nav.nearest(clamp(mid[0] + Math.cos(a) * (wide[0] + r), -76, 76), clamp(mid[1] + Math.sin(a) * (wide[1] + r), -76, 76));
+      if (!c || !safe(c)) continue;
+      best ??= c;
+      if (!attack || !b.tube) return c;
+      const eye = new Vector3(c.x, 1.7, c.z);
+      const wall = new Vector3(clamp(c.x, m.min[0] as number, m.max[0] as number), Math.min(6, (m.max[1] as number) * 0.6), clamp(c.z, m.min[2] as number, m.max[2] as number));
+      const d = wall.distanceTo(eye);
+      const hit = d > TUBE_NEAR && this.physics.raycast(eye, wall.sub(eye).normalize(), d + 2, SOLID);
+      if (hit && m.at(hit.handle) === m.building) return c;
+    }
+    return best;
+  }
+
   private lower(b: Bot, gap: number): void {
     const u = b.tube as Tube;
     u.phase = 'back';
     u.gap = gap;
+    u.wall = null;
     b.model.shoulder(false, u.rounds > 0);
     b.state = 'move';
     b.path = [];
@@ -947,7 +1002,9 @@ export class BotManager {
     let goal: Vector3 | null = null;
     const dangers = this.dangers();
     const safe = (c: { x: number; z: number }): boolean => !dangers.some((d) => this.beside(c, d, 4));
-    b.escort = b.side === 0 && this.player.alive && Math.random() < ESCORT;
+    const { mission } = this;
+    if (mission && Math.random() < (b.tube && b.side === mission.side ? 1 : 0.6)) goal = this.post(b, mission, safe);
+    b.escort = !goal && b.side === 0 && this.player.alive && Math.random() < ESCORT;
     if (b.escort) {
       // Move up with the player, beside or behind and never in front of the gun.
       const { position, yaw } = this.player;
