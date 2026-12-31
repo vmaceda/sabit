@@ -11,10 +11,11 @@ test('production build separates audio assets from JS bundles', () => {
   assert.ok(fs.existsSync(distDir), 'dist/ must exist (run npm run build first)');
   const assetsDir = path.join(distDir, 'assets');
   const jsFiles = fs.readdirSync(assetsDir).filter((f) => f.endsWith('.js'));
-  const mainBundle = jsFiles.find((f) => f.startsWith('index-'));
-  assert.ok(mainBundle, 'main index-*.js bundle must exist');
+  // The stages have an index of their own: the main bundle is the larger one.
+  const sizes = jsFiles.filter((f) => f.startsWith('index-')).map((f) => fs.statSync(path.join(assetsDir, f)).size);
+  assert.ok(sizes.length, 'main index-*.js bundle must exist');
 
-  const mainSize = fs.statSync(path.join(assetsDir, mainBundle)).size;
+  const mainSize = Math.max(...sizes);
   assert.ok(mainSize < 500 * 1024, `main bundle should stay under 500 KB, got ${(mainSize / 1024).toFixed(1)} KB`);
 
   const distAudio = path.join(distDir, 'audio');

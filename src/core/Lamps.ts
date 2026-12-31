@@ -1,5 +1,8 @@
 import { ClampToEdgeWrapping, Color, Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 
+/** What every lamp and lit room gets, 0 in a power cut. */
+export const MAINS = { value: 1 };
+
 export interface Lamp { x: number; y: number; z: number; color: string; power: number; reach: number }
 
 /** Size of one cell in metres, and how many there are. Street lamps hang low, so the field does not go far up. */
@@ -22,7 +25,7 @@ const blank = (): Data3DTexture => {
  * and read from two small volumes by every lit material.
  */
 export class Lamps {
-  readonly uniforms = { lampTint: { value: blank() }, lampFrom: { value: blank() } };
+  readonly uniforms = { lampTint: { value: blank() }, lampFrom: { value: blank() }, lampPower: MAINS };
 
   private lamps: readonly Lamp[] = [];
   private strength = 0;
@@ -138,7 +141,7 @@ export class Lamps {
     Object.assign(shader.uniforms, this.uniforms);
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `#ifdef LAMPS
-        uniform highp sampler3D lampTint, lampFrom;
+        uniform highp sampler3D lampTint, lampFrom; uniform float lampPower;
         #endif
         void main() {`)
       .replace('#include <lights_fragment_end>', `#ifdef LAMPS
@@ -146,7 +149,7 @@ export class Lamps {
           vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix) + inverseTransformDirection(normal, viewMatrix) * 0.6;
           vec3 cell = (at - vec3(${ORIGIN.x.toFixed(3)}, ${ORIGIN.y.toFixed(3)}, ${ORIGIN.z.toFixed(3)})) / vec3(${(NX * CELL).toFixed(3)}, ${(NY * CELL).toFixed(3)}, ${(NZ * CELL).toFixed(3)});
           if (cell.y < 1.0) {
-            vec3 e = texture(lampTint, cell).rgb;
+            vec3 e = texture(lampTint, cell).rgb * lampPower;
             vec3 from = texture(lampFrom, cell).xyz;
             IncidentLight lamp;
             lamp.color = e * 0.8;

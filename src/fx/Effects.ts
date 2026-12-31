@@ -195,7 +195,7 @@ interface Flash {
 const C = {
   spark: new Color(6, 3, 1), hot: new Color(9, 6, 2.5), dust: new Color(0.42, 0.38, 0.34), dark: new Color(0.2, 0.19, 0.19), glass: new Color(1.3, 1.9, 1.9),
   wood: new Color(0.42, 0.29, 0.16), blood: new Color(0.5, 0.02, 0.02), energy: new Color(0.6, 3.6, 5), steam: new Color(0.75, 0.74, 0.76), fire: new Color(7, 2.4, 0.5),
-  water: new Color(0.65, 0.7, 0.78), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), arc: new Color(7, 10, 18), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
+  water: new Color(0.65, 0.7, 0.78), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), arc: new Color(7, 10, 18), leaf: new Color(0.1, 0.13, 0.05), scrap: new Color(0.4, 0.38, 0.33), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
   /** Burnt propellant: blue-grey while it is thick, paler as it thins. */
   powder: new Color(0.4, 0.43, 0.49), haze: new Color(0.62, 0.63, 0.66),
 };
@@ -535,6 +535,22 @@ export class Effects {
     }
     if (big || Math.random() < 0.3) P.add({ pos: at.clone(), vel: new Vector3(0.1, 0.7, 0.1), color: C.soot, size: 0.15, grow: 0.5, life: 1.3, drag: 0.8, alpha: 0.25 });
   }
+
+  /** What a storm drives along: leaves, scraps and spray. */
+  gale(eye: Vector3, wind: Vector3, strength: number): void {
+    const from = eye.clone().addScaledVector(wind, -rand(4, 13) / Math.max(1, wind.length())).add(new Vector3(rand(-9, 9), rand(-1.6, 5), rand(-9, 9)));
+    const vel = wind.clone().multiplyScalar(rand(0.7, 1.25)).add(new Vector3(rand(-1, 1), rand(-0.8, 1.2), rand(-1, 1)));
+    if (Math.random() < 0.5) this.particles.add({ pos: from, vel, color: Math.random() < 0.6 ? C.leaf : C.scrap, size: rand(0.03, 0.075), life: rand(1, 2), gravity: 0.7, stretch: 0.012 });
+    else this.particles.add({ pos: from, vel, color: C.water, size: rand(0.5, 1.4), grow: 0.8, life: rand(0.6, 1.2), alpha: 0.07 * strength });
+  }
+
+  /** Feet or a body throw water up. */
+  slosh(at: Vector3, amount: number): void {
+    for (let i = 0; i < 9 * amount; i++) this.particles.add({ pos: at.clone(), vel: new Vector3(rand(-1.4, 1.4), rand(0.8, 2.6), rand(-1.4, 1.4)), color: C.water, size: rand(0.015, 0.04), life: rand(0.3, 0.6), gravity: 9, alpha: 0.6, stretch: 0.02 });
+  }
+
+  /** Light and air have changed with the weather. */
+  shade(look: Look): void { lightSmoke(look); }
 
   /** A few crumbs and a wisp of dust let go of a broken edge. */
   crumb(at: Vector3, wood: boolean): void {

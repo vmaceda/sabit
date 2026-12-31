@@ -112,6 +112,8 @@ export class ProceduralAudio {
   private ambTraffic!: GainNode;
   /** How hard it rains on the current map, 0..1. */
   rain = 0;
+  /** How hard the wind blows, 0..1. */
+  gale = 0;
   private ambDrizzle!: GainNode;
   private readonly sampleLoops = new Map<string, SampleLoop>();
   private pitch = 1;
@@ -277,13 +279,13 @@ export class ProceduralAudio {
       this.wind.gain.gain.setTargetAtTime(0, t, 0.08);
       const gainBase = rush * rush * 0.55;
       const gL = wLight ? clamp(1 - rush * 2, 0, 1) * gainBase : 0;
-      const gM = wMed ? clamp(1 - Math.abs(rush - 0.5) * 2, 0, 1) * gainBase : 0;
+      const gM = Math.max(wMed ? clamp(1 - Math.abs(rush - 0.5) * 2, 0, 1) * gainBase : 0, s.playing ? this.gale * (0.17 + 0.07 * Math.sin(t * 0.7)) : 0);
       const gH = wHeavy ? clamp(rush * 2 - 1, 0, 1) * gainBase : 0;
       if (wLight) { wLight.gain.gain.setTargetAtTime(gL, t, 0.08); wLight.src.playbackRate.setTargetAtTime(this.pitch, t, 0.08); }
       if (wMed) { wMed.gain.gain.setTargetAtTime(gM, t, 0.08); wMed.src.playbackRate.setTargetAtTime(this.pitch, t, 0.08); }
       if (wHeavy) { wHeavy.gain.gain.setTargetAtTime(gH, t, 0.08); wHeavy.src.playbackRate.setTargetAtTime(this.pitch, t, 0.08); }
     } else {
-      this.wind.gain.gain.setTargetAtTime(rush * rush * 0.55, t, 0.08);
+      this.wind.gain.gain.setTargetAtTime(Math.max(rush * rush * 0.55, s.playing ? this.gale * 0.2 : 0), t, 0.08);
       this.wind.filter.frequency.setTargetAtTime((350 + rush * 1500) * this.pitch, t, 0.08);
     }
     const pull = s.playing && s.cables > 0 ? 1 : 0;
@@ -666,6 +668,34 @@ export class ProceduralAudio {
     if (this.ctx && this.bank.play(this.ctx, 'step_concrete', out, { gain: 0.45, rate: this.pitch, detuneRange: 60 })) return;
     this.burst(out, 'lowpass', rand(420, 640), 0.8, 0.06, 0.22);
     this.burst(out, 'highpass', 4600, 0.6, 0.05, 0.035, { delay: 0.012 });
+  }
+
+  /** A step through knee-deep water. */
+  wade(): void {
+    const out = this.spot(null);
+    if (!out || this.sample('step_water', out, 0.5, 90)) return;
+    this.burst(out, 'bandpass', rand(500, 800), 0.8, 0.22, 0.3, { to: 1500, attack: 0.04 });
+    this.burst(out, 'highpass', 2600, 0.5, 0.2, 0.09, { delay: 0.05, attack: 0.03 });
+  }
+
+  /** `delay` seconds after the flash: the closer, the harder. */
+  thunder(delay: number): void {
+    setTimeout(() => {
+      const out = this.spot(null);
+      if (!out) return;
+      const near = delay < 1.1;
+      if (this.sample(near ? 'thunder_near' : 'thunder_far', out, near ? 0.9 : 0.7, 200)) return;
+      if (near) this.burst(out, 'highpass', 900, 0.5, 0.5, 0.7, { to: 200 });
+      this.burst(out, 'lowpass', near ? 420 : 170, 0.5, near ? 3 : 4.5, near ? 1.3 : 0.8, { to: 50, attack: near ? 0.01 : 0.5 });
+    }, delay * 1000);
+  }
+
+  /** The hum of the street stops with a clunk, or comes back. */
+  mains(on: boolean): void {
+    const out = this.spot(null);
+    if (!out || this.sample(on ? 'power_back' : 'power_cut', out, 0.8)) return;
+    this.tone(on ? 60 : 118, on ? 0.7 : 1.1, { type: 'sawtooth', to: on ? 120 : 26, gain: 0.12, out });
+    this.burst(out, 'lowpass', 700, 0.8, 0.12, 0.7, { to: 120 });
   }
 
   jump(): void {

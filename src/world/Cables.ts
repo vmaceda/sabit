@@ -134,6 +134,9 @@ export class Cables {
     if (this.loose) this.loose.visible = true;
   }
 
+  /** No current, no sparks. */
+  cut(): void { for (const e of this.ends) e.live = 0; }
+
   /** Where live ends are, for whoever is too close. */
   get live(): Vector3[] { return this.ends.filter((e) => e.live > 0).map((e) => e.points[JOINTS - 1] as Vector3); }
 

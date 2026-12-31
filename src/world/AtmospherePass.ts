@@ -114,7 +114,7 @@ uniform float marked;
 uniform sampler2D tPuddles;
 uniform vec2 fogTexel;
 uniform mat4 viewProj;
-uniform float time, wetness;
+uniform float time, wetness, flood;
 uniform int reflectSteps;
 
 vec4 fogSample(float depth) {
@@ -142,12 +142,14 @@ void main() {
     vec3 wp = worldAt(vUv, depth);
     vec3 v = wp - camPos;
     float dist = length(v);
-    if (abs(wp.y) < 0.05 && dist < 90.0) {
-      float wet = texture2D(tPuddles, wp.xz / ${PUDDLE_TILE.toFixed(1)}).r * max(wetness, 0.0);
+    bool deep = flood > 0.0 && abs(wp.y - flood) < 0.03 + dist * 0.001;
+    if ((abs(wp.y) < 0.05 || deep) && dist < 90.0) {
+      float wet = deep ? 0.8 : texture2D(tPuddles, wp.xz / ${PUDDLE_TILE.toFixed(1)}).r * max(wetness, 0.0);
       // Below zero: no puddles, a polished floor instead.
-      float polish = max(-wetness, 0.0);
+      float polish = deep ? 0.0 : max(-wetness, 0.0);
       v /= dist;
       vec3 nrm = polish > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(sin(wp.x * 5.1 + time * 1.7) * 0.012, 1.0, cos(wp.z * 4.7 - time * 1.4) * 0.012));
+      if (deep) nrm = normalize(vec3(sin(wp.x * 2.3 + wp.z * 1.1 + time * 1.3) * 0.022 + sin(wp.z * 3.7 - time) * 0.012, 1.0, cos(wp.z * 2.9 - time * 1.4) * 0.022));
       vec3 r = reflect(v, nrm);
       float fres = 0.04 + 0.96 * pow(1.0 - max(0.0, -dot(v, nrm)), 4.0);
       // Damp asphalt keeps a faint, broken reflection outside the puddles.
@@ -214,6 +216,8 @@ export interface FogLight {
 export class AtmospherePass extends Pass {
   readonly lights: FogLight[] = Array.from({ length: MAX_FOG_LIGHTS }, () => ({ position: new Vector3(), color: new Color(), intensity: 0 }));
   time = 0;
+  /** Height of the water in the streets, 0 when there is none. */
+  readonly flood = { value: 0 };
   /** Bullet holes and blood. */
   marks: Marks | null = null;
   private readonly fogTarget: Target;
@@ -342,7 +346,7 @@ export class AtmospherePass extends Pass {
       uniforms: {
         tDepth: { value: null }, invViewProj: { value: this.invViewProj }, camPos: { value: new Vector3() }, viewProj: { value: this.viewProj },
         tColor: { value: null }, tFog: { value: null }, tView: { value: null }, tMarks: { value: null }, marked: { value: 0 }, tPuddles: { value: this.puddles },
-        fogTexel: { value: new Vector2() }, time: { value: 0 }, wetness: this.wetness, reflectSteps: { value: 18 },
+        fogTexel: { value: new Vector2() }, time: { value: 0 }, wetness: this.wetness, flood: this.flood, reflectSteps: { value: 18 },
       },
     });
   }

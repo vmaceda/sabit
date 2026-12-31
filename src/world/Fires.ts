@@ -67,7 +67,7 @@ export class Fires {
     if (timber && kind !== 'wood') return false;
     if (hit.normal.y < -0.6 || hit.distance < 0.05 || this.random() > TAKES[kind] * eager) return false;
     if (this.list.some((f) => f.at.distanceTo(hit.point) < APART)) return false;
-    const fire: Fire = { at: hit.point.clone().addScaledVector(hit.normal, 0.08), normal: hit.normal.clone(), kind, age: 0, fuel: FUEL[kind] * (0.75 + this.random() * 0.5) * (1 - this.rain * 0.55), next: 2 + this.random() * 3, emit: 0, by, far: step, seed: this.random() };
+    const fire: Fire = { at: hit.point.clone().addScaledVector(hit.normal, 0.08), normal: hit.normal.clone(), kind, age: 0, fuel: FUEL[kind] * (0.75 + this.random() * 0.5) , next: 2 + this.random() * 3, emit: 0, by, far: step, seed: this.random() };
     this.list.push(fire);
     this.onCatch?.(fire);
     return true;
@@ -99,7 +99,8 @@ export class Fires {
     if (burns) this.tick = 0.5;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const f = this.list[i] as Fire;
-      f.age += dt;
+      // Rain puts it out, slowly.
+      f.age += dt * (1 + this.rain * 1.4);
       if (f.age >= f.fuel) { this.list.splice(i, 1); continue; }
       const h = heat(f);
       f.emit -= dt;

@@ -227,6 +227,9 @@ export class Engine {
     this.applyQuality();
   }
 
+  /** A flash of lightning, 0..1. */
+  lightning = 0;
+
   /** Every lit material in the main scene must be patched by the CSM, or it would receive each cascade light in full. */
   registerMaterial(...materials: Material[]): void {
     for (const m of materials) {
@@ -249,6 +252,19 @@ export class Engine {
     this.look = look;
     for (const m of this.lit) if (this.lampDefine(m)) m.needsUpdate = true;
     SUN_DIR.set(...look.sun.direction).normalize();
+    this.shade(look);
+    this.bakeEnvironment();
+  }
+
+  /** Changing weather: the same stage in another light. Costs next to nothing, but what shines back from the sky is only worked out again with `bake`. */
+  blend(look: Look, bake: boolean): void {
+    this.look = look;
+    this.shade(look);
+    if (bake) this.bakeEnvironment();
+    else this.scene.environmentIntensity = look.environment;
+  }
+
+  private shade(look: Look): void {
     SUN_COLOR.set(look.sun.color);
     const fog = this.scene.fog as FogExp2;
     fog.color.set(look.air.far);
@@ -257,7 +273,6 @@ export class Engine {
     this.fill.groundColor.set(look.fill.ground);
     this.fill.intensity = look.fill.power;
     dressSky(this.sky, look, this.settings.preset.cloudSteps);
-    this.bakeEnvironment();
     if (this.csm) {
       this.csm.lightDirection.copy(SUN_DIR).negate();
       this.csm.lightIntensity = look.sun.power;
@@ -409,6 +424,8 @@ export class Engine {
     this.camera.updateMatrixWorld();
     this.sky.position.copy(this.camera.position);
     (this.sky.material.uniforms.time as { value: number }).value = this.time;
+    this.fill.intensity = this.look.fill.power * (1 + this.lightning * 9);
+    (this.sky.material.uniforms.bolt as { value: number }).value = this.lightning;
     this.csm?.update();
     this.paceShadows();
     this.atmosphere.time = this.time;

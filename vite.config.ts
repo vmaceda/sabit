@@ -17,6 +17,10 @@ export default defineConfig({
           // Block plans of the random stages. Fetched with the first of them.
           plans,
           // Building blocks every map uses, Manila included.
+          // Guns and hands, blood and smoke, sound: parts that change on their own and can be fetched side by side.
+          arms: ['src/weapons/WeaponModelFactory.ts', 'src/weapons/WeaponSurface.ts', 'src/weapons/ReloadClips.ts', 'src/weapons/ReloadAnimator.ts', 'src/weapons/HandRig.ts'],
+          effects: ['src/fx/Effects.ts'],
+          sound: ['src/audio/ProceduralAudio.ts', 'src/audio/CommentatorSystem.ts'],
           world: ['src/world/ManilaDistrictBuilder.ts', 'src/world/CommonProps.ts', 'src/world/Parking.ts', 'src/world/MaterialLibrary.ts'],
         },
       },

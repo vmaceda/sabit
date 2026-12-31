@@ -194,6 +194,8 @@ export class BotManager {
   readonly ragdolls: RagdollPool;
   /** 0 = first wave, grows with progression. */
   difficulty = 0;
+  /** Height of a flood. Nobody runs in it. */
+  water = -99;
   onShot: ((weapon: WeaponId, at: Vector3) => void) | null = null;
   onLock: ((at: Vector3) => void) | null = null;
   onJet: ((at: Vector3) => void) | null = null;
@@ -913,8 +915,8 @@ export class BotManager {
       if (d < 1.5 && d > 0.01) { wishX += (dx / d) * 0.6; wishZ += (dz / d) * 0.6; }
     }
     const speed = (5.4 + this.difficulty * 0.12) * (b.flee > 0 ? 1.4 : 1);
-    b.vel.x = damp(b.vel.x, wishX * speed, 9, dt);
-    b.vel.z = damp(b.vel.z, wishZ * speed, 9, dt);
+    b.vel.x = damp(b.vel.x, wishX * speed * (b.pos.y < this.water - 0.08 ? 0.72 : 1), 9, dt);
+    b.vel.z = damp(b.vel.z, wishZ * speed * (b.pos.y < this.water - 0.08 ? 0.72 : 1), 9, dt);
     b.vel.y = b.body.grounded ? -2 : b.vel.y - 20 * dt;
     if (!b.crouched) {
       const before = b.pos.clone();

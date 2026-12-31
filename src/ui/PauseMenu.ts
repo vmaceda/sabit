@@ -283,7 +283,7 @@ export class PauseMenu {
       row(label, s);
     };
     const v = this.settings.values;
-    const toggle = (label: string, key: 'motionBlur' | 'gore' | 'padHidesTouch' | 'autoAim' | 'autoFire' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
+    const toggle = (label: string, key: 'motionBlur' | 'gore' | 'weather' | 'padHidesTouch' | 'autoAim' | 'autoFire' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
       seg(label, [['on', 'On'], ['off', 'Off']], v[key] !== flip ? 'on' : 'off', (o) => this.settings.set(key, (o === 'on') !== flip));
     const range = (label: string, key: NumericKey, min: number, max: number, step: number, show: (n: number) => string): void => {
       const out = el('output', '', { text: show(v[key]) });
@@ -302,6 +302,7 @@ export class PauseMenu {
     el('p', 'fine', { parent: list, text: `${running === v.quality ? '' : `Running at ${running} for now, to keep up. Pick a quality to change that. `}Drawn by ${gpu || 'an unnamed graphics chip'}, ${Math.round(fps)} frames a second.` });
     toggle('Motion blur', 'motionBlur');
     toggle('Blood and gore', 'gore');
+    toggle('Storms and power cuts (from the next match)', 'weather');
     toggle('Invert Y-axis', 'invertY');
     toggle('Controller vibration', 'vibration');
     range('Mouse sensitivity', 'mouseSensitivity', 0.1, 4, 0.05, (n) => n.toFixed(2));

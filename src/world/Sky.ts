@@ -31,7 +31,7 @@ export function createSky(sunDir: Vector3): Mesh<SphereGeometry, ShaderMaterial>
     fog: false,
     uniforms: {
       sunDir: { value: sunDir }, time: { value: 0 }, disc: { value: 26 }, zenith: v(), mid: v(), low: v(), east: v(), glow: v(), cloudLit: v(), cloudDark: v(),
-      cover: { value: 0.5 }, steps: { value: 0 }, tNoise: { value: (noise ??= cloudNoise()) },
+      cover: { value: 0.5 }, bolt: { value: 0 }, steps: { value: 0 }, tNoise: { value: (noise ??= cloudNoise()) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -44,7 +44,7 @@ export function createSky(sunDir: Vector3): Mesh<SphereGeometry, ShaderMaterial>
       varying vec3 vDir;
       uniform float disc;
       uniform vec3 sunDir, zenith, mid, low, east, glow, cloudLit, cloudDark;
-      uniform float time, cover;
+      uniform float time, cover, bolt;
       uniform int steps;
       uniform sampler2D tNoise;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -107,6 +107,8 @@ export function createSky(sunDir: Vector3): Mesh<SphereGeometry, ShaderMaterial>
           col = mix(col, lit, cloud * 0.88);
         }
         if (d.y < 0.0) col = mix(horizon, vec3(0.12, 0.10, 0.11), smoothstep(0.0, -0.25, d.y));
+        // Lightning lights the cloud from inside, brightest around one spot.
+        if (bolt > 0.0) col += bolt * vec3(0.5, 0.58, 0.78) * (0.12 + 0.95 * fbm(d.xz / (abs(d.y) + 0.2) * 1.6 + 9.0) * smoothstep(-0.05, 0.15, d.y)) * (0.35 + 0.65 * smoothstep(-0.4, 0.9, dot(d.xz, vec2(sin(floor(time * 0.31) * 2.4), cos(floor(time * 0.31) * 2.4)))));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });

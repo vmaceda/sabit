@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type InterleavedBufferAttribute, LineSegments, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Points, RepeatWrapping,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type InterleavedBufferAttribute, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Points, RepeatWrapping,
   SRGBColorSpace, ShaderMaterial, type Texture, TextureLoader, Vector3, ShaderChunk,
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -11,6 +11,7 @@ import { laundryMaterial } from '../Laundry';
 import type { Look } from '../Look';
 import type { MaterialLibrary } from '../MaterialLibrary';
 import { type Wear, weather } from '../Surface';
+import { MAINS } from '../../core/Lamps';
 import { CELL, CELLS } from './Grid';
 import type { Kit, PlacedModel } from './Kit';
 
@@ -330,6 +331,7 @@ export class ModelPainter {
       const m = new MeshBasicMaterial({ vertexColors: true });
       m.onBeforeCompile = this.crust(lamps > 0 ? 1.15 : 1.6);
       m.customProgramCacheKey = () => `lava-${lamps > 0}`;
+      m.userData.natural = true;
       return m;
     }
     if (name === 'laundry') return laundryMaterial(this.mats.wind);
@@ -621,8 +623,10 @@ export class ModelPainter {
  */
 function rooms(lamps: number): NonNullable<Material['onBeforeCompile']> {
   return (shader) => {
+    shader.uniforms.mainsPower = MAINS;
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
       vec3 roomLight;
+      uniform float mainsPower;
       float roomHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       vec3 room(vec3 at, vec3 ray, vec3 n) {
         vec3 along = vec3(-n.z, 0.0, n.x);
@@ -669,7 +673,7 @@ function rooms(lamps: number): NonNullable<Material['onBeforeCompile']> {
           if (dot(n.xz, n.xz) > 0.5 && max(vColor.r, max(vColor.g, vColor.b)) < 0.045) diffuseColor.rgb = clamp(room(at, ray, normalize(vec3(n.x, 0.0, n.z))) * 0.42, 0.0, 1.0);
           roomLight = clamp(roomLight, 0.0, 4.0);
         }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += roomLight;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += roomLight * mainsPower;');
   };
 }
 
@@ -718,43 +722,4 @@ export function ashfall(strength: number, embers: number): Points {
   ash.renderOrder = 900;
   ash.onBeforeRender = () => { time.value = (performance.now() / 1000) % 1000; };
   return ash;
-}
-
-/** Streaks that fall around the camera wherever it goes. */
-export function rainfall(strength: number): LineSegments {
-  const n = Math.round(2600 * strength);
-  const seed = new Float32Array(n * 6);
-  const end = new Float32Array(n * 2);
-  const random = mulberry32(7);
-  for (let i = 0; i < n; i++) {
-    const at = [random(), random(), random()];
-    seed.set([...at, ...at], i * 6);
-    end[i * 2 + 1] = 1;
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(seed, 3));
-  g.setAttribute('end', new BufferAttribute(end, 1));
-  const time = { value: 0 };
-  const rain = new LineSegments(g, new ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { time },
-    vertexShader: `
-      attribute float end;
-      uniform float time;
-      varying float fade;
-      void main() {
-        vec3 box = vec3(26.0, 15.0, 26.0);
-        vec3 p = position * box + vec3(0.7 * time, -15.0 * time * (0.85 + 0.3 * position.x), 0.3 * time);
-        p = mod(p - cameraPosition, box) - box * vec3(0.5, 0.45, 0.5) + cameraPosition;
-        fade = smoothstep(13.0, 5.0, distance(p.xz, cameraPosition.xz)) * smoothstep(0.7, 2.2, distance(p, cameraPosition));
-        p += vec3(-0.02, 0.42, -0.01) * end;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: `
-      varying float fade;
-      void main() { gl_FragColor = vec4(0.62, 0.68, 0.8, 0.2 * fade); }`,
-  }));
-  rain.frustumCulled = false;
-  rain.renderOrder = 900;
-  rain.onBeforeRender = () => { time.value = (performance.now() / 1000) % 1000; };
-  return rain;
 }

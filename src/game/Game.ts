@@ -27,6 +27,12 @@ import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
 import { ROCKET, Rockets } from '../weapons/Rockets';
 import { Cables } from '../world/Cables';
+import { Flood } from '../world/Flood';
+import { Mains } from '../world/Mains';
+import { Rain, Roofs } from '../world/Rain';
+import type { Look } from '../world/Look';
+import { DEEP, Weather, climateOf, eased, forecast, indoors, mixLook, stormy, unlit } from '../world/Weather';
+import { MAINS } from '../core/Lamps';
 import { Fires, flameSize } from '../world/Fires';
 import { Structures } from '../world/Structures';
 import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
@@ -89,6 +95,16 @@ export class Game {
   readonly fx: Effects;
   readonly cables: Cables;
   readonly fires: Fires;
+  readonly weather = new Weather();
+  private readonly flood = new Flood();
+  private readonly mains = new Mains();
+  private readonly roofs: Roofs;
+  private readonly rain: Rain;
+  /** The look of the stage in fair weather, under the storm and without power, and which of it is on screen. */
+  private readonly skies = { storm: null as Look | null, shown: '', baked: 0 };
+  private readonly gust = new Vector3();
+  private heading = 0;
+  private litter = 0;
   readonly pickups: Pickups;
   readonly accolades: Accolades;
   readonly hud: HUD;
@@ -155,6 +171,8 @@ export class Game {
     this.structures = new Structures(physics, this.destruction, this.fx, mats);
     this.cables = new Cables(physics);
     this.fires = new Fires(physics);
+    this.roofs = new Roofs(physics);
+    this.rain = new Rain(1, 0.3, this.roofs);
     this.structures.onMaterial = (m) => this.engine.registerMaterial(m);
     this.zip = new ZipLineSystem(physics, this.events, this.input);
     this.launchers = new HipLaunchers(this.engine, this.zip);
@@ -171,7 +189,7 @@ export class Game {
     this.dress();
     this.structures.enter(this.district.group, this.district.frames, this.district.overhang);
     this.structures.warm();
-    this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.rockets.group, this.structures.group, this.cables.group, this.zip.group, this.bots.group, this.pickups.group);
+    this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.rockets.group, this.structures.group, this.cables.group, this.flood.mesh, this.rain.mesh, this.zip.group, this.bots.group, this.pickups.group);
     this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), ...this.rockets.materials(), ...this.structures.materials(), plateMaterial('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
     this.engine.registerScene();
     this.engine.initPipeline(mats.puddles, mats.wetness);
@@ -265,6 +283,7 @@ export class Game {
 
   /** Takes the old map down, frees its memory and puts up the new one. */
   private settle(to: StageChoice, name: string, stages: [typeof import('../world/stages/index'), typeof import('../world/stages/StageBuilder')] | null, models: StageModels | null = null, place: PlaceAssets | null = null): void {
+    this.calm();
     // Planned first: if that fails, the old map still stands.
     const plan = stages?.[0].plan(to.id, to.seed);
     this.clearField();
@@ -297,7 +316,9 @@ export class Game {
     this.district.group.add(group);
     this.cables.enter([...(this.district.wires ?? []), ...wires], this.mats.rubber);
     this.fires.clear();
-    this.fires.rain = this.district.look.rain ?? 0;
+    this.mains.enter(this.district.group);
+    this.skies.storm = null;
+    this.skies.shown = '';
     this.fx.marks.grime.set(stains);
   }
 
@@ -341,6 +362,10 @@ export class Game {
     this.clearField();
     this.structures.reset();
     this.cables.reset();
+    this.calm();
+    this.roofs.measure();
+    if (this.settings.values.weather) this.weather.begin(forecast(climateOf(this.stage.id), 1800));
+    this.heading = rand(0, 6.283);
     this.destruction.restoreAll();
     this.vehicles.restoreAll();
     if (mode === 'teams' || mode === 'deathmatch') this.history.push(this.stage.id);
@@ -417,6 +442,7 @@ export class Game {
     this.fires.clear();
     this.structures.reset();
     this.cables.reset();
+    this.calm();
     this.destruction.restoreAll();
     this.vehicles.restoreAll();
     this.grenades.clear();
@@ -520,6 +546,8 @@ export class Game {
     const world = dt * this.focus.scale;
     const body = dt * this.focus.playerScale;
     this.engine.timeScale = this.focus.scale;
+    if (this.state === 'playing') this.weather.update(world);
+    this.blow(body);
     if (this.player.alive) {
       this.player.fixedUpdate(body);
       if (this.player.position.y < (this.district.water ?? -Infinity)) this.fishOut();
@@ -546,6 +574,64 @@ export class Game {
     if (this.state === 'playing') this.director(world, dt);
   }
 
+  /** Fair weather, dry streets, and the lights on. */
+  private calm(): void {
+    this.weather.begin([]);
+    this.sky(0);
+  }
+
+  /** Wind and water on people. */
+  private blow(dt: number): void {
+    const { weather, player, gust, flood } = this;
+    const t = this.clock;
+    gust.set(Math.sin(this.heading + Math.sin(t * 0.13) * 0.5), 0, Math.cos(this.heading + Math.sin(t * 0.13) * 0.5)).multiplyScalar(weather.storm * (6 + 3 * Math.sin(t * 0.7) + 2 * Math.sin(t * 1.9)));
+    if (player.alive && player.airborne) player.velocity.addScaledVector(gust, 0.42 * dt);
+    const level = flood.mesh.visible ? flood.level : -99;
+    this.bots.water = level;
+    player.wade = player.position.y < level - 0.1 ? 0.72 : 1;
+  }
+
+  /** Puts the weather on screen. Costs nothing in fair weather. */
+  private sky(dt: number): void {
+    const { weather, district, engine, skies, rain, flood } = this;
+    const base = district.look;
+    const inside = indoors(this.stage.id);
+    const [storm, power] = [eased(weather.storm), weather.power];
+    const key = `${district.look.id} ${storm.toFixed(3)} ${power}`;
+    if (key !== skies.shown) {
+      const fair = weather.storm <= 0 && power >= 1;
+      if (!fair || skies.shown.length) {
+        // The mirror image of the sky follows in a few steps.
+        const step = Math.round(storm * 4) + (power < 0.5 ? 10 : 0);
+        const bake = step !== skies.baked || fair;
+        skies.baked = step;
+        const under = storm > 0 ? mixLook(base, skies.storm ??= stormy(base), storm) : base;
+        const now = power < 1 ? mixLook(unlit(under, inside), under, power) : under;
+        engine.blend(now, bake);
+        this.fx.shade(now);
+        this.mains.set(power);
+        MAINS.value = power;
+      }
+      skies.shown = key;
+      if (!base.polish) this.mats.wetness.value = Math.max(base.wet, weather.storm, Math.min(1, weather.water * 3));
+      const falls = Math.max(base.rain ?? 0, storm);
+      this.audio.rain = Math.max(falls, base.drumming ?? 0);
+      this.fires.rain = falls;
+    }
+    engine.lightning = weather.flash;
+    this.audio.gale = storm;
+    rain.mesh.visible = storm > 0.02;
+    rain.amount.value = storm;
+    rain.lean.value.set(this.gust.x, this.gust.z).multiplyScalar(0.055);
+    if (rain.mesh.visible && dt > 0) {
+      const eye = engine.camera.position;
+      this.roofs.measure(2);
+      for (this.litter += dt * 26 * storm; this.litter > 1; this.litter--) if (!this.roofs.over(eye.x, eye.y, eye.z)) this.fx.gale(eye, this.gust, storm);
+    }
+    flood.set(weather.water > 0 ? eased(weather.water) * DEEP : -1, storm, dt);
+    engine.atmosphere.flood.value = flood.mesh.visible ? flood.level : 0;
+  }
+
   private frame(dt: number, alpha: number): void {
     this.input.update(dt);
     const playing = this.state === 'playing';
@@ -555,7 +641,8 @@ export class Game {
       else this.playerFrame(dt);
     }
     const sim = this.state === 'paused' ? 0 : dt * focus.scale;
-    this.mats.wind.value += sim;
+    this.mats.wind.value += sim * (1 + 1.6 * this.weather.storm);
+    this.sky(sim);
     if (this.state !== 'title') {
       if (playing) focus.update(dt, player.speed, this.zip.attached > 0, player.airborne);
       const zoom = this.weapons.zoom;
@@ -1269,7 +1356,20 @@ export class Game {
       input.rumble(0.75, 0.35, 170);
       fx.steam(player.chest, dir.clone().negate(), 26);
     };
-    player.onStep = () => audio.step();
+    player.onStep = () => {
+      if (player.wade >= 1) { audio.step(); return; }
+      audio.wade();
+      fx.slosh(player.position.clone().setY(this.flood.level), 1);
+    };
+    this.weather.onStrike = (delay) => audio.thunder(delay);
+    this.weather.onCue = (cue) => {
+      commentator.cue(cue);
+      const said = { typhoon: 'TYPHOON COMING IN', flood: 'THE STREETS ARE FLOODING', brownout: 'BROWNOUT!', powerBack: 'POWER IS BACK', stormOver: 'THE STORM IS PASSING' }[cue];
+      if (said) hud.announce(said);
+      if (cue === 'brownout') { audio.mains(false); this.cables.cut(); }
+      else if (cue === 'powerBack') audio.mains(true);
+      else if (cue === 'typhoon') audio.thunder(2);
+    };
     player.onJump = () => audio.jump();
     player.onLand = (s) => { audio.land(s); if (s > 13) { player.addShake(clamp(s / 90, 0, 0.4)); input.rumble(clamp(s / 40, 0, 0.8), 0.2, 90); } };
     fx.onCasingBounce = (at) => audio.casing(at);

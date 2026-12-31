@@ -39,6 +39,8 @@ export class PlayerController {
   sprinting = false;
   aiming = false;
   mobility = 1;
+  /** Below 1 when wading. */
+  wade = 1;
   /** Eased 0..1 strafe lean for the camera and viewmodel. */
   lean = 0;
   bobPhase = 0;
@@ -245,7 +247,7 @@ export class PlayerController {
       }
     }
 
-    const max = (this.aiming ? WALK * 0.62 : this.sprinting ? SPRINT : WALK) * this.mobility;
+    const max = (this.aiming ? WALK * 0.62 : this.sprinting ? SPRINT : WALK) * this.mobility * this.wade;
     if (wasGrounded && v.y <= 0.5) {
       const speed = Math.hypot(v.x, v.z);
       const friction = this.sliding ? 0.55 : 9.5;

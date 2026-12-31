@@ -5,6 +5,8 @@ export interface Settings {
   motionBlur: boolean;
   /** Blood, wounds and flying parts. */
   gore: boolean;
+  /** Storms, floods and power cuts in the middle of a match. */
+  weather: boolean;
   invertY: boolean;
   vibration: boolean;
   touchControls: 'auto' | 'on' | 'off';
@@ -87,6 +89,7 @@ const defaults = (): Settings => ({
   quality: isTouchDevice() ? 'low' : 'high',
   motionBlur: true,
   gore: true,
+  weather: true,
   invertY: false,
   vibration: true,
   touchControls: 'auto',

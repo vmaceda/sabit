@@ -5,6 +5,7 @@ import {
 import { Layer, type Physics } from '../../core/Physics';
 import { mulberry32 } from '../../core/math';
 import type { Wire } from '../Cables';
+import { Rain } from '../Rain';
 import { hangWashing, pennant } from '../Laundry';
 import { Batcher } from '../Batcher';
 import { defineCommonProps } from '../CommonProps';
@@ -20,7 +21,7 @@ import { turn } from './Checks';
 import type { Item, PlacedWire } from './Kit';
 import { stageMaterials } from './StageTextures';
 import { breakables } from './Breakables';
-import { ModelPainter, type StageModels, ashfall, rainfall } from './StageModels';
+import { ModelPainter, type StageModels, ashfall } from './StageModels';
 import { type StagePlan, VEHICLE_SIZE } from './index';
 
 export { loadStageModels } from './StageModels';
@@ -74,7 +75,7 @@ export class StageBuilder {
       painted = this.painter.paint(kit);
       this.group.add(painted);
     }
-    if (plan.look.rain) this.group.add(rainfall(plan.look.rain));
+    if (plan.look.rain) this.group.add(new Rain(plan.look.rain).mesh);
     if (plan.look.ash) this.group.add(ashfall(plan.look.ash.fall, plan.look.ash.embers));
     if (!drawn) for (const l of kit.lights) {
       const p = new PointLight(l.color, l.power, l.reach, 2);
