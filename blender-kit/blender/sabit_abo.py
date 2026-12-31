@@ -101,8 +101,16 @@ def lumps(x, z, k=1.0):
     return 0.5 * np.sin(x * 1.9 + 1.3 * np.sin(z * 1.1 + 0.7)) + 0.3 * np.sin(z * 2.7 + 1.7 * np.sin(x * 1.6)) + 0.2 * np.sin(x * 5.1 + z * 4.3)
 
 
+def coarse(m):
+    """0 close by; 1 and 2 in the models for further away, which build_kit.py makes."""
+    return getattr(m, 'level', 0)
+
+
 def field(m, mat, xs, zs, height, tint=(1, 1, 1), inside=None):
     """A surface over a grid. height(x, z) and tint(x, z) take whole arrays."""
+    if coarse(m):                                                                        # the ash may not eat what the houses need
+        xs, zs = [np.asarray(q)[np.unique(np.linspace(0, len(q) - 1, max(2, round((len(q) - 1) / (2, 5)[coarse(m) - 1]) + 1)).round().astype(int))] for q in (xs, zs)]
+        inside = None
     X, Z = np.meshgrid(xs, zs)
     Y = height(X, Z)
     v = np.stack([X, Y, Z], -1).reshape(-1, 3)
@@ -118,7 +126,9 @@ def field(m, mat, xs, zs, height, tint=(1, 1, 1), inside=None):
 
 def mound(m, x, z, r, h, seed, mat=ASH, tint=(1, 1, 1), y=0.0, sides=12, squash=1.0):
     """A drift: steep at the top, running out thin."""
-    v, k = [(0, h * (0.95 + 0.1 * _rnd(seed)), 0)], 5
+    v, k = [(0, h * (0.95 + 0.1 * _rnd(seed)), 0)], (5, 3, 2)[coarse(m)]
+    sides = max(6, sides // (1, 1.5, 2)[coarse(m)] // 1) if coarse(m) else sides
+    sides = int(sides)
     for j in range(1, k + 1):
         s = j / k
         for i in range(sides):
@@ -133,6 +143,8 @@ def mound(m, x, z, r, h, seed, mat=ASH, tint=(1, 1, 1), y=0.0, sides=12, squash=
 
 def skirt(m, F, seed, top=0.5, out=0.8, base=0.14):
     """Ash blown against the foot of a wall, in the frame of that wall."""
+    if coarse(m) == 2:
+        return
     n = max(3, round(F.w / 0.8))
     xs = np.linspace(-F.w / 2, F.w / 2, n + 1)
     v, f = [], []
@@ -164,8 +176,10 @@ def wall(m, F, y0, y1, tint, holes, seed, mat=PLASTER, reveal=0.2, burnt=0.0):
         for p, q in zip(marks, marks[1:]):
             out += list(np.linspace(p, q, max(1, math.ceil((q - p) / step - 0.2)) + 1)[1:])
         return np.array(out)
-    xs = cuts(-F.w / 2, F.w / 2, [q for h in holes for q in h[:2]], 1.15)
-    ys = cuts(y0, y1, [q for h in holes for q in h[2:4]], 1.0)
+    if coarse(m) == 2:                                                                   # from afar the openings lie on the wall
+        holes = []
+    xs = cuts(-F.w / 2, F.w / 2, [q for h in holes for q in h[:2]], (1.15, 3, 5)[coarse(m)])
+    ys = cuts(y0, y1, [q for h in holes for q in h[2:4]], (1.0, 3, 5)[coarse(m)])
     X, Y = np.meshgrid(xs, ys)
     wx = F.at[0] + X * math.cos(F.yaw)
     wz = F.at[2] - X * math.sin(F.yaw)
@@ -252,6 +266,10 @@ def grille(m, a, b, p, q, z):
         m.box(METAL, b - a, 0.022, 0.022, ((a + b) / 2, y, z + 0.005), tint=IRON * 1.5, skip=('-x', '+x', '-z'))
 
 
+SHUTTERS = ['#8a9a96', '#5f7f8c', '#9a8a6a', '#8c5a48', '#77808a']
+DOORS = ['#6a4a34', '#4c5a50', '#7a3b2e', '#5a6470']
+
+
 def shutter(m, a, b, p, q, z, hue, seed):
     """A roll-up door: ribbed steel, ash on every rib, sometimes bent or left half open."""
     up = 0.75 if _rnd(seed, 8) > 0.8 else 0.0
@@ -284,7 +302,7 @@ def door(m, a, b, p, q, z, seed):
         R = np.array([[math.cos(0.16), -math.sin(0.16), 0], [math.sin(0.16), math.cos(0.16), 0], [0, 0, 1]])
         m.box(TIMBER, (b - a) * 0.82, (q - p) * 0.9, 0.04, ((a + b) / 2 + 0.05, (p + q) / 2 - 0.08, z - 0.08), R, WOOD * 1.3, skip=('-z',))
         return
-    hue = lin(pick(['#6a4a34', '#4c5a50', '#7a3b2e', '#5a6470'], seed, 13))
+    hue = lin(pick(DOORS, seed, 13))
     m.box(TIMBER if r < 0.65 else PAINT, b - a, q - p, 0.05, ((a + b) / 2, (p + q) / 2, z), tint=WOOD * 1.5 if r < 0.65 else hue, skip=('-z',))
     for i in range(2):
         for j, (u, w) in enumerate(((0.12, 0.42), (0.5, 0.9))):
@@ -293,9 +311,26 @@ def door(m, a, b, p, q, z, seed):
     m.lathe(METAL, [(0.03, -0.03), (0.035, 0.0), (0.0, 0.03)], 8, (b - 0.1, p + (q - p) * 0.46, z + 0.06), np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float), STEEL_COL * 1.5, caps=(False, False))
 
 
+def flat_opening(m, h, seed):
+    """The same from afar: a panel with its slats painted on, or with one colour."""
+    a, b, p, q, kind = h
+    r = _rnd(seed, 12)
+    hue = {'shutter': lin(pick(SHUTTERS, seed, 4)), 'boards': WOOD * 1.2, 'burnt': np.array((0.005,) * 3)}.get(kind, ASH_COL * 0.28)
+    if kind == 'door':
+        hue = np.array((0.006,) * 3) if r < 0.25 else WOOD * 1.4 if r < 0.65 else lin(pick(DOORS, seed, 13))
+    n = 1 if coarse(m) == 2 or kind in ('door', 'burnt') else round((q - p) / 0.16)
+    ys = np.linspace(p, q, n + 1)
+    v = [(x, y, 0.02 if coarse(m) == 2 else -0.12) for j in range(n) for y in ys[j:j + 2] for x in (a, b)]
+    low = [np.clip(1 - (w[1] - p) / 1.0, 0, 1) * 0.5 * (kind == 'shutter') for w in v]
+    c = [(hue * (0.92 if n == 1 else 0.6 if i % 4 < 2 else 1.25)) * (1 - k) + ASH_COL * k for i, k in enumerate(low)]
+    m.add(PAINT, v, [(4 * j, 4 * j + 1, 4 * j + 3, 4 * j + 2) for j in range(n)], tint=np.array(c))
+
+
 def opening(m, h, seed):
     a, b, p, q, kind = h
     z = -0.16
+    if coarse(m) and kind != 'boards' or coarse(m) == 2:
+        return flat_opening(m, h, seed)
     if kind == 'burnt':
         quad(m, PAINT, a, b, p, q, -0.2, np.array((0.005, 0.005, 0.005)))
         for i in range(3):                                                             # what is left of the frame
@@ -312,7 +347,7 @@ def opening(m, h, seed):
     elif kind == 'boards':
         boards(m, a, b, p, q, -0.12, seed)
     elif kind == 'shutter':
-        shutter(m, a, b, p, q, -0.12, lin(pick(['#8a9a96', '#5f7f8c', '#9a8a6a', '#8c5a48', '#77808a'], seed, 4)), seed)
+        shutter(m, a, b, p, q, -0.12, lin(pick(SHUTTERS, seed, 4)), seed)
     elif kind == 'door':
         door(m, a, b, p, q, z, seed)
     if kind in ('burnt', 'louvre', 'grille', 'boards'):                                # a sill with ash on it
@@ -344,16 +379,16 @@ def yero_roof(m, i, seed):
     m.push(i['x'], i['y'] - h / 2, i['z'], i['yaw'])
     over, side = 0.34, 0.26
     L = math.hypot(h, d / 2)
-    n = max(3, round((w + 2 * side) / 0.92))
+    n = max(3, round((w + 2 * side) / (0.92, 1.4, 2.4)[coarse(m)]))
     x0, step = -w / 2 - side, (w + 2 * side) / n
     end = 1 + over / L
     for s in (-1, 1):
         at = lambda x, t, up=0.0: (x, h * (1 - t) + 0.03 + up, s * d / 2 * t)
         v, f, c, uv = [], [], [], []
         for a in range(n):
-            for b, (t0, t1) in enumerate(((0.0, 0.54), (0.5, end))):
+            for b, (t0, t1) in enumerate(((0.0, 0.54), (0.5, end)) if coarse(m) < 2 else ((0.0, end),)):
                 r = _rnd(seed, a, b, s)
-                if r > 0.965:
+                if r > 0.965 and not coarse(m):
                     continue
                 hue = np.array((1.0, 0.98, 0.95)) * (0.75 + 0.4 * r) if r < 0.72 else np.array((1.0, 0.62, 0.42)) * (0.55 + 0.4 * _rnd(a, seed))
                 lift = 0.012 * (1 - b) + 0.05 * (r > 0.93)
@@ -367,14 +402,14 @@ def yero_roof(m, i, seed):
         under = [at(x0, 0, -0.03), at(-x0, 0, -0.03), at(-x0, end, -0.03), at(x0, end, -0.03)]
         m.add(PAINT, under, [(0, 1, 2, 3)[::s]], tint=np.array((0.018, 0.017, 0.016)))
         # ash: the same slope with a thickness that goes below nothing where the sheet is bare
-        ts, xs = np.linspace(0.04, end + 0.01, 7), np.linspace(x0 + 0.02, -x0 - 0.02, max(5, round(w / 0.75)))
+        ts, xs = np.linspace(0.04, end + 0.01, (7, 4, 3)[coarse(m)]), np.linspace(x0 + 0.02, -x0 - 0.02, max((5, 4, 3)[coarse(m)], round(w / (0.75, 1.5, 3)[coarse(m)])))
         v = []
         for t in ts:
             for x in xs:
                 k = 0.10 + 0.13 * lumps(x + i['x'] + seed * 40, t * 4 + i['z'], 1.1) - 0.2 * max(0, 0.4 - t) - 0.10 * _rnd(seed, 41)
                 v.append(at(x, t, min(k, 0.24) - (0.05 if t > end or t < 0.05 else 0)))
         nx = len(xs)
-        m.add(ASH, v, [(j * nx + a, (j + 1) * nx + a, (j + 1) * nx + a + 1, j * nx + a + 1)[::s] for j in range(6) for a in range(nx - 1)], tint=(1.02, 1.01, 1.0), smooth=True)
+        m.add(ASH, v, [(j * nx + a, (j + 1) * nx + a, (j + 1) * nx + a + 1, j * nx + a + 1)[::s] for j in range(len(ts) - 1) for a in range(nx - 1)], tint=(1.02, 1.01, 1.0), smooth=True)
         m.box(TIMBER, w + 2 * side, 0.17, 0.035, (0, h * (1 - end) - 0.03, s * d / 2 * end), tint=WOOD * 0.9)
     m.box(YERO, w + 2 * side, 0.05, 0.42, (0, h + 0.035, 0), tint=(0.8, 0.76, 0.72), skip=('-y',))
     for s in (-1, 1):                                                                  # gable ends
@@ -611,6 +646,10 @@ def stone(m, at, r, seed, cuts=0, squash=0.75, tint=(1.3, 1.3, 1.35), detail=0, 
                 d, e, f = half(a, b), half(b, c), half(c, a)
                 G += [(a, d, f), (d, b, e), (f, e, c), (d, e, f)]
             _ico.append((np.array(V), G))
+    if coarse(m):
+        if r < 0.3 and coarse(m) == 2:
+            return
+        detail = max(0, detail - 1)
     V, F = _ico[detail]
     q = V * 1.0
     n = 1 + rough * np.sin(q[:, 0] * 3.1 + seed * 5) * np.sin(q[:, 1] * 2.7 + seed * 3) + rough * 0.7 * np.sin(q[:, 2] * 4.3 + seed * 7 + q[:, 0] * 2)
@@ -710,7 +749,7 @@ def tower(m, items):
                 rows = round(h / 0.52)
                 for j in range(rows):
                     l = 0.62 if j % 2 else 0.4
-                    m.box(STONE, l, h / rows - 0.025, 0.1, (s * (W / 2 - l / 2 + 0.05), -h / 2 + h * (j + 0.5) / rows, 0.02), tint=base * (0.95 + 0.35 * _rnd(j, s, k + n)), skip=('-z',), bevel=0.02)
+                    m.box(STONE, l, h / rows - 0.025, 0.1, (s * (W / 2 - l / 2 + 0.05), -h / 2 + h * (j + 0.5) / rows, 0.02), tint=base * (0.95 + 0.35 * _rnd(j, s, k + n)), skip=('-z',))
             for q in range(7):                                                           # weeds of soot and rain below the ledge, and holes where stones fell out
                 x = (_rnd(q, k, n) - 0.5) * W * 0.8
                 if _rnd(q, k + 9, n) > 0.7:
@@ -1482,6 +1521,8 @@ def _shared():
 
 # ------------------------------------------------------------------ for stage_sheets.py
 MODEL = 'AboModel'
+GROUND = ASH
+SHARE = (1.0, 0.33, 0.14)               # of the triangles of a block, near to far: ash packs badly, so the middle level is leaner than elsewhere
 SHEET = dict(
     title='ABO', under='Two times of day under the volcano: grey noon with ash falling, and a night lit by the lava.',
     times=dict(ash_noon='A high, dull sun, ash in the air, no colour left', glowing_night='The mountain lights the clouds; lamps at 0.7'),

@@ -180,7 +180,7 @@ def ash_dusted_yero(out):
 def scorched_plaster(out):
     """Heat-crazed plaster, soot fans, blown patches down to hollow block, ash caught on ledges."""
     set_tile(2.0)
-    broad = spectral(4401, 2.2, 1, 20)
+    broad = spectral(4401, 1.0, 4, 24)                              # as on the roofs: nothing wide, or a big wall shows the repeat
     mid = spectral(4402, 1.8, 8, 220)
     fine = spectral(4403, 1.0, 100, 1000)
 
@@ -189,8 +189,9 @@ def scorched_plaster(out):
     craze = smooth(0.055, 0.010, d_crk[..., 1] - d_crk[..., 0] + (fine - 0.5) * 0.02)
 
     # Blown patches revealing masonry block behind plaster
-    patch_field = broad * 0.65 + mid * 0.35
-    blown = smooth(0.68, 0.76, patch_field)
+    patch_field = spectral(4407, 1.3, 5, 90) * 0.7 + mid * 0.3
+    q = float(np.quantile(patch_field, 0.975))                      # small ones, a fortieth of the wall
+    blown = smooth(q, q + 0.05, patch_field)
     # Faint block courses inside blown patches
     bx = np.abs((xx * 4.0 + (yy * 8.0).astype(int) * 0.5) % 1.0 - 0.5)
     by = np.abs((yy * 8.0) % 1.0 - 0.5)
@@ -198,9 +199,9 @@ def scorched_plaster(out):
 
     # Soot fans rising up the wall (periodic in yy so the tile wraps seamlessly)
     soot_wave = 0.5 + 0.5 * np.cos(PI2 * (yy * 2.0 + spectral(4406, 2.0, 1, 10) * 0.6))
-    soot = smooth(0.46, 0.80, spectral(4405, 2.0, 2, 40, (2, 1)) * 0.70 + soot_wave * 0.30) * (1.0 - blown * 0.4)
+    soot = smooth(0.46, 0.80, spectral(4405, 1.2, 4, 40, (2, 1)) * 0.88 + soot_wave * 0.12) * (1.0 - blown * 0.4)
     # Ash caught on horizontal micro-ledges / top of blown plaster lips
-    ash_ledge = smooth(0.62, 0.70, patch_field) * (1.0 - blown) * 0.7 + smooth(0.75, 0.90, mid) * 0.25
+    ash_ledge = smooth(q - 0.05, q, patch_field) * (1.0 - blown) * 0.7 + smooth(0.75, 0.90, mid) * 0.25
 
     h = (
         0.015 * (1.0 - blown)
@@ -215,7 +216,7 @@ def scorched_plaster(out):
     block_col = ramp(np.clip(mid * 0.6 + fine * 0.4, 0, 1),
                      (0.0, '#4f4b47'), (0.6, '#65605b'), (1.0, '#7a746d'))
     col = mix(plaster_col, block_col, blown)
-    col = mix(col, hexc('#2f2b28'), soot * 0.78)
+    col = mix(col, hexc('#4a443f'), soot * 0.3)
     col = mix(col, hexc('#292522'), craze * 0.55)
     col = mix(col, hexc('#76726d'), ash_ledge * 0.55)
 
