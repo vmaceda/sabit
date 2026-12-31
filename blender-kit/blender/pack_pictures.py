@@ -16,17 +16,19 @@ FRAMES, ROWS, CELL = 48, 6, 256
 
 
 def outfits(place):
-    out = os.path.join(GAME, 'outfits', place)
+    own = place == 'manila'                                         # the first stage: no team map, and names of its own
+    maps = os.path.join(KIT, 'characters', 'maps') if own else os.path.join(KIT, 'stages', place, 'characters', 'maps')
+    out = GAME if own else os.path.join(GAME, 'outfits', place)
     os.makedirs(out, exist_ok=True)
     for kind in ('enforcer', 'marksman', 'raider'):
-        for name, size, q in (('base', 1024, 80), ('normal', 1024, 78), ('orm', 1024, 72), ('team', 512, 72)):
-            im = Image.open(os.path.join(KIT, 'stages', place, 'characters', 'maps', f'{kind}_{name}.webp'))
+        for name, size, q in (('base', 1024, 80), ('normal', 1024, 78), ('orm', 1024, 72), ('team', 512, 72))[:3 if own else 4]:
+            im = Image.open(os.path.join(maps, f'{kind}_{name}.webp'))
             im = im.convert('L' if name == 'team' else 'RGB').resize((size, size), Image.BOX)
             if name == 'normal':                                    # averaging shortens them
                 a = np.asarray(im).astype(np.float32) / 127.5 - 1
                 a /= np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-4)
                 im = Image.fromarray(np.clip((a + 1) * 127.5 + 0.5, 0, 255).astype(np.uint8))
-            im.save(os.path.join(out, f'{kind}_{name}.webp'), quality=q, method=6)
+            im.save(os.path.join(out, f'{"fighter_" if own else ""}{kind}_{name}.webp'), quality=q, method=6)
 
 
 def cells(file, size, mode):

@@ -17,7 +17,7 @@ const WORLD_SHARE = 0.24;
 /** Where the clip picks up for a second plate: the hand is already off the gun. */
 const NEXT_FROM = 0.2;
 /** Any of these puts the plate away and gets on with it. */
-const BREAKS: readonly Action[] = ['fire', 'ads', 'reload', 'swap', 'prevWeapon', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'melee', 'grenade'];
+const BREAKS: readonly Action[] = ['fire', 'ads', 'reload', 'swap', 'prevWeapon', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'weapon5', 'melee', 'grenade'];
 
 /** Armor plates: carried from the ground, then pushed into the vest by hand. */
 export class ArmorSystem {

@@ -24,8 +24,55 @@ const blank = (): Data3DTexture => {
 export class Lamps {
   readonly uniforms = { lampTint: { value: blank() }, lampFrom: { value: blank() } };
 
+  private lamps: readonly Lamp[] = [];
+  private strength = 0;
+  /** As it was with every lamp burning. */
+  private whole: Uint16Array | null = null;
+
+  /** Puts out the lamps that hung on something that is gone. Only the squares they reached are touched, so it costs nothing worth mentioning. */
+  putOut(where: (l: Lamp) => boolean): void {
+    const out = this.lamps.filter(where);
+    if (!out.length) return;
+    this.lamps = this.lamps.filter((l) => !out.includes(l));
+    const t = this.uniforms.lampTint.value;
+    const tint = t.image.data as Uint16Array;
+    this.whole ??= tint.slice();
+    const { fromHalfFloat: read, toHalfFloat: half } = DataUtils;
+    const c = new Color();
+    for (const l of out) {
+      c.set(l.color);
+      const mean = (c.r + c.g + c.b) / 3;
+      const span = (v: number, o: number, count: number): [number, number] => [Math.max(0, Math.floor((v - l.reach - o) / CELL)), Math.min(count - 1, Math.ceil((v + l.reach - o) / CELL))];
+      const [x0, x1] = span(l.x, ORIGIN.x, NX);
+      const [y0, y1] = span(l.y, ORIGIN.y, NY);
+      const [z0, z1] = span(l.z, ORIGIN.z, NZ);
+      for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const i = (z * NY * NX + y * NX + x) * 4;
+        const now = (read(tint[i] as number) + read(tint[i + 1] as number) + read(tint[i + 2] as number)) / 3;
+        if (now <= 0) continue;
+        const d = Math.hypot(ORIGIN.x + (x + 0.5) * CELL - l.x, ORIGIN.y + (y + 0.5) * CELL - l.y, ORIGIN.z + (z + 0.5) * CELL - l.z);
+        if (d >= l.reach) continue;
+        const e = ((l.power * this.strength) / (d * d + 0.8)) * Math.max(0, 1 - (d / l.reach) ** 4) ** 2 * mean;
+        const left = Math.max(0, 1 - e / now);
+        for (let k = 0; k < 3; k++) tint[i + k] = half(read(tint[i + k] as number) * left);
+      }
+    }
+    t.needsUpdate = true;
+  }
+
+  /** Every lamp burns again. */
+  relight(lamps: readonly Lamp[]): void {
+    if (!this.whole) return;
+    this.lamps = lamps;
+    (this.uniforms.lampTint.value.image.data as Uint16Array).set(this.whole);
+    this.uniforms.lampTint.value.needsUpdate = true;
+    this.whole = null;
+  }
+
   set(lamps: readonly Lamp[], strength: number, clear: (a: Vector3, b: Vector3) => boolean): void {
     this.free();
+    this.lamps = lamps;
+    this.strength = strength;
     const n = NX * NY * NZ;
     const light = new Float32Array(n * 3);
     const from = new Float32Array(n * 3);
@@ -78,6 +125,8 @@ export class Lamps {
   }
 
   free(): void {
+    this.lamps = [];
+    this.whole = null;
     for (const u of [this.uniforms.lampTint, this.uniforms.lampFrom]) {
       u.value.dispose();
       u.value = blank();

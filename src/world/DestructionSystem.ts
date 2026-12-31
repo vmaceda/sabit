@@ -332,7 +332,7 @@ export class DestructionSystem {
   }
 
   /** Throws a loose piece that is not part of a prop, such as a torn body panel. */
-  throwPiece(geometry: BufferGeometry, material: Material, at: Vector3, rotation: Quaternion, velocity: Vector3): void {
+  throwPiece(geometry: BufferGeometry, material: Material | Material[], at: Vector3, rotation: Quaternion, velocity: Vector3): void {
     while (this.debris.length >= this.cap) this.dropOldest();
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     const half = geometry.boundingBox?.getSize(new Vector3()).multiplyScalar(0.42) ?? new Vector3(0.2, 0.2, 0.2);
@@ -353,6 +353,15 @@ export class DestructionSystem {
     this.group.add(mesh);
     const life = rand(11, 16);
     this.debris.push({ mesh, body, life, maxLife: life, prev: at.clone() });
+  }
+
+  /** Breaks everything that stands in a box. */
+  crush(min: readonly number[], max: readonly number[], by = PLAYER): void {
+    for (const p of [...this.props]) {
+      const { x, y, z } = p.position;
+      if (!p.alive || x < (min[0] as number) || x > (max[0] as number) || y < (min[1] as number) - 0.3 || y > (max[1] as number) || z < (min[2] as number) || z > (max[2] as number)) continue;
+      this.damage(p.id, 1e5, new Vector3(0, -3, 0), p.position.clone().setY(y + 1), by);
+    }
   }
 
   private dropOldest(): void {

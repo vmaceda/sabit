@@ -60,6 +60,8 @@ interface Joint { bone: Bone; rest: Quaternion }
 export class HandRig {
   readonly root: Group;
   triangles = 0;
+  /** How far the sleeve is drawn out, so that a long reach never shows where it ends. */
+  reach = 1;
   private readonly wrist: Bone;
   private readonly forearm: Bone;
   private readonly joints = new Map<string, Joint>();
@@ -109,6 +111,7 @@ export class HandRig {
     this.y.addScaledVector(this.z, -this.y.dot(this.z)).normalize();
     this.x.crossVectors(this.y, this.z);
     this.forearm.quaternion.setFromRotationMatrix(this.m.makeBasis(this.x, this.y, this.z)).premultiply(this.q.copy(rotation).invert());
+    this.forearm.scale.z = this.reach;
     const v = (i: number): number => a[i] as number;
     this.bend('thumb0', v(0), v(1), v(2));
     this.bend('thumb1', -v(3));

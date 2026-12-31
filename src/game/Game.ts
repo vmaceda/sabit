@@ -1,12 +1,12 @@
 import { type Material, Mesh, type Object3D, type Texture, Vector3 } from 'three';
-import { BOT_NAMES, type BotKind, BotManager, type Down, PROTECTION } from '../ai/BotManager';
+import { BOT_NAMES, type BotKind, BotManager, type Down, LOST, PROTECTION } from '../ai/BotManager';
 import { BotModel } from '../ai/BotModel';
 import { CommentatorSystem, type Cue } from '../audio/CommentatorSystem';
 import { MusicPlayer } from '../audio/MusicPlayer';
 import { type Ground, ProceduralAudio } from '../audio/ProceduralAudio';
 import { Engine } from '../core/Engine';
 import { EventBus, type KillInfo, type SurfaceKind } from '../core/EventBus';
-import type { Physics } from '../core/Physics';
+import { Layer, type Physics } from '../core/Physics';
 import { SettingsManager } from '../core/SettingsManager';
 import { clamp, damp, pick, rand, smoothstep } from '../core/math';
 import { type BlastKind, type CarBlast, Effects, HEAVY } from '../fx/Effects';
@@ -24,6 +24,8 @@ import { GRENADE_KINDS, plateMaterial, wear } from '../fx/BlastAssets';
 import { ArmorSystem, MAX_PLATES } from '../weapons/ArmorSystem';
 import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
+import { ROCKET, Rockets } from '../weapons/Rockets';
+import { Structures } from '../world/Structures';
 import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
 import { WeaponSystem } from '../weapons/WeaponSystem';
 import { DestructionSystem } from '../world/DestructionSystem';
@@ -74,6 +76,10 @@ export class Game {
   readonly grenades: GrenadeSystem;
   readonly armor: ArmorSystem;
   readonly projectiles: Projectiles;
+  readonly rockets: Rockets;
+  readonly structures: Structures;
+  /** Places that went down with a building, and how high they were. */
+  private readonly moved: [Vector3, number][] = [];
   readonly fx: Effects;
   readonly pickups: Pickups;
   readonly accolades: Accolades;
@@ -137,11 +143,14 @@ export class Game {
     this.fx = new Effects(physics);
     this.fx.registerMaterial = (m) => this.engine.registerMaterial(m);
     this.projectiles = new Projectiles(physics, this.destruction, this.fx);
+    this.rockets = new Rockets(physics, this.fx);
+    this.structures = new Structures(physics, this.destruction, this.fx, mats);
+    this.structures.onMaterial = (m) => this.engine.registerMaterial(m);
     this.zip = new ZipLineSystem(physics, this.events, this.input);
     this.launchers = new HipLaunchers(this.engine, this.zip);
     this.player = new PlayerController(physics, this.events, this.input, this.zip);
     this.focus = new BulletTimeSystem(this.events);
-    this.weapons = new WeaponSystem(this.engine, this.settings, this.events, this.input, this.player, this.projectiles, this.fx);
+    this.weapons = new WeaponSystem(this.engine, this.settings, this.events, this.input, this.player, this.projectiles, this.rockets, this.fx);
     this.grenades = new GrenadeSystem(physics, this.engine, this.input, this.player, this.weapons, this.fx);
     this.armor = new ArmorSystem(this.engine, this.input, this.player, this.weapons);
     this.bots = new BotManager(physics, this.events, this.district, this.player, this.projectiles, this.fx);
@@ -150,8 +159,10 @@ export class Game {
     this.accolades = new Accolades(this.events);
 
     this.dress();
-    this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.zip.group, this.bots.group, this.pickups.group);
-    this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), plateMaterial('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
+    this.structures.enter(this.district.group, this.district.frames, this.district.overhang);
+    this.structures.warm();
+    this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.rockets.group, this.structures.group, this.zip.group, this.bots.group, this.pickups.group);
+    this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), ...this.rockets.materials(), ...this.structures.materials(), plateMaterial('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
     this.engine.registerScene();
     this.engine.initPipeline(mats.puddles, mats.wetness);
     this.engine.atmosphere.marks = this.fx.marks;
@@ -259,6 +270,7 @@ export class Game {
     this.audio.rain = district.look.rain ?? district.look.drumming ?? 0;
     engine.scene.add(district.group);
     this.dress();
+    this.structures.enter(district.group, district.frames, district.overhang);
     engine.registerScene();
     engine.setLook(district.look);
     wear(place?.outfit ?? null);
@@ -285,6 +297,7 @@ export class Game {
       (o.geometry as Mesh['geometry']).dispose();
       for (const m of Array.isArray(o.material) ? (o.material as Material[]) : [o.material as Material]) if (!shared.has(m)) own.add(m);
     };
+    this.structures.leave();
     district.group.traverse(collect);
     destruction.group.removeFromParent();
     destruction.clear();
@@ -301,6 +314,7 @@ export class Game {
   private clearField(): void {
     this.bots.clear();
     this.projectiles.clear();
+    this.rockets.clear();
     this.pickups.clear();
     this.fx.clear();
     this.grenades.clear();
@@ -310,6 +324,7 @@ export class Game {
     this.mode = mode;
     this.music.playGame();
     this.clearField();
+    this.structures.reset();
     this.destruction.restoreAll();
     this.vehicles.restoreAll();
     if (mode === 'teams' || mode === 'deathmatch') this.history.push(this.stage.id);
@@ -381,7 +396,9 @@ export class Game {
     this.leavePlay();
     this.bots.clear();
     this.projectiles.clear();
+    this.rockets.clear();
     this.pickups.clear();
+    this.structures.reset();
     this.destruction.restoreAll();
     this.vehicles.restoreAll();
     this.grenades.clear();
@@ -498,6 +515,8 @@ export class Game {
     this.projectiles.listener.copy(this.player.eyePosition);
     this.bots.fixedUpdate(world);
     this.projectiles.fixedUpdate(world);
+    this.rockets.fixedUpdate(world);
+    this.structures.fixedUpdate(world);
     this.destruction.fixedUpdate(world);
     this.vehicles.fixedUpdate(world);
     this.grenades.fixedUpdate(world);
@@ -547,6 +566,8 @@ export class Game {
     }
     this.district.update?.(engine.camera.position, scoped, sim);
     this.projectiles.render(sim);
+    this.rockets.render();
+    this.structures.render();
     this.destruction.render(alpha);
     this.grenades.render();
     this.fx.lookFrom(engine.camera.position);
@@ -614,7 +635,7 @@ export class Game {
       input.lookYaw += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * pull;
       input.lookPitch += pitch * pull;
     }
-    if (!autoFire || !weapons.ready || (player.protect > 0 && Number.isFinite(player.protect))) return;
+    if (!autoFire || !weapons.ready || weapons.unsafeAt(t.distance) || (player.protect > 0 && Number.isFinite(player.protect))) return;
     // On the body, and near enough that the gun's scatter would not waste the round.
     const miss = Math.tan(t.off) * t.distance;
     if (miss < 0.42 && weapons.spread * t.distance < 0.9) input.autoFire = weapons.fireMode === 'auto' ? 'hold' : 'tap';
@@ -1094,6 +1115,40 @@ export class Game {
       } else if (kind === 'usok') audio.smoke(at, 9);
       else this.flashbang(at, g.radius);
     };
+    this.rockets.sideOf = (id) => this.projectiles.sideOf(id);
+    this.rockets.onLight = (at) => audio.rocketFlight(at);
+    this.rockets.onBurst = (at, by, hit) => {
+      // First of all, so the chunks fly with the blast.
+      if (hit) this.breach(hit, by);
+      this.destruction.blast(at, ROCKET.radius, ROCKET.damage * 1.5, by);
+      this.vehicles.blast(at, ROCKET.radius, ROCKET.damage, by);
+      this.shock('rocket', at, ROCKET.radius, ROCKET.damage, 'your own rocket', by);
+    };
+    this.structures.onCue = (cue, at, size) => {
+      audio.structure(cue, at, size);
+      const d = player.position.distanceTo(at);
+      const felt = cue === 'collapse' ? 60 * size : cue === 'settle' ? 45 * size : 0;
+      if (d < felt) { player.addShake(0.8 * (1 - d / felt)); input.rumble(1 - d / felt, 0.5, 700); }
+    };
+    this.structures.onCrush = (min, max, top, by) => {
+      const under = (p: Vector3, room: number): boolean => p.x > (min[0] as number) - room && p.x < (max[0] as number) + room && p.z > (min[2] as number) - room && p.z < (max[2] as number) + room && p.y < (max[1] as number) + 3;
+      const middle = new Vector3(((min[0] as number) + (max[0] as number)) / 2, 2, ((min[2] as number) + (max[2] as number)) / 2);
+      this.bots.bury((p) => under(p, 0.8), by);
+      if (!player.alive || !under(player.position, 0.4)) return;
+      const low = player.position.y < top + 0.5;
+      player.position.y = Math.max(player.position.y, top + 0.1);
+      player.velocity.y = Math.max(player.velocity.y, 3);
+      this.attacker = { id: by, weapon: 'explosion' };
+      player.hurt(low ? 85 : 35, middle, 'a collapsing building');
+    };
+    this.structures.onGone = (b, top) => {
+      const inside = (p: Vector3): boolean => [p.x, p.y, p.z].every((v, k) => v > (b.min[k] as number) - 0.5 && v < (b.max[k] as number) + 0.5);
+      const move = (p: Vector3, y: number): void => { this.moved.push([p, p.y]); p.y = y; };
+      this.engine.lamps.putOut((l) => inside(new Vector3(l.x, l.y, l.z)));
+      for (const p of this.district.perches) if (inside(p)) move(p, LOST);
+      for (const s of this.district.playerSpawns) if (inside(s.position)) move(s.position, top + 0.2);
+    };
+    this.structures.onReset = () => { this.engine.lamps.relight(this.district.lamps ?? []); for (const [p, y] of this.moved.splice(0).reverse()) p.y = y; };
     this.bots.onShot = (w: WeaponId, at) => audio.gun(w, at);
     const ground = (at: Vector3, surface: SurfaceKind): Ground => (surface === 'metal' ? 'metal' : this.mats.wetAt(at) ? 'water' : 'concrete');
     this.bots.ragdolls.onLand = (kind, at, surface, speed, first) => { audio.bodyFall(kind, at, ground(at, surface), speed, first); if (first) fx.gore.pool(at); };
@@ -1138,9 +1193,22 @@ export class Game {
     this.settings.onChange(() => this.applySettings());
   }
 
+  /** A rocket has met something. Whatever stands just in front of a wall, such as a window, does not save the wall. */
+  private breach(hit: { point: Vector3; normal: Vector3; handle: number; dir: Vector3 }, by: number): void {
+    let { point, normal, handle } = hit;
+    if (!this.physics.statics.has(handle)) {
+      const wall = this.physics.raycast(point.clone().addScaledVector(hit.dir, 0.05), hit.dir, 2.6, Layer.STATIC, new Set([handle]));
+      if (!wall || wall.tag.type !== 'static') return;
+      ({ point, normal, handle } = wall);
+    }
+    const gone = this.structures.rocket(point, normal, handle, by);
+    if (gone !== null && by === PLAYER) this.hud.announce(gone >= 1 ? 'IT IS COMING DOWN!' : `BUILDING DAMAGE ${Math.floor(gone * 100)}%`);
+  }
+
   /** What every explosion does to people, the camera and the ears. Props and vehicles are handled by their own systems. */
   private shock(kind: BlastKind, position: Vector3, radius: number, damage: number, what: string, by: number, car?: CarBlast): void {
     const { player } = this;
+    if (kind !== 'rocket') this.structures.weaken(position, radius * 0.4, kind === 'grenade' ? 0.5 : 1, by);
     this.fx.explosion(position, radius, kind, car);
     this.audio.explosion(position, kind);
     if (kind === 'barge') this.audio.splash(position);

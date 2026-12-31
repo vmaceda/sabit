@@ -1,12 +1,15 @@
-"""Bakes a location's outfit onto the game's own fighter models (src/assets/fighters.glb), using their UVs as they are.
+"""Bakes a location's outfit onto the game's own fighter models (made by build_fighters.py), using their UVs as they are.
 
     blender -b -P bake_outfits.py -- enforcer intramuros [size]          (or: python bake_outfits.py enforcer intramuros)
 
 Writes stages/<place>/characters/maps/<kind>_{base,team,normal,orm}.webp.
     colour = base + team x (the team's colour, linear)       base is sRGB, the other three are plain data
     orm    = ambient occlusion, roughness, metalness          normal is OpenGL (green up)
-The low parts are held against the sculpt by POSE. No mesh, UV or joint is changed.
+The place `manila` is the first stage: its fighters wear what the sculpts came with, and have no team map.
+The low parts are held against the sculpt by POSE. Every piece is baked well apart from the others, so that a pad never
+picks up the strap beside it. No mesh, UV or joint is changed.
 """
+import json
 import math
 import os
 import sys
@@ -20,6 +23,8 @@ from mathutils import Matrix                                              # noqa
 import sabit_outfits as so                                                # noqa: E402
 
 GAME = os.path.join(HERE, '..', '..', 'src', 'assets', 'fighters.glb')
+PIECES = os.path.join(HERE, 'fighter_pieces.json')                       # the sculpt's piece for every triangle
+NEAR = GAME.replace('fighters.glb', 'fighters_near.glb')                    # the full bodies; the light ones share their UVs
 
 
 # where each game joint sits on the sculpt (left side, metres) and how far that limb is swung out (degrees)
@@ -34,16 +39,30 @@ def pose(joint):
     return Matrix.Translation((at[0] * side, at[1], at[2])) @ Matrix.Rotation(math.radians(-swing * side), 4, 'Y') @ Matrix.Rotation(math.pi, 4, 'Z')
 
 
-def low_model(kind):
-    """The game's ten parts, posed on the sculpt and joined."""
+def low_model(kind, path=None, apart=None):
+    """The game's ten parts, posed on the sculpt and joined. `apart`: how far each piece is moved aside."""
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=GAME)
+    bpy.ops.import_scene.gltf(filepath=path or NEAR)
     parts = []
     for o in set(bpy.data.objects) - before:
         joint = o.name[len(kind) + 1:] if o.name.startswith(kind + '_') else ''
         if o.type == 'MESH' and joint in JOINTS:
             o.parent = None
             o.matrix_world = pose(joint)
+            if apart:
+                me, runs = o.data, json.load(open(PIECES))[f'{kind}_{joint}']
+                me.transform(o.matrix_world)
+                o.matrix_world = Matrix()
+                assert sum(n for _, n in runs) == len(me.polygons), f'{joint}: fighter_pieces.json is of another build'
+                move, ids = np.repeat([apart[name] for name, _ in runs], [n * 3 for _, n in runs]), np.empty(len(me.loops), np.int32)
+                me.loops.foreach_get('vertex_index', ids)
+                co = np.empty(len(me.vertices) * 3, np.float32)
+                me.vertices.foreach_get('co', co)
+                shift = np.zeros(len(me.vertices), np.float32)
+                shift[ids] = move
+                co[::3] += shift
+                me.vertices.foreach_set('co', co)
+                me.update()
             parts.append(o)
         else:
             o.hide_render = o.hide_viewport = True
@@ -74,19 +93,66 @@ def grow(a, hit, steps=24):
     return a
 
 
+def shade(high):
+    """How open each point of the sculpt lies among all its pieces: ambient occlusion within 12 cm, kept with the points."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    P, F, N, k = [], [], [], 0
+    for o in high:
+        P += [o.matrix_world @ v.co for v in o.data.vertices]
+        N += [(o.matrix_world.to_3x3() @ v.normal).normalized() for v in o.data.vertices]
+        F += [[i + k for i in p.vertices] for p in o.data.polygons]
+        k = len(P)
+    tree = BVHTree.FromPolygons(P, F)
+    i = np.arange(20) + 0.5
+    r, a = np.sqrt(i / 20), i * 2.399963
+    rays = [Vector(d) for d in np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - i / 20)], 1)]
+    up, k = Vector((0, 0, 1)), 0
+    for o in high:
+        n = len(o.data.vertices)
+        open_ = np.empty(n, np.float32)
+        for j in range(n):
+            at, q = P[k + j] + N[k + j] * 0.002, up.rotation_difference(N[k + j])
+            open_[j] = sum(tree.ray_cast(at, q @ d, 0.12)[0] is None for d in rays) / 20
+        o.data.attributes.new('open', 'FLOAT', 'POINT').data.foreach_set('value', open_)
+        k += n
+
+
+def undress(high):
+    """The sculpts' own materials, reading the stored rest position so that a piece can be moved."""
+    import re
+    for o in high:
+        so._measure(o, re.sub(r'\.(L|R|\d+)', '', o.name.split(' ', 1)[1]))
+    mats = {m.name: m for o in high for m in o.data.materials}
+    for m in mats.values():
+        nt = m.node_tree
+        rest = nt.nodes.new('ShaderNodeAttribute')
+        rest.attribute_name = 'rest'
+        for link in list(nt.links):
+            if link.from_node.type == 'TEX_COORD' and link.from_socket.name == 'Object':
+                nt.links.new(rest.outputs['Vector'], link.to_socket)
+    return mats.values()
+
+
 def bake(kind, place='intramuros', size=2048, out=None):
-    out = out or os.path.join(HERE, '..', 'stages', place, 'characters', 'maps')
+    out = out or os.path.join(HERE, '..', *(['characters', 'maps'] if place == 'manila' else ['stages', place, 'characters', 'maps']))
     os.makedirs(out, exist_ok=True)
     root = so.sculpt(kind)
-    mats = {m.name: m for m in so.dress(root, place, '#000000').values()}.values()
-    high = [o for o in root.children_recursive if o.type == 'MESH']
+    bpy.context.view_layer.update()
+    high = sorted((o for o in root.children_recursive if o.type == 'MESH'), key=lambda o: o.name)
+    own = place == 'manila'
+    mats = undress(high) if own else {m.name: m for m in so.dress(root, place, '#000000').values()}.values()
+    shade(high)
+    apart = {o.name: 3.0 * i for i, o in enumerate(high)}
+    for o in high:
+        o.matrix_world = Matrix.Translation((apart[o.name], 0, 0)) @ o.matrix_world
     bpy.ops.object.select_all(action='DESELECT')
     for o in high:
         o.select_set(True)
     bpy.context.view_layer.objects.active = high[0]
     bpy.ops.object.join()                                                 # one piece bakes many times faster than thirty
     high = [bpy.context.view_layer.objects.active]
-    low = low_model(kind)
+    low = low_model(kind, apart=apart)
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
@@ -117,7 +183,11 @@ def bake(kind, place='intramuros', size=2048, out=None):
                 dst.default_value = src.default_value
             else:
                 dst.default_value = src.default_value
-        nt.links.new(ao.outputs['AO'], mix.inputs[0])
+        near, least = nt.nodes.new('ShaderNodeAttribute'), nt.nodes.new('ShaderNodeMath')
+        near.attribute_name, least.operation = 'open', 'MINIMUM'
+        nt.links.new(ao.outputs['AO'], least.inputs[0])                    # its own folds, and the pieces around it
+        nt.links.new(near.outputs['Fac'], least.inputs[1])
+        nt.links.new(least.outputs[0], mix.inputs[0])
         feed(b.inputs['Roughness'], mix.inputs[1])
         feed(b.inputs['Metallic'], mix.inputs[2])
         wires[m.name] = (nt, b, o, em, mix, shine, feed)
@@ -168,14 +238,6 @@ def bake(kind, place='intramuros', size=2048, out=None):
 
     def store(name, a, srgb=False, quality=92):
         a = np.clip(a, 0, 1).copy()
-        if kind == 'marksman':                                             # five cape triangles have all their UVs on the corner (0, 0)
-            q, c = lambda f: int(f * size), size // 51
-            cape = a[q(0.02):q(0.13), q(0.05):q(0.11)].reshape(-1, 3)
-            bins = np.minimum((cape.mean(1) ** 0.45 * 7).astype(int), 6)         # the commonest shade is the plain cloth, not its print
-            plain = cape[bins == np.bincount(bins).argmax()].mean(0)
-            fill = {'team': 0.0, 'normal': (0.5, 0.5, 1.0), 'orm': (1.0, 0.92, 0.0)}.get(name, plain)      # matte: flat triangles glare
-            e = size // 256                                                # a lookup at exactly (0, 0) blends all four corners
-            a[:c, :c] = a[:e, -e:] = a[-e:, :e] = a[-e:, -e:] = fill
         if srgb:
             a = np.where(a <= 0.0031308, a * 12.92, 1.055 * np.maximum(a, 1e-9) ** (1 / 2.4) - 0.055)
         img = bpy.data.images.new('save', size, size, alpha=False)
@@ -187,10 +249,11 @@ def bake(kind, place='intramuros', size=2048, out=None):
 
     show('colour')
     black, hit = run('base', 'EMIT', 4)
-    paint('#ffffff')
-    white, hit2 = run('team', 'EMIT', 4)
     store('base', grow(black, hit), True)
-    store('team', np.repeat(grow(np.clip(white - black, 0, 1), hit).mean(-1, keepdims=True), 3, -1))
+    if not own:
+        paint('#ffffff')
+        white, _ = run('team', 'EMIT', 4)
+        store('team', np.repeat(grow(np.clip(white - black, 0, 1), hit).mean(-1, keepdims=True), 3, -1))
     show('orm')
     a, h = run('orm', 'EMIT', 8)
     store('orm', grow(a, h))

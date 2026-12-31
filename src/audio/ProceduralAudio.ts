@@ -59,11 +59,13 @@ const GUNS: Record<WeaponId, GunVoice> = {
   ar15: { crack: 1, body: 0.11, bodyFreq: 1500, thump: [180, 48, 0.1, 1], tail: 0.5, gain: 0.6 },
   volk: { crack: 0.9, body: 0.14, bodyFreq: 1150, thump: [165, 42, 0.13, 1.2], tail: 0.55, gain: 0.58 },
   summit: { crack: 1.2, body: 0.26, bodyFreq: 850, thump: [140, 28, 0.28, 1.6], tail: 1.5, gain: 0.95 },
+  rpg: { crack: 1.1, body: 0.42, bodyFreq: 620, thump: [118, 22, 0.42, 2], tail: 2.1, gain: 1 },
 };
 
 /** Pitch and weight of each gun's working parts. */
 const RELOAD_VOICE: Record<WeaponId, { f: number; w: number }> = {
   kestrel: { f: 1.22, w: 0.75 }, ar15: { f: 1, w: 1 }, volk: { f: 1.1, w: 0.95 }, summit: { f: 0.8, w: 1.35 },
+  rpg: { f: 0.62, w: 1.7 },
 };
 
 const RELOAD_CUE_KEY: Record<Exclude<ReloadCue, 'stow'>, string> = {
@@ -85,6 +87,7 @@ const MAG_GROUND_KEY: Record<WeaponId, string> = {
   ar15: 'magazine_ground_polymer',
   volk: 'magazine_ground_drum',
   summit: 'magazine_ground_steel',
+  rpg: 'magazine_ground_steel',
 };
 
 type SampleLoop = { src: AudioBufferSourceNode; gain: GainNode };
@@ -394,7 +397,7 @@ export class ProceduralAudio {
   // ------------------------------------------------------------------ weapons
 
   gun(id: WeaponId, at: Vector3 | null): void {
-    const out = this.spot(at, id === 'summit' ? 150 : 85);
+    const out = this.spot(at, id === 'summit' || id === 'rpg' ? 150 : 85);
     if (!out) return;
     const g = GUNS[id];
     out.gain.value *= g.gain;
@@ -406,10 +409,52 @@ export class ProceduralAudio {
     this.burst(out, 'lowpass', 900, 0.4, g.tail, 0.4, { to: 160 });
     const [from, to, time, gain] = g.thump;
     this.tone(from, time, { to, gain, out });
-    if (!at) {
+    if (id === 'rpg') {
+      // The back-blast roars on after the bang, and the rocket tears away.
+      this.burst(out, 'lowpass', 1500, 0.5, 0.9, 1.2, { to: 200, delay: 0.02 });
+      this.burst(out, 'bandpass', 2600, 0.8, 1, 0.8, { to: 420, delay: 0.09, attack: 0.06 });
+    } else if (!at) {
       // First person only: bolt cycling.
       this.burst(out, 'bandpass', 3800, 5, 0.018, 0.4, { delay: 0.035 });
       this.burst(out, 'bandpass', 2700, 5, 0.02, 0.3, { delay: 0.058 });
+    }
+  }
+
+  /** The motor of a rocket lights and carries it away. */
+  rocketFlight(at: Vector3): void {
+    const out = this.spot(at, 170);
+    if (!out || this.sample('rpg_flight', out, 1, 30)) return;
+    this.burst(out, 'bandpass', 1700, 0.7, 1.3, 1.1, { to: 380, attack: 0.05 });
+    this.burst(out, 'highpass', 3800, 0.6, 0.7, 0.35, { to: 1800, attack: 0.04 });
+  }
+
+  /** Buildings being taken apart. `size` 1 is a piece of ordinary size, or a building of four or five storeys. */
+  structure(cue: 'chunk' | 'crack' | 'groan' | 'collapse' | 'settle', at: Vector3, size: number): void {
+    const big = cue === 'collapse' || cue === 'settle';
+    const out = this.spot(at, big ? 320 : 170);
+    if (!out) return;
+    const far = at.distanceTo(this.ear) > 45;
+    const key = cue === 'collapse' || cue === 'chunk' ? `building_${cue}_${far ? 'far' : 'close'}` : `building_${cue}`;
+    if (this.sample(key, out, cue === 'collapse' ? 1.2 : 0.9, 40)) return;
+    if (cue === 'chunk') {
+      // The wall breaks, then lands.
+      this.burst(out, 'lowpass', 1500, 0.5, 0.5, 1.1 * size, { to: 180 });
+      for (let i = 0; i < 9; i++) this.burst(out, 'bandpass', rand(260, 1300), 1.4, rand(0.05, 0.17), rand(0.25, 0.75) * size, { delay: 0.35 + Math.random() * 1.5, to: 160 });
+      this.burst(out, 'highpass', 2600, 0.5, 1.5, 0.12, { delay: 0.3, attack: 0.2 });
+    } else if (cue === 'crack') {
+      for (let i = 0; i < 4; i++) this.burst(out, 'bandpass', rand(500, 1900), 3, 0.05, 0.8, { delay: Math.random() * 0.8 });
+    } else if (cue === 'groan') {
+      for (let i = 0; i < 3; i++) this.tone(rand(46, 90), rand(0.9, 1.6), { type: 'sawtooth', to: rand(30, 60), gain: 0.16, delay: i * 0.35, out });
+      for (let i = 0; i < 6; i++) this.burst(out, 'bandpass', rand(400, 1500), 3, 0.06, 0.7, { delay: rand(0.2, 1.4) });
+    } else if (cue === 'collapse') {
+      const long = 2.6 + size;
+      this.burst(out, 'lowpass', 240, 0.6, long + 1.5, 2.4, { to: 50, attack: 0.5 });
+      this.burst(out, 'bandpass', 700, 0.5, long, 0.9, { to: 180, attack: 0.3 });
+      for (let i = 0; i < 26; i++) this.burst(out, 'bandpass', rand(160, 1200), 1.2, rand(0.08, 0.3), rand(0.4, 1.1), { delay: Math.random() * long, to: 120 });
+      for (let i = 0; i < 6; i++) this.tone(rand(40, 70), 0.6, { to: 22, gain: 0.9, delay: 0.3 + (i * long) / 6, out });
+    } else {
+      this.burst(out, 'highpass', 1700, 0.4, 4.5, 0.22, { attack: 0.4 });
+      for (let i = 0; i < 14; i++) this.burst(out, 'bandpass', rand(400, 2200), 2, 0.06, rand(0.1, 0.4), { delay: Math.random() ** 1.6 * 4.5 });
     }
   }
 
@@ -623,14 +668,14 @@ export class ProceduralAudio {
 
   /** `kind` picks the recording; without one, the general explosion is pitched to suit. */
   explosion(at: Vector3, kind: BlastKind = 'lpg'): void {
-    const big = kind === 'jeepney' || kind === 'train' || kind === 'truck' || kind === 'barge';
+    const big = kind === 'jeepney' || kind === 'train' || kind === 'truck' || kind === 'barge' || kind === 'rocket';
     const out = this.spot(at, big ? 260 : 190);
     if (!out) return;
-    const name = { lpg: '', tricycle: 'vehicle_blast', jeepney: 'vehicle_blast', train: 'train_blast', grenade: 'sabog_blast', truck: 'vehicle_blast', genset: 'vehicle_blast', barge: 'vehicle_blast' }[kind];
+    const name = { lpg: '', tricycle: 'vehicle_blast', jeepney: 'vehicle_blast', train: 'train_blast', grenade: 'sabog_blast', truck: 'vehicle_blast', genset: 'vehicle_blast', barge: 'vehicle_blast', rocket: 'rpg_blast' }[kind];
     const distant = at.distanceTo(this.ear) > 40;
     const key = kind === 'train' ? 'train_blast_single' : `${name}_${distant ? 'far' : 'close'}`;
     if (name && this.sample(key, out, 1, 30)) return;
-    const rate = { lpg: 1, tricycle: 0.94, jeepney: 0.8, train: 0.74, grenade: 1.28, truck: 0.8, genset: 1, barge: 0.76 }[kind];
+    const rate = { lpg: 1, tricycle: 0.94, jeepney: 0.8, train: 0.74, grenade: 1.28, truck: 0.8, genset: 1, barge: 0.76, rocket: 0.9 }[kind];
     if (big) {
       // Weight under the hit, then sheet metal coming down.
       this.tone(86, 1.3, { to: 19, gain: 1.7, out });

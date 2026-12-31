@@ -125,7 +125,9 @@ Only materials change. Bodies, helmets, joints and UVs stay as they are, and pat
 
 The places are `"intramuros"`, `"vigan"`, `"binondo"`, `"divisoria"` and `"abo"`.
 
-`python bake_outfits.py enforcer intramuros` bakes an outfit onto the models in `src/assets/fighters.glb`:
+`python build_fighters.py` makes the game's fighters from the sculpts. It thins every piece by itself, cuts the cloth at the joints and lays out one set of UVs. `src/assets/fighters_near.glb` (about 16,000 triangles each) is for close views, `src/assets/fighters.glb` (about 6,000) for the rest and for phones; both wear the same maps. It needs the Python package `xatlas`. Bake every outfit again after running it, because the UVs change. `fighter_pieces.json` tells the baker which triangles came from which piece.
+
+`python bake_outfits.py enforcer intramuros` bakes an outfit onto them. The place `manila` is the first stage, with the sculpts' own look and no team map. `pack_pictures.py outfits <place>` then shrinks the maps for the game:
 
 | File | Colour space | Use |
 | --- | --- | --- |
@@ -133,8 +135,6 @@ The places are `"intramuros"`, `"vigan"`, `"binondo"`, `"divisoria"` and `"abo"`
 | `<kind>_team.webp` | Non-Color | How much team paint shows. Final colour = base + team map x team colour, all linear |
 | `<kind>_normal.webp` | Non-Color | OpenGL, green up |
 | `<kind>_orm.webp` | Non-Color | R = AO, G = roughness, B = metallic |
-
-Five triangles on the back of the marksman's cape have no UVs of their own in `fighters.glb`: they all read the point (0, 0), where the four corners of a map meet. The baker paints those corners in the plain colour of the cape, so keep them.
 
 To dress the fighters for another place, add a function beside `_intramuros` and list it in `OUTFITS`. `generate_outfit_patterns.py` draws the pattern images. Lay the team colour with `"team"`, never a fixed colour, or the team map will miss it.
 

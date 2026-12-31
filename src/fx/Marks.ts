@@ -199,6 +199,13 @@ export class Marks {
     this.dirty = true;
   }
 
+  /** The wall they were on has been blown away. */
+  clearAround(at: Vector3, radius: number): void {
+    for (let i = 0; i < this.count; i++) {
+      if (this.marks[i] && Math.hypot((this.at[i * 4] as number) - at.x, (this.at[i * 4 + 1] as number) - at.y, (this.at[i * 4 + 2] as number) - at.z) < radius) this.hide(i);
+    }
+  }
+
   clear(): void {
     this.count = this.next = 0;
     this.marks.fill(null);

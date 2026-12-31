@@ -1,4 +1,4 @@
-export type WeaponId = 'kestrel' | 'ar15' | 'volk' | 'summit';
+export type WeaponId = 'kestrel' | 'ar15' | 'volk' | 'summit' | 'rpg';
 export type FireMode = 'auto' | 'burst' | 'semi';
 
 export interface WeaponDef {
@@ -64,6 +64,13 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     spreadPerShot: 0.01, recoilPitch: 0.05, recoilYaw: 0.012, kick: 0.075, projectileSpeed: 760, impulse: 24, propDamage: 600, penetration: 3, mobility: 0.92,
     tracer: '#ff7a50', rumble: [1, 0.8, 190],
   },
+  // One rocket in the tube and one on the back. Its blast is in Rockets.ts; `damage` is unused by the ray-swept rounds.
+  rpg: {
+    id: 'rpg', name: 'RPG', caliber: '85mm', modes: ['semi'], rpm: 80, damage: 0, headMultiplier: 1, falloffStart: 0, falloffPerMetre: 0,
+    magazine: 1, reserve: 1, swapTime: 0.75, adsTime: 0.3, adsZoom: 0.8, spreadHip: 0.022, spreadAds: 0.0025, spreadMove: 0.02,
+    spreadPerShot: 0.012, recoilPitch: 0.03, recoilYaw: 0.014, kick: 0.05, projectileSpeed: 70, impulse: 0, propDamage: 0, penetration: 0, mobility: 0.9,
+    tracer: '#ffb070', rumble: [1, 1, 280],
+  },
 };
 
-export const WEAPON_ORDER: WeaponId[] = ['ar15', 'volk', 'summit', 'kestrel'];
+export const WEAPON_ORDER: WeaponId[] = ['ar15', 'volk', 'summit', 'kestrel', 'rpg'];

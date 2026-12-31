@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide,
   ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, type Object3D, Path, PlaneGeometry, Quaternion, Euler,
-  ShaderMaterial, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3,
+  ShaderMaterial, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -37,7 +37,7 @@ type V2 = [number, number];
 /** Roughness and metalness of each finish where a gun is one plain piece. */
 const FINISH: Record<MatName, readonly [number, number]> = {
   gunmetal: [0.42, 0.8], black: [0.5, 0.45], anodized: [0.46, 0.5], bronze: [0.48, 0.5], polymer: [0.6, 0], grip: [0.72, 0], tan: [0.62, 0],
-  wood: [0.5, 0], rubber: [0.85, 0], knurl: [0.5, 0.7], steel: [0.3, 1], brass: [0.3, 1], accent: [0.45, 0],
+  wood: [0.5, 0], rubber: [0.85, 0], knurl: [0.5, 0.7], steel: [0.3, 1], brass: [0.3, 1], accent: [0.45, 0], olive: [0.55, 0],
 };
 
 /** Kitbash helper: +f is towards the muzzle (-Z), +u is up, +x is right. */
@@ -319,7 +319,7 @@ export class WeaponModelFactory {
   onReplaced: ((id: WeaponId) => void) | null = null;
 
   private assemble(id: WeaponId, k: Kit): WeaponModel {
-    return { kestrel: () => this.kestrel(k), ar15: () => this.ar15(k), volk: () => this.volk(k), summit: () => this.summit(k) }[id]();
+    return { kestrel: () => this.kestrel(k), ar15: () => this.ar15(k), volk: () => this.volk(k), summit: () => this.summit(k), rpg: () => this.rpg(k) }[id]();
   }
 
   get(id: WeaponId): WeaponModel {
@@ -676,6 +676,116 @@ export class WeaponModelFactory {
       front.rotation.y = Math.PI;
       root.add(front);
     });
+  }
+
+  /** The rocket: warhead, motor and the boost charge behind it, nose at the front. `spread` stands its tail fins open, as in flight. */
+  private rocketBody(k: Kit, bore: number, spread: boolean): void {
+    const ogive: V2[] = [];
+    for (let i = 0; i <= 14; i++) { const q = i / 14; ogive.push([0.606 + q * 0.142, 0.0132 + 0.0288 * Math.pow(1 - q * q, 0.72)]); }
+    k.turned('olive', [[0.446, 0.02], [0.45, 0.0215], [0.462, 0.0232], [0.538, 0.0402], [0.546, 0.0418], [0.566, 0.0422]], 0, bore, 72);
+    k.turned('olive', [[0.578, 0.0422], ...ogive, [0.748, 0.0001]], 0, bore, 72);
+    // Crimped steel belt where the two halves of the shell meet.
+    k.turned('gunmetal', [[0.5655, 0.041], [0.566, 0.0434], [0.569, 0.0438], [0.5705, 0.0428], [0.5735, 0.0428], [0.575, 0.0438], [0.578, 0.0434], [0.5785, 0.041]], 0, bore, 72);
+    if (!k.lite) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; k.add('steel', new SphereGeometry(0.0013, 10, 8), Math.cos(a) * 0.0424, bore + Math.sin(a) * 0.0424, 0.5605); }
+    // Nose piece: knurled collar and a plain cap.
+    k.turned('black', [[0.746, 0.0001], [0.746, 0.0138], [0.7485, 0.0146], [0.755, 0.0146], [0.757, 0.0132]], 0, bore, 48);
+    k.turned('knurl', [[0.757, 0.012], [0.7575, 0.0126], [0.767, 0.0122], [0.768, 0.011]], 0, bore, 48);
+    k.turned('brass', [[0.768, 0.0001], [0.768, 0.0104], [0.772, 0.0098], [0.788, 0.0084], [0.7925, 0.0066], [0.794, 0.0001]], 0, bore, 40);
+    // Motor: steel tube, a ring of angled vents behind the warhead, then the boost charge in its card tube.
+    k.turned('gunmetal', [[0.17, 0.0001], [0.17, 0.0182], [0.174, 0.019], [0.395, 0.019], [0.397, 0.0212], [0.402, 0.0216], [0.424, 0.0216], [0.429, 0.0205], [0.446, 0.0205]], 0, bore, 56);
+    if (!k.lite) for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; k.add('black', new CylinderGeometry(0.0036, 0.0044, 0.011, 18), Math.cos(a) * 0.0196, bore + Math.sin(a) * 0.0196, 0.409, new Euler(0, 0, a - Math.PI / 2).set(-0.9 * Math.sin(a) + Math.PI / 2, 0.9 * Math.cos(a), 0)); }
+    for (const f of [0.215, 0.3, 0.375]) k.turned('black', [[f - 0.002, 0.0188], [f - 0.0015, 0.0197], [f + 0.0015, 0.0197], [f + 0.002, 0.0188]], 0, bore, 48);
+    if (!spread) k.turned('tan', [[0.115, 0.0001], [0.115, 0.0165], [0.117, 0.0178], [0.166, 0.0178], [0.168, 0.0165], [0.169, 0.0001]], 0, bore, 48);
+    k.turned('black', [[spread ? 0.12 : 0.106, 0.0001], [spread ? 0.12 : 0.106, 0.013], [spread ? 0.125 : 0.11, 0.0165], [spread ? 0.17 : 0.118, 0.0165]], 0, bore, 40);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      if (spread) k.block('steel', Math.cos(a) * 0.075, bore + Math.sin(a) * 0.075, 0.15, 0.13, 0.0016, 0.034, 0.0006, new Euler(0, 0, a));
+      else k.block('steel', Math.cos(a) * 0.0186, bore + Math.sin(a) * 0.0186, 0.205, 0.0014, 0.013, 0.07, 0.0005, new Euler(0, 0, a));
+    }
+    // Stencils on the shell, clear of the hand that loads it.
+    for (const s of [-1, 1]) k.mark(['SABIT ARMS WORKS', '85 MM   LOT 26-04'], s, 0.0428, 0.602, bore + 0.002, 0.046, { color: '#d9c25a' });
+  }
+
+  /** Shoulder launcher: a plain steel tube in walnut heat guards, flared behind, with the rocket loaded from the front. */
+  private rpg(k: Kit): WeaponModel {
+    const bore = 0.066;
+    const R = 0.0238;
+    // Tube, open at both ends, with its muzzle ring and welded collars.
+    k.turned('gunmetal', [[-0.506, 0.0305], [-0.5, 0.0305], [-0.468, 0.0275], [-0.46, R], [0.335, R], [0.338, 0.0278], [0.357, 0.0278], [0.36, 0.0268], [0.36, 0.0215], [0.352, 0.0205], [0.05, 0.0205]], 0, bore, 72);
+    for (const f of [0.312, 0.098, -0.092]) k.turned('black', [[f - 0.009, R - 0.001], [f - 0.008, R + 0.0026], [f + 0.008, R + 0.0026], [f + 0.009, R - 0.001]], 0, bore, 64);
+    // Flared rear with a rolled lip, dark and scorched inside.
+    k.turned('gunmetal', [[-0.44, 0.0205], [-0.5, 0.0262], [-0.53, 0.0285], [-0.6, 0.0525], [-0.611, 0.0545], [-0.614, 0.0565], [-0.612, 0.0585], [-0.606, 0.0585], [-0.6, 0.0555], [-0.53, 0.0318], [-0.518, 0.031], [-0.514, 0.0322], [-0.506, 0.0322], [-0.504, 0.029]], 0, bore, 80);
+    k.turned('black', [[-0.45, 0.0001], [-0.45, 0.0206]], 0, bore, 40);
+    k.turned('knurl', [[-0.5135, 0.0318], [-0.513, 0.0328], [-0.507, 0.0328], [-0.5065, 0.0318]], 0, bore, 64);
+    // Two walnut half shells held by steel straps: a seam along each side, shallow finger grooves.
+    const guard: V2[] = [[-0.112, R], [-0.1125, 0.031], [-0.118, 0.0345], [-0.142, 0.0352]];
+    for (let i = 0; i < 9; i++) guard.push([-0.158 - i * 0.026, 0.0353], [-0.163 - i * 0.026, 0.0339], [-0.17 - i * 0.026, 0.0353]);
+    guard.push([-0.42, 0.0352], [-0.436, 0.0335], [-0.44, 0.03], [-0.4405, R]);
+    k.turned('wood', guard.reverse(), 0, bore, 80);
+    for (const s of [-1, 1]) k.block('black', s * 0.0349, bore, -0.276, 0.0012, 0.0014, 0.3, 0.0004);
+    for (const f of [-0.134, -0.402]) {
+      k.turned('gunmetal', [[f - 0.0065, 0.034], [f - 0.006, 0.0368], [f + 0.006, 0.0368], [f + 0.0065, 0.034]], 0, bore, 72);
+      k.block('gunmetal', 0, bore - 0.0385, f, 0.012, 0.007, 0.011, 0.0012);
+      for (const s of [-1, 1]) k.screw(s * 0.0064, bore - 0.039, f, 0.003);
+    }
+    // Ribbed front guard for the other hand.
+    const ribs: V2[] = [[0.118, R], [0.1185, 0.0285], [0.122, 0.0298]];
+    for (let i = 0; i < 13; i++) ribs.push([0.13 + i * 0.0125, 0.0298], [0.1325 + i * 0.0125, 0.0284], [0.1365 + i * 0.0125, 0.0284], [0.139 + i * 0.0125, 0.0298]);
+    ribs.push([0.296, 0.0298], [0.299, 0.0285], [0.2995, R]);
+    k.turned('polymer', ribs, 0, bore, 72);
+    k.rail('anodized', 0.13, 0.288, bore + 0.0288);
+    // Trigger housing on a saddle under the tube.
+    k.plate('anodized', [[-0.084, 0.03], [0.074, 0.03], [0.086, 0.044], [0.086, 0.052], [-0.094, 0.052], [-0.094, 0.038]], 0.026, { bevel: 0.003 });
+    k.plate('anodized', [[-0.078, 0.032], [0.066, 0.032], [0.066, 0.002], [0.058, -0.004], [-0.058, -0.004], [-0.07, 0.0], [-0.078, 0.008]], 0.03, { bevel: 0.003 });
+    for (const f of [0.052, -0.06]) for (const u of [0.024, 0.006]) k.screw(-0.0152, u, f, 0.003).screw(0.0152, u, f, 0.003);
+    k.pin('steel', 0, 0.012, -0.004, 0.003, 0.0318).pin('knurl', -0.0165, 0.014, -0.036, 0.0055, 0.005);
+    k.plate('black', [[-0.036, 0.01], [-0.014, 0.014], [-0.014, 0.019], [-0.036, 0.018]], 0.003, { x: -0.0175, bevel: 0.0008 });
+    k.mark(['SABIT ARMS WORKS', 'RPG   CAL 40 / 85 MM', 'SER. NO. SA 700126'], -1, 0.01535, 0.026, 0.0178, 0.046);
+    k.mark(['SAFE'], -1, 0.0154, -0.05, 0.022, 0.0075).mark(['FIRE'], -1, 0.0154, -0.03, 0.0245, 0.0075);
+    k.mark(['REAR DANGER AREA', 'KEEP CLEAR'], -1, 0.0366, -0.33, bore, 0.052, { color: '#e2dccb', align: 'center' }).mark(['REAR DANGER AREA', 'KEEP CLEAR'], 1, 0.0366, -0.33, bore, 0.052, { color: '#e2dccb', align: 'center' });
+    this.pistolGrip(k, 'polymer', -0.03);
+    this.triggerGroup(k, 0.026, -0.004);
+    // Second grip further back.
+    k.plate('grip', [[-0.148, 0.026], [-0.186, 0.026], [-0.194, -0.02], [-0.204, -0.062], [-0.176, -0.068], [-0.164, -0.03], [-0.156, -0.004]], 0.027, { bevel: 0.007 });
+    k.block('black', 0, 0.027, -0.168, 0.03, 0.007, 0.052, 0.002).block('black', 0, -0.066, -0.19, 0.024, 0.006, 0.03, 0.002);
+    // Sling loops.
+    for (const f of [0.312, -0.452]) k.tube('steel', [[-0.0235, bore + 0.008, f - 0.012], [-0.034, bore + 0.004, f - 0.011], [-0.036, bore, f], [-0.034, bore + 0.004, f + 0.011], [-0.0235, bore + 0.008, f + 0.012]], 0.0017, 26);
+    // Open sights on tall posts, high enough to see over the warhead.
+    const eye = bore + 0.084;
+    k.block('black', 0, bore + 0.0275, -0.024, 0.02, 0.009, 0.04, 0.002);
+    k.plate('black', [[-0.034, bore + 0.03], [-0.014, bore + 0.03], [-0.02, eye - 0.013], [-0.028, eye - 0.013]], 0.007, { bevel: 0.0012 });
+    k.block('black', 0, eye - 0.0105, -0.024, 0.026, 0.006, 0.007, 0.001);
+    for (const s of [-1, 1]) {
+      k.block('black', s * 0.0078, eye - 0.0045, -0.024, 0.0104, 0.009, 0.006, 0.0009);
+      k.add('accent', new SphereGeometry(0.0012, 12, 10), s * 0.0062, eye - 0.0035, -0.0272);
+      k.pin('knurl', s * 0.0145, eye - 0.0105, -0.024, 0.0042, 0.004);
+    }
+    k.turned('black', [[0.298, R], [0.2985, 0.0275], [0.3115, 0.0275], [0.312, R]], 0, bore, 56);
+    k.plate('black', [[0.297, bore + 0.026], [0.313, bore + 0.026], [0.3085, eye - 0.014], [0.3015, eye - 0.014]], 0.006, { bevel: 0.001 });
+    if (!k.lite) {
+      const hood = new TorusGeometry(0.0125, 0.0014, 14, 44);
+      k.add('black', hood, 0, eye - 0.0015, 0.305);
+    }
+    k.block('black', 0, eye - 0.0075, 0.305, 0.0024, 0.0145, 0.003, 0.0005);
+    k.add('accent', new SphereGeometry(0.0014, 12, 10), 0, eye - 0.0006, 0.3032);
+    // Hammer spur the thumb draws back.
+    k.part = 'bolt';
+    k.plate('steel', [[-0.076, 0.012], [-0.084, 0.016], [-0.096, 0.03], [-0.102, 0.031], [-0.1, 0.025], [-0.09, 0.008], [-0.078, 0.004]], 0.008, { bevel: 0.0012 });
+    for (let i = 0; i < 4; i++) k.block('black', 0, 0.0318 - i * 0.0014, -0.0965 + i * 0.0022 - 0.003, 0.0086, 0.0009, 0.0012, 0.0003);
+    k.part = 'mag';
+    this.rocketBody(k, bore, false);
+    return this.finish(k, {
+      muzzle: new Vector3(0, bore, -0.37), eject: new Vector3(0, 0.02, 0.088), sight: new Vector3(0, eye, 0.024), eyeRelief: 0.33,
+      hip: new Vector3(0.122, -0.162, -0.29), cycle: 0.006,
+    });
+  }
+
+  /** The rocket in the air, nose along -Z, its middle at the origin. */
+  static flyingRocket(): BufferGeometry {
+    const k = new Kit();
+    const f = new WeaponModelFactory();
+    f.rocketBody(k, 0, true);
+    return k.flat(f.mats).translate(0, 0, 0.45);
   }
 
   /** Cross-shaped flash card shared by every weapon. */

@@ -66,7 +66,7 @@ const JOLT: Partial<Record<ReloadCue, [number, number, number]>> = {
   release: [0.04, 0.4, 0.5], stow: [0.03, 0.2, 0.2], magOut: [-0.24, -1.1, 0.5], magDrop: [0.1, 0.9, 1.2], align: [0.05, 0.5, -0.4], magIn: [0.62, 2.8, -1.2], tap: [0.26, 1.2, 0.6],
   boltBack: [-0.05, 1.2, 0.8], boltHome: [-0.12, -3, -1.8], settle: [-0.12, -0.7, 0.4],
 };
-const WEIGHT: Record<WeaponId, number> = { kestrel: 0.8, ar15: 1, volk: 0.9, summit: 1.15 };
+const WEIGHT: Record<WeaponId, number> = { kestrel: 0.8, ar15: 1, volk: 0.9, summit: 1.15, rpg: 1.3 };
 
 /** Where one hand is going, blended between grips so that it opens, travels and closes instead of switching shape. */
 class HandState {
@@ -176,7 +176,7 @@ export class ReloadAnimator {
   }
 
   /** `q` is seconds into the clip. */
-  update(id: WeaponId, model: WeaponModel, clip: ReloadClip | null, q: number, dt: number, firing = false): void {
+  update(id: WeaponId, model: WeaponModel, clip: ReloadClip | null, q: number, dt: number, firing = false, loaded = true): void {
     for (const s of [this.lift, this.pitch, this.roll]) s.step(dt);
     const rig = RELOADS[id];
     if (this.shown !== model) {
@@ -201,7 +201,7 @@ export class ReloadAnimator {
       this.basePosition.multiplyScalar(k);
       this.baseRotation.multiplyScalar(k);
       this.action = null;
-      this.rest(id, rig, model, dt);
+      this.rest(id, rig, model, dt, loaded || rig.empty.noMag[0] >= 0);
     }
     this.position.copy(this.basePosition);
     this.rotation.copy(this.baseRotation);
@@ -214,12 +214,12 @@ export class ReloadAnimator {
     this.rotation.z += this.roll.value * 0.5;
   }
 
-  private rest(id: WeaponId, rig: ReloadRig, model: WeaponModel, dt: number): void {
+  private rest(id: WeaponId, rig: ReloadRig, model: WeaponModel, dt: number, seated: boolean): void {
     const { mag } = model.parts;
     if (mag) {
       mag.position.set(0, 0, 0);
       mag.rotation.set(0, 0, 0);
-      mag.visible = true;
+      mag.visible = seated;
     }
     this.showRounds(model, true);
     this.setLeft(id, rig, model, 'rest', rig.palm, STILL, 1, dt);
@@ -263,7 +263,7 @@ export class ReloadAnimator {
     const r = c.right?.at(q, this.tmp);
     this.at.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0);
     this.rot.setFromEuler(this.e.set(r?.[3] ?? 0, r?.[4] ?? 0, r?.[5] ?? 0));
-    const shut = id === 'kestrel' ? c.clip.cues.find(([, cue]) => cue === 'boltHome') : undefined;
+    const shut = id === 'kestrel' || id === 'rpg' ? c.clip.cues.find(([, cue]) => cue === 'boltHome') : undefined;
     this.thumb = shut ? smoothstep(shut[0] - 0.16, shut[0] - 0.05, q) * (1 - smoothstep(shut[0] + 0.05, shut[0] + 0.2, q)) * (q < shut[0] - 0.02 ? -1 : 1) : 0;
     this.setRight(id, model, this.at, this.rot, dt, q > 0.06 && q < c.clip.length - 0.16 ? 1 : 0);
   }
@@ -281,6 +281,7 @@ export class ReloadAnimator {
     // The arm swings from the shoulder: the elbow follows only part of the way.
     this.anchor.fromArray(GRIPS[id].rest.e);
     s.elbow.lerp(this.anchor, 0.35);
+    model.hands.left.reach = 1 + 0.9 * smoothstep(0.35, 0.55, rig.palm.z - at.z);
     model.hands.left.pose(s.position, s.rotation, s.elbow, s.angles);
   }
 

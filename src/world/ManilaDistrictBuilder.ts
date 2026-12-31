@@ -44,6 +44,10 @@ export interface District {
   clean?: (p: Vector3) => boolean;
   /** Everything that can be blown up as a whole. */
   vehicles: VehicleSpec[];
+  /** Buildings without walls that still count as one: lowest and highest corner. */
+  /** How far balconies and awnings reach out of the walls, where it is more than usual. */
+  overhang?: number;
+  frames?: { min: [number, number, number]; max: [number, number, number] }[];
   /** Camera path for the title screen. */
   flyover: CatmullRomCurve3;
   look: Look;
@@ -130,6 +134,8 @@ export class ManilaDistrictBuilder {
       trims: this.trims,
       clean: (p) => p.y < 4.8 && this.shopWalls.some((f) => Math.abs((p.x - f.cx) * Math.sin(f.yaw) + (p.z - f.cz) * Math.cos(f.yaw)) < 0.6 && Math.abs((p.x - f.cx) * Math.cos(f.yaw) - (p.z - f.cz) * Math.sin(f.yaw)) < f.len / 2),
       vehicles: this.vehicles,
+      overhang: 2.5,
+      frames: [{ min: [37, 0, -61], max: [63, 45, -35] }],
       look: MANILA_LOOK,
       flyover: new CatmullRomCurve3([
         new Vector3(-66, 20, 4), new Vector3(-22, 23, 13), new Vector3(16, 19, 14), new Vector3(33, 25, 6), new Vector3(11, 30, -16),

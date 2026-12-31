@@ -48,7 +48,7 @@ const CONTROLS: [string, string, string, string][] = [
   ['Sprint', 'Shift', 'Push stick fully', 'Push thumb fully'],
   ['Bullet Time', 'F', 'D-pad up', 'Focus'],
   ['Tactical strike', 'V or middle click', 'R3', 'Strike'],
-  ['Reload / swap weapon', 'R, X or wheel or 1-4', 'X, Y', 'Reload, Swap'],
+  ['Reload / swap weapon', 'R, X or wheel or 1-5', 'X, Y', 'Reload, Swap'],
   ['Grenade: hold to aim, let go to throw', 'G', 'Hold View', 'Hold throw'],
   ['Change grenade', 'H, or wheel while holding', 'Y while holding', 'Next type'],
   ['Put on an armor plate (keep holding for more)', 'Z', 'Hold Y', 'Armor'],
@@ -178,7 +178,7 @@ export class PauseMenu {
 
   private title(col: Element): void {
     this.board(col, 'SABIT', 'HANG ON, PHILIPPINES', true);
-    el('p', 'lede', { parent: col, text: `Two hooks, four guns, ${RANDOM.length + 1} battlegrounds across the islands. Swing through city streets, malls, rice terraces and giant trees, bend time, and leave nothing standing.` });
+    el('p', 'lede', { parent: col, text: `Two hooks, four guns, one rocket launcher, ${RANDOM.length + 1} battlegrounds across the islands. Swing through city streets, malls, rice terraces and giant trees, bend time, and leave nothing standing.` });
     if (this.actions.machine().software) {
       el('p', 'warn', { parent: col, attrs: { role: 'status' } },
         el('strong', '', { text: 'This browser is not using your graphics card, so the game will be very slow.' }),

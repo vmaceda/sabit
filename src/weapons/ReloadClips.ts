@@ -24,7 +24,7 @@ export interface ReloadClip {
   hand: Key<Six>[];
   hold: [from: number, to: number][];
   poses: [t: number, pose: HandPose][];
-  /** While true there is no magazine to see: it is in the pouch, or on the ground. */
+  /** While true there is no magazine to see: it is in the pouch, or on the ground. From below 0, there is none in the gun to begin with. */
   noMag: [from: number, to: number];
   /** 0 = action closed, 1 = as far as a shot throws it. A hand can draw it further. */
   action: Key<[number]>[];
@@ -173,6 +173,35 @@ const kestrel: RigBase = {
   },
 };
 
+/**
+ * Shoulder launcher, always from empty. The tube comes off the shoulder with its muzzle up, a rocket is drawn from the pack, its tail finds the muzzle,
+ * it slides home and is turned until its stud drops into the notch. Then the tube goes back up and the thumb draws the hammer.
+ */
+const rpg: RigBase = {
+  palm: new Vector3(0, 0.036, -0.21), grip: new Vector3(0, 0.066, -0.555), half: [0.042, 0.042],
+  empty: {
+    length: 3.75,
+    gun: [
+      [0, ...O], [0.2, -0.03, 0.02, -0.02, 0.12, 0.04, 0.03], [0.62, -0.085, -0.35, 0, 0.86, 0.2, -0.06], [0.8, -0.09, -0.37, 0.005, 0.92, 0.22, -0.08],
+      [1.4, -0.09, -0.365, 0.005, 0.94, 0.22, -0.08], [1.95, -0.092, -0.36, 0.005, 0.92, 0.22, -0.07], [2.08, -0.092, -0.375, 0.012, 0.89, 0.22, -0.06], [2.34, -0.09, -0.355, 0, 0.92, 0.2, -0.1],
+      [2.62, -0.075, -0.25, -0.045, 0.62, 0.17, -0.05], [2.95, -0.035, -0.03, -0.03, 0.14, 0.07, 0.02], [3.12, -0.03, 0, -0.02, 0.1, 0.05, 0.04], [3.45, -0.006, -0.004, 0, -0.012, 0.01, 0.008], [3.75, ...O],
+    ],
+    mag: [
+      [0, -0.289, -0.103, 0.516, -0.246, 0.091, 0.309], [0.62, -0.289, -0.103, 0.516, -0.246, 0.091, 0.309], [0.86, -0.223, -0.085, 0.326, -0.251, -0.133, 0.321],
+      [1.12, -0.07, -0.02, -0.12, -0.08, -0.14, 0.5], [1.36, -0.008, 0.004, -0.283, -0.014, -0.014, 0.62], [1.46, 0, 0, -0.262, 0, 0, 0.62], [1.58, 0, 0, -0.245, 0, 0, 0.62], [1.96, 0, 0, -0.02, 0, 0, 0.6],
+      [2.06, 0, 0, -0.003, 0, 0, 0.58], [2.12, 0, 0, -0.003, 0, 0, 0.56], [2.32, ...O], [3.75, ...O],
+    ],
+    hand: [
+      [0, 0, 0.036, -0.21, 0, 0, 0], [0.12, -0.03, 0.01, -0.2, 0, 0, 0.1], [0.32, -0.14, -0.05, -0.1, -0.1, 0, 0.2], [0.62, -0.289, -0.059, 0.014, -0.29, 0, 0.3],
+      [2.42, 0, 0.066, -0.555, 0, 0, 0], [2.6, -0.09, 0.03, -0.5, 0, 0, 0.15], [2.84, -0.06, 0.02, -0.32, 0, 0, 0.1], [3.05, 0, 0.036, -0.21, 0, 0, 0], [3.75, 0, 0.036, -0.21, 0, 0, 0],
+    ],
+    hold: [[0.78, 2.42]], poses: [[0, 'rest'], [0.16, 'grip'], [2.62, 'rest']], noMag: [-1, 0.66],
+    action: [[0, 0], [2.92, 0], [3.06, 1], [3.75, 1]],
+    cues: [[0.04, 'cloth'], [0.62, 'pouch'], [1.46, 'align'], [2.06, 'magIn'], [2.31, 'tap'], [3.05, 'boltHome'], [3.45, 'settle']],
+    commit: 2.32, resume: 0.66,
+  },
+};
+
 /** The same clip from `at` on, `by` seconds later. */
 const later = (clip: ReloadClip, at: number, by: number): ReloadClip => {
   const t = (v: number): number => (v >= at ? v + by : v);
@@ -206,6 +235,7 @@ export const RELOADS: Record<WeaponId, ReloadRig> = {
   },
   volk: { ...volk, loaded: volk.empty },
   summit: { ...summit, loaded: summit.empty },
+  rpg: { ...rpg, loaded: rpg.empty },
   kestrel: {
     ...kestrel,
     loaded: drawn(kestrel.empty, 1.38, 0.2, [

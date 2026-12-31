@@ -12,6 +12,7 @@ import type { Effects } from '../fx/Effects';
 import type { InputManager } from '../input/InputManager';
 import type { PlayerController } from '../player/PlayerController';
 import type { Projectiles } from './Projectiles';
+import type { Rockets } from './Rockets';
 import type { HandGrip } from './HandGrips';
 import { ReloadAnimator } from './ReloadAnimator';
 import { RELOAD_SPEED, RELOADS, type ReloadClip, type ReloadCue } from './ReloadClips';
@@ -35,6 +36,7 @@ const SOUND_LEAD: Record<WeaponId, Partial<Record<ReloadCue, number>>> = {
   volk: { release: 0.012, align: 0.025, magIn: 0.182, pouch: 0.03, boltBack: 0.053, boltHome: 0.1, settle: 0.055 },
   summit: { release: 0.015, align: 0.03, magIn: 0.217, pouch: 0.03, boltHome: 0.066, settle: 0.07 },
   kestrel: { release: 0.011, align: 0.022, magIn: 0.165, pouch: 0.02, boltHome: 0.1, settle: 0.05 },
+  rpg: {},
 };
 
 /** How the left hand holds an item, and what the gun does meanwhile. */
@@ -105,6 +107,7 @@ export class WeaponSystem {
     private readonly input: InputManager,
     private readonly player: PlayerController,
     private readonly projectiles: Projectiles,
+    private readonly rockets: Rockets,
     private readonly fx: Effects,
   ) {
     const v = engine.viewScene;
@@ -194,6 +197,9 @@ export class WeaponSystem {
     this.offhandWeight = item ? weight : 0;
   }
 
+  /** Too near for a launcher: the blast would reach the player. */
+  unsafeAt(distance: number): boolean { return this.current === 'rpg' && distance < 13; }
+
   /** Pulling the trigger would do something: shoot, or start a reload. */
   get ready(): boolean {
     return this.player.alive && !this.handBusy && !this.swapTo && this.reloading <= 0 && this.melee <= 0 && (this.slot.ammo > 0 || this.slot.reserve > 0);
@@ -266,6 +272,8 @@ export class WeaponSystem {
     if (!this.player.alive || this.melee > 0.05 || this.handBusy) return;
     // A melee broke the reload off with the gun open: finish it before anything else.
     if (this.slot.pending) { this.startReload(); return; }
+    // Nothing else to do with an empty tube: reach for the next rocket as soon as the smoke lets go.
+    if (this.current === 'rpg' && this.slot.ammo <= 0 && this.slot.reserve > 0 && this.cooldown <= 0) { this.startReload(); return; }
     const mode = this.fireMode;
     const held = this.input.held('fire');
     const pull = this.triggerQueued > 0;
@@ -316,6 +324,7 @@ export class WeaponSystem {
     this.slot.ammo--;
     const dir = jitterDirection(player.forward(), this.spread);
     const muzzle = this.muzzleWorld();
+    if (d.id === 'rpg') { this.launch(dir, muzzle); return; }
     this.projectiles.fire({
       origin: player.eyePosition, direction: dir, speed: d.projectileSpeed, damage: d.damage, owner: PLAYER, side: 0, weapon: d.id, headMultiplier: d.headMultiplier,
       falloffStart: d.falloffStart, falloffPerMetre: d.falloffPerMetre, impulse: d.impulse, propDamage: d.propDamage, penetration: d.penetration,
@@ -337,6 +346,28 @@ export class WeaponSystem {
     const up = new Vector3(0, 1, 0).transformDirection(this.engine.camera.matrixWorld);
     const eject = this.viewToWorld(this.model.root.localToWorld(this.model.eject.clone()));
     this.fx.ejectCasing(eject, right, up, player.velocity, d.id === 'summit' ? 1.7 : d.id === 'ar15' ? 1.15 : 0.85);
+    this.input.rumble(...d.rumble);
+    this.events.emit('weaponFired', { weapon: d.id });
+  }
+
+  /** A rocket goes out at the front and its blast out at the back. */
+  private launch(dir: Vector3, muzzle: Vector3): void {
+    const d = this.def;
+    const { player } = this;
+    this.rockets.fire(player.eyePosition, muzzle, dir, PLAYER, 0);
+    // The rear of the tube is behind the eye, where the two cameras no longer agree: measure it from the shoulder.
+    const rear = player.eyePosition.addScaledVector(dir, -0.55).addScaledVector(new Vector3(1, 0, 0).transformDirection(this.engine.camera.matrixWorld), 0.16);
+    this.fx.rocketLaunch(muzzle, rear, dir, player.velocity);
+    this.bloom = Math.min(0.03, this.bloom + d.spreadPerShot);
+    player.kick(d.recoilPitch * rand(0.9, 1.1), d.recoilYaw);
+    player.addShake(0.42);
+    // The tube itself hardly recoils: it jumps as the weight in front leaves it.
+    this.kickZ += d.kick;
+    this.kickRot += d.kick * 1.5;
+    this.flashLife = 1;
+    this.flash.group.rotation.z = rand(0, 6.28);
+    this.flash.group.scale.setScalar(2.4);
+    (this.flash.material.uniforms.seed as { value: number }).value = Math.random();
     this.input.rumble(...d.rumble);
     this.events.emit('weaponFired', { weapon: d.id });
   }
@@ -365,7 +396,7 @@ export class WeaponSystem {
     if (this.committed) {
       // Loaded, but an empty gun still has to be charged.
       if (q < closed) this.slot.pending = { empty: this.reloadEmpty, from: clip.commit };
-    } else if (q >= clip.noMag[0]) {
+    } else if (clip.noMag[0] >= 0 && q >= clip.noMag[0]) {
       this.slot.pending = { empty: this.reloadEmpty, from: clip.resume };
     }
     this.reloading = 0;
@@ -442,7 +473,7 @@ export class WeaponSystem {
     if (this.offhand) this.holder.add(this.offhand);
     const m = this.factory.get(id);
     this.holder.add(m.root);
-    if (m.parts.mag) this.fx.prepareMagazine(id, m.parts.mag, m.rounds, RELOADS[id].grip);
+    if (m.parts.mag && id !== 'rpg') this.fx.prepareMagazine(id, m.parts.mag, m.rounds, RELOADS[id].grip);
     this.flash.group.position.copy(m.muzzle);
     m.root.add(this.flash.group);
   }
@@ -504,7 +535,7 @@ export class WeaponSystem {
     const h = this.hands;
     const q0 = this.reloading > 0 ? this.reloadClock : this.slot.pending ? this.slot.pending.from : -1;
     if (this.reloading <= 0 && this.slot.pending) this.reloadEmpty = this.slot.pending.empty;
-    h.update(this.current, m, q0 >= 0 ? this.clip : null, q0, simDt, input.held('fire') && player.alive);
+    h.update(this.current, m, q0 >= 0 ? this.clip : null, q0, simDt, input.held('fire') && player.alive, this.slot.ammo > 0);
     const near = lerp(1, 0.42, a);
     p.addScaledVector(h.position, near);
     rx += h.rotation.x * near;
@@ -514,7 +545,8 @@ export class WeaponSystem {
     if (moving) {
       const locked = this.slot.ammo === 0 && (!!m.parts.slide || d.id === 'ar15');
       const c = d.id === 'summit' ? Math.sin(clamp((0.72 - this.cycle) / 0.62, 0, 1) * Math.PI) * (this.cycle > 0 ? 1 : 0) : this.cycle;
-      const open = h.action ?? Math.max(c, locked ? 1 : 0);
+      // The launcher's hammer stays drawn until it is fired.
+      const open = h.action ?? (d.id === 'rpg' ? Math.min(1, this.slot.ammo) : Math.max(c, locked ? 1 : 0));
       moving.position.z = open * m.cycle;
       if (d.id === 'summit') moving.rotation.z = open > 0.02 ? 0.5 * Math.min(1, open * 3) : 0;
     }

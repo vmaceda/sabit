@@ -3,7 +3,7 @@ import { clamp } from '../core/math';
 
 export const ACTIONS = [
   'fire', 'ads', 'hookL', 'hookR', 'jump', 'slide', 'sprint', 'reload', 'swap', 'prevWeapon', 'focus', 'taunt',
-  'melee', 'fireMode', 'grenade', 'grenadeType', 'armor', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'pause', 'scores',
+  'melee', 'fireMode', 'grenade', 'grenadeType', 'armor', 'weapon1', 'weapon2', 'weapon3', 'weapon4', 'weapon5', 'pause', 'scores',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export type InputDevice = 'kbm' | 'gamepad' | 'touch';
@@ -11,7 +11,7 @@ export type InputDevice = 'kbm' | 'gamepad' | 'touch';
 const KEYMAP: Record<string, Action> = {
   KeyQ: 'hookL', KeyE: 'hookR', Space: 'jump', ControlLeft: 'slide', KeyC: 'slide', ShiftLeft: 'sprint',
   KeyR: 'reload', KeyX: 'swap', KeyF: 'focus', KeyT: 'taunt', KeyV: 'melee', KeyB: 'fireMode', KeyG: 'grenade', KeyH: 'grenadeType', KeyZ: 'armor',
-  Digit1: 'weapon1', Digit2: 'weapon2', Digit3: 'weapon3', Digit4: 'weapon4', Escape: 'pause', KeyP: 'pause', Tab: 'scores',
+  Digit1: 'weapon1', Digit2: 'weapon2', Digit3: 'weapon3', Digit4: 'weapon4', Digit5: 'weapon5', Escape: 'pause', KeyP: 'pause', Tab: 'scores',
 };
 
 /** Standard-mapping button index -> action. */

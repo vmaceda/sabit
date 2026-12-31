@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { AtmospherePass } from '../world/AtmospherePass';
 import { type Look, MANILA_LOOK, NEUTRAL } from '../world/Look';
 import { createSky, dressSky } from '../world/Sky';
+import { carvePatch } from '../world/Carve';
 import { weatherDefine, weatherPatch } from '../world/Surface';
 import { Lamps } from './Lamps';
 import type { SettingsManager } from './SettingsManager';
@@ -283,6 +284,7 @@ export class Engine {
       this.lamps.patch(shader);
       weatherPatch(shader);
       extra?.call(m, shader, renderer);
+      if (m.userData.carve) carvePatch(shader);
     };
     if (extra) m.customProgramCacheKey = () => `patched-${m.uuid}-${this.csm?.cascades ?? 0}`;
   }

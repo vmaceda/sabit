@@ -5,14 +5,14 @@ import { TileNoise, bakePBR } from '../world/Textures';
 import { clamp, lerp, smoothstep } from '../core/math';
 
 /** The finishes a gun is made of. Every one is a full PBR set; wear, grime and contact shadow are added per gun in the shader. */
-export type MatName = 'gunmetal' | 'black' | 'anodized' | 'bronze' | 'polymer' | 'grip' | 'tan' | 'wood' | 'rubber' | 'knurl' | 'steel' | 'brass' | 'accent';
+export type MatName = 'gunmetal' | 'black' | 'anodized' | 'bronze' | 'polymer' | 'grip' | 'tan' | 'wood' | 'rubber' | 'knurl' | 'steel' | 'brass' | 'accent' | 'olive';
 export type Mats = Record<MatName, MeshStandardMaterial>;
 
 /** What shows where the finish has rubbed off: colour, roughness, metalness, and how readily it goes. */
 const WORN: Record<MatName, readonly [string, number, number, number]> = {
   gunmetal: ['#a9adb0', 0.27, 1, 0.75], black: ['#b4b6b8', 0.33, 1, 0.8], anodized: ['#b9bcbf', 0.33, 1, 0.85], bronze: ['#bdbfc0', 0.35, 1, 0.8],
   polymer: ['#606266', 0.36, 0, 0.55], grip: ['#5a5c5f', 0.34, 0, 0.6], tan: ['#c9b691', 0.42, 0, 0.6], wood: ['#c09468', 0.6, 0, 0.6], rubber: ['#2c2c2d', 0.7, 0, 0.3],
-  knurl: ['#b5b8ba', 0.3, 1, 0.9], steel: ['#e2e4e5', 0.16, 1, 0.35], brass: ['#f0cf85', 0.16, 1, 0.4], accent: ['#ffb060', 0.4, 0, 0],
+  knurl: ['#b5b8ba', 0.3, 1, 0.9], steel: ['#e2e4e5', 0.16, 1, 0.35], brass: ['#f0cf85', 0.16, 1, 0.4], accent: ['#ffb060', 0.4, 0, 0], olive: ['#8b8c86', 0.36, 1, 0.7],
 };
 
 export function buildMaterials(): Mats {
@@ -36,6 +36,18 @@ export function buildMaterials(): Mats {
     t.height = g * 0.55 - hair * 0.5;
     t.rough = 0.46 + (g - 0.5) * 0.1 + (smear - 0.5) * 0.34 - hair * 0.12;
     t.metal = 0.45;
+  });
+  // Thick field paint over steel: brushed on, orange-peeled, chipped to primer and stained by handling.
+  const paint = bakePBR(512, 0.07, 0.8, (u, v, t) => {
+    const peel = n.sample(u, v, 70) * 0.6 + n.sample(u + 0.21, v + 0.4, 140) * 0.4;
+    const brush = n.sample(u * 0.08, v, 170);
+    const stain = n.fbm(u, v, 4, 5);
+    const chip = smoothstep(0.71, 0.75, n.fbm(u + 0.6, v + 0.1, 22, 3));
+    const g = 0.86 + (brush - 0.5) * 0.1 - smoothstep(0.45, 0.8, stain) * 0.2;
+    t.r = lerp(g, 0.62, chip); t.g = lerp(g, 0.46, chip); t.b = lerp(g * 0.96, 0.4, chip);
+    t.height = peel * 0.4 + brush * 0.2 - chip * 0.7;
+    t.rough = 0.5 + (stain - 0.5) * 0.3 + (peel - 0.5) * 0.08 + chip * 0.2;
+    t.metal = 0;
   });
   // Injection-moulded nylon: a fine eroded grain, shinier where it is handled.
   const pebble = bakePBR(512, 0.04, 1.1, (u, v, t) => {
@@ -95,6 +107,7 @@ export function buildMaterials(): Mats {
     knurl: make(diamond, '#4c5055', 0.9),
     steel: make(ground, '#b4b9bd', 0.35),
     brass: make(ground, '#d0a24c', 0.25),
+    olive: make(paint, '#5b6142', 0.6),
     accent: new MeshStandardMaterial({ color: '#d9701c', roughness: 0.45, metalness: 0, emissive: '#ff6a00', emissiveIntensity: 0.12 }),
   };
 }

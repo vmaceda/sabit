@@ -326,7 +326,7 @@ export class HUD {
     const key = `${slot.ammo}/${slot.reserve}`;
     if (this.changed(this.count, key)) {
       this.count.replaceChildren(document.createTextNode(String(slot.ammo)), el('small', '', { text: ` / ${Number.isFinite(slot.reserve) ? slot.reserve : '∞'}` }));
-      this.count.classList.toggle('dry', slot.ammo <= Math.ceil(slot.def.magazine * 0.2));
+      this.count.classList.toggle('dry', slot.ammo <= (slot.def.magazine > 1 ? Math.ceil(slot.def.magazine * 0.2) : 0));
     }
     const label = `${slot.def.name}|${weapons.fireMode}`;
     if (this.changed(this.weaponName, label)) {

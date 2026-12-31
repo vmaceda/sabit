@@ -34,8 +34,20 @@ export interface RayHit {
 
 const DEFAULT_TAG: ColliderTag = { type: 'static', surface: 'concrete' };
 
+/** Something of the map that does not move, as it was put there. */
+export interface StaticBox {
+  collider: RAPIER.Collider;
+  center: Vector3;
+  half: Vector3;
+  rotation: { x: number; y: number; z: number; w: number };
+  surface: SurfaceKind;
+  round: boolean;
+}
+
 export class Physics {
   readonly world: RAPIER.World;
+  /** By the handle of its collider. */
+  readonly statics = new Map<number, StaticBox>();
   readonly tags = new Map<number, ColliderTag>();
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
 
@@ -68,14 +80,19 @@ export class Physics {
     if (rotation) desc.setRotation(rotation);
     const c = this.world.createCollider(desc);
     this.tags.set(c.handle, { type: 'static', surface });
+    if (member === Layer.STATIC) {
+      this.statics.set(c.handle, { collider: c, center: new Vector3(center.x, center.y, center.z), half: new Vector3(half.x, half.y, half.z), rotation: rotation ? { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w } : { x: 0, y: 0, z: 0, w: 1 }, surface, round: false });
+    }
     return c;
   }
 
-  addStaticCylinder(x: number, y: number, z: number, radius: number, height: number, surface: SurfaceKind): void {
+  addStaticCylinder(x: number, y: number, z: number, radius: number, height: number, surface: SurfaceKind): RAPIER.Collider {
     const c = this.world.createCollider(
       RAPIER.ColliderDesc.cylinder(height / 2, radius).setTranslation(x, y, z).setCollisionGroups(groups(Layer.STATIC, 0xffff)),
     );
     this.tags.set(c.handle, { type: 'static', surface });
+    this.statics.set(c.handle, { collider: c, center: new Vector3(x, y, z), half: new Vector3(radius, height / 2, radius), rotation: { x: 0, y: 0, z: 0, w: 1 }, surface, round: true });
+    return c;
   }
 
   /** Takes the whole map away: ground, props and vehicles. */
@@ -86,10 +103,12 @@ export class Physics {
       if (c) this.world.removeCollider(c, false);
       this.tags.delete(handle);
     }
+    this.statics.clear();
   }
 
   removeCollider(c: RAPIER.Collider): void {
     this.tags.delete(c.handle);
+    this.statics.delete(c.handle);
     this.world.removeCollider(c, false);
   }
 

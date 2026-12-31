@@ -155,6 +155,9 @@ export interface Threat {
   sniper: boolean;
 }
 
+/** Height of a perch whose building is gone. */
+export const LOST = -999;
+
 export class BotManager {
   readonly group = new Group();
   readonly ragdolls: RagdollPool;
@@ -451,6 +454,15 @@ export class BotManager {
       dir.y += 0.5;
       const k = 1 - dist / radius;
       this.damage(b.id, damage * (0.35 + 0.65 * k), { headshot: false, at: c, dir, weapon: 'explosion', throughCover: true, force: 6 + 12 * k, by });
+    }
+  }
+
+  /** Kills everybody where a building has come down. */
+  bury(under: (p: Vector3) => boolean, by: number): void {
+    for (const b of [...this.bots]) {
+      if (!under(b.pos)) continue;
+      b.protect = 0;
+      this.damage(b.id, 9999, { headshot: false, at: b.pos.clone().setY(b.pos.y + 1), dir: new Vector3(0, -1, 0), weapon: 'explosion', throughCover: true, force: 4, by });
     }
   }
 
@@ -905,7 +917,7 @@ export class BotManager {
   private choosePerch(near: Vector3, b: Bot | null): number {
     const options = this.district.perches
       .map((at, i) => ({ i, d: at.distanceTo(near), hop: b ? at.distanceTo(b.pos) : 0 }))
-      .filter((o) => !this.claimed.has(o.i) && o.d > 20 && o.d < 95 && o.hop < 75);
+      .filter((o, i) => (this.district.perches[i] as Vector3).y > LOST && !this.claimed.has(o.i) && o.d > 20 && o.d < 95 && o.hop < 75);
     return options.length ? pick(options).i : -1;
   }
 

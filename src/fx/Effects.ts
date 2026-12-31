@@ -74,7 +74,7 @@ class Particles {
       blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor, uniforms: { ...SMOKE_AIR },
       vertexShader: /* glsl */ `
         attribute vec3 iPos; attribute vec3 iVel; attribute vec4 iCol; attribute vec4 iMisc;
-        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying float vTop;
         void main() {
           vUv = uv; vCol = iCol; vMisc = vec3(iMisc.zw, distance(cameraPosition, iPos));
           vec4 c = viewMatrix * vec4(iPos, 1.0);
@@ -82,11 +82,13 @@ class Particles {
           float len = length(v.xy);
           vec2 axis = len > 1e-4 ? v.xy / len : vec2(cos(iMisc.w * 6.28), sin(iMisc.w * 6.28));
           vec2 side = vec2(-axis.y, axis.x);
-          c.xy += axis * position.x * (iMisc.x + len) + side * position.y * iMisc.x;
+          vec2 off = axis * position.x * (iMisc.x + len) + side * position.y * iMisc.x;
+          vTop = off.y / max(iMisc.x, 1e-3) * smoothstep(0.15, 0.6, iMisc.x);
+          c.xy += off;
           gl_Position = projectionMatrix * c;
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; uniform vec3 uDay;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying float vTop; uniform vec3 uDay;
         ${SMOKE_HAZE}
         float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vMisc.y * 57.0) * 43758.5); }
         float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -97,7 +99,9 @@ class Particles {
           float soft = 1.0 - r;
           float puff = smoothstep(0.0, 0.75, soft * (0.45 + 0.9 * n(vUv * 4.0) * (0.6 + 0.6 * n(vUv * 9.0))));
           float a = mix(puff, soft * soft * 1.5, vMisc.x) * vCol.a;
-          gl_FragColor = vec4(mix(smokeHaze(vCol.rgb * uDay, vMisc.z), vCol.rgb, vMisc.x) * a, a * (1.0 - vMisc.x));
+          // Light from above, and folds.
+          float fold = 1.0 + vTop * 0.5 + (n(vUv * 6.0 + 3.0) - 0.5) * 0.4 * smoothstep(0.0, 0.2, abs(vTop) + 0.1);
+          gl_FragColor = vec4(mix(smokeHaze(vCol.rgb * uDay * fold, vMisc.z), vCol.rgb, vMisc.x) * a, a * (1.0 - vMisc.x));
         }`,
     });
     this.mesh = new Mesh(g, mat);
@@ -191,11 +195,13 @@ const C = {
   spark: new Color(6, 3, 1), hot: new Color(9, 6, 2.5), dust: new Color(0.42, 0.38, 0.34), dark: new Color(0.2, 0.19, 0.19), glass: new Color(1.3, 1.9, 1.9),
   wood: new Color(0.42, 0.29, 0.16), blood: new Color(0.5, 0.02, 0.02), energy: new Color(0.6, 3.6, 5), steam: new Color(0.75, 0.74, 0.76), fire: new Color(7, 2.4, 0.5),
   water: new Color(0.65, 0.7, 0.78), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
+  /** Burnt propellant: blue-grey while it is thick, paler as it thins. */
+  powder: new Color(0.4, 0.43, 0.49), haze: new Color(0.62, 0.63, 0.66),
 };
 
-export type BlastKind = 'lpg' | 'grenade' | 'tricycle' | 'jeepney' | 'train' | 'truck' | 'genset' | 'barge';
+export type BlastKind = 'lpg' | 'grenade' | 'tricycle' | 'jeepney' | 'train' | 'truck' | 'genset' | 'barge' | 'rocket';
 /** Heard and felt from far away. */
-export const HEAVY: ReadonlySet<BlastKind> = new Set<BlastKind>(['jeepney', 'train', 'truck', 'barge']);
+export const HEAVY: ReadonlySet<BlastKind> = new Set<BlastKind>(['jeepney', 'train', 'truck', 'barge', 'rocket']);
 
 /** What a blast shakes off the houses of a place. */
 export interface Masonry { dust: string; chips: string; /** Colour of roof tiles, where there are any to lose. */ tiles?: string }
@@ -221,6 +227,7 @@ interface BlastLook {
 const BLASTS: Record<BlastKind, BlastLook> = {
   lpg: { book: 'vehicle', scale: 0.42, speed: 1.5, lift: 0.4, color: '#ff8a34', light: 420, glow: 0.5, fog: 40, scorch: 3.4, burn: 0, sparks: 34, dust: 12 },
   grenade: { book: 'grenade', scale: 1.5, speed: 1, lift: 0.1, color: '#ffb468', light: 380, glow: 0.2, fog: 34, scorch: 3, burn: 0, sparks: 44, dust: 22 },
+  rocket: { book: 'grenade', scale: 3.1, speed: 0.78, lift: 0.25, color: '#ffa85c', light: 900, glow: 0.34, fog: 60, scorch: 5, burn: 6, sparks: 96, dust: 40 },
   tricycle: { book: 'vehicle', scale: 0.55, speed: 1.3, lift: 0.9, color: '#ff8a34', light: 620, glow: 0.6, fog: 46, scorch: 4.4, burn: 6, sparks: 44, dust: 16 },
   jeepney: { book: 'vehicle', scale: 0.95, speed: 1, lift: 0.9, color: '#ff7a28', light: 1500, glow: 0.95, fog: 90, scorch: 7.5, burn: 13, sparks: 80, dust: 26 },
   train: { book: 'vehicle', scale: 0.92, speed: 1.05, lift: 0.9, color: '#ff7a28', light: 1400, glow: 0.8, fog: 80, scorch: 6, burn: 9, sparks: 60, dust: 16 },
@@ -230,7 +237,7 @@ const BLASTS: Record<BlastKind, BlastLook> = {
   barge: { book: 'vehicle', scale: 0.95, speed: 1, lift: 0.9, color: '#ff7a28', light: 1500, glow: 0.95, fog: 90, scorch: 0, burn: 0, sparks: 80, dust: 0 },
 };
 /** How far from a blast walls still shed plaster, metres. */
-const SHAKEN: Partial<Record<BlastKind, number>> = { truck: 9, genset: 6, tricycle: 5.5, jeepney: 9, barge: 10, lpg: 4.5 };
+const SHAKEN: Partial<Record<BlastKind, number>> = { truck: 9, genset: 6, tricycle: 5.5, jeepney: 9, barge: 10, lpg: 4.5, rocket: 8 };
 
 /** Which car a train blast belongs to: its middle, and the way its blasts run. */
 export interface CarBlast { first: boolean; middle: Vector3; along: Vector3 }
@@ -519,6 +526,138 @@ export class Effects {
 
   trail(at: Vector3, kind: GrenadeKind): void {
     this.particles.add({ pos: at.clone(), vel: new Vector3(), color: kind === 'sabog' ? C.dust : C.steam, size: 0.05, grow: 0.22, life: 0.45, alpha: 0.28 });
+  }
+
+  /** A launcher going off: a tongue of flame and a ball of smoke in front, a long cone of both behind, and the street dust it lifts. */
+  rocketLaunch(muzzle: Vector3, rear: Vector3, dir: Vector3, inherit: Vector3): void {
+    const P = this.particles;
+    const side = (k: number): Vector3 => new Vector3(rand(-1, 1), rand(-0.7, 1), rand(-1, 1)).multiplyScalar(k);
+    this.flash(muzzle, '#ffb468', 90, 0.12, 12, 16);
+    this.flash(rear, '#ff9a4a', 150, 0.16, 12, 20);
+    for (let i = 0; i < 16; i++) P.add({ pos: muzzle.clone().addScaledVector(dir, rand(0, 0.35)), vel: dir.clone().multiplyScalar(rand(6, 26)).add(side(2.4)).addScaledVector(inherit, 0.7), color: i % 4 ? C.flame : C.fire, size: rand(0.05, 0.13), grow: 0.9, life: rand(0.05, 0.13), glow: 1, stretch: 0.012, alpha: 0.7 });
+    for (let i = 0; i < 9; i++) P.add({ pos: muzzle.clone(), vel: dir.clone().multiplyScalar(rand(6, 18)).add(side(4)), color: C.spark, size: 0.012, life: rand(0.15, 0.4), gravity: 8, glow: 1, stretch: 0.025 });
+    // Smoke hangs beside and below the line of sight, so the target stays in view.
+    for (let i = 0; i < 24; i++) {
+      P.add({
+        pos: muzzle.clone().addScaledVector(dir, rand(0.1, 1.2)), vel: dir.clone().multiplyScalar(rand(1, 7)).add(side(0.9)).addScaledVector(inherit, 0.5), color: i % 3 ? C.powder : C.haze,
+        size: rand(0.12, 0.26), grow: rand(0.6, 1.5), life: rand(0.8, 2), drag: 3.4, gravity: -0.12, alpha: rand(0.16, 0.3),
+      });
+    }
+    for (let i = 0; i < 12; i++) P.add({ pos: rear.clone(), vel: dir.clone().multiplyScalar(-rand(10, 34)).add(side(4)), color: i % 2 ? C.fire : C.hot, size: rand(0.1, 0.26), grow: 1.6, life: rand(0.08, 0.2), glow: 1, stretch: 0.014 });
+    for (let i = 0; i < 58; i++) {
+      const v = rand(3, 30);
+      P.add({
+        pos: rear.clone().addScaledVector(dir, -rand(0, 0.8)), vel: dir.clone().multiplyScalar(-v).add(side(v * 0.13 + 0.5)), color: i % 3 ? C.powder : C.haze,
+        size: rand(0.35, 0.8), grow: rand(1.3, 2.6), life: rand(1.2, 3.2), drag: 3, gravity: -0.18, alpha: rand(0.3, 0.55),
+      });
+    }
+    for (let i = 0; i < 8; i++) P.add({ pos: rear.clone(), vel: dir.clone().multiplyScalar(-rand(14, 30)).add(side(3)), color: C.spark, size: 0.02, life: rand(0.2, 0.5), gravity: 9, glow: 1, stretch: 0.03 });
+    const ground = this.physics.raycast(rear, new Vector3(0, -1, 0), 3.2, SOLID);
+    if (!ground) return;
+    for (let i = 0; i < 16; i++) {
+      const a = rand(0, 6.283);
+      const v = rand(1.5, 5);
+      P.add({
+        pos: ground.point.clone().addScaledVector(dir, -rand(0.2, 3)).setY(ground.point.y + 0.12), vel: new Vector3(Math.cos(a) * v, rand(0.3, 1.4), Math.sin(a) * v).addScaledVector(dir, -2.5),
+        color: C.dirt, size: rand(0.25, 0.5), grow: rand(0.9, 1.7), life: rand(0.7, 1.7), drag: 2.4, gravity: -0.1, alpha: 0.26,
+      });
+    }
+  }
+
+  /** The rocket's own motor lights: a second flash, already clear of the shooter. */
+  rocketLight(at: Vector3, dir: Vector3): void {
+    this.flash(at, '#ffb060', 300, 0.16, 26, 22);
+    for (let i = 0; i < 10; i++) this.particles.add({ pos: at.clone(), vel: dir.clone().multiplyScalar(-rand(6, 22)).add(new Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))), color: C.fire, size: rand(0.06, 0.16), grow: 1, life: rand(0.07, 0.16), glow: 1, stretch: 0.014 });
+  }
+
+  /** One puff of a rocket's trail. */
+  rocketTrail(at: Vector3, dir: Vector3, lit: boolean): void {
+    const P = this.particles;
+    P.add({
+      pos: at.clone(), vel: dir.clone().multiplyScalar(-rand(0.5, 3)).add(new Vector3(rand(-0.35, 0.35), rand(-0.2, 0.45), rand(-0.35, 0.35))), color: Math.random() < 0.6 ? C.powder : C.haze,
+      size: lit ? rand(0.16, 0.26) : 0.08, grow: rand(0.35, 0.6), life: lit ? rand(1.5, 2.6) : 0.7, drag: 1.6, gravity: -0.05, alpha: lit ? 0.42 : 0.2,
+    });
+    if (lit) P.add({ pos: at.clone(), vel: dir.clone().multiplyScalar(-9), color: C.fire, size: rand(0.08, 0.14), life: 0.06, glow: 1, stretch: 0.03 });
+  }
+
+  private readonly plainDust = new Color('#8f8475');
+  private get wallDust(): Color { return this.masonry?.dust ?? this.plainDust; }
+
+  /** A piece has been torn out of a wall: a jet of dust and grit out of the hole, and a curtain of it down the wall. */
+  breach(at: Vector3, normal: Vector3, r: number, wood: boolean): void {
+    const P = this.particles;
+    const across = new Vector3(-normal.z, 0, normal.x);
+    if (across.lengthSq() < 0.01) across.set(1, 0, 0);
+    across.normalize();
+    const dust = wood ? C.wood : this.wallDust;
+    const k = clamp(r / 2.3, 0.2, 1.2);
+    for (let i = 0; i < 26 * k; i++) {
+      P.add({
+        pos: at.clone().addScaledVector(across, rand(-0.8, 0.8) * r).setY(at.y + rand(-0.7, 0.7) * r), vel: normal.clone().multiplyScalar(rand(2, 13)).addScaledVector(across, rand(-3, 3)).add(new Vector3(0, rand(-1, 3), 0)),
+        color: dust, size: rand(0.9, 2) * k, grow: rand(1.2, 2.4), life: rand(2, 4.6), drag: 2.4, gravity: 0.12, alpha: rand(0.4, 0.7),
+      });
+    }
+    for (let i = 0; i < 16 * k; i++) {
+      P.add({
+        pos: at.clone().addScaledVector(across, rand(-1, 1) * r).addScaledVector(normal, rand(0.2, 1)).setY(at.y - rand(0, r)), vel: normal.clone().multiplyScalar(rand(0.2, 1.4)).setY(rand(-5, -1.5)),
+        color: dust, size: rand(0.7, 1.4), grow: rand(0.8, 1.5), life: rand(1.6, 3.4), drag: 0.7, gravity: 0.6, alpha: 0.42,
+      });
+    }
+    for (let i = 0; i < 46 * k; i++) {
+      P.add({
+        pos: at.clone(), vel: normal.clone().multiplyScalar(rand(4, 19)).addScaledVector(across, rand(-8, 8)).add(new Vector3(0, rand(-2, 9), 0)), color: i % 3 ? this.masonry?.chips ?? C.dust : C.dark,
+        size: rand(0.04, 0.16), life: rand(0.9, 2.1), gravity: 14, drag: 0.25, stretch: 0.012,
+      });
+    }
+  }
+
+  /** Dust and grit trickling out of the joints of a building that will not stand much longer. */
+  sift(min: readonly number[], max: readonly number[], n: number): void {
+    const [x0, , z0] = min as [number, number, number];
+    const [x1, y1, z1] = max as [number, number, number];
+    for (let i = 0; i < n; i++) {
+      const end = Math.random() < 0.5;
+      const x = Math.random() < (z1 - z0) / (x1 - x0 + z1 - z0) ? (end ? x0 - 0.3 : x1 + 0.3) : rand(x0, x1);
+      const z = x > x0 && x < x1 ? (end ? z0 - 0.3 : z1 + 0.3) : rand(z0, z1);
+      const y = rand(Math.min(2, y1), y1 + 0.3);
+      for (let k = 0; k < 3; k++) {
+        this.particles.add({ pos: new Vector3(x + rand(-0.4, 0.4), y - k * 0.5, z + rand(-0.4, 0.4)), vel: new Vector3(rand(-0.3, 0.3), rand(-3, -0.6), rand(-0.3, 0.3)), color: this.wallDust, size: rand(0.35, 0.9), grow: rand(0.4, 0.9), life: rand(1, 2.4), drag: 0.6, gravity: 0.7, alpha: 0.36 });
+      }
+      for (let k = 0; k < 2; k++) this.particles.add({ pos: new Vector3(x, y, z), vel: new Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)), color: this.masonry?.chips ?? C.dust, size: rand(0.03, 0.12), life: rand(0.8, 1.9), gravity: 11, stretch: 0.012 });
+    }
+  }
+
+  /** One puff of what boils out while a building goes down. `top` is how high it still stands, `q` how far it has gone. */
+  collapseDust(min: readonly number[], max: readonly number[], top: number, q: number, joined: readonly boolean[]): void {
+    const [x0, , z0] = min as [number, number, number];
+    const [x1, , z1] = max as [number, number, number];
+    const sides = [0, 1, 2, 3].filter((i) => !joined[i]);
+    const s = sides.length ? sides[Math.floor(Math.random() * sides.length)] as number : 4;
+    const out = [new Vector3(-1, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, 0, 1), new Vector3(0, 1, 0)][s] as Vector3;
+    const pos = new Vector3(s === 0 ? x0 : s === 1 ? x1 : rand(x0, x1), Math.random() < 0.6 ? rand(0.2, 2.6) : rand(0.5, Math.max(1, top)), s === 2 ? z0 : s === 3 ? z1 : rand(z0, z1));
+    const v = rand(3, 12) * (0.35 + q);
+    this.particles.add({
+      pos, vel: out.clone().multiplyScalar(v).add(new Vector3(rand(-1.5, 1.5), rand(-0.5, 2.8), rand(-1.5, 1.5))), color: this.wallDust, size: rand(2, 4.4), grow: rand(2, 4.2), life: rand(3.2, 6.8), drag: 1.4, gravity: -0.05, alpha: rand(0.6, 0.9),
+    });
+    if (Math.random() < 0.6) {
+      this.particles.add({ pos: pos.clone().setY(rand(0.5, Math.max(1, top))), vel: out.clone().multiplyScalar(rand(1, 7)).add(new Vector3(rand(-2, 2), rand(-1, 5), rand(-2, 2))), color: this.masonry?.chips ?? C.dust, size: rand(0.08, 0.32), life: rand(0.8, 1.8), gravity: 14, stretch: 0.01 });
+    }
+  }
+
+  /** The last floors hit the ground: the whole cloud is pushed out along the streets and hangs there. */
+  collapseEnd(min: readonly number[], max: readonly number[], joined: readonly boolean[]): void {
+    const [x0, , z0] = min as [number, number, number];
+    const [x1, , z1] = max as [number, number, number];
+    const mid = new Vector3((x0 + x1) / 2, 0.6, (z0 + z1) / 2);
+    for (let i = 0; i < 90; i++) {
+      const a = (i / 90) * 6.283 + rand(-0.1, 0.1);
+      const [dx, dz] = [Math.cos(a), Math.sin(a)];
+      if ((dx < -0.7 && joined[0]) || (dx > 0.7 && joined[1]) || (dz < -0.7 && joined[2]) || (dz > 0.7 && joined[3])) continue;
+      this.particles.add({
+        pos: new Vector3(mid.x + dx * (x1 - x0) * 0.5, rand(0.3, 2.4), mid.z + dz * (z1 - z0) * 0.5), vel: new Vector3(dx * rand(3, 13), rand(0.2, 2.6), dz * rand(3, 13)), color: this.wallDust,
+        size: rand(2.4, 5), grow: rand(1.2, 2.6), life: rand(5, 10), drag: 1.2, gravity: -0.03, alpha: rand(0.5, 0.8),
+      });
+    }
   }
 
   crumble(at: Vector3, surface: SurfaceKind): void {
