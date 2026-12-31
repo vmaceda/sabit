@@ -1,0 +1,221 @@
+{
+ "style": "Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.",
+ "sounds": [
+  {
+   "section": "RPG firing",
+   "file": "gun_rpg_close.wav",
+   "seconds": 2.2,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Shoulder-fired rocket launcher going off, heard by the person firing it. At 0 s one huge, dry, chest-hitting bang with a very fast attack, deeper and wider than any rifle. Straight after it a violent rush of gas out of the open rear of the tube, bright at first and dropping in pitch, gone by 0.9 s. From 0.9 s only grit and small stones settling on the ground and a faint hollow ring of the steel tube. Leave out the rocket flying away: that is a separate sound."
+  },
+  {
+   "section": "RPG firing",
+   "file": "gun_rpg_far.wav",
+   "seconds": 3,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The same rocket launcher fired 60 to 100 metres away in a city street. A dull, heavy thump with no sharp crack, then the blast rolling between buildings and fading by 2.5 s. Darker and softer than the close version."
+  },
+  {
+   "section": "RPG flight and blast",
+   "file": "rpg_flight.wav",
+   "seconds": 2.6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Rocket motor lighting in the air and carrying the rocket away from the listener. At 0 s a sharp pop as the motor lights, then a tearing, crackling roar that gets quieter and lower as it speeds away. A slight fast flutter in it from the spinning fins. Fades to nothing by 2.6 s. No launch bang and no explosion."
+  },
+  {
+   "section": "RPG flight and blast",
+   "file": "rpg_blast_close.wav",
+   "seconds": 4,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Rocket warhead bursting on a concrete wall about 15 metres away. At 0 s an extremely sharp, hard crack with a deep punch under it, harder and drier than a hand grenade. By 0.4 s the low end rolls off. From 0.5 to 2.5 s masonry splinters, gravel and small metal pieces rain down. The last second is only fine grit."
+  },
+  {
+   "section": "RPG flight and blast",
+   "file": "rpg_blast_far.wav",
+   "seconds": 4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The same rocket warhead bursting 80 metres or more away. A deep, round boom without a sharp top, one short slap back off nearby buildings, then a low rumble that fades by 4 s."
+  },
+  {
+   "section": "RPG reload",
+   "file": "reload_rpg_hand_leaves.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Gloved hand letting go of a launcher's wooden and steel front grip, sleeve and strap moving, the heavy tube shifting on the shoulder. Soft and close."
+  },
+  {
+   "section": "RPG reload",
+   "file": "reload_rpg_pouch.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "prompt": "A long, heavy rocket pulled up out of a canvas back carrier. Stiff canvas scraping along a metal and cardboard tube, one strap buckle ticking."
+  },
+  {
+   "section": "RPG reload",
+   "file": "reload_rpg_mag_align.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The metal tail of a rocket touching the mouth of a steel tube at 0 s with two light, hollow ticks, then sliding down into it for 0.45 s with a hollow metal scrape that rises in pitch. It ends without a stop: the clunk is the next sound."
+  },
+  {
+   "section": "RPG reload",
+   "file": "reload_rpg_mag_in.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Rocket stopping hard at the bottom of a steel launch tube. A solid, deep, tubular clunk right at 0 s, a short hollow ring after it. No slide before it. This is the loudest part of the reload."
+  },
+  {
+   "section": "RPG reload",
+   "file": "reload_rpg_mag_tap.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "A small steel stud dropping into its notch as a rocket is turned in its tube. One firm, dry click at 0 s with a faint metal twist under it."
+  },
+  {
+   "section": "RPG reload",
+   "file": "reload_rpg_action_home.wav",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Stout steel hammer on the grip of a launcher locking back under the thumb. A heavy double click at 0 s, then the spring going quiet. Clear and mechanical."
+  },
+  {
+   "section": "RPG reload",
+   "file": "reload_rpg_settle.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Heavy launcher brought back up on the shoulder. Wood and steel bumping padded cloth, a sling swivel ticking, both gloves taking hold."
+  },
+  {
+   "section": "Buildings: chunks torn out",
+   "file": "building_chunk_close.wav",
+   "seconds": 3.2,
+   "loop": false,
+   "takes": 5,
+   "prompt": "A piece of wall the size of a car torn out of a concrete and brick building close by, just after an explosion. Leave the explosion itself out. At 0 s a thick, splitting crunch. Between 0.35 and 1.8 s large slabs and blocks hit the street one after another, each with its own weight, some rolling. From 1.8 s bricks, gravel and dust trickle out of the hole. Vary the number and size of the falling blocks between the takes."
+  },
+  {
+   "section": "Buildings: chunks torn out",
+   "file": "building_chunk_far.wav",
+   "seconds": 3,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The same piece of wall falling 50 metres or more away. Muffled heavy thuds on the street, no detail on top, short slap back off buildings, over by 2.5 s."
+  },
+  {
+   "section": "Buildings: warning and collapse",
+   "file": "building_crack.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 5,
+   "prompt": "Warning that a damaged building is getting weak. Three to five separate hard cracks running through a concrete frame, like thick stone snapping, then a little plaster and sand trickling down. No low rumble."
+  },
+  {
+   "section": "Buildings: warning and collapse",
+   "file": "building_groan.wav",
+   "seconds": 2.6,
+   "loop": false,
+   "takes": 4,
+   "prompt": "A tall damaged building just before it gives way. Long, deep groan of bending steel and grinding concrete that rises slightly in tension, a few loud snaps of reinforcing bars, dust and small stones falling. It ends tense, not resolved, because the collapse follows about 1.1 seconds after it starts: put the strongest moment at 1.0 s."
+  },
+  {
+   "section": "Buildings: warning and collapse",
+   "file": "building_collapse_close.wav",
+   "seconds": 7.5,
+   "loop": false,
+   "takes": 3,
+   "prompt": "A whole concrete building coming down close by. It starts at once with a deep crack as the ground floor gives way. From 0.2 to 3 s the floors fall on top of each other in a fast run of enormous low hits, closer and closer together, with roaring masonry, breaking glass and bending steel over them. The heaviest hit is at about 3 s. From 3 to 5.5 s a wall of dust and rubble rushes outward. The last 2 s are loose stones coming to rest. Enormous low end, but every hit must stay distinct."
+  },
+  {
+   "section": "Buildings: warning and collapse",
+   "file": "building_collapse_far.wav",
+   "seconds": 7,
+   "loop": false,
+   "takes": 2,
+   "prompt": "The same building collapse from 80 metres or more away. A long, low thunder that swells until about 3 s, a slap back off other buildings, then a slow fade. No bright detail."
+  },
+  {
+   "section": "Buildings: warning and collapse",
+   "file": "building_settle.wav",
+   "seconds": 6,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The heap of rubble just after a building has fallen. Slabs shifting, bricks sliding and knocking, one sheet of metal rocking to rest, a long hiss of falling dust. Busy in the first 2 s, then thinner, nearly silent at 6 s."
+  },
+  {
+   "section": "Extras",
+   "file": "rpg_equip.wav",
+   "seconds": 1.1,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Launcher swung off the back and up on the shoulder. Sling and cloth, hollow steel tube, wooden guard slapped into the left glove."
+  },
+  {
+   "section": "Extras",
+   "file": "rpg_stow.wav",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Launcher taken off the shoulder and hung on the back. The equip movement in reverse, softer, ending with the sling pulling tight."
+  },
+  {
+   "section": "Extras",
+   "file": "rpg_dry_fire.wav",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 2,
+   "prompt": "Trigger of an empty rocket launcher. The stout hammer falls on nothing: one heavy, dead, metallic clack with a faint hollow ring in the tube."
+  },
+  {
+   "section": "Extras",
+   "file": "rpg_flyby.wav",
+   "seconds": 1.3,
+   "loop": false,
+   "takes": 4,
+   "prompt": "A rocket passing two metres from the listener's head. A fierce crackling roar that comes up fast, passes at 0.45 s with a sharp drop in pitch, and tears away. Mono, no explosion."
+  },
+  {
+   "section": "Extras",
+   "file": "ammo_rocket_pickup.wav",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "prompt": "Picking up a spare rocket and pushing it into a canvas back carrier. A dull metal knock, a canvas slide, one buckle."
+  },
+  {
+   "section": "Extras",
+   "file": "building_glass_front.wav",
+   "seconds": 2.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "The whole glass front of an office floor blown out. A wide burst of heavy panes at 0 s, then large sheets smashing on the street until 1.6 s and small pieces ringing after them."
+  },
+  {
+   "section": "Extras",
+   "file": "building_wood_break.wav",
+   "seconds": 2.2,
+   "loop": false,
+   "takes": 3,
+   "prompt": "A piece torn out of an old wooden house. Thick beams splitting, boards ripping off their nails, planks and roof sheets clattering down."
+  },
+  {
+   "section": "Extras",
+   "file": "building_rebar_twang.wav",
+   "seconds": 1,
+   "loop": false,
+   "takes": 4,
+   "prompt": "Steel reinforcing bars torn loose in broken concrete. One or two dull, thick metallic twangs with a short wobble, a few crumbs of concrete falling."
+  }
+ ]
+}
