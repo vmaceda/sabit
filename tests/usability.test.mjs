@@ -320,3 +320,19 @@ test('player and enemy taunts use pre-generated audio bank with clean player pla
     assert.ok(`enemy_taunt_${i}` in tauntManifest, `taunt manifest must contain enemy_taunt_${i}`);
   }
 });
+
+test('phones start on Low, and only an unmarked Medium is moved there', () => {
+  const src = fs.readFileSync(path.join(root, 'src', 'core', 'SettingsManager.ts'), 'utf8');
+  assert.match(src, /quality: isTouchDevice\(\) \? 'low' : 'high'/);
+  assert.match(src, /saved !== SAVED && clean\.quality === 'medium' && isTouchDevice\(\)/);
+  assert.match(src, /JSON\.stringify\(\{ \.\.\.this\.values, saved: SAVED \}\)/);
+});
+
+test('auto aim, auto fire and hiding the touch controls can be set, and only help hands on phones', () => {
+  const menu = fs.readFileSync(path.join(root, 'src', 'ui', 'PauseMenu.ts'), 'utf8');
+  for (const key of ['padHidesTouch', 'autoAim', 'autoFire']) assert.match(menu, new RegExp(`toggle\\('[^']+', '${key}'\\)`));
+  assert.doesNotMatch(menu, /METRO MANILA/);
+  const game = fs.readFileSync(path.join(root, 'src', 'game', 'Game.ts'), 'utf8');
+  assert.match(game, /input\.device !== 'kbm' && this\.settings\.handheld && player\.alive\) this\.helpAim/);
+  assert.match(game, /touchEnabled && !this\.input\.padInstead/);
+});

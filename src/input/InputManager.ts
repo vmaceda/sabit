@@ -55,6 +55,8 @@ export class InputManager {
   /** Zoom multiplier (1 = hip). */
   aimScale = 1;
   enabled = false;
+  /** Set by the game for the next frame: the trigger pulls itself. 'tap' lets go in between, for guns that fire once a pull. */
+  autoFire: 'hold' | 'tap' | null = null;
   /** Set in a deathmatch, where View on the pad also opens the scoreboard. */
   scoreboard = false;
   readonly touch: TouchState = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, held: new Set() };
@@ -90,7 +92,7 @@ export class InputManager {
     // Runs before any touch button sees the event: pointer capture is refused while the mouse is locked.
     addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
-      this.setDevice('touch');
+      if (!this.padInstead) this.setDevice('touch');
       this.releaseLock();
     }, { capture: true });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -248,6 +250,12 @@ export class InputManager {
     this.lookPitch -= t.lookY * touchGain * invert;
     t.lookX = t.lookY = 0;
     for (const a of t.held) this.now.add(a);
+    if (this.autoFire === 'hold' || (this.autoFire === 'tap' && !this.prev.has('fire'))) this.now.add('fire');
+    this.autoFire = null;
+    if (this.padInstead !== this.padWas) {
+      this.padWas = this.padInstead;
+      this.onDeviceChange?.(this.device);
+    }
     // The press that closes a menu must not read as a fresh press in the match on the same frame.
     if (inMenu) for (const a of this.now) this.prev.add(a);
 
@@ -256,6 +264,13 @@ export class InputManager {
     this.moveX = mx * k;
     this.moveY = my * k;
   }
+
+  /** A controller is connected and takes the place of the touch controls. */
+  get padInstead(): boolean {
+    // Some phones list a remote or a sensor as a gamepad: a real one has sticks and a full set of buttons.
+    return this.settings.values.padHidesTouch && [...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected && p.axes.length >= 4 && p.buttons.length >= 10);
+  }
+  private padWas = false;
 
   /** Dual-rumble haptics: strong = low-frequency motor, weak = high-frequency motor. */
   rumble(strong: number, weak: number, ms: number): void {

@@ -223,7 +223,7 @@ export class Game {
       const stages = to.id === FIXED ? null : await Promise.all([import('../world/stages/index'), import('../world/stages/StageBuilder')]);
       const where = stages?.[0].LOCATIONS[to.id];
       const [models, place] = await Promise.all([
-        stages && (where?.models || where?.extras) ? stages[1].loadStageModels(to.id) : null,
+        stages && (where?.models || where?.extras) ? stages[1].loadStageModels(to.id, this.settings.preset.smallMaps) : null,
         // Nice to have. Without them everybody keeps the armor they came in.
         stages ? loadPlace(to.id).catch((e: unknown) => { console.warn(`No outfits for ${to.id}`, e); return null; }) : null,
       ]);
@@ -247,7 +247,7 @@ export class Game {
     this.clearField();
     this.zip.reset();
     this.tearDown();
-    this.district = plan && stages ? new stages[1].StageBuilder(this.physics, this.destruction, this.mats).build(plan, models) : new ManilaDistrictBuilder(this.physics, this.destruction, this.mats).build();
+    this.district = plan && stages ? new stages[1].StageBuilder(this.physics, this.destruction, this.mats, this.settings.preset.detail).build(plan, models) : new ManilaDistrictBuilder(this.physics, this.destruction, this.mats).build();
     this.stage = plan ? { id: to.id, seed: plan.seed, name: `${name}, ${plan.look.name.toLowerCase()}, stage ${plan.seed}` } : { id: FIXED, seed: 0, name };
     const { engine, mats, district } = this;
     this.streets = [];
@@ -582,6 +582,7 @@ export class Game {
     const { input, player, weapons } = this;
     input.aimScale = weapons.aimScale;
     input.aimFriction = input.device === 'kbm' ? 0 : damp(input.aimFriction, this.bots.aimProximity(player.eyePosition, player.forward()), 14, dt);
+    if (input.device !== 'kbm' && this.settings.handheld && player.alive) this.helpAim(dt);
     player.update(dt);
     if (!player.alive) return;
     if (input.pressed('focus')) {
@@ -589,6 +590,32 @@ export class Game {
       else this.audio.dryFire();
     }
     if (input.pressed('taunt')) this.taunt();
+  }
+
+  /** Auto aim and auto fire, for thumbs on glass. */
+  private helpAim(dt: number): void {
+    const { input, player, weapons } = this;
+    const { autoAim, autoFire } = this.settings.values;
+    if (!autoAim && !autoFire) return;
+    const from = player.eyePosition;
+    const dir = player.forward();
+    const busy = weapons.ads > 0.5 || input.held('fire');
+    const t = this.bots.aimTarget(from, dir, (busy ? 0.2 : 0.13) * weapons.aimScale, weapons.current === 'summit' ? 160 : 80);
+    if (!t) return;
+    if (autoAim) {
+      const to = t.at.clone().sub(from);
+      const yaw = Math.atan2(-to.x, -to.z) - Math.atan2(-dir.x, -dir.z);
+      const pitch = Math.asin(clamp(to.y / t.distance, -1, 1)) - Math.asin(clamp(dir.y, -1, 1));
+      // A thumb that swings away wins: the pull lets go while the view is being turned fast.
+      const turning = Math.hypot(input.lookYaw, input.lookPitch) / Math.max(dt, 0.001);
+      const pull = (1 - Math.exp(-(busy ? 11 : 4.5) * dt)) / (1 + turning * 0.8);
+      input.lookYaw += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * pull;
+      input.lookPitch += pitch * pull;
+    }
+    if (!autoFire || !weapons.ready || (player.protect > 0 && Number.isFinite(player.protect))) return;
+    // On the body, and near enough that the gun's scatter would not waste the round.
+    const miss = Math.tan(t.off) * t.distance;
+    if (miss < 0.42 && weapons.spread * t.distance < 0.9) input.autoFire = weapons.fireMode === 'auto' ? 'hold' : 'tap';
   }
 
   private titleCamera(dt: number): void {
@@ -1154,7 +1181,7 @@ export class Game {
   }
 
   private syncTouch(): void {
-    const on = this.state === 'playing' && this.settings.touchEnabled && this.input.device !== 'gamepad';
+    const on = this.state === 'playing' && this.settings.touchEnabled && !this.input.padInstead;
     this.touch.show(on);
     this.hud.root.classList.toggle('touching', on);
   }
@@ -1165,6 +1192,7 @@ export class Game {
     this.fx.setParticleCap(q.particleCap);
     this.fx.gore.enabled = this.settings.values.gore;
     this.engine.registerScene();
+    this.syncTouch();
   }
 
   /** Development aid: live counts for the console. */

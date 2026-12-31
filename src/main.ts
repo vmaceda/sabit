@@ -56,7 +56,7 @@ async function boot(): Promise<void> {
     adoptOldSaves();
     adoptScoreAttackBest();
     const [physics] = await Promise.all([Physics.create(), loadHands(), loadBlastAssets(), loadCityAssets()]);
-    label.textContent = 'Building Metro Manila';
+    label.textContent = 'Laying out the streets';
     // Let the label paint before the synchronous world build.
     await new Promise((r) => setTimeout(r, 40));
     const game = new Game(byId('view'), byId('ui'), physics);

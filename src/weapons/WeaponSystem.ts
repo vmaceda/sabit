@@ -194,6 +194,11 @@ export class WeaponSystem {
     this.offhandWeight = item ? weight : 0;
   }
 
+  /** Pulling the trigger would do something: shoot, or start a reload. */
+  get ready(): boolean {
+    return this.player.alive && !this.handBusy && !this.swapTo && this.reloading <= 0 && this.melee <= 0 && (this.slot.ammo > 0 || this.slot.reserve > 0);
+  }
+
   /** Little spin-and-catch used by taunts. */
   playFlourish(): void {
     if (this.reloading <= 0 && this.melee <= 0 && !this.offhand) this.flourish = 1;

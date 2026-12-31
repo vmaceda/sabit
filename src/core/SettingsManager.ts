@@ -1,4 +1,4 @@
-export type Quality = 'ultra' | 'high' | 'medium';
+export type Quality = 'ultra' | 'high' | 'medium' | 'low';
 
 export interface Settings {
   quality: Quality;
@@ -8,6 +8,12 @@ export interface Settings {
   invertY: boolean;
   vibration: boolean;
   touchControls: 'auto' | 'on' | 'off';
+  /** Off screen for as long as a controller is connected. */
+  padHidesTouch: boolean;
+  /** On phones: the view follows an enemy near the crosshair. */
+  autoAim: boolean;
+  /** On phones: shoots by itself while an enemy is in the crosshair. */
+  autoFire: boolean;
   mouseSensitivity: number;
   stickSensitivity: number;
   stickDeadzone: number;
@@ -35,34 +41,52 @@ export interface QualityPreset {
   /** Slices through the clouds; 0 paints them flat. */
   cloudSteps: number;
   motionBlur: boolean;
+  /** Each part of the shadows is drawn anew every so many frames, sooner when the view turns away from it. */
+  shadowEvery: number;
+  /** How far the finer models of a stage reach, against the best. Below 1, far blocks are drawn in plain colours, all in one go. Taken when a stage is built. */
+  detail: number;
+  /** Relief and gloss pictures of a stage are kept at half size. Taken when a stage is loaded. */
+  smallMaps: boolean;
 }
 
 export const QUALITY_PRESETS: Record<Quality, QualityPreset> = {
   ultra: {
     cascades: 3, shadowMapSize: 4096, shadowDistance: 170, fogSteps: 32, reflectionSteps: 28,
     pixelRatio: 2, msaa: 4, bloom: true, debrisCap: 180, particleCap: 1600, scopeResolution: 1024, cloudSteps: 28, motionBlur: true,
+    shadowEvery: 1, detail: 1, smallMaps: false,
   },
   high: {
     cascades: 3, shadowMapSize: 2048, shadowDistance: 140, fogSteps: 20, reflectionSteps: 18,
     pixelRatio: 1.25, msaa: 2, bloom: true, debrisCap: 100, particleCap: 1000, scopeResolution: 768, cloudSteps: 14, motionBlur: true,
+    shadowEvery: 1, detail: 1, smallMaps: false,
   },
   medium: {
     cascades: 2, shadowMapSize: 1024, shadowDistance: 90, fogSteps: 10, reflectionSteps: 0,
     pixelRatio: 1, msaa: 0, bloom: true, debrisCap: 50, particleCap: 500, scopeResolution: 512, cloudSteps: 0, motionBlur: false,
+    shadowEvery: 2, detail: 0.8, smallMaps: false,
+  },
+  /** For phones. */
+  low: {
+    cascades: 2, shadowMapSize: 1024, shadowDistance: 60, fogSteps: 7, reflectionSteps: 0,
+    pixelRatio: 1, msaa: 0, bloom: true, debrisCap: 35, particleCap: 350, scopeResolution: 384, cloudSteps: 0, motionBlur: false,
+    shadowEvery: 2, detail: 0.6, smallMaps: true,
   },
 };
 
 const STORAGE_KEY = 'sabit.settings.v1';
+/** Written along with the settings. Before 2 there was no Low, and phones were given Medium without asking. */
+const SAVED = 2;
 
 const isTouchDevice = (): boolean => matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
 
 const defaults = (): Settings => ({
-  quality: isTouchDevice() ? 'medium' : 'high',
+  quality: isTouchDevice() ? 'low' : 'high',
   motionBlur: true,
   gore: true,
   invertY: false,
   vibration: true,
   touchControls: 'auto',
+  padHidesTouch: true, autoAim: true, autoFire: false,
   mouseSensitivity: 1,
   stickSensitivity: 1,
   stickDeadzone: 0.14,
@@ -89,6 +113,11 @@ export class SettingsManager {
     return QUALITY_PRESETS[this.values.quality];
   }
 
+  /** A phone or tablet, or somebody who wants its controls anyway. */
+  get handheld(): boolean {
+    return isTouchDevice() || this.touchEnabled;
+  }
+
   get touchEnabled(): boolean {
     return this.values.touchControls === 'on' || (this.values.touchControls === 'auto' && isTouchDevice());
   }
@@ -97,7 +126,7 @@ export class SettingsManager {
     if (this.values[key] === value) return;
     this.values[key] = value;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.values));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.values, saved: SAVED }));
     } catch {
       // Private browsing or a sandboxed frame: settings simply last for this session.
     }
@@ -118,6 +147,7 @@ export class SettingsManager {
         if (k in base && typeof v === typeof base[k]) clean[k] = v;
       }
       if (!(String(clean.quality) in QUALITY_PRESETS)) delete clean.quality;
+      if ((raw as { saved?: unknown }).saved !== SAVED && clean.quality === 'medium' && isTouchDevice()) delete clean.quality;
       return clean as Partial<Settings>;
     } catch {
       return {};

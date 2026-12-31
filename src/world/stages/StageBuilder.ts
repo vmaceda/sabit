@@ -47,7 +47,7 @@ export class StageBuilder {
   private painter: ModelPainter | null = null;
   private readonly random = mulberry32(5);
 
-  constructor(private readonly physics: Physics, private readonly destruction: DestructionSystem, private readonly mats: MaterialLibrary) {
+  constructor(private readonly physics: Physics, private readonly destruction: DestructionSystem, private readonly mats: MaterialLibrary, private readonly detail = 1) {
     this.table = { ...mats.table(), ...stageMaterials(mats) };
   }
 
@@ -65,7 +65,7 @@ export class StageBuilder {
     for (const s of kit.signs) this.sign(s);
     this.group.add(this.batch.build(this.table));
     let painted: Group | null = null;
-    if (models) this.painter = new ModelPainter(models, plan.look, this.mats);
+    if (models) this.painter = new ModelPainter(models, plan.look, this.mats, this.detail);
     const drawn = !!plan.location.models;
     if (drawn && this.painter) {
       painted = this.painter.paint(kit);

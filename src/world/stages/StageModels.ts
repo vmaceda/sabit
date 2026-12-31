@@ -35,7 +35,33 @@ export interface StageModels {
   pictures: Map<string, Texture>;
 }
 
-export async function loadStageModels(id: string): Promise<StageModels> {
+/** Half as wide and high: a quarter of the memory. */
+function halve(t: Texture): void {
+  const from = t.image as HTMLImageElement;
+  if (from.width < 1024) return;
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [from.width / 2, from.height / 2];
+  const x = c.getContext('2d');
+  if (!x) return;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(from, 0, 0, c.width, c.height);
+  t.image = c;
+}
+
+/** The one colour a picture comes to from far off, in linear light. */
+function average(t: Texture): [number, number, number] {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return [1, 1, 1];
+  x.drawImage(t.image as CanvasImageSource, 0, 0, 32, 32);
+  const d = x.getImageData(0, 0, 32, 32).data;
+  const sum: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k as 0] += ((d[i + k] as number) / 255) ** 2.2;
+  return sum.map((v) => v / 1024) as [number, number, number];
+}
+
+export async function loadStageModels(id: string, smallMaps = false): Promise<StageModels> {
   const url = MODELS[`../../assets/stages/${id}.glb`];
   if (!url) throw new Error(`No models for ${id}`);
   const loader = new TextureLoader();
@@ -49,6 +75,7 @@ export async function loadStageModels(id: string): Promise<StageModels> {
       t.flipY = false;
       t.anisotropy = 8;
       if (name.endsWith('_base')) t.colorSpace = SRGBColorSpace;
+      else if (smallMaps) halve(t);
       pictures.set(name, t);
     }),
   ]);
@@ -148,12 +175,12 @@ function level(levels: (Part[] | undefined)[], want: number): Part[] {
 
 /** Joins parts of one material into one geometry. */
 class Merge {
-  private readonly parts: { part: Part; matrix: Matrix4 }[] = [];
+  private readonly parts: { part: Part; matrix: Matrix4; tint: readonly number[] | null }[] = [];
   private vertices = 0;
   private indices = 0;
 
-  add(part: Part, matrix: Matrix4): void {
-    this.parts.push({ part, matrix });
+  add(part: Part, matrix: Matrix4, tint: readonly number[] | null = null): void {
+    this.parts.push({ part, matrix, tint });
     this.vertices += part.position.length / 3;
     this.indices += part.index.length;
   }
@@ -166,7 +193,7 @@ class Merge {
     const index = new Uint32Array(this.indices);
     let v = 0;
     let n = 0;
-    for (const { part, matrix } of this.parts) {
+    for (const { part, matrix, tint } of this.parts) {
       const m = matrix.elements;
       const count = part.position.length / 3;
       // Washing keeps the way it faces in the fraction of u.
@@ -194,7 +221,7 @@ class Merge {
           uv[o * 2] = (m[0] as number) * du + (m[8] as number) * dv;
           uv[o * 2 + 1] = (m[2] as number) * du + (m[10] as number) * dv;
         } else if (part.uv) { uv[o * 2] = turn ? facing(part.uv[i * 2] as number) : (part.uv[i * 2] as number); uv[o * 2 + 1] = part.uv[i * 2 + 1] as number; }
-        if (part.color) for (let k = 0; k < 3; k++) color[o * 4 + k] = Math.round((part.color[i * 3 + k] as number) * 255);
+        if (part.color || tint) for (let k = 0; k < 3; k++) color[o * 4 + k] = Math.min(255, Math.round((part.color ? (part.color[i * 3 + k] as number) : 1) * (tint ? (tint[k] as number) : 1) * 255));
       }
       for (let i = 0; i < part.index.length; i++) index[n + i] = (part.index[i] as number) + v;
       v += count;
@@ -215,6 +242,9 @@ class Merge {
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
 const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth|lit|glass|mall_shops|terrazzo|terrazzo_brown|marble_inlay|bay_paver|ice_rink|aquarium_floor|fish|tank_water|zoo_path|jungle_litter)$/;
 const UP = new Vector3(0, 1, 0);
+/** Everything far off that needs no material of its own, joined into one. */
+const PLAIN = 'plain';
+const SPECIAL = /^(glow|glow_red|lit|mall_shops|fish|tank_water|glass|lava|water|leaf_cards|rice_seedling|laundry|sign_board|shop_front|window_wall|car_glass|chrome)$/;
 /** Hall floors run on from block to block however those are turned, so their pattern is laid out by where a point is. Metres one picture covers. */
 const SPREAD: Record<string, number> = { terrazzo: 3, terrazzo_brown: 3, marble_inlay: 4, bay_paver: 3, aquarium_floor: 4, zoo_path: 3, jungle_litter: 2 };
 const spread = (tile: number) => (shader: { vertexShader: string }): void => {
@@ -230,11 +260,29 @@ const matrixOf = (m: { x: number; y: number; z: number; yaw: number }): Matrix4 
 export class ModelPainter {
   readonly materials: Record<string, Material>;
   private readonly time = { value: 0 };
+  /** What shines at night and so is not drawn plain. */
+  private keepsOwn = /^$/;
+  private readonly means = new Map<string, readonly number[]>();
 
-  constructor(private readonly pack: StageModels, look: Look, private readonly mats: MaterialLibrary) {
+  /** The colour a material comes to far off, or null for one that has to stay itself. */
+  private mean(name: string): readonly number[] | null {
+    if (SPECIAL.test(name) || this.keepsOwn.test(name)) return null;
+    let c = this.means.get(name);
+    if (!c) {
+      const map = this.pack.pictures.get(`${name}_base`);
+      this.means.set(name, c = map ? average(map) : [1, 1, 1]);
+    }
+    return c;
+  }
+
+  constructor(private readonly pack: StageModels, look: Look, private readonly mats: MaterialLibrary, private readonly detail = 1) {
     const names = new Set<string>();
     for (const levels of pack.models.values()) for (const l of levels) for (const p of l ?? []) names.add(p.material);
     this.materials = Object.fromEntries([...names].map((n) => [n, this.material(n, look)]));
+    if (detail < 1) {
+      this.materials[PLAIN] = new MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
+      this.keepsOwn = (look.lamps ?? 0) > 0 ? /^(narra_wood|capiz_shell)$/ : /^$/;
+    }
   }
 
   private material(name: string, look: Look): Material {
@@ -481,7 +529,7 @@ export class ModelPainter {
 
   private cell(models: PlacedModel[]): Group {
     const g = new Group();
-    const details = [0, 1, 2].map((d) => this.chunk(models, d, d === 0));
+    const details = [0, 1, 2].map((d) => this.chunk(models, d, d === 0, d === 2 && this.detail < 1));
     const box = (details[0] as Group).userData.box as { min: Vector3; max: Vector3 };
     g.add(...details);
     // Leaves aside, one plain shape casts the shadow of the whole cell: near and far version.
@@ -505,11 +553,15 @@ export class ModelPainter {
     return mesh;
   }
 
-  private chunk(models: PlacedModel[], detail: number, shadows: boolean): Group {
+  private chunk(models: PlacedModel[], detail: number, shadows: boolean, plain = false): Group {
     const merges = new Map<string, Merge>();
     for (const m of models) {
       const matrix = matrixOf(m);
-      for (const p of level(this.levels(m.name), detail)) (merges.get(p.material) ?? merges.set(p.material, new Merge()).get(p.material) as Merge).add(p, matrix);
+      for (const p of level(this.levels(m.name), detail)) {
+        const tint = plain ? this.mean(p.material) : null;
+        const into = tint ? PLAIN : p.material;
+        (merges.get(into) ?? merges.set(into, new Merge()).get(into) as Merge).add(p, matrix, tint);
+      }
     }
     const g = new Group();
     const min = new Vector3(Infinity, Infinity, Infinity);
@@ -534,7 +586,7 @@ export class ModelPainter {
       const details = cell.userData.details as Group[] | undefined;
       if (!details) continue;
       const { min, max } = cell.userData.box as { min: Vector3; max: Vector3 };
-      const d = Math.hypot(Math.max(min.x - eye.x, 0, eye.x - max.x), Math.max(min.z - eye.z, 0, eye.z - max.z)) * (zoomed ? 0.25 : 1);
+      const d = Math.hypot(Math.max(min.x - eye.x, 0, eye.x - max.x), Math.max(min.z - eye.z, 0, eye.z - max.z)) * (zoomed ? 0.25 : 1) / this.detail;
       const want = d < 16 ? 0 : d < 50 ? 1 : 2;
       details.forEach((g, i) => { g.visible = i === want; });
       (cell.userData.shades as Mesh[]).forEach((m, i) => { m.visible = i === (d < 40 ? 0 : 1); });

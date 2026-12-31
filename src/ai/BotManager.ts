@@ -501,6 +501,17 @@ export class BotManager {
     return best;
   }
 
+  /** The enemy in view nearest to the crosshair, for auto aim: where its chest is and how far off the line, in radians. */
+  aimTarget(from: Vector3, dir: Vector3, cone: number, range: number): { at: Vector3; off: number; distance: number } | null {
+    const near = this.bots.filter((b) => b.side !== 0).map((b) => {
+      const at = new Vector3(b.pos.x, b.pos.y + (b.crouched ? 0.75 : 1.2), b.pos.z);
+      const to = at.clone().sub(from);
+      const distance = to.length();
+      return { at, distance, off: to.angleTo(dir) };
+    }).filter((t) => t.distance > 0.8 && t.distance < range && t.off < cone + 0.5 / t.distance).sort((a, b) => a.off - b.off);
+    return near.slice(0, 3).find((t) => this.physics.lineOfSight(from, t.at)) ?? null;
+  }
+
   threats(): Threat[] {
     return this.bots
       .filter((b) => b.target === this.you && b.sees && (b.firing > 0 || b.burst > 0 || (b.kind === 'marksman' && b.charge > 0.2)))

@@ -2,6 +2,7 @@ import type { Quality, Settings, SettingsManager } from '../core/SettingsManager
 import type { ProceduralAudio } from '../audio/ProceduralAudio';
 import type { MenuCommand } from '../input/InputManager';
 import { type Match, TEAMS, type VersusMode } from '../game/Match';
+import { RANDOM } from '../game/Stages';
 import { ordinal, scoreTables } from './Scoreboard';
 import { el, medalIcon } from './dom';
 
@@ -174,8 +175,8 @@ export class PauseMenu {
   }
 
   private title(col: Element): void {
-    this.board(col, 'SABIT', 'HANG ON, METRO MANILA', true);
-    el('p', 'lede', { parent: col, text: 'Two hooks, four guns, one LRT line. Swing off the viaduct, bend time, and leave nothing standing between you and them.' });
+    this.board(col, 'SABIT', 'HANG ON, PHILIPPINES', true);
+    el('p', 'lede', { parent: col, text: `Two hooks, four guns, ${RANDOM.length + 1} battlegrounds across the islands. Swing through city streets, malls, rice terraces and giant trees, bend time, and leave nothing standing.` });
     const list = el('div', 'list', { parent: col });
     this.button(list, 'Wave Survival', 'Endless waves, one life. Street, rooftop and sky.', () => { void toggleFullscreen(true); this.actions.start('survival'); });
     this.button(list, 'Team Deathmatch', 'Eagles against Crocs, 6 v 6. First team to 50 kills.', () => { void toggleFullscreen(true); this.actions.start('teams'); });
@@ -275,7 +276,7 @@ export class PauseMenu {
       row(label, s);
     };
     const v = this.settings.values;
-    const toggle = (label: string, key: 'motionBlur' | 'gore' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
+    const toggle = (label: string, key: 'motionBlur' | 'gore' | 'padHidesTouch' | 'autoAim' | 'autoFire' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
       seg(label, [['on', 'On'], ['off', 'Off']], v[key] !== flip ? 'on' : 'off', (o) => this.settings.set(key, (o === 'on') !== flip));
     const range = (label: string, key: NumericKey, min: number, max: number, step: number, show: (n: number) => string): void => {
       const out = el('output', '', { text: show(v[key]) });
@@ -288,7 +289,7 @@ export class PauseMenu {
     if (document.fullscreenEnabled) {
       seg('Fullscreen', [['on', 'On'], ['off', 'Off']], document.fullscreenElement ? 'on' : 'off', (o) => { void toggleFullscreen(o === 'on'); });
     }
-    seg<Quality>('Graphics quality', [['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v.quality, (q) => this.settings.set('quality', q));
+    seg<Quality>('Graphics quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v.quality, (q) => this.settings.set('quality', q));
     toggle('Motion blur', 'motionBlur');
     toggle('Blood and gore', 'gore');
     toggle('Invert Y-axis', 'invertY');
@@ -298,6 +299,11 @@ export class PauseMenu {
     range('Stick deadzone', 'stickDeadzone', 0.02, 0.4, 0.01, pct);
     range('Field of view', 'fov', 65, 110, 1, (n) => `${n}°`);
     seg('Touch controls', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], v.touchControls, (t) => this.settings.set('touchControls', t));
+    toggle('Hide touch controls when a controller is connected', 'padHidesTouch');
+    if (this.settings.handheld) {
+      toggle('Auto aim (phone and tablet)', 'autoAim');
+      toggle('Auto fire (phone and tablet)', 'autoFire');
+    }
     range('Master volume', 'masterVolume', 0, 1, 0.05, pct);
     range('Music volume', 'musicVolume', 0, 1, 0.05, pct);
     toggle('Commentator', 'commentatorMuted', true);

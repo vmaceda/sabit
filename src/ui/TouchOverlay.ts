@@ -121,6 +121,9 @@ export class TouchOverlay {
       this.stick.hidden = true;
       this.look.clear();
       this.latched.clear();
+      const t = this.input.touch;
+      t.held.clear();
+      t.moveX = t.moveY = 0;
       for (const n of this.root.querySelectorAll('.tb.on')) n.classList.remove('on');
     }
   }

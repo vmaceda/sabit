@@ -386,6 +386,7 @@ export class Engine {
     this.sky.position.copy(this.camera.position);
     (this.sky.material.uniforms.time as { value: number }).value = this.time;
     this.csm?.update();
+    this.paceShadows();
     this.atmosphere.time = this.time;
     const u = this.finish.uniforms as Record<string, { value: number }>;
     u.focus!.value = this.fx.focus;
@@ -408,6 +409,27 @@ export class Engine {
     this.onPreRender?.(this.renderer);
     this.composer.render(dt);
   }
+
+  /** Shadows are over half the work of a frame, so weaker machines draw one cascade at a time. A cascade not drawn keeps its old map and the place that belongs to it. */
+  private paceShadows(): void {
+    const every = this.settings.preset.shadowEvery;
+    this.frame++;
+    const eye = this.camera.matrixWorld.elements;
+    this.csm?.lights.forEach((l, i) => {
+      const s = l.shadow;
+      s.autoUpdate = every === 1;
+      if (every === 1) return;
+      const seen = (this.shadowSeen[i] ??= [0, 0, 0, 0, 0, 0]);
+      const now = [eye[8], eye[9], eye[10], eye[12], eye[13], eye[14]] as number[];
+      const turned = Math.hypot(...[0, 1, 2].map((k) => (now[k] as number) - (seen[k] as number)));
+      const moved = Math.hypot(...[3, 4, 5].map((k) => (now[k] as number) - (seen[k] as number)));
+      s.needsUpdate = !s.map || (this.frame + i) % every === 0 || turned > 0.12 || moved > 1.5 + i * 2;
+      if (s.needsUpdate) this.shadowSeen[i] = now;
+    });
+  }
+  private frame = 0;
+  /** Where the camera looked from and to when each cascade was last drawn. */
+  private readonly shadowSeen: number[][] = [];
 
   private adaptResolution(raw: number): void {
     // Ignore tab switches and loading hitches; react only to a sustained low frame rate.
