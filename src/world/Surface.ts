@@ -113,8 +113,12 @@ export function fibrePatch(shader: WebGLProgramParametersWithUniforms): void {
         bool sideways = facing.x > facing.y && facing.x > facing.z;
         bool upwards = !sideways && facing.y > facing.z;
         vec2 laid = sideways ? vLaid.zy : upwards ? vLaid.xz : vLaid.xy;
-        vec4 thread = texture2D(tWeave, ${FIBRE} > 0.0 ? vMapUv * ${FIBRE} : laid * 21.0);
-        vec4 scuff = texture2D(tWeave, ${FIBRE} > 0.0 ? vMapUv * 1.7 : laid * 1.9 + vLaid.z * 0.7);
+        vec2 threadAt = laid * 21.0, scuffAt = laid * 1.9 + vLaid.z * 0.7;
+        #ifdef USE_MAP
+          if (${FIBRE} > 0.0) { threadAt = vMapUv * ${FIBRE}; scuffAt = vMapUv * 1.7; }
+        #endif
+        vec4 thread = texture2D(tWeave, threadAt);
+        vec4 scuff = texture2D(tWeave, scuffAt);
         #ifdef USE_ROUGHNESSMAP
           float woven = smoothstep(0.5, 0.75, texelRoughness.g) * (1.0 - smoothstep(0.1, 0.4, texelRoughness.b));
         #else
