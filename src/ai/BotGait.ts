@@ -160,6 +160,9 @@ const foot = (): Foot => ({ at: V(), yaw: 0, pitch: 0, pole: V() });
  * Moves a fighter the way a body moves: the feet stay where they are set down, the hips turn towards the way
  * they run while the chest and the weapon stay on the target, and the back and the neck share a look upwards.
  */
+/** Where each hand goes on what it carries, how far the grip is from the shoulder, and how far out that lies. */
+export interface Hold { grip: Vector3; fore: Vector3; butt: number; out?: number; up?: number }
+
 export class BotGait {
   private phase: number;
   private readonly breath: number;
@@ -192,7 +195,7 @@ export class BotGait {
   readonly attitude = new Quaternion();
   readonly hip = V(0, HIP, 0);
 
-  constructor(private readonly root: Object3D, private readonly n: GaitNodes, private readonly pelvis: Object3D, private readonly toes: [Object3D, Object3D], private readonly weapon: Object3D, private readonly hold: { grip: Vector3; fore: Vector3; butt: number }, seed: number) {
+  constructor(private readonly root: Object3D, private readonly n: GaitNodes, private readonly pelvis: Object3D, private readonly toes: [Object3D, Object3D], private readonly weapon: Object3D, public hold: Hold, seed: number) {
     this.phase = seed % 1;
     this.breath = seed * 7;
     this.tucked = seed * 10 % 2 < 1 ? 0 : 1;
@@ -422,7 +425,7 @@ export class BotGait {
     if (chestTurn.angleTo(gun) > 1.5) gun.copy(chestTurn.clone().rotateTowards(gun, 1.5));
     // Not aiming, it trails at arm's length beside the hip and the other arm steadies the flight.
     gun.slerp(turn(q2, -2.0 + 0.5 * this.brake, -0.12, 0.2), loose);
-    const pocket = p4.set(lerp(0.17, 0.125, aim), lerp(0.4, 0.515, aim) + 0.012 * sin(beat) * run * move, lerp(-0.13, -0.1, aim)).applyQuaternion(chestTurn).add(trunk);
+    const pocket = p4.set(lerp(0.17, 0.125 + (this.hold.out ?? 0), aim), lerp(0.4, 0.515 + (this.hold.up ?? 0), aim) + 0.012 * sin(beat) * run * move, lerp(-0.13, -0.1, aim)).applyQuaternion(chestTurn).add(trunk);
     const grip = pocket.clone().add(p5.set(0, 0, -this.hold.butt + kick).applyQuaternion(gun));
     grip.y += 0.02 * aim;
     grip.lerp(p5.set(lerp(0.43, 0.3, ball), 0.06 + 0.1 * this.brake, lerp(0.17, -0.12, max(ball, this.brake * 0.8))).applyQuaternion(chestTurn).add(trunk), loose);

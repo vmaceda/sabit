@@ -113,6 +113,8 @@ const PLAYER_TAUNTS = [
 const ENEMY_TAUNTS = {
   spot: ['Contact! On the wires!', 'There! Right on the line!', 'Target spotted, moving in!', 'I see you up there!', 'Up on the viaduct!'],
   suppress: ['Keep that head down!', 'Pin them down! Do not let them out!', 'Shred that cover!', 'Nowhere to hide, pal!', 'Flush them off the roof!'],
+  rocket: ['RPG! Fire in the hole!', 'Rocket coming up! Clear out!', 'I have a clean shot! Launching!', 'Eat this one!'],
+  flee: ['It is coming down! Run!', 'Out! Get out from under it!', 'The building! Move, move!'],
   hit: ['Direct hit! That one hurt!', 'Got a piece of that one!', 'Good hit, good hit!', 'Bullseye!'],
   kill: ['Target down. Game over!', 'That is how we do it in the metro.', 'Scratch one jumper!', 'Stay down next time!'],
   taunt: [
@@ -182,12 +184,12 @@ export class CommentatorSystem {
     });
     events.on('botAlert', ({ reason, kind }) => {
       if (reason === 'spot' && kind === 'marksman' && this.ready('marksman', 40)) { this.cue('marksman'); return; }
-      if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : reason === 'taunt' ? 6 : 9) && this.ready('enemy', 4.2)) {
+      if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : reason === 'taunt' ? 6 : reason === 'rocket' ? 3 : 9) && (reason === 'rocket' || reason === 'flee' || this.ready('enemy', 4.2))) {
         const pool = ENEMY_TAUNTS[reason]
           .map((text, idx) => ({ text, idx }))
           .filter((entry) => this.place === 'manila' || !entry.text.includes('viaduct'));
         const chosen = pick(pool);
-        this.say(chosen.text, 'enemy', reason === 'kill' ? 5 : 2, 1.6, `enemy_${reason}_${chosen.idx}`);
+        this.say(chosen.text, 'enemy', reason === 'kill' || reason === 'rocket' || reason === 'flee' ? 5 : 2, reason === 'rocket' ? 0.9 : 1.6, `enemy_${reason}_${chosen.idx}`);
       }
     });
   }

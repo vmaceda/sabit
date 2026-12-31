@@ -61,6 +61,15 @@ export interface Down {
   target: number;
 }
 
+/** Seconds from the shout to the rocket, the last of them without following the target. */
+const TUBE_AIM = 1.7;
+const TUBE_HOLD = 0.3;
+/** Nobody fires one nearer than this: it would take them along. */
+const TUBE_NEAR = 15;
+const TUBE_FAR = 95;
+/** Their rockets fly slower than the player's, so there is time to swing away. */
+const TUBE_PACE = 0.52;
+
 export const PROTECTION = 2;
 /** Fighters on the player's side stay this far off the line of fire. */
 const FIRE_LANE = 0.95;
@@ -146,13 +155,35 @@ interface Bot {
   brake: number;
   /** Seconds left blinded by a flash. */
   stun: number;
+  /** Seconds left running from a building that is about to fall. */
+  flee: number;
+  /** Stays to fight under one that merely cracks. */
+  bold: boolean;
+  tube: Tube | null;
 }
+
+/** The launcher some enforcers carry, and what they are doing with it. */
+interface Tube {
+  /** On the back, being taken to the shoulder and aimed, or smoking after the shot. */
+  phase: 'back' | 'aim' | 'smoke';
+  t: number;
+  /** Seconds until they may use it again. */
+  gap: number;
+  rounds: number;
+}
+
+/** A building that is coming down, or close to it. */
+export interface Danger { min: readonly number[]; max: readonly number[]; falling: boolean }
+
+/** A hole in a wall to shoot through. */
+export interface Peephole { at: Vector3; normal: Vector3 }
 
 export interface Threat {
   position: Vector3;
   /** 0..1, how urgent the marker should look. */
   level: number;
   sniper: boolean;
+  rocket: boolean;
 }
 
 /** Height of a perch whose building is gone. */
@@ -169,6 +200,15 @@ export class BotManager {
   /** Any bot went down, whoever did it. */
   onDown: ((d: Down) => void) | null = null;
   onHurt: ((by: number, victim: number, amount: number) => void) | null = null;
+  /** Takes the launcher to the shoulder: `at` the player, or at somebody else. */
+  onRocketAim: ((at: Vector3, player: boolean) => void) | null = null;
+  onRocket: ((from: Vector3, muzzle: Vector3, rear: Vector3, dir: Vector3, seat: number, side: number, pace: number) => void) | null = null;
+  /** How many of a side may carry a launcher at a time. */
+  rocketeers: (side: number) => number = () => 0;
+  /** Buildings to get away from. */
+  dangers: () => Danger[] = () => [];
+  /** Holes near a point. */
+  peepholes: (near: Vector3, reach: number) => Peephole[] = () => [];
   /** Smoke between two points. */
   hidden: ((a: Vector3, b: Vector3) => boolean) | null = null;
   private bots: Bot[] = [];
@@ -292,8 +332,12 @@ export class BotManager {
       seenFor: 0, unseenFor: entry ? 10 : 0, lastSeen: this.player.position.clone(), think: rand(0, 0.2), spotted: false,
       weapon: kind === 'marksman' ? 'summit' : kind === 'raider' ? 'volk' : Math.random() < 0.5 ? 'ar15' : 'volk',
       burst: 0, burstGap: rand(0.6, 1.4), shotTimer: 0, firing: 0, state: 'move', timer: 0, path: [], repath: 0, coverProp: null, stuck: 0, charge: -rand(0.4, 1.4), aim: at.clone(),
-      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(0.5, 1.5), jam: 0, anchor: null, lines, pull: 0, coast: 9, tumble: 0, brake: 0, stun: 0,
+      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(0.5, 1.5), jam: 0, anchor: null, lines, pull: 0, coast: 9, tumble: 0, brake: 0, stun: 0, flee: 0, bold: Math.random() < 0.35, tube: null,
     };
+    if (kind === 'enforcer' && this.bots.reduce((n, b) => n + +(b.side === side && b.tube !== null), 0) < this.rocketeers(side) && Math.random() < 0.4) {
+      bot.tube = { phase: 'back', t: 0, gap: rand(3, 7), rounds: 3 };
+      model.giveLauncher();
+    }
     this.bots.push(bot);
     if (entry) this.retarget(bot);
   }
@@ -324,10 +368,12 @@ export class BotManager {
       b.choose -= dt;
       b.grudgeFor -= dt;
       b.protect -= dt;
+      b.flee -= dt;
       if (b.side === 0) this.clearLane(b, dt);
       if (b.think <= 0) {
         b.think = rand(0.12, 0.2);
         this.look(b);
+        this.shy(b);
       }
       if (b.stun > 0) {
         b.stun -= dt;
@@ -336,6 +382,7 @@ export class BotManager {
         b.burstGap = Math.max(b.burstGap, 0.5);
         b.charge = Math.min(b.charge, -0.4);
         b.locked = false;
+        if (b.tube?.phase === 'aim') this.lower(b, rand(2, 4));
       }
       if (b.sees) { b.seenFor += dt; b.unseenFor = 0; } else { b.unseenFor += dt; b.seenFor = 0; }
       b.firing = Math.max(0, b.firing - dt * 9);
@@ -362,7 +409,7 @@ export class BotManager {
       b.model.animate(dt, {
         speed: Math.hypot(b.vel.x, b.vel.z), strafe: b.vel.x * c - b.vel.z * s, forward: -(b.vel.x * s + b.vel.z * c), crouch: b.crouched ? 1 : 0,
         pitch: clamp(Math.atan2(target.y + 1.1 - eyeY, Math.max(flat, 1)), -1.1, 1.15), airborne: b.kind === 'raider' || b.hop !== null, firing: b.firing, climb: b.vel.y,
-        aim: b.stun <= 0 && (b.sees || b.unseenFor < 2.4 || b.firing > 0 || b.burst > 0) && b.tumble <= 0 && (!reeling || b.burst > 0) ? 1 : 0,
+        aim: b.tube && b.tube.phase !== 'back' ? 1 : b.stun <= 0 && b.flee <= 0 && (b.sees || b.unseenFor < 2.4 || b.firing > 0 || b.burst > 0) && b.tumble <= 0 && (!reeling || b.burst > 0) ? 1 : 0,
         zip: reeling ? 1 : 0, brake: b.brake,
       });
       if (b.badge) this.drawBadge(b, p);
@@ -541,8 +588,9 @@ export class BotManager {
 
   threats(): Threat[] {
     return this.bots
-      .filter((b) => b.target === this.you && b.sees && (b.firing > 0 || b.burst > 0 || (b.kind === 'marksman' && b.charge > 0.2)))
-      .map((b) => ({ position: b.pos.clone(), level: b.kind === 'marksman' ? clamp(b.charge / this.chargeTime, 0.3, 1) : 0.55, sniper: b.kind === 'marksman' }));
+      .filter((b) => b.target === this.you && (b.sees || b.tube?.phase === 'aim') && (b.firing > 0 || b.burst > 0 || b.tube?.phase === 'aim' || (b.kind === 'marksman' && b.charge > 0.2)))
+      .sort((a, b) => +(b.tube?.phase === 'aim') - +(a.tube?.phase === 'aim'))
+      .map((b) => ({ position: b.pos.clone(), rocket: b.tube?.phase === 'aim', level: b.tube?.phase === 'aim' ? 1 : b.kind === 'marksman' ? clamp(b.charge / this.chargeTime, 0.3, 1) : 0.55, sniper: b.kind === 'marksman' }));
   }
 
   // ------------------------------------------------------------------ perception and shooting
@@ -670,6 +718,112 @@ export class BotManager {
     }
   }
 
+  /** A launcher, now and then: he stands still, takes it to the shoulder, shouts, follows, and lets go. True while he is busy with it. */
+  private launcher(b: Bot, dt: number): boolean {
+    const u = b.tube;
+    if (!u) return false;
+    const p = b.target;
+    u.gap -= dt;
+    if (u.phase === 'back') {
+      if (u.gap > 0 || u.rounds <= 0 || !b.sees || b.seenFor < 0.35 || p.safe || b.flee > 0 || b.crouched || b.burst > 0) return false;
+      const d = b.pos.distanceTo(p.position);
+      if (d < TUBE_NEAR || d > TUBE_FAR || !this.clearShot(b, p.chest)) { u.gap = 0.6; return false; }
+      u.phase = 'aim';
+      u.t = 0;
+      b.aim.copy(p.chest);
+      b.model.shoulder(true, true);
+      if (b.side !== 0) this.events.emit('botAlert', { reason: 'rocket', kind: b.kind, position: b.pos.clone() });
+      this.onRocketAim?.(b.pos.clone(), p === this.you);
+      return true;
+    }
+    u.t += dt;
+    if (u.phase === 'smoke') {
+      if (u.t > 0.7) this.lower(b, rand(8, 12));
+      return true;
+    }
+    const time = TUBE_AIM * Math.max(0.75, 1 - this.difficulty * 0.02);
+    if (!p.alive || p.safe || b.flee > 0 || b.unseenFor > 1.1) { this.lower(b, rand(1.5, 3)); return false; }
+    if (u.t < time - TUBE_HOLD && b.sees) {
+      // Where it will be when the rocket gets there, but only half believed. On the street the ground at the feet does.
+      const far = p.position.distanceTo(b.pos);
+      const at = p.position.y < 3 ? p.position.clone().setY(p.position.y + 0.35) : p.chest;
+      at.addScaledVector(p.velocity, (far / 85) * 0.5);
+      const k = 1 - Math.exp(-7 * dt);
+      b.aim.lerp(at, k);
+    }
+    b.lastSeen.copy(b.aim).setY(b.aim.y - 1.1);
+    if (u.t < time) return true;
+    if (!this.clearShot(b, b.aim)) { this.lower(b, 1.5); return false; }
+    b.model.root.updateMatrixWorld();
+    const from = this.eye(b);
+    const dir = jitterDirection(b.aim.clone().sub(from).normalize(), 0.012);
+    this.onRocket?.(from, b.model.muzzle(), b.model.rear(), dir, b.seat, b.side, p === this.you ? TUBE_PACE : 0.8);
+    this.onShot?.('rpg', from);
+    b.firing = 1;
+    b.protect = 0;
+    u.phase = 'smoke';
+    u.t = 0;
+    u.rounds--;
+    b.model.shoulder(true, false);
+    return true;
+  }
+
+  private lower(b: Bot, gap: number): void {
+    const u = b.tube as Tube;
+    u.phase = 'back';
+    u.gap = gap;
+    b.model.shoulder(false, u.rounds > 0);
+    b.state = 'move';
+    b.path = [];
+  }
+
+  /** Nothing near the muzzle, and no friend where it would go off. */
+  private clearShot(b: Bot, at: Vector3): boolean {
+    const from = this.eye(b);
+    const dir = at.clone().sub(from).normalize();
+    if (this.physics.raycast(from, dir, TUBE_NEAR - 3, SOLID)) return false;
+    return !this.bots.some((o) => {
+      if (o === b || o.side !== b.side) return false;
+      const to = this.eye(o).sub(from);
+      const along = to.dot(dir);
+      return o.pos.distanceTo(at) < 6 || (along > 0 && to.addScaledVector(dir, -along).length() < 1);
+    });
+  }
+
+  /** Gets out from under a building that comes down, and mostly from one that is about to. */
+  private shy(b: Bot): void {
+    if (b.flee > 0) return;
+    const threat = this.dangers().find((d) => (d.falling || !b.bold) && this.beside(b.pos, d, b.kind === 'raider' ? 5 : b.kind === 'marksman' ? 1 : 3.5));
+    // Not everybody looks up at once.
+    if (!threat || Math.random() > 0.3) return;
+    b.flee = 3;
+    b.burst = 0;
+    if (b.kind !== 'enforcer') return;
+    const mid = new Vector3(((threat.min[0] as number) + (threat.max[0] as number)) / 2, 0, ((threat.min[2] as number) + (threat.max[2] as number)) / 2);
+    const nav = this.district.nav;
+    const away = Math.atan2(b.pos.z - mid.z, b.pos.x - mid.x);
+    let best: Vector3 | null = null;
+    let least = Infinity;
+    for (let i = 0; i < 14; i++) {
+      const a = away + rand(-1.7, 1.7);
+      const r = rand(8, 16);
+      const c = nav.nearest(clamp(b.pos.x + Math.cos(a) * r, -76, 76), clamp(b.pos.z + Math.sin(a) * r, -76, 76));
+      if (!c || this.beside(c, threat, 4.5)) continue;
+      const d = c.distanceTo(b.pos);
+      if (d < least) { least = d; best = c; }
+    }
+    if (!best) return;
+    b.coverProp = null;
+    b.state = 'move';
+    b.path = nav.path(b.pos, best);
+    b.repath = 9;
+    if (b.target === this.you && threat.falling) this.events.emit('botAlert', { reason: 'flee', kind: b.kind, position: b.pos.clone() });
+  }
+
+  private beside(p: { x: number; z: number }, d: Danger, room: number): boolean {
+    return p.x > (d.min[0] as number) - room && p.x < (d.max[0] as number) + room && p.z > (d.min[2] as number) - room && p.z < (d.max[2] as number) + room;
+  }
+
   private face(b: Bot, x: number, z: number, dt: number, rate = 9): void {
     const want = Math.atan2(-(x - b.pos.x), -(z - b.pos.z));
     b.yaw += angleDelta(b.yaw, want) * (1 - Math.exp(-rate * dt));
@@ -696,8 +850,9 @@ export class BotManager {
     let wishX = 0;
     let wishZ = 0;
 
-    if (b.state === 'move') {
-      if (b.path.length === 0 || goalGone || (b.repath <= 0 && b.lastSeen.distanceTo(p.position) > 9)) this.planMove(b);
+    if (this.launcher(b, dt)) b.stuck = 0;
+    else if (b.state === 'move') {
+      if (b.path.length === 0 || goalGone || (b.repath <= 0 && b.flee <= 0 && b.lastSeen.distanceTo(p.position) > 9)) this.planMove(b);
       const next = b.path[0];
       if (next) {
         const dx = next.x - b.pos.x;
@@ -717,7 +872,7 @@ export class BotManager {
         b.state = 'engage';
         b.timer = 1.5;
       }
-      this.tryBurst(b, dt, accuracy + 0.03, damage);
+      if (b.flee <= 0) this.tryBurst(b, dt, accuracy + 0.03, damage);
     } else if (b.state === 'cover') {
       if (goalGone) b.state = 'move';
       else if (b.timer <= 0) { b.state = 'peek'; b.timer = rand(1.6, 2.8); b.burstGap = Math.min(b.burstGap, 0.25); }
@@ -738,7 +893,7 @@ export class BotManager {
       wishX = b.dodgeX;
       wishZ = b.dodgeZ;
     }
-    this.setCrouch(b, b.state === 'cover' && b.dodge <= 0);
+    this.setCrouch(b, b.state === 'cover' && b.dodge <= 0 && (!b.tube || b.tube.phase === 'back'));
     // Keep squads from stacking on one spot.
     for (const o of this.bots) {
       if (o === b || o.kind !== 'enforcer') continue;
@@ -747,7 +902,7 @@ export class BotManager {
       const d = Math.hypot(dx, dz);
       if (d < 1.5 && d > 0.01) { wishX += (dx / d) * 0.6; wishZ += (dz / d) * 0.6; }
     }
-    const speed = 5.4 + this.difficulty * 0.12;
+    const speed = (5.4 + this.difficulty * 0.12) * (b.flee > 0 ? 1.4 : 1);
     b.vel.x = damp(b.vel.x, wishX * speed, 9, dt);
     b.vel.z = damp(b.vel.z, wishZ * speed, 9, dt);
     b.vel.y = b.body.grounded ? -2 : b.vel.y - 20 * dt;
@@ -765,7 +920,7 @@ export class BotManager {
     } else {
       b.vel.set(0, 0, 0);
     }
-    if (b.sees || b.state !== 'move' || b.unseenFor < 2) this.face(b, b.lastSeen.x, b.lastSeen.z, dt);
+    if (b.flee <= 0 && (b.sees || b.state !== 'move' || b.unseenFor < 2)) this.face(b, b.lastSeen.x, b.lastSeen.z, dt);
     else this.face(b, b.pos.x + b.vel.x, b.pos.z + b.vel.z, dt);
   }
 
@@ -778,6 +933,8 @@ export class BotManager {
     b.coverProp = null;
     const nav = this.district.nav;
     let goal: Vector3 | null = null;
+    const dangers = this.dangers();
+    const safe = (c: { x: number; z: number }): boolean => !dangers.some((d) => this.beside(c, d, 4));
     b.escort = b.side === 0 && this.player.alive && Math.random() < ESCORT;
     if (b.escort) {
       // Move up with the player, beside or behind and never in front of the gun.
@@ -794,20 +951,29 @@ export class BotManager {
         if (range < 7 || range > 42) continue;
         const away = new Vector3(c.position.x - p.x, 0, c.position.z - p.z).normalize();
         const spot = new Vector3(c.position.x + away.x * 1.5, 0, c.position.z + away.z * 1.5);
-        if (!nav.walkable(spot.x, spot.z)) continue;
+        if (!nav.walkable(spot.x, spot.z) || !safe(spot)) continue;
         const score = spot.distanceTo(b.pos) * 0.7 + Math.abs(range - 17) + rand(0, 9);
         if (score < bestScore) { bestScore = score; goal = spot; b.coverProp = c; }
+      }
+    }
+    const chest = b.target.chest;
+    if (!goal && Math.random() < 0.6) {
+      // A hole somebody blew in a wall is a place to shoot from: stand back from it, on the far side.
+      for (const h of this.peepholes(p, 34)) {
+        const side = Math.sign((b.pos.x - h.at.x) * h.normal.x + (b.pos.z - h.at.z) * h.normal.z) || 1;
+        const c = nav.nearest(h.at.x + h.normal.x * side * 3, h.at.z + h.normal.z * side * 3);
+        if (!c || !safe(c) || c.distanceTo(b.pos) > 45 || Math.hypot(c.x - h.at.x, c.z - h.at.z) > 5) continue;
+        if (this.physics.lineOfSight(new Vector3(c.x, 1.7, c.z), chest)) { goal = c; break; }
       }
     }
     if (!goal) {
       // Flank: sample a ring around the player and keep the first spot that can actually see them.
       const base = Math.atan2(b.pos.z - p.z, b.pos.x - p.x);
-      const chest = b.target.chest;
       for (let i = 0; i < 9; i++) {
         const a = base + rand(-1.5, 1.5);
         const r = rand(9, 26) + Math.min(14, p.y * 0.8);
         const c = nav.nearest(clamp(p.x + Math.cos(a) * r, -76, 76), clamp(p.z + Math.sin(a) * r, -76, 76));
-        if (!c) continue;
+        if (!c || !safe(c)) continue;
         goal ??= c;
         if (this.physics.lineOfSight(new Vector3(c.x, 1.7, c.z), chest)) { goal = c; break; }
       }
@@ -873,7 +1039,8 @@ export class BotManager {
       b.shots++;
     }
     const near = b.pos.distanceTo(p.position) < 10;
-    if (!b.locked && ((near && b.seenFor > 0.7) || b.shots >= 3 || b.unseenFor > 9 || b.inLine > 0.5)) {
+    if ((!b.locked && ((near && b.seenFor > 0.7) || b.shots >= 3 || b.unseenFor > 9 || b.inLine > 0.5)) || (b.flee > 0 && !b.hop)) {
+      b.locked = false;
       const next = this.choosePerch(p.position, b);
       if (next >= 0) {
         this.claimed.delete(b.perch);
@@ -925,9 +1092,10 @@ export class BotManager {
   }
 
   private choosePerch(near: Vector3, b: Bot | null): number {
+    const dangers = this.dangers();
     const options = this.district.perches
       .map((at, i) => ({ i, d: at.distanceTo(near), hop: b ? at.distanceTo(b.pos) : 0 }))
-      .filter((o, i) => (this.district.perches[i] as Vector3).y > LOST && !this.claimed.has(o.i) && o.d > 20 && o.d < 95 && o.hop < 75);
+      .filter((o, i) => (this.district.perches[i] as Vector3).y > LOST && !dangers.some((d) => this.beside(this.district.perches[i] as Vector3, d, 1)) && !this.claimed.has(o.i) && o.d > 20 && o.d < 95 && o.hop < 75);
     return options.length ? pick(options).i : -1;
   }
 
@@ -973,6 +1141,11 @@ export class BotManager {
       const k = 1 - hit.distance / 7;
       to.addScaledVector(hit.normal, 22 * k);
       to.y += 15 * k;
+    }
+    if (b.flee > 0) {
+      const d = this.dangers().find((x) => this.beside(b.pos, x, 7));
+      if (d) to.add(new Vector3(b.pos.x - ((d.min[0] as number) + (d.max[0] as number)) / 2, 0, b.pos.z - ((d.min[2] as number) + (d.max[2] as number)) / 2).setLength(18));
+      to.y += 8;
     }
     for (const o of this.bots) {
       if (o === b || o.kind !== 'raider') continue;

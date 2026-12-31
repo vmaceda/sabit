@@ -2,6 +2,7 @@ import { AdditiveBlending, Color, Group, type Material, Mesh, MeshBasicMaterial,
 import { Layer, type Physics, SOLID } from '../core/Physics';
 import { clamp, smoothstep } from '../core/math';
 import type { Effects } from '../fx/Effects';
+import { PLAYER } from '../game/Match';
 import { RocketTrail } from './RocketTrail';
 import { WeaponModelFactory } from './WeaponModelFactory';
 
@@ -15,6 +16,8 @@ const LIGHT = 0.1;
 const BUILD = 0.45;
 /** Seconds of flight after which it blows itself up. */
 const LIFE = 3.2;
+/** How near it has to pass to be heard tearing by. */
+const FLYBY = 11;
 /** Metres between two puffs of its trail. */
 const PUFF = 3.4;
 const NOSE = new Vector3(0, 0, -1);
@@ -34,6 +37,10 @@ interface Live {
   trail: RocketTrail | null;
   owner: number;
   side: number;
+  /** Share of full speed. Those fired at the player leave time to swing away. */
+  pace: number;
+  /** Distance to the player's ear a step ago, until it has gone by. */
+  near: number;
 }
 
 /** Rockets in the air. They live on world time, so Bullet Time makes them crawl. */
@@ -42,6 +49,9 @@ export class Rockets {
   /** `at` is just off the surface that was hit. */
   onBurst: ((at: Vector3, owner: number, hit: { point: Vector3; normal: Vector3; handle: number; dir: Vector3 } | null) => void) | null = null;
   onLight: ((at: Vector3) => void) | null = null;
+  /** Somebody else's rocket has just gone past the player's head. */
+  onFlyby: ((at: Vector3) => void) | null = null;
+  readonly listener = new Vector3();
   /** Which side a bot is on: a rocket passes its own side by. */
   sideOf: (botId: number) => number = () => 1;
   private readonly live: Live[] = [];
@@ -60,7 +70,7 @@ export class Rockets {
   get count(): number { return this.live.length; }
 
   /** `from` is the eye; `muzzle` is where the rocket is seen to leave. */
-  fire(from: Vector3, muzzle: Vector3, dir: Vector3, owner: number, side: number): void {
+  fire(from: Vector3, muzzle: Vector3, dir: Vector3, owner: number, side: number, pace = 1): void {
     const model = new Group();
     const body = new Mesh(this.geometry, this.paint);
     body.castShadow = true;
@@ -69,7 +79,7 @@ export class Rockets {
     flame.visible = false;
     model.add(body, flame);
     this.group.add(model);
-    this.live.push({ model, flame, pos: from.clone(), dir: dir.clone().normalize(), offset: muzzle.clone().sub(from), seen: muzzle.clone(), age: 0, puff: 0, lit: false, trail: null, owner, side });
+    this.live.push({ model, flame, pos: from.clone(), dir: dir.clone().normalize(), offset: muzzle.clone().sub(from), seen: muzzle.clone(), age: 0, puff: 0, lit: false, trail: null, owner, side, pace, near: owner === PLAYER ? 0 : Infinity });
     this.render();
   }
 
@@ -89,7 +99,7 @@ export class Rockets {
       // It drops a little, less once the motor pushes.
       r.dir.y -= (r.lit ? 0.012 : 0.09) * dt;
       r.dir.normalize();
-      const step = (LAUNCH + (CRUISE - LAUNCH) * smoothstep(LIGHT, LIGHT + BUILD, r.age)) * dt;
+      const step = (LAUNCH + (CRUISE - LAUNCH) * smoothstep(LIGHT, LIGHT + BUILD, r.age)) * r.pace * dt;
       const hit = this.sweep(r, step);
       const go = hit ? hit.distance : step;
       const before = r.seen.clone();
@@ -98,7 +108,11 @@ export class Rockets {
       r.seen.copy(this.at(r));
       this.trail(r, before);
       r.trail?.to(r.seen);
-      if (hit || r.age > LIFE) {
+      if (r.near > 0) {
+        const d = r.seen.distanceTo(this.listener);
+        if (d > r.near && r.near < FLYBY) { this.onFlyby?.(r.seen); r.near = 0; } else r.near = d;
+      }
+      if (hit || r.age > LIFE / r.pace) {
         this.group.remove(r.model);
         this.live.splice(i, 1);
         r.trail?.end(r.seen);
@@ -109,8 +123,9 @@ export class Rockets {
 
   private sweep(r: Live, length: number): { distance: number; point: Vector3; normal: Vector3; handle: number } | null {
     const ignore = new Set<number>();
+    const layers = SOLID | Layer.BOT | (r.side === 0 ? 0 : Layer.PLAYER);
     for (let guard = 0; guard < 6; guard++) {
-      const hit = this.physics.raycast(r.pos, r.dir, length, SOLID | Layer.BOT, ignore);
+      const hit = this.physics.raycast(r.pos, r.dir, length, layers, ignore);
       if (!hit) return null;
       if (hit.tag.type !== 'bot' || this.sideOf(hit.tag.botId) !== r.side) return hit;
       ignore.add(hit.handle);

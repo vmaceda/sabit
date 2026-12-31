@@ -428,6 +428,13 @@ export class ProceduralAudio {
     this.burst(out, 'highpass', 3800, 0.6, 0.7, 0.35, { to: 1800, attack: 0.04 });
   }
 
+  /** A rocket tears past the head. */
+  rocketFlyby(at: Vector3): void {
+    const out = this.spot(at, 90);
+    if (!out || this.sample('rpg_flyby', out, 1.1, 40)) return;
+    this.burst(out, 'bandpass', 2400, 1.2, 0.7, 1.4, { to: 500, attack: 0.05 });
+  }
+
   /** Buildings being taken apart. `size` 1 is a piece of ordinary size, or a building of four or five storeys. */
   structure(cue: 'chunk' | 'crack' | 'groan' | 'collapse' | 'settle', at: Vector3, size: number, surface: SurfaceKind = 'concrete'): void {
     const big = cue === 'collapse' || cue === 'settle';

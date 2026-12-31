@@ -311,7 +311,7 @@ function lensMaterial(): ShaderMaterial {
 
 export class WeaponModelFactory {
   private static shared: Mats | null = null;
-  private static readonly inHand = new Map<WeaponId, BufferGeometry>();
+  private static readonly inHand = new Map<string, BufferGeometry>();
   readonly mats = (WeaponModelFactory.shared ??= buildMaterials());
   private readonly models = new Map<WeaponId, WeaponModel>();
   private readonly loader = new GLTFLoader();
@@ -707,6 +707,7 @@ export class WeaponModelFactory {
   }
 
   /** Shoulder launcher: a plain steel tube in walnut heat guards, flared behind, with the rocket loaded from the front. */
+  private spent = false;
   private rpg(k: Kit): WeaponModel {
     const bore = 0.066;
     const R = 0.0238;
@@ -773,7 +774,7 @@ export class WeaponModelFactory {
     k.plate('steel', [[-0.076, 0.012], [-0.084, 0.016], [-0.096, 0.03], [-0.102, 0.031], [-0.1, 0.025], [-0.09, 0.008], [-0.078, 0.004]], 0.008, { bevel: 0.0012 });
     for (let i = 0; i < 4; i++) k.block('black', 0, 0.0318 - i * 0.0014, -0.0965 + i * 0.0022 - 0.003, 0.0086, 0.0009, 0.0012, 0.0003);
     k.part = 'mag';
-    this.rocketBody(k, bore, false);
+    if (!this.spent) this.rocketBody(k, bore, false);
     return this.finish(k, {
       muzzle: new Vector3(0, bore, -0.37), eject: new Vector3(0, 0.02, 0.088), sight: new Vector3(0, eye, 0.024), eyeRelief: 0.33,
       hip: new Vector3(0.122, -0.162, -0.29), cycle: 0.006,
@@ -827,14 +828,16 @@ export class WeaponModelFactory {
   }
 
   /** The same gun for other fighters' hands, without the parts nobody can see from there. */
-  static botWeapon(id: WeaponId): BufferGeometry {
-    let g = WeaponModelFactory.inHand.get(id);
+  static botWeapon(id: WeaponId, spent = false): BufferGeometry {
+    const key = spent ? `${id}-spent` : id;
+    let g = WeaponModelFactory.inHand.get(key);
     if (!g) {
       const k = new Kit(true);
       const f = new WeaponModelFactory();
+      f.spent = spent;
       f.assemble(id, k);
       g = k.flat(f.mats);
-      WeaponModelFactory.inHand.set(id, g);
+      WeaponModelFactory.inHand.set(key, g);
     }
     return g;
   }

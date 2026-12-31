@@ -176,6 +176,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .chev svg { position: absolute; width: 46px; height: 26px; left: -23px; top: -184px; overflow: visible; }
 .chev path { fill: var(--amber); stroke: rgba(0,0,0,.55); stroke-width: 1.2; }
 .chev.sniper path { fill: var(--danger); }
+.chev.rocket path { fill: #ffb020; stroke: #1a0d00; stroke-width: 1.5; }
+.chev.rocket { animation: rocket-warn 0.22s steps(2, jump-none) infinite; }
+@keyframes rocket-warn { from { scale: 1; } to { scale: 1.35; } }
 .chev.hurt svg { width: 120px; height: 24px; left: -60px; top: -158px; }
 .chev.hurt path { fill: var(--danger); stroke: none; }
 

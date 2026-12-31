@@ -363,6 +363,7 @@ export class HUD {
       c.hidden = !show;
       if (show && threat) {
         c.classList.toggle('sniper', threat.sniper);
+        c.classList.toggle('rocket', threat.rocket);
         c.style.transform = `rotate(${a}rad)`;
         c.style.opacity = String(threat.level);
       }

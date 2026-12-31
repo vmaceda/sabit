@@ -8,7 +8,7 @@ import type { Death, Gore } from '../fx/Gore';
 import { TEAMS } from '../game/Match';
 import { clothe } from '../world/Surface';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
-import { ANKLE, BotGait, type GaitPose, type Tumble, WAIST, cut, filler } from './BotGait';
+import { ANKLE, BotGait, type GaitPose, type Hold, type Tumble, WAIST, cut, filler } from './BotGait';
 import type { BotKind } from './BotManager';
 
 interface Palette {
@@ -102,7 +102,9 @@ const weaponGeo = new Map<string, BufferGeometry>();
 export type BotPose = GaitPose;
 
 /** Weapons in hand: where each hand goes, and from the grip back to the butt. */
-const HOLD: Record<BotKind, { grip: Vector3; fore: Vector3; butt: number }> = {
+const HOLD: Record<BotKind | 'rpg', Hold> = {
+  // The tube lies on the shoulder, beside the head.
+  rpg: { grip: v(0.012, -0.05, 0.03), fore: v(-0.01, 0.025, -0.19), butt: 0.27, out: 0.07, up: 0.02 },
   enforcer: { grip: v(0.012, -0.05, 0.02), fore: v(-0.01, -0.02, -0.2), butt: 0.2 },
   marksman: { grip: v(0.012, -0.05, 0.02), fore: v(-0.01, -0.03, -0.2), butt: 0.2 },
   raider: { grip: v(0.012, -0.05, 0.02), fore: v(-0.01, -0.03, -0.16), butt: 0.18 },
@@ -160,6 +162,10 @@ export class BotModel {
   /** Every piece that has a rounder version, with its plain geometry. */
   private readonly pieces: { mesh: Mesh; plain: BufferGeometry }[] = [];
   private near = false;
+  /** The launcher on the back of those who carry one. */
+  private tube: Mesh | null = null;
+  private up = false;
+  private readonly rifle: BufferGeometry;
   /** Other people's blood: how much, 0 to 1, and from which side, seen from the body. */
   wet = 0;
   readonly from = new Vector3(0, 0, 1);
@@ -205,6 +211,7 @@ export class BotModel {
       gear.receiveShadow = true;
       pelvis.add(gear);
     }
+    this.rifle = g;
     this.weapon = new Mesh(g, botArmorMaterial);
     this.weapon.castShadow = true;
     this.nodes.torso.add(this.weapon);
@@ -233,6 +240,31 @@ export class BotModel {
     this.wet = Math.min(1, Math.max(this.wet, amount) + 0.12 * +(this.wet > 0));
   }
 
+  /** Straps a launcher across the back. */
+  giveLauncher(): void {
+    this.tube = new Mesh(WeaponModelFactory.botWeapon('rpg'), botArmorMaterial);
+    this.tube.castShadow = true;
+    this.tube.position.set(0.02, 0.27, 0.17);
+    this.tube.quaternion.setFromAxisAngle(v(0, 0, 1), 0.6).multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), Math.PI / 2));
+    this.nodes.torso.add(this.tube);
+  }
+
+  /** Takes the launcher to the shoulder, or puts it back for the rifle. `loaded` is whether a rocket sits in it. */
+  shoulder(up: boolean, loaded: boolean): void {
+    if (!this.tube) return;
+    this.up = up;
+    const tube = WeaponModelFactory.botWeapon('rpg', !loaded);
+    this.tube.visible = !up;
+    this.tube.geometry = tube;
+    this.weapon.geometry = up ? tube : this.rifle;
+    this.gait.hold = HOLD[up ? 'rpg' : this.kind];
+  }
+
+  /** The open rear of the launcher. */
+  rear(out = new Vector3()): Vector3 {
+    return this.weapon.localToWorld(out.set(0, 0.066, 0.62));
+  }
+
   hit(): void {
     this.gait.hit();
   }
@@ -256,6 +288,7 @@ export class BotModel {
   get hip(): Vector3 { return this.gait.hip; }
 
   muzzle(out = new Vector3()): Vector3 {
+    if (this.up) return this.weapon.localToWorld(out.set(0, 0.066, -0.7));
     return this.weapon.localToWorld(out.set(0, 0.045, this.kind === 'marksman' ? -0.95 : -0.5));
   }
 

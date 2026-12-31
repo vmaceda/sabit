@@ -6,6 +6,7 @@ import {
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, SOLID, type StaticBox } from '../core/Physics';
 import { clamp, rand, smoothstep } from '../core/math';
+import type { Danger, Peephole } from '../ai/BotManager';
 import type { Effects } from '../fx/Effects';
 import { type Block, type Building, findBuildings } from './Buildings';
 import { BOXES, type CarveBox, MAX_BITES, addBite, addFallen, carveMap, clearCarving, liningPatch } from './Carve';
@@ -77,7 +78,9 @@ export class Structures {
   private hidden: Object3D[] = [];
   private broken = false;
   /** Holes made so far. A rocket into one of them counts, but does not dig on until it comes out at the back. */
-  private holes: { at: Vector3; r: number }[] = [];
+  private holes: { at: Vector3; r: number; normal: Vector3 }[] = [];
+  /** Buildings that are falling, or so far gone that it is wise to leave. Kept until something changes. */
+  dangers: Danger[] = [];
   /** Rocks have no side walls to show when the one beside them goes. */
   private walled = true;
   private readonly tint = new Color(1, 1, 1);
@@ -182,6 +185,7 @@ export class Structures {
     const n = this.hits[i] = (this.hits[i] as number) + 1;
     if (n >= b.limit) this.bringDown(i, by);
     else if (n >= b.limit * 0.55) this.warn(b, n / b.limit);
+    this.judge();
     return n / b.limit;
   }
 
@@ -195,6 +199,38 @@ export class Structures {
       this.hits[i] = Math.min(b.limit, n + amount);
       if (this.hits[i] === b.limit) this.bringDown(i, by);
     });
+    this.judge();
+  }
+
+  /** Who should be running from what. */
+  private judge(): void {
+    this.dangers = this.buildings.flatMap((b, i): Danger[] => {
+      const falling = this.falling.some((f) => f.building === b);
+      const how = (this.hits[i] as number) / b.limit;
+      return falling || (how > 0.86 && how < 1) ? [{ min: b.core.min, max: b.core.max, falling }] : [];
+    });
+  }
+
+  /** Holes at the height of a man, nearest to `near` first. */
+  peepholes(near: Vector3, reach: number): Peephole[] {
+    return this.holes.filter((h) => h.r > 0.9 && h.at.y < 2.9 && Math.abs(h.normal.y) < 0.5 && h.at.distanceTo(near) < reach).sort((a, b) => a.at.distanceTo(near) - b.at.distanceTo(near)).slice(0, 5);
+  }
+
+  /** Where a heap of rubble gives cover: a man's length apart along its open sides, a little way in. */
+  static rubble(b: Building): Vector3[] {
+    const { min, max } = b.core;
+    const out: Vector3[] = [];
+    for (const [side, on] of b.joined.entries()) {
+      if (on) continue;
+      const k = side < 2 ? 0 : 2;
+      const o = k ? 0 : 2;
+      const n = Math.max(1, Math.floor((max[o] - min[o]) / 3));
+      for (let i = 0; i < n; i++) {
+        const p = new Vector3().setComponent(k, side % 2 ? max[k] + 0.4 : min[k] - 0.4).setComponent(o, min[o] + ((i + 0.5) * (max[o] - min[o])) / n);
+        out.push(p);
+      }
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------ holes
@@ -210,7 +246,7 @@ export class Structures {
     this.broken = true;
     const again = this.holes.some((h) => h.at.distanceTo(at) < h.r * 0.95);
     if (r > 0.25 && !again) {
-      this.holes.push({ at: middle.clone(), r });
+      this.holes.push({ at: middle.clone(), r, normal: normal.clone() });
       const near = [...this.physics.statics.values()].filter((s) => {
         const h = extent(s);
         const c = s.center;
@@ -592,7 +628,10 @@ export class Structures {
         f.parts = [];
       }
     }
-    this.falling = this.falling.filter((f) => !f.settled);
+    if (this.falling.some((f) => f.settled)) {
+      this.falling = this.falling.filter((f) => !f.settled);
+      this.judge();
+    }
   }
 
   /** Steps a fighter can walk up, in place of the heap. */
@@ -652,6 +691,7 @@ export class Structures {
   reset(): void {
     for (const f of this.falling) for (const p of f.parts) this.discard(p.mesh);
     this.falling = [];
+    this.dangers = [];
     if (!this.broken) return;
     this.broken = false;
     this.onReset?.();

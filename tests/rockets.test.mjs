@@ -46,3 +46,11 @@ test('every reload runs in order and ends with the gun in both hands', () => {
     assert.ok(clip.length / RELOAD_SPEED < 4, `${id} takes ${clip.length / RELOAD_SPEED} s`);
   }
 });
+
+test('every sound the game lists is there', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../public/audio/sfx/', import.meta.url);
+  const list = JSON.parse(readFileSync(new URL('manifest.json', dir), 'utf8'));
+  assert.ok(list.rpg_flyby?.length >= 2 && list.gun_rpg_close?.length >= 2 && list.building_collapse_close?.length >= 2);
+  for (const [key, files] of Object.entries(list)) for (const f of files) assert.ok(existsSync(new URL(f, dir)), `${key}: ${f}`);
+});

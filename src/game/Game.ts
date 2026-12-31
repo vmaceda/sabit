@@ -30,7 +30,7 @@ import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
 import { WeaponSystem } from '../weapons/WeaponSystem';
 import { DestructionSystem } from '../world/DestructionSystem';
 import { dress } from '../world/Dressing';
-import { type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBuilder';
+import { type CoverSpot, type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBuilder';
 import type { StageModels } from '../world/stages/StageModels';
 import { VehicleSystem } from '../world/VehicleSystem';
 import { MaterialLibrary } from '../world/MaterialLibrary';
@@ -80,6 +80,8 @@ export class Game {
   readonly structures: Structures;
   /** Places that went down with a building, and how high they were. */
   private readonly moved: [Vector3, number][] = [];
+  /** Cover that fallen buildings have left. */
+  private readonly heaps: CoverSpot[] = [];
   readonly fx: Effects;
   readonly pickups: Pickups;
   readonly accolades: Accolades;
@@ -513,6 +515,7 @@ export class Game {
     }
     this.weapons.fixedUpdate(body);
     this.projectiles.listener.copy(this.player.eyePosition);
+    this.rockets.listener.copy(this.player.eyePosition);
     this.bots.fixedUpdate(world);
     this.projectiles.fixedUpdate(world);
     this.rockets.fixedUpdate(world);
@@ -713,6 +716,13 @@ export class Game {
     this.spawnQueue = queue;
     this.spawnTimer = 0;
     this.events.emit('waveStart', { wave: w });
+  }
+
+  /** Launchers are rare, and the first waves come without. */
+  private rocketeers(side: number): number {
+    if (this.match) return +(this.match.rules.teams || side % 3 === 0);
+    if (this.mode === 'survival') return this.wave < 3 ? 0 : this.wave < 7 ? 1 : 2;
+    return this.clock > 45 ? 1 : 0;
   }
 
   private versus(m: Match, world: number, real: number): void {
@@ -1115,13 +1125,26 @@ export class Game {
       else this.flashbang(at, g.radius);
     };
     this.rockets.sideOf = (id) => this.projectiles.sideOf(id);
+    this.rockets.onFlyby = (at) => { audio.rocketFlyby(at); player.addShake(0.16); };
+    this.bots.rocketeers = (side) => this.rocketeers(side);
+    this.bots.dangers = () => this.structures.dangers;
+    this.bots.peepholes = (near, reach) => this.structures.peepholes(near, reach);
+    this.bots.onRocketAim = (at, mine) => {
+      if (!mine) return;
+      hud.announce('RPG!');
+      audio.laserLock(at);
+    };
+    this.bots.onRocket = (from, muzzle, rear, dir, seat, side, pace) => {
+      this.rockets.fire(from, muzzle, dir, seat, side, pace);
+      fx.rocketLaunch(muzzle, rear, dir, new Vector3());
+    };
     this.rockets.onLight = (at) => audio.rocketFlight(at);
     this.rockets.onBurst = (at, by, hit) => {
       // First of all, so the chunks fly with the blast.
       if (hit) this.breach(hit, by);
       this.destruction.blast(at, ROCKET.radius, ROCKET.damage * 1.5, by);
       this.vehicles.blast(at, ROCKET.radius, ROCKET.damage, by);
-      this.shock('rocket', at, ROCKET.radius, ROCKET.damage, 'your own rocket', by);
+      this.shock('rocket', at, ROCKET.radius, ROCKET.damage, by === PLAYER ? 'your own rocket' : this.match ? `${this.match.get(by).name}'s rocket` : `a ${BOT_NAMES.enforcer}'s rocket`, by);
     };
     this.structures.onCue = (cue, at, size, surface) => {
       audio.structure(cue, at, size, surface);
@@ -1146,8 +1169,11 @@ export class Game {
       this.engine.lamps.putOut((l) => inside(new Vector3(l.x, l.y, l.z)));
       for (const p of this.district.perches) if (inside(p)) move(p, LOST);
       for (const s of this.district.playerSpawns) if (inside(s.position)) move(s.position, top + 0.2);
+      const heap = Structures.rubble(b).map((position) => ({ position, alive: true }));
+      this.heaps.push(...heap);
+      this.district.coverProps.push(...heap);
     };
-    this.structures.onReset = () => { this.engine.lamps.relight(this.district.lamps ?? []); for (const [p, y] of this.moved.splice(0).reverse()) p.y = y; };
+    this.structures.onReset = () => { this.engine.lamps.relight(this.district.lamps ?? []); for (const [p, y] of this.moved.splice(0).reverse()) p.y = y; const heaps = new Set(this.heaps.splice(0)); if (heaps.size) this.district.coverProps = this.district.coverProps.filter((c) => !heaps.has(c)); };
     this.bots.onShot = (w: WeaponId, at) => audio.gun(w, at);
     const ground = (at: Vector3, surface: SurfaceKind): Ground => (surface === 'metal' ? 'metal' : this.mats.wetAt(at) ? 'water' : 'concrete');
     this.bots.ragdolls.onLand = (kind, at, surface, speed, first) => { audio.bodyFall(kind, at, ground(at, surface), speed, first); if (first) fx.gore.pool(at); };
@@ -1202,6 +1228,7 @@ export class Game {
       ({ point, normal, handle } = wall);
     }
     const gone = this.structures.rocket(point, normal, handle, by);
+    if (gone !== null && gone >= 1 && by !== PLAYER && this.structures.dangers.some((d) => d.falling && this.player.position.x > (d.min[0] as number) - 12 && this.player.position.x < (d.max[0] as number) + 12 && this.player.position.z > (d.min[2] as number) - 12 && this.player.position.z < (d.max[2] as number) + 12)) this.hud.announce('RUN! IT IS COMING DOWN!');
     if (gone !== null && by === PLAYER) this.hud.announce(gone >= 1 ? 'IT IS COMING DOWN!' : `BUILDING DAMAGE ${Math.floor(gone * 100)}%`);
   }
 
@@ -1217,6 +1244,7 @@ export class Game {
     const wet = kind === 'rocket' || kind === 'grenade';
     // The solo modes credit every explosion to the player.
     if (m) this.bots.blast(position, radius, damage, by, m.get(by).side, wet);
+    else if (kind === 'rocket' && by !== PLAYER) this.bots.blast(position, radius, damage, by, 1, wet);
     else this.bots.blast(position, radius, damage, PLAYER, 0, wet);
     if (this.blastKills > 1) this.commentator.cue('doubleBlast');
     else if (this.blastKills && car) this.commentator.cue('wrecked');
