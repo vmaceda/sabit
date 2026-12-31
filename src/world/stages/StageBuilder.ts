@@ -43,18 +43,19 @@ const FIESTA = ['#c9281f', '#f2b51f', '#1f5fb0', '#1f8a55', '#df4f86', '#efe4c8'
 export class StageBuilder {
   private readonly batch = new Batcher();
   private readonly group = new Group();
-  private readonly table: Record<string, Material>;
+  private table: Record<string, Material>;
   private painter: ModelPainter | null = null;
   private readonly random = mulberry32(5);
 
   constructor(private readonly physics: Physics, private readonly destruction: DestructionSystem, private readonly mats: MaterialLibrary, private readonly detail = 1) {
-    this.table = { ...mats.table(), ...stageMaterials(mats) };
+    this.table = mats.table();
   }
 
   /** `models` are the files of a location that has its own. */
   build(plan: StagePlan, models: StageModels | null = null): District {
     const { kit, nav } = plan;
     const { physics, destruction } = this;
+    this.table = { ...this.table, ...stageMaterials(this.mats, models?.pictures) };
     for (const s of kit.solids) {
       if (s.round) physics.addStaticCylinder(s.x, s.y, s.z, s.hx, s.hy * 2, s.surface);
       else physics.addStaticBox(s, { x: s.hx, y: s.hy, z: s.hz }, s.surface, turn(s));

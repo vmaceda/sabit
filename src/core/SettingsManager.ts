@@ -47,29 +47,31 @@ export interface QualityPreset {
   detail: number;
   /** Relief and gloss pictures of a stage are kept at half size. Taken when a stage is loaded. */
   smallMaps: boolean;
+  /** Stains, fading and fine grain on every wall and floor. */
+  weathering: boolean;
 }
 
 export const QUALITY_PRESETS: Record<Quality, QualityPreset> = {
   ultra: {
     cascades: 3, shadowMapSize: 4096, shadowDistance: 170, fogSteps: 32, reflectionSteps: 28,
     pixelRatio: 2, msaa: 4, bloom: true, debrisCap: 180, particleCap: 1600, scopeResolution: 1024, cloudSteps: 28, motionBlur: true,
-    shadowEvery: 1, detail: 1, smallMaps: false,
+    shadowEvery: 1, detail: 1, smallMaps: false, weathering: true,
   },
   high: {
     cascades: 3, shadowMapSize: 2048, shadowDistance: 140, fogSteps: 20, reflectionSteps: 18,
     pixelRatio: 1.25, msaa: 2, bloom: true, debrisCap: 100, particleCap: 1000, scopeResolution: 768, cloudSteps: 14, motionBlur: true,
-    shadowEvery: 2, detail: 1, smallMaps: false,
+    shadowEvery: 2, detail: 1, smallMaps: false, weathering: true,
   },
   medium: {
     cascades: 2, shadowMapSize: 1024, shadowDistance: 90, fogSteps: 10, reflectionSteps: 0,
     pixelRatio: 1, msaa: 0, bloom: true, debrisCap: 50, particleCap: 500, scopeResolution: 512, cloudSteps: 0, motionBlur: false,
-    shadowEvery: 2, detail: 0.8, smallMaps: false,
+    shadowEvery: 2, detail: 0.8, smallMaps: false, weathering: true,
   },
   /** For phones. */
   low: {
     cascades: 2, shadowMapSize: 1024, shadowDistance: 60, fogSteps: 7, reflectionSteps: 0,
     pixelRatio: 1, msaa: 0, bloom: true, debrisCap: 35, particleCap: 350, scopeResolution: 384, cloudSteps: 0, motionBlur: false,
-    shadowEvery: 2, detail: 0.6, smallMaps: true,
+    shadowEvery: 2, detail: 0.6, smallMaps: true, weathering: false,
   },
 };
 

@@ -1,4 +1,5 @@
 import { NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import type { PBRMaps } from './Textures';
 
 /** Pictures of Manila City's walls and shops, made by blender-kit/city/facades.py. A facade tile is 4 bays by 4 floors. */
 export const FACADE_W = 16;
@@ -8,7 +9,11 @@ export const SHOP_FRONTS = 12;
 export const SHOP_BOARDS = 16;
 
 export interface FacadeMaps { map: Texture; normalMap: Texture; orm: Texture; light: Texture }
-export interface CityAssets { facades: FacadeMaps[]; shops: Texture; shopsLight: Texture }
+/** Surfaces of the street, made by blender-kit/blender/generate_city_textures.py, and the metres one picture covers. */
+const GROUND = { concrete: 4, paver: 2.4, asphalt: 2, paint: 2.4, steel: 2, wood: 2, rubble: 0.9 } as const;
+export type Ground = keyof typeof GROUND;
+export const ASPHALT_TILE = GROUND.asphalt;
+export interface CityAssets { facades: FacadeMaps[]; shops: Texture; shopsLight: Texture; ground: Record<Ground, PBRMaps> }
 
 const files = import.meta.glob<string>('../assets/city/*.webp', { eager: true, query: '?url', import: 'default' });
 let assets: CityAssets | null = null;
@@ -34,8 +39,18 @@ export async function loadCityAssets(): Promise<void> {
     }
     return { map, normalMap, orm, light };
   };
-  const [facades, shops, shopsLight] = await Promise.all([Promise.all([0, 1, 2, 3].map(facade)), load('shops', true), load('shops_light', true)]);
-  assets = { facades, shops, shopsLight };
+  const surface = async ([name, tile]: [string, number]): Promise<[string, PBRMaps]> => {
+    const [map, normalMap, ormMap] = await Promise.all([load(`${name}_base`, true), load(`${name}_normal`, false), load(`${name}_orm`, false)]);
+    for (const t of [map, normalMap, ormMap]) {
+      t.wrapS = t.wrapT = RepeatWrapping;
+      t.repeat.set(1 / tile, 1 / tile);
+    }
+    return [name, { map, normalMap, ormMap }];
+  };
+  const [facades, shops, shopsLight, ground] = await Promise.all([
+    Promise.all([0, 1, 2, 3].map(facade)), load('shops', true), load('shops_light', true), Promise.all(Object.entries(GROUND).map(surface)),
+  ]);
+  assets = { facades, shops, shopsLight, ground: Object.fromEntries(ground) as Record<Ground, PBRMaps> };
 }
 
 export function cityAssets(): CityAssets {

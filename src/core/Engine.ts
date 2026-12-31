@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { AtmospherePass } from '../world/AtmospherePass';
 import { type Look, MANILA_LOOK, NEUTRAL } from '../world/Look';
 import { createSky, dressSky } from '../world/Sky';
+import { weatherDefine, weatherPatch } from '../world/Surface';
 import { Lamps } from './Lamps';
 import type { SettingsManager } from './SettingsManager';
 import { damp } from './math';
@@ -273,12 +274,14 @@ export class Engine {
     if (!this.csm) return;
     this.csm.setupMaterial(m);
     this.lampDefine(m);
+    weatherDefine(m, this.settings.preset.weathering);
     const extra = m.userData.shaderPatch as Material['onBeforeCompile'] | undefined;
     // CSM owns onBeforeCompile, so material-specific edits are chained behind it.
     const base = m.onBeforeCompile;
     m.onBeforeCompile = (shader, renderer) => {
       base.call(m, shader, renderer);
       this.lamps.patch(shader);
+      weatherPatch(shader);
       extra?.call(m, shader, renderer);
     };
     if (extra) m.customProgramCacheKey = () => `patched-${m.uuid}-${this.csm?.cascades ?? 0}`;

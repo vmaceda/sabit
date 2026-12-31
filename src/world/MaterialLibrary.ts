@@ -1,18 +1,17 @@
 import { type Vector3, Color, DoubleSide, type Material, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
-import {
-  ASPHALT_TILE, PUDDLE_TILE, type PBRMaps, asphaltMaps, carPaintMaps, concreteMaps, paintedMetalMaps, paverMaps, rubbleMaps, stainlessMaps, steelMaps, woodMaps,
-} from './Textures';
+import { PUDDLE_TILE, type PBRMaps, carPaintMaps, puddleTexture, stainlessMaps } from './Textures';
 import { blastAssets } from '../fx/BlastAssets';
-import { cityAssets } from './CityAssets';
+import { ASPHALT_TILE, cityAssets } from './CityAssets';
+import { type Wear, weather } from './Surface';
 import { laundryMaterial } from './Laundry';
 
-const pbr = (m: PBRMaps, normalScale = 1, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial => {
+const pbr = (m: PBRMaps, normalScale = 1, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}, wear: Wear = {}): MeshStandardMaterial => {
   const mat = new MeshStandardMaterial({
     map: m.map, normalMap: m.normalMap, roughnessMap: m.ormMap, metalnessMap: m.ormMap,
     roughness: 1, metalness: 1, vertexColors: true, ...extra,
   });
   mat.normalScale.set(normalScale, normalScale);
-  return mat;
+  return weather(mat, wear);
 };
 
 /** Every world material, baked once at start-up. All PBR ones must be registered with the CSM. */
@@ -52,26 +51,25 @@ export class MaterialLibrary {
   readonly cable: MeshStandardMaterial;
 
   constructor() {
-    this.concrete = pbr(concreteMaps());
-    const rubble = rubbleMaps();
+    const { ground } = cityAssets();
+    this.concrete = pbr(ground.concrete);
+    const { rubble } = ground;
     this.rubble = pbr(rubble, 1.4);
-    const asphalt = asphaltMaps();
-    this.puddles = asphalt.puddles;
-    this.asphalt = pbr(asphalt, 0.9, { envMapIntensity: 1.2 });
+    this.puddles = puddleTexture();
+    this.asphalt = pbr(ground.asphalt, 0.8, { envMapIntensity: 1.2 });
     // Standing water: darker, dead flat and mirror-smooth. Chained after the CSM patch by the engine.
     this.asphalt.userData.shaderPatch = this.puddlePatch(ASPHALT_TILE);
-    this.paver = pbr(paverMaps());
-    this.paint = pbr(paintedMetalMaps(), 0.7);
-    this.steel = pbr(steelMaps(), 0.8);
+    this.paver = pbr(ground.paver);
+    this.paint = pbr(ground.paint, 1, {}, { stain: 0.5 });
+    this.steel = pbr(ground.steel, 1, {}, { stain: 0.5 });
     const enamel = carPaintMaps();
     this.autoPaint = new MeshPhysicalMaterial({
       map: enamel.map, normalMap: enamel.normalMap, roughnessMap: enamel.ormMap, metalnessMap: enamel.ormMap, roughness: 1, metalness: 1, vertexColors: true,
       clearcoat: 0.9, clearcoatRoughness: 0.08,
     });
-    this.chrome = pbr(stainlessMaps(), 0.45, { envMapIntensity: 2.6 });
-    this.vinyl = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.48, metalness: 0, vertexColors: true });
-    const wood = woodMaps();
-    this.wood = pbr(wood);
+    this.chrome = pbr(stainlessMaps(), 0.45, { envMapIntensity: 2.6 }, { stain: 0, grain: 0 });
+    this.vinyl = weather(new MeshStandardMaterial({ color: '#ffffff', roughness: 0.48, metalness: 0, vertexColors: true }), { stain: 0.3, grain: 0.5 });
+    this.wood = pbr(ground.wood);
     this.splinter = pbr(rubble, 1.2, { color: new Color('#c99a5e') });
     this.glass = new MeshStandardMaterial({
       color: '#7fb4bd', roughness: 0.04, metalness: 0.65, transparent: true, opacity: 0.46, vertexColors: true,
@@ -82,8 +80,8 @@ export class MaterialLibrary {
       emissive: '#123c38',
     });
     this.darkGlass = new MeshStandardMaterial({ color: '#0d1519', roughness: 0.06, metalness: 0.6, vertexColors: true });
-    this.rubber = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, metalness: 0, vertexColors: true });
-    this.cloth = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0, vertexColors: true, side: DoubleSide });
+    this.rubber = weather(new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, metalness: 0, vertexColors: true }), {});
+    this.cloth = weather(new MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0, vertexColors: true, side: DoubleSide }), { stain: 0.4 });
     this.glow = new MeshBasicMaterial({ vertexColors: true });
     const { shell, rope, cable } = blastAssets();
     this.trainShell = new MeshStandardMaterial({
@@ -98,7 +96,7 @@ export class MaterialLibrary {
         aoMap: m.orm, roughnessMap: m.orm, metalnessMap: m.orm, roughness: 1, metalness: 1, vertexColors: true,
       });
       mat.normalScale.set(1.1, 1.1);
-      return mat;
+      return weather(mat, { grain: 0.6, cavity: 0 });
     });
     this.shops = new MeshStandardMaterial({ map: city.shops, emissiveMap: city.shopsLight, emissive: '#ffffff', emissiveIntensity: 0.62, roughness: 0.6, metalness: 0, vertexColors: true });
   }

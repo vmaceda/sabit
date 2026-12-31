@@ -243,3 +243,15 @@ test('a browser without a graphics card, or a weak one, is noticed and eased', (
   const menu = fs.readFileSync(path.join(root, 'src', 'ui', 'PauseMenu.ts'), 'utf8');
   assert.match(menu, /graphics acceleration/);
 });
+
+test('street surfaces are finished pictures, and weathering is left out on phones', () => {
+  const city = path.join(root, 'src', 'assets', 'city');
+  let bytes = 0;
+  for (const name of ['concrete', 'paver', 'asphalt', 'paint', 'steel', 'wood', 'rubble']) {
+    for (const kind of ['base', 'normal', 'orm']) bytes += fs.statSync(path.join(city, `${name}_${kind}.webp`)).size;
+  }
+  assert.ok(bytes < 2.5e6, `street pictures take ${bytes} bytes`);
+  const settings = fs.readFileSync(path.join(root, 'src', 'core', 'SettingsManager.ts'), 'utf8');
+  assert.match(settings, /low: \{[^}]*weathering: false/);
+  assert.match(settings, /high: \{[^}]*weathering: true/);
+});

@@ -237,19 +237,19 @@ export class ManilaDistrictBuilder {
         this.box('concrete', sx * 9.9, 0.08, sz * 46.5, 0.3, 0.2, 67, '#d9d2c4');
       }
     }
-    const paint = '#cfcabb';
+    const paint = '#f1ede0';
     for (let x = -76; x <= 76; x += 6) {
       if (Math.abs(x) < 13) continue;
-      for (const z of [-8.6, 8.6]) this.b.box('paint#nocast', x, 0.012, z, 2.6, 0.02, 0.16, paint);
+      for (const z of [-8.6, 8.6]) this.b.box('concrete#nocast', x, 0.012, z, 2.6, 0.02, 0.16, paint);
     }
     for (let z = -76; z <= 76; z += 6) {
       if (Math.abs(z) < 16) continue;
-      this.b.box('paint#nocast', 0, 0.012, z, 0.16, 0.02, 2.6, PAINT.yellow);
+      this.b.box('concrete#nocast', 0, 0.012, z, 0.16, 0.02, 2.6, PAINT.yellow);
     }
     for (let i = -4; i <= 4; i++) {
       for (const s of [-1, 1]) {
-        this.b.box('paint#nocast', i * 1.9, 0.012, s * 14.6, 0.9, 0.02, 3, paint);
-        this.b.box('paint#nocast', s * 11.6, 0.012, i * 2.4, 3, 0.02, 1.1, paint);
+        this.b.box('concrete#nocast', i * 1.9, 0.012, s * 14.6, 0.9, 0.02, 3, paint);
+        this.b.box('concrete#nocast', s * 11.6, 0.012, i * 2.4, 3, 0.02, 1.1, paint);
       }
     }
   }
@@ -354,7 +354,7 @@ export class ManilaDistrictBuilder {
     const Y = DECK_Y;
     for (const s of [-1, 1]) {
       this.box('concrete', 0, Y + 0.35, s * 7.2, 30, 1.5, 4.4, '#d2ccc0', { solid: 'concrete' });
-      this.b.box('paint', 0, Y + 1.105, s * 5.2, 30, 0.02, 0.4, PAINT.yellow);
+      this.b.box('concrete', 0, Y + 1.105, s * 5.2, 30, 0.02, 0.4, PAINT.yellow);
       this.box('steel', 0, Y + 1.75, s * 9.3, 30, 1.2, 0.12, '#8fb4c4', { solid: 'metal' });
       for (const x of [-13.5, -4.5, 4.5, 13.5]) this.box('steel', x, Y + 3.2, s * 8.9, 0.32, 4.3, 0.32, '#e6e2d8', { solid: 'metal' });
       // Butterfly canopy.

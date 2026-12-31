@@ -10,6 +10,7 @@ import type { WreckPiece } from '../../fx/BlastAssets';
 import { laundryMaterial } from '../Laundry';
 import type { Look } from '../Look';
 import type { MaterialLibrary } from '../MaterialLibrary';
+import { type Wear, weather } from '../Surface';
 import { CELL, CELLS } from './Grid';
 import type { Kit, PlacedModel } from './Kit';
 
@@ -241,6 +242,17 @@ class Merge {
 
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
 const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth|lit|glass|mall_shops|terrazzo|terrazzo_brown|marble_inlay|bay_paver|ice_rink|aquarium_floor|fish|tank_water|zoo_path|jungle_litter)$/;
+/** Pictures with their own light, lettering or see-through edges. */
+const UNWORN = /^(leaf_cards|rice_seedling|sign_board|shop_front|window_wall|mural_paint|ice_rink)$/;
+/** Swept and polished indoor floors and walls stay clean; the open country gets no rain streaks. */
+const INDOORS = { fade: 0.35, stain: 0.12, grain: 0.35 };
+const COUNTRY = { stain: 0 };
+const WEAR: Record<string, Wear> = {
+  terrazzo: INDOORS, terrazzo_brown: INDOORS, marble_inlay: INDOORS, ceiling_grid: INDOORS, wood_veneer: INDOORS, timber_slat: INDOORS, barcode_panel: INDOORS, tile_orange: INDOORS,
+  aquarium_floor: INDOORS, aquarium_wall: INDOORS, curtain_glass: { fade: 0.2, stain: 0.15, grain: 0 }, globe_steel: { fade: 0.4, stain: 0.3, grain: 0.3 }, gate_paint: { fade: 0.6, stain: 0.5 },
+  karst_limestone: COUNTRY, coral_sand: COUNTRY, volcanic_ash: COUNTRY, trodden_earth: COUNTRY, jungle_litter: COUNTRY, lava_rock: COUNTRY, rampart_grass: COUNTRY, promenade_lawn: COUNTRY,
+  green_wall: COUNTRY, bark_giant: COUNTRY, balete_root: COUNTRY, rockwork: COUNTRY, tarp_blue: { stain: 0.4 }, sail_striped: { stain: 0.3 }, capiz_shell: { fade: 0.5, stain: 0.5 },
+};
 const UP = new Vector3(0, 1, 0);
 /** Everything far off that needs no material of its own, joined into one. */
 const PLAIN = 'plain';
@@ -280,7 +292,7 @@ export class ModelPainter {
     for (const levels of pack.models.values()) for (const l of levels) for (const p of l ?? []) names.add(p.material);
     this.materials = Object.fromEntries([...names].map((n) => [n, this.material(n, look)]));
     if (detail < 1) {
-      this.materials[PLAIN] = new MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
+      this.materials[PLAIN] = weather(new MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true }), { grain: 0 });
       this.keepsOwn = (look.lamps ?? 0) > 0 ? /^(narra_wood|capiz_shell)$/ : /^$/;
     }
   }
@@ -315,7 +327,7 @@ export class ModelPainter {
     }
     if (name === 'laundry') return laundryMaterial(this.mats.wind);
     const map = picture('base');
-    if (name === 'car_paint') return new MeshPhysicalMaterial({ roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.07, vertexColors: true });
+    if (name === 'car_paint') return weather(new MeshPhysicalMaterial({ roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.07, vertexColors: true }), { fade: 0.3, stain: 0.6, grain: 0.15 });
     if (name === 'chrome' || name === 'car_glass') {
       const m = new MeshStandardMaterial({ roughness: name === 'chrome' ? 0.14 : 0.05, metalness: name === 'chrome' ? 1 : 0, vertexColors: true });
       m.envMapIntensity = name === 'chrome' ? 1.2 : 1.7;
@@ -327,8 +339,9 @@ export class ModelPainter {
       if (name === 'water') {
         m.envMapIntensity = 1.4;
         m.userData.shaderPatch = this.ripples(look.waves ?? 1);
+        return m;
       }
-      return m;
+      return weather(m, { grain: 0.7 });
     }
     const orm = picture('orm');
     const m = new MeshStandardMaterial({ map, normalMap: picture('normal'), roughnessMap: orm, metalnessMap: orm, roughness: orm ? 1 : 0.6, metalness: orm ? 1 : 0, vertexColors: true });
@@ -370,7 +383,7 @@ export class ModelPainter {
       m.emissive.set('#ffa850');
       m.emissiveIntensity = 0.55 * lamps;
     }
-    return m;
+    return UNWORN.test(name) ? m : weather(m, WEAR[name] ?? {});
   }
 
   /** Every fish goes round the middle of its shoal, and its tail beats. */

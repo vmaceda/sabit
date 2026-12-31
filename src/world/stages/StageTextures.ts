@@ -1,6 +1,7 @@
 import { CanvasTexture, DoubleSide, type Material, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { clamp, lerp, mulberry32, smoothstep } from '../../core/math';
 import type { MaterialLibrary } from '../MaterialLibrary';
+import { weather } from '../Surface';
 import { type PBRMaps, TileNoise, bakePBR } from '../Textures';
 
 /** Rain channels: noise stretched down the wall and carved deeper with every octave. */
@@ -24,102 +25,7 @@ function ashlar(n: TileNoise, u: number, v: number, rows: number, cols: number):
   return { id: n.sample((((col % cols) + cols) % cols) / cols, row / rows, 32), edge: Math.min(Math.min(x - col, 1 - (x - col)) * w, y - row, 1 - (y - row)) + jitter };
 }
 
-/** Volcanic tuff blocks of the old city wall. */
-function adobeMaps(): PBRMaps {
-  const n = new TileNoise(131);
-  return bakePBR(512, 3.2, 4.2, (u, v, t) => {
-    const b = ashlar(n, u, v, 8, 4);
-    const joint = 1 - smoothstep(0.03, 0.12, b.edge);
-    const cut = erosion(n, u, v);
-    const pit = smoothstep(0.68, 0.82, n.fbm(u, v, 40, 2));
-    const broad = n.fbm(u, v, 3, 4);
-    const moss = smoothstep(0.6, 0.78, n.fbm(u + 0.3, v, 5, 4)) * (0.35 + joint * 0.5);
-    const tone = 0.6 + (b.id - 0.5) * 0.22 + (broad - 0.5) * 0.22 - cut * 0.2 - joint * 0.12 - pit * 0.1;
-    t.r = lerp(tone * 1.02, 0.3, moss);
-    t.g = lerp(tone * 0.93, 0.33, moss);
-    t.b = lerp(tone * 0.78, 0.2, moss);
-    t.height = 0.5 + b.id * 0.12 - joint * 0.55 - cut * 0.3 - pit * 0.28 + n.sample(u, v, 128) * 0.06;
-    t.rough = 0.92 - moss * 0.08 - cut * 0.06;
-    t.metal = 0;
-  });
-}
-
-/** River cobbles worn round, with grit between them. */
-const COBBLE_TILE = 2.6;
-function cobbleMaps(): PBRMaps {
-  const n = new TileNoise(149);
-  const rnd = mulberry32(149);
-  const N = 13;
-  const stones = Array.from({ length: N * N }, () => [rnd(), rnd(), rnd()] as const);
-  return bakePBR(512, COBBLE_TILE, 5, (u, v, t) => {
-    const x = u * N;
-    const y = v * N;
-    const cx = Math.floor(x);
-    const cy = Math.floor(y);
-    let near = 9;
-    let next = 9;
-    let id = 0;
-    for (let j = -1; j <= 1; j++) {
-      for (let i = -1; i <= 1; i++) {
-        const [a, b, c] = stones[((cy + j + N) % N) * N + ((cx + i + N) % N)] as readonly [number, number, number];
-        const d = Math.hypot(cx + i + 0.22 + a * 0.56 - x, cy + j + 0.22 + b * 0.56 - y);
-        if (d < near) { next = near; near = d; id = c; } else if (d < next) next = d;
-      }
-    }
-    const crown = smoothstep(0.02, 0.5, next - near) * (0.7 + 0.3 * (1 - smoothstep(0.1, 0.6, near)));
-    const grit = n.sample(u, v, 150);
-    const dirt = n.fbm(u, v, 4, 4);
-    const tone = lerp(0.32 + grit * 0.1, 0.42 + id * 0.2 + (grit - 0.5) * 0.07, crown) - dirt * 0.1;
-    t.r = tone * 1.03;
-    t.g = tone * 0.98;
-    t.b = tone * 0.9;
-    t.height = Math.sqrt(crown) * 0.95 + grit * 0.07;
-    t.rough = lerp(0.95, 0.62, crown) + dirt * 0.1;
-    t.metal = 0;
-  });
-}
-
-/** Rows of half-round clay tiles running down the slope (v), lichen in the troughs. */
-function tileMaps(): PBRMaps {
-  const n = new TileNoise(163);
-  return bakePBR(512, 2, 5, (u, v, t) => {
-    const cols = 8;
-    const rows = 5;
-    const x = u * cols;
-    const col = Math.floor(x);
-    const f = (x - col) * 2 - 1;
-    const y = v * rows + n.sample(col / cols, 0.5, cols) * 0.2;
-    const row = Math.floor(y);
-    const lap = y - row;
-    const round = Math.sqrt(Math.max(0, 1 - f * f));
-    const id = n.sample(col / cols, (((row % rows) + rows) % rows) / rows, 40);
-    const step = smoothstep(0, 0.1, lap);
-    const lichen = smoothstep(0.55, 0.75, n.fbm(u, v, 9, 4)) * (1 - round * 0.5);
-    const tone = (0.72 + (id - 0.5) * 0.34) * (0.55 + 0.45 * round) * (0.7 + 0.3 * step) + (n.sample(u, v, 128) - 0.5) * 0.07;
-    t.r = lerp(tone, 0.36, lichen * 0.7);
-    t.g = lerp(tone * 0.94, 0.37, lichen * 0.7);
-    t.b = lerp(tone * 0.88, 0.3, lichen * 0.7);
-    t.height = round * 0.85 + (1 - lap) * 0.25 * step;
-    t.rough = 0.82 + lichen * 0.12 - id * 0.1;
-    t.metal = 0;
-  });
-}
-
-function grassMaps(): PBRMaps {
-  const n = new TileNoise(177);
-  return bakePBR(512, 3, 3.4, (u, v, t) => {
-    const blade = n.sample(u, v * 0.4, 190);
-    const tuft = n.fbm(u, v, 14, 4);
-    const dry = smoothstep(0.48, 0.72, n.fbm(u, v, 4, 4));
-    const k = 0.55 + blade * 0.35 + (tuft - 0.5) * 0.5;
-    t.r = lerp(0.29, 0.45, dry) * k * 1.1;
-    t.g = lerp(0.35, 0.41, dry) * k * 1.1;
-    t.b = lerp(0.18, 0.25, dry) * k * 1.1;
-    t.height = tuft * 0.7 + blade * 0.4;
-    t.rough = 0.95;
-    t.metal = 0;
-  });
-}
+const COBBLE_TILE = 2;
 
 export const BAYS = 4;
 const BAY = 4;
@@ -288,21 +194,31 @@ function leafTexture(): Texture {
 }
 
 /** The location's own materials. Baked when it is picked, freed when another one is. */
-export function stageMaterials(mats: MaterialLibrary): Record<string, Material> {
-  const pbr = (m: PBRMaps, bump: number): MeshStandardMaterial => {
-    const mat = new MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, roughnessMap: m.ormMap, metalnessMap: m.ormMap, roughness: 1, metalness: 1, vertexColors: true });
-    mat.normalScale.set(bump, bump);
-    return mat;
+export function stageMaterials(mats: MaterialLibrary, pictures: ReadonlyMap<string, Texture> | undefined): Record<string, Material> {
+  if (!pictures?.has('adobe_block_base')) return {};
+  /** A finished picture for walls whose coordinates are in metres. */
+  const kit = (name: string, tile: number, bump = 1): MeshStandardMaterial => {
+    const [map, normalMap, orm] = ['base', 'normal', 'orm'].map((kind) => {
+      const t = pictures.get(`${name}_${kind}`) ?? null;
+      // Loaded the glTF way, with the top row first.
+      t?.repeat.set(1 / tile, -1 / tile);
+      return t;
+    }) as [Texture | null, Texture | null, Texture | null];
+    const mat = new MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, vertexColors: true });
+    mat.normalScale.set(bump, -bump);
+    return weather(mat);
   };
-  const cobble = pbr(cobbleMaps(), 1);
+  const face = stoneFaceMaps();
+  const stoneface = new MeshStandardMaterial({ map: face.map, normalMap: face.normalMap, roughnessMap: face.ormMap, metalnessMap: face.ormMap, roughness: 1, metalness: 1, vertexColors: true });
+  const cobble = kit('cobble_wet', COBBLE_TILE);
   cobble.userData.shaderPatch = mats.puddlePatch(COBBLE_TILE);
   const upper = capizMaps();
   return {
-    adobe: pbr(adobeMaps(), 1),
+    adobe: kit('adobe_block', 2.6),
     cobble,
-    tile: pbr(tileMaps(), 1),
-    grass: pbr(grassMaps(), 0.8),
-    stoneface: pbr(stoneFaceMaps(), 1),
+    tile: kit('clay_roof_tile', 2),
+    grass: kit('rampart_grass', 2, 0.8),
+    stoneface: weather(stoneface, { cavity: 0 }),
     capiz: new MeshStandardMaterial({
       map: upper.map, emissiveMap: upper.glow, emissive: '#ffffff', emissiveIntensity: 0.9, roughnessMap: upper.orm, metalnessMap: upper.orm, roughness: 1, metalness: 1, vertexColors: true,
     }),

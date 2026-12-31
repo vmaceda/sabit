@@ -65,7 +65,7 @@ export interface Texel {
   metal: number;
 }
 
-function dataTexture(data: Uint8Array, size: number, srgb: boolean, tile: number): DataTexture {
+export function dataTexture(data: Uint8Array, size: number, srgb: boolean, tile: number): DataTexture {
   const t = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter;
@@ -122,45 +122,6 @@ export function bakePBR(size: number, tile: number, bump: number, shade: (u: num
   };
 }
 
-const grey = (t: Texel, v: number, tint: readonly [number, number, number] = [1, 1, 1]): void => {
-  t.r = v * tint[0];
-  t.g = v * tint[1];
-  t.b = v * tint[2];
-};
-
-/** Weathered cast concrete with formwork seams, tie holes and rain streaks. */
-export function concreteMaps(): PBRMaps {
-  const n = new TileNoise(11);
-  return bakePBR(512, 5, 2.6, (u, v, t) => {
-    const big = n.fbm(u, v, 4, 4);
-    const fine = n.sample(u, v, 128);
-    const streak = n.fbm(u, v * 0.06, 32, 3);
-    const seam = Math.min(Math.abs(((u * 2) % 1) - 0.5), Math.abs(((v * 2) % 1) - 0.5)) < 0.0045 ? 1 : 0;
-    const hu = ((u * 4) % 1) - 0.5;
-    const hv = ((v * 4) % 1) - 0.5;
-    const hole = 1 - smoothstep(0.018, 0.03, Math.hypot(hu, hv));
-    const pore = smoothstep(0.86, 0.95, n.sample(u, v, 64));
-    const c = 0.74 + (big - 0.5) * 0.3 + (fine - 0.5) * 0.07 - streak * 0.14 - seam * 0.2 - hole * 0.35 - pore * 0.1;
-    grey(t, c, [1, 0.985, 0.95]);
-    t.height = big * 0.5 + fine * 0.12 - seam * 0.5 - hole * 0.9 - pore * 0.3;
-    t.rough = 0.82 + (fine - 0.5) * 0.2 - streak * 0.1;
-    t.metal = 0;
-  });
-}
-
-/** Coarse broken aggregate: only ever seen on the inside faces of fractured concrete. */
-export function rubbleMaps(): PBRMaps {
-  const n = new TileNoise(47);
-  return bakePBR(256, 0.9, 5, (u, v, t) => {
-    const big = n.fbm(u, v, 8, 4);
-    const stone = smoothstep(0.55, 0.7, n.sample(u, v, 24));
-    grey(t, 0.5 + big * 0.25 + stone * 0.18, [1, 0.94, 0.86]);
-    t.height = big + stone * 0.5;
-    t.rough = 0.97;
-    t.metal = 0;
-  });
-}
-
 /** Monsoon puddle mask, tiling every PUDDLE_TILE metres. 1 = standing water. Shared with the reflection pass. */
 export const PUDDLE_TILE = 48;
 export function puddleMask(u: number, v: number, n: TileNoise): number {
@@ -168,20 +129,8 @@ export function puddleMask(u: number, v: number, n: TileNoise): number {
   return smoothstep(0.53, 0.6, a);
 }
 
-/** Fine aggregate that tiles every few metres, plus a separate large-scale puddle mask. */
-export const ASPHALT_TILE = 3.2;
-export function asphaltMaps(): PBRMaps & { puddles: Texture } {
+export function puddleTexture(): Texture {
   const n = new TileNoise(23);
-  const maps = bakePBR(1024, ASPHALT_TILE, 1.5, (u, v, t) => {
-    const grit = n.sample(u, v, 230);
-    const stone = smoothstep(0.62, 0.8, n.sample(u, v, 120));
-    const patch = n.fbm(u, v, 5, 4);
-    const crack = 1 - smoothstep(0.0015, 0.006, Math.abs(n.fbm(u, v, 5, 5) - 0.5));
-    grey(t, 0.27 + (grit - 0.5) * 0.12 + stone * 0.09 + (patch - 0.5) * 0.12 - crack * 0.1, [0.97, 0.99, 1.03]);
-    t.height = grit * 0.7 + stone * 0.5 - crack * 0.8;
-    t.rough = 0.6 + (grit - 0.5) * 0.25 - patch * 0.1;
-    t.metal = 0;
-  });
   const size = 512;
   const wet = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -191,24 +140,7 @@ export function asphaltMaps(): PBRMaps & { puddles: Texture } {
       wet[i + 3] = 255;
     }
   }
-  return { ...maps, puddles: dataTexture(wet, size, false, 1) };
-}
-
-/** Painted steel: orange-peel paint with chips down to bare metal and rust. Tinted by vertex colour. */
-export function paintedMetalMaps(): PBRMaps {
-  const n = new TileNoise(31);
-  return bakePBR(512, 2.4, 1.6, (u, v, t) => {
-    const grime = n.fbm(u, v, 5, 5);
-    const chip = smoothstep(0.76, 0.79, n.fbm(u, v, 26, 3));
-    const drip = n.fbm(u, v * 0.08, 24, 2);
-    const base = 0.98 - grime * 0.22 - drip * 0.12;
-    t.r = lerp(base, 0.42, chip);
-    t.g = lerp(base, 0.27, chip);
-    t.b = lerp(base, 0.18, chip);
-    t.height = n.sample(u, v, 128) * 0.08 - chip * 0.7;
-    t.rough = lerp(0.36 + grime * 0.25, 0.85, chip);
-    t.metal = lerp(0.25, 0.5, chip);
-  });
+  return dataTexture(wet, size, false, 1);
 }
 
 /** Showroom enamel after a year of traffic: near-smooth, with dust film and the odd stone chip. */
@@ -240,57 +172,6 @@ export function stainlessMaps(): PBRMaps {
     t.height = n.sample(u, v, 14) * 0.35;
     t.rough = 0.05 + smear * 0.17 + spot * 0.4;
     t.metal = 1 - spot * 0.4;
-  });
-}
-
-/** Galvanised / structural steel. */
-export function steelMaps(): PBRMaps {
-  const n = new TileNoise(5);
-  return bakePBR(512, 2, 1.1, (u, v, t) => {
-    const flake = n.sample(u, v, 40);
-    const rust = smoothstep(0.62, 0.86, n.fbm(u, v, 9, 5)) * 0.8;
-    const fine = n.sample(u, v, 200);
-    t.r = lerp(0.72 + flake * 0.12, 0.46, rust);
-    t.g = lerp(0.74 + flake * 0.12, 0.29, rust);
-    t.b = lerp(0.76 + flake * 0.12, 0.19, rust);
-    t.height = rust * 0.4 + fine * 0.15;
-    t.rough = lerp(0.42 + flake * 0.12, 0.9, rust);
-    t.metal = lerp(0.9, 0.35, rust);
-  });
-}
-
-export function woodMaps(): PBRMaps {
-  const n = new TileNoise(77);
-  return bakePBR(512, 1.6, 2.4, (u, v, t) => {
-    const plank = Math.floor(v * 8);
-    const edge = Math.min((v * 8) % 1, 1 - ((v * 8) % 1));
-    const gap = 1 - smoothstep(0.02, 0.06, edge);
-    const warp = n.fbm(u + plank * 0.37, v, 4, 3);
-    const grain = Math.sin((v * 90 + warp * 9 + n.sample(u * 0.5 + plank * 0.21, v, 16) * 3) * 2.2) * 0.5 + 0.5;
-    const tone = 0.62 + n.sample(plank / 8, 0.3, 8) * 0.28 - grain * 0.07 - gap * 0.4;
-    t.r = tone;
-    t.g = tone * 0.79;
-    t.b = tone * 0.57;
-    t.height = grain * 0.25 - gap;
-    t.rough = 0.78 + grain * 0.12;
-    t.metal = 0;
-  });
-}
-
-/** Sidewalk pavers. */
-export function paverMaps(): PBRMaps {
-  const n = new TileNoise(91);
-  return bakePBR(512, 2.4, 3, (u, v, t) => {
-    const gy = v * 8;
-    const gx = u * 4 + (Math.floor(gy) % 2) * 0.5;
-    const e = Math.min(gx % 1, 1 - (gx % 1), (gy % 1) * 0.5, (1 - (gy % 1)) * 0.5);
-    const joint = 1 - smoothstep(0.012, 0.03, e);
-    const id = n.sample(Math.floor(gx) / 4, Math.floor(gy) / 8, 8);
-    const dirt = n.fbm(u, v, 6, 4);
-    grey(t, 0.56 + id * 0.16 - dirt * 0.2 - joint * 0.22, [1, 0.95, 0.89]);
-    t.height = -joint + n.sample(u, v, 128) * 0.15;
-    t.rough = 0.5 + dirt * 0.4;
-    t.metal = 0;
   });
 }
 
