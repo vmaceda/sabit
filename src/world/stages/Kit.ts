@@ -42,14 +42,14 @@ export interface Point {
 }
 
 /** What can blow up and whose shape comes with the location's own models. */
-export type ModelVehicle = 'tour_van' | 'delivery_truck' | 'delivery_trike' | 'canal_barge' | 'supply_truck' | 'genset' | 'timber_stack' | 'winch_engine' | 'bus' | 'gas_tank_trailer' | 'motorboat' | 'vinta' | 'bangka' | 'fuel_drums' | 'farm_tractor' | 'display_car' | 'old_sedan' | 'food_cart' | 'food_truck';
+export type ModelVehicle = 'tour_van' | 'delivery_truck' | 'delivery_trike' | 'canal_barge' | 'supply_truck' | 'genset' | 'timber_stack' | 'winch_engine' | 'bus' | 'gas_tank_trailer' | 'motorboat' | 'vinta' | 'bangka' | 'fuel_drums' | 'farm_tractor' | 'display_car' | 'old_sedan' | 'food_cart' | 'food_truck' | 'sedan' | 'city_bus';
 /** Middle and half sizes of an upright box in which there is no ground. */
 export interface Gap { x: number; z: number; hx: number; hz: number }
 export interface PlacedModel extends Point { name: string; yaw: number }
 export interface PlacedProp extends Point { id: string; yaw: number; cover: boolean }
 export interface PlacedVehicle extends Point { kind: 'jeepney' | 'tricycle' | ModelVehicle; yaw: number; style: number }
 export interface PlacedSign extends Point { lines: string[]; sub?: string; w: number; h: number; yaw: number; bg: string; fg: string }
-export interface PlacedWire { a: Point; b: Point; sag: number; flags: 'none' | 'fiesta' | 'lanterns' }
+export interface PlacedWire { a: Point; b: Point; sag: number; flags: 'none' | 'fiesta' | 'lanterns' | 'washing' }
 
 export interface BoxOptions {
   solid?: SurfaceKind;

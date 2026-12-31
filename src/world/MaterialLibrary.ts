@@ -4,6 +4,7 @@ import {
 } from './Textures';
 import { blastAssets } from '../fx/BlastAssets';
 import { cityAssets } from './CityAssets';
+import { laundryMaterial } from './Laundry';
 
 const pbr = (m: PBRMaps, normalScale = 1, extra: ConstructorParameters<typeof MeshStandardMaterial>[0] = {}): MeshStandardMaterial => {
   const mat = new MeshStandardMaterial({
@@ -23,6 +24,9 @@ export class MaterialLibrary {
   /** Share of the puddles that hold water. Shared by every wet material and by the reflections. */
   /** Share of the puddles that hold water. Below zero there are none: then it is how much a polished floor mirrors. */
   readonly wetness = { value: 1 };
+  /** Seconds the wind has blown: moves washing and pennants. */
+  readonly wind = { value: 0 };
+  readonly laundry = laundryMaterial(this.wind);
   readonly paver: MeshStandardMaterial;
   readonly paint: MeshStandardMaterial;
   readonly steel: MeshStandardMaterial;
@@ -134,7 +138,7 @@ export class MaterialLibrary {
   table(): Record<string, Material> {
     const t: Record<string, Material> = {
       concrete: this.concrete, asphalt: this.asphalt, paver: this.paver, paint: this.paint, steel: this.steel,
-      wood: this.wood, darkGlass: this.darkGlass, rubber: this.rubber, cloth: this.cloth, glow: this.glow, shops: this.shops,
+      wood: this.wood, darkGlass: this.darkGlass, rubber: this.rubber, cloth: this.cloth, laundry: this.laundry, glow: this.glow, shops: this.shops,
       autoPaint: this.autoPaint, chrome: this.chrome, vinyl: this.vinyl, glass: this.glass, trainShell: this.trainShell, rope: this.rope, cable: this.cable,
     };
     this.facades.forEach((f, i) => { t[`facade${i}`] = f; });

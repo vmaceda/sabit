@@ -3,6 +3,7 @@ import { Layer, type Physics } from '../core/Physics';
 import { mulberry32 } from '../core/math';
 import type { Stain } from '../fx/Grime';
 import { Batcher } from './Batcher';
+import { hangWashing } from './Laundry';
 import type { NavGrid } from './NavGrid';
 
 /** How much of everything a place gets, 0 to about 1. */
@@ -21,6 +22,7 @@ const RECIPES: Record<string, Recipe> = {
   ali_mall: { damp: 0.25, dirt: 0.2, weeds: 0, leaves: 0, litter: 0.3, pots: 0.15, bags: 0.08, blossom: 0, cables: 0, washing: 0, pails: 0.12 },
   glorietta: { damp: 0, dirt: 0, weeds: 0, leaves: 0, litter: 0.05, pots: 0.15, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },
   treetops: { damp: 0.5, dirt: 0.1, weeds: 0.12, leaves: 0.7, litter: 0, pots: 0, bags: 0, blossom: 0.08, cables: 0, washing: 0.03, pails: 0.08 },
+  bgc: { damp: 0.1, dirt: 0.05, weeds: 0, leaves: 0.3, litter: 0.08, pots: 0.2, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },
   mall_of_asia: { damp: 0, dirt: 0, weeds: 0, leaves: 0.1, litter: 0.1, pots: 0.15, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },
   terraces: { damp: 0.6, dirt: 0.35, weeds: 0.8, leaves: 0.3, litter: 0, pots: 0, bags: 0, blossom: 0.05, cables: 0, washing: 0, pails: 0.05 },
 };
@@ -28,7 +30,6 @@ const RECIPES: Record<string, Recipe> = {
 const LEAF = ['#7a5a26', '#8f7430', '#5d5a24', '#6b4320', '#a08438'];
 const PAPER = ['#b9b1a0', '#8d8472', '#c7c0ae', '#7d3a2c', '#3f5c74', '#a48d5e'];
 const GREEN = ['#2c5a2a', '#3f7434', '#567f3a', '#254a27'];
-const CLOTHES = ['#c9c2b2', '#2c4a6c', '#8a4236', '#a8904a', '#48685a', '#5b3d5c', '#d3cdbf'];
 const PAILS = ['#1f5fa8', '#b8342a', '#2b7a4b', '#cfc9b8', '#c98a1f'];
 
 /** Long drooping leaves out of a pot whose rim is at `y`. */
@@ -214,14 +215,13 @@ export function dress(place: string, physics: Physics, nav: NavGrid, materials: 
     if (long < 4 || long > 15 || !free('wire', p, 9)) continue;
     lines++;
     const laundry = r() < recipe.washing;
-    const n = laundry ? 1 : 2 + Math.floor(r() * 3);
+    if (laundry) { hangWashing(b, a.point, c.point, 0.12 + long * 0.02, r); continue; }
+    const n = 2 + Math.floor(r() * 3);
     for (let k = 0; k < n; k++) {
       const off = new Vector3(way.z, 0, way.x).multiplyScalar(k * 0.09 + (r() - 0.5) * 0.05);
       const sag = 0.25 + r() * 0.5;
       const at = (f: number): Vector3 => new Vector3().lerpVectors(a.point, c.point, f).add(off).add(new Vector3(0, k * 0.07 - sag * 4 * f * (1 - f), 0));
-      b.add('rubber#nocast', new TubeGeometry(new CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 14, laundry ? 0.007 : 0.012, 4), '#1b1a18');
-      if (!laundry) continue;
-      for (let s = 1.1; s < long - 1; s += 0.62 + r() * 0.5) garment(at(s / long), way);
+      b.add('rubber#nocast', new TubeGeometry(new CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 14, 0.012, 4), '#1b1a18');
     }
   }
 
@@ -258,22 +258,6 @@ export function dress(place: string, physics: Physics, nav: NavGrid, materials: 
     }
     g.computeVertexNormals();
     b.add('vinyl#detail', g, ['#17181a', '#17181a', '#1d2b38', '#c4bfae'][Math.floor(r() * 4)] as string, new Matrix4().makeRotationY(r() * 6).setPosition(at.x, at.y + size * 0.58, at.z));
-  }
-
-  function garment(top: Vector3, way: Vector3): void {
-    const color = CLOTHES[Math.floor(r() * CLOTHES.length)] as string;
-    const shirt = r() < 0.65;
-    const [w, h] = shirt ? [0.44, 0.6] : [0.5 + r() * 0.5, 0.65 + r() * 0.4];
-    const g = new PlaneGeometry(w, h, 8, 5);
-    const p = g.getAttribute('position') as BufferAttribute;
-    const phase = r() * 6;
-    for (let i = 0; i < p.count; i++) {
-      const down = 0.5 - p.getY(i) / h;
-      p.setZ(i, Math.sin(p.getX(i) * 17 + phase) * 0.028 * (0.3 + down) + down * down * 0.06);
-      if (shirt && down < 0.3) p.setX(i, p.getX(i) * (1.42 - down * 0.7));
-    }
-    g.computeVertexNormals();
-    b.add('cloth', g, color, new Matrix4().makeRotationY(Math.atan2(-way.z, way.x)).setPosition(top.x, top.y - h / 2, top.z));
   }
 
   /** Bougainvillea hanging down a wall. */

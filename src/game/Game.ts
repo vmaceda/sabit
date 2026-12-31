@@ -512,6 +512,7 @@ export class Game {
       else this.playerFrame(dt);
     }
     const sim = this.state === 'paused' ? 0 : dt * focus.scale;
+    this.mats.wind.value += sim;
     if (this.state !== 'title') {
       if (playing) focus.update(dt, player.speed, this.zip.attached > 0, player.airborne);
       const zoom = this.weapons.zoom;

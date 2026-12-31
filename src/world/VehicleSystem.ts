@@ -65,6 +65,8 @@ const RULES: Record<VehicleKind, Rules> = {
   food_cart: { blast: 'genset', name: 'snack cart', hp: 100, radius: 6, damage: 110, middle: new Vector3(0, 0.95, 0), half: new Vector3(0.8, 0.95, 0.55), blasts: [{ at: new Vector3(0, 0.1, 0), delay: 0 }] },
   winch_engine: { blast: 'genset', name: 'winch', hp: 150, radius: 7.5, damage: 140, middle: new Vector3(0, 0.75, 0), half: new Vector3(0.8, 0.75, 1.1), blasts: [{ at: new Vector3(0, 0.1, -0.4), delay: 0 }] },
   food_truck: { blast: 'truck', name: 'food truck', hp: 440, radius: 10, damage: 190, middle: new Vector3(0, 1.4, 0), half: new Vector3(1.05, 1.4, 2.7), blasts: [{ at: new Vector3(0, 0.1, -0.4), delay: 0 }] },
+  sedan: { blast: 'tricycle', name: 'car', hp: 280, radius: 8.5, damage: 170, middle: new Vector3(0, 0.75, 0), half: new Vector3(0.95, 0.75, 2.2), blasts: [{ at: new Vector3(0, 0.1, 0.6), delay: 0 }] },
+  city_bus: { blast: 'jeepney', name: 'city bus', hp: 620, radius: 12, damage: 210, middle: new Vector3(0, 1.55, 0), half: new Vector3(1.25, 1.55, 5.25), blasts: [{ at: new Vector3(0, 0.1, 1.5), delay: 0 }, { at: new Vector3(0, 0.1, -3.2), delay: 0.28 }] },
   timber_stack: { blast: 'genset', name: 'timber stack', hp: 260, radius: 6, damage: 110, surface: 'wood', middle: new Vector3(0, 0.52, 0), half: new Vector3(1.2, 0.52, 0.5), blasts: [{ at: new Vector3(0, 0.1, 0), delay: 0 }] },
 };
 /** Small fires. */

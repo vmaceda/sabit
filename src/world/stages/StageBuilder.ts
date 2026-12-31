@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { Layer, type Physics } from '../../core/Physics';
 import { mulberry32 } from '../../core/math';
+import { hangWashing, pennant } from '../Laundry';
 import { Batcher } from '../Batcher';
 import { defineCommonProps } from '../CommonProps';
 import type { DestructionSystem } from '../DestructionSystem';
@@ -174,6 +175,7 @@ export class StageBuilder {
   private wire(w: PlacedWire): void {
     const a = new Vector3(w.a.x, w.a.y, w.a.z);
     const b = new Vector3(w.b.x, w.b.y, w.b.z);
+    if (w.flags === 'washing') { hangWashing(this.batch, a, b, w.sag, this.random); return; }
     const at = (f: number): Vector3 => { const p = new Vector3().lerpVectors(a, b, f); p.y -= w.sag * 4 * f * (1 - f); return p; };
     this.batch.add('rubber#nocast', new TubeGeometry(new CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 12, 0.013, 3), '#1c1a18');
     const length = a.distanceTo(b);
@@ -181,8 +183,9 @@ export class StageBuilder {
     for (let i = 1; i < n; i++) {
       const p = at(i / n);
       if (w.flags === 'fiesta') {
-        const m = new Matrix4().compose(p, new Quaternion().setFromEuler(new Euler((this.random() - 0.5) * 0.7, Math.atan2(-(b.z - a.z), b.x - a.x), 0)), new Vector3(1, 1, 1));
-        this.batch.add('cloth#nocast', flag, FIESTA[i % FIESTA.length] as string, m);
+        const yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+        const m = new Matrix4().compose(p, new Quaternion().setFromEuler(new Euler((this.random() - 0.5) * 0.4, yaw, 0)), new Vector3(1, 1, 1));
+        this.batch.addMapped('laundry#nocast', pennant(yaw, i, m), FIESTA[i % FIESTA.length] as string);
       } else {
         // Capiz-shell star lantern: two crossed diamonds that glow.
         const m = new Matrix4().makeTranslation(p.x, p.y - 0.4, p.z);
@@ -251,9 +254,6 @@ export class StageBuilder {
   }
 }
 
-const flag = new BufferGeometry();
-flag.setAttribute('position', new BufferAttribute(new Float32Array([-0.17, 0, 0, 0.17, 0, 0, 0, -0.42, 0]), 3));
-flag.computeVertexNormals();
 
 /** Only the two triangular ends of a gable: roof slabs cover the rest. */
 function gableEnds(w: number, h: number, d: number): BufferGeometry {

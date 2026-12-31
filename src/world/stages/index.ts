@@ -6,6 +6,7 @@ import { type Report, check } from './Checks.ts';
 import { type Layout, type ModuleSpec, layOut } from './Grid.ts';
 import { ABO } from './Abo.ts';
 import { ALI_MALL } from './AliMall.ts';
+import { BGC } from './Bgc.ts';
 import { BINONDO } from './Binondo.ts';
 import { DIVISORIA } from './Divisoria.ts';
 import { GLORIETTA } from './Glorietta.ts';
@@ -58,6 +59,7 @@ export const LOCATIONS: Record<string, Location> = {
   glorietta: GLORIETTA,
   mall_of_asia: MALL_OF_ASIA,
   treetops: TREETOPS,
+  bgc: BGC,
 };
 
 export interface StagePlan {
@@ -83,7 +85,7 @@ export const VEHICLE_SIZE: Record<PlacedVehicle['kind'], readonly [number, numbe
   supply_truck: [2.1, 2.6, 5.3], genset: [1.7, 1.3, 1], timber_stack: [2.4, 1.05, 1], bus: [2.5, 3.1, 10.5], gas_tank_trailer: [2.4, 3, 8],
   // Of the sailing boats only the hull: outriggers and sails stop nobody.
   motorboat: [1.5, 1, 6], vinta: [1.3, 1.1, 7.2], bangka: [1.3, 1.1, 7.8], fuel_drums: [1.6, 1, 1.45], farm_tractor: [1.7, 2.2, 3.3],
-  display_car: [1.9, 1.5, 4.4], old_sedan: [1.8, 1.4, 4.4], food_cart: [1.6, 1.9, 1.1], food_truck: [2.1, 2.8, 5.4], winch_engine: [1.6, 1.5, 2.2],
+  display_car: [1.9, 1.5, 4.4], old_sedan: [1.8, 1.4, 4.4], food_cart: [1.6, 1.9, 1.1], food_truck: [2.1, 2.8, 5.4], winch_engine: [1.6, 1.5, 2.2], sedan: [1.9, 1.5, 4.4], city_bus: [2.5, 3.1, 10.5],
 };
 
 export function propSolids(kit: Kit, footprint: Location['footprint']): Solid[] {

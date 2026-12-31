@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mulberry32 } from '../../core/math';
 import { retry } from '../../core/retry';
 import type { WreckPiece } from '../../fx/BlastAssets';
+import { laundryMaterial } from '../Laundry';
 import type { Look } from '../Look';
 import type { MaterialLibrary } from '../MaterialLibrary';
 import { CELL, CELLS } from './Grid';
@@ -168,6 +169,10 @@ class Merge {
     for (const { part, matrix } of this.parts) {
       const m = matrix.elements;
       const count = part.position.length / 3;
+      // Washing keeps the way it faces in the fraction of u.
+      const turn = part.material === 'laundry' ? Math.atan2(m[8] as number, m[0] as number) / 7 : 0;
+      const round = (2 * Math.PI) / 7;
+      const facing = (u: number): number => { const f = u - Math.floor(u) + turn; return Math.floor(u) + (((f % round) + round) % round); };
       for (let i = 0; i < count; i++) {
         const x = part.position[i * 3] as number;
         const y = part.position[i * 3 + 1] as number;
@@ -182,7 +187,7 @@ class Merge {
         normal[o * 4] = Math.round(((m[0] as number) * a + (m[8] as number) * c) * 127);
         normal[o * 4 + 1] = Math.round((part.normal[i * 3 + 1] as number) * 127);
         normal[o * 4 + 2] = Math.round(((m[2] as number) * a + (m[10] as number) * c) * 127);
-        if (part.uv) { uv[o * 2] = part.uv[i * 2] as number; uv[o * 2 + 1] = part.uv[i * 2 + 1] as number; }
+        if (part.uv) { uv[o * 2] = turn ? facing(part.uv[i * 2] as number) : (part.uv[i * 2] as number); uv[o * 2 + 1] = part.uv[i * 2 + 1] as number; }
         if (part.color) for (let k = 0; k < 3; k++) color[o * 4 + k] = Math.round((part.color[i * 3 + k] as number) * 255);
       }
       for (let i = 0; i < part.index.length; i++) index[n + i] = (part.index[i] as number) + v;
@@ -247,6 +252,7 @@ export class ModelPainter {
       m.customProgramCacheKey = () => `lava-${lamps > 0}`;
       return m;
     }
+    if (name === 'laundry') return laundryMaterial(this.mats.wind);
     const map = picture('base');
     if (name === 'car_paint') return new MeshPhysicalMaterial({ roughness: 0.38, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.07, vertexColors: true });
     if (name === 'chrome' || name === 'car_glass') {

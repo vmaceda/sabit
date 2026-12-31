@@ -176,8 +176,7 @@ function terrace(k: Kit, r: Rect, y: number, open: number[]): void {
   if (w > 5 && d > 5) {
     const lz = z - pz * 0.5;
     for (const s of [-1, 1]) k.box('wood', x + s * w * 0.3, y + 1, lz, 0.09, 2, 0.09, WOOD);
-    k.box('steel#nocast', x, y + 1.9, lz, w * 0.6, 0.02, 0.02, '#222222');
-    for (let i = 0; i < 5; i++) k.box('cloth', x + (i - 2) * w * 0.11, y + 1.5, lz, 0.6, 0.78, 0.02, k.pick(['#efe4c8', '#df4f86', '#22a3a0', '#ffffff', '#1f5fb0', '#c9281f']));
+    k.wire([x - w * 0.3, y + 1.92, lz], [x + w * 0.3, y + 1.92, lz], 0.07, 'washing');
     k.cylinder('tile', x - px * 0.7, y + 0.28, z - pz * 0.9, 0.24, 0.5, '#b8603f', { sides: 12, top: 0.32 });
     k.leaves(x - px * 0.7, y + 0.8, z - pz * 0.9, 0.5, 0.45, 50, k.pick(GREEN));
   }

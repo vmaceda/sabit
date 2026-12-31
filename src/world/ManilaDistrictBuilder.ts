@@ -1,8 +1,9 @@
 import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Euler, Group, Matrix4, Mesh,
+  BoxGeometry, BufferAttribute, CatmullRomCurve3, Color, CylinderGeometry, Euler, Group, Matrix4, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, TubeGeometry, Vector3,
 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
+import { hangWashing, pennant } from './Laundry';
 import { Layer, type Physics } from '../core/Physics';
 import { mulberry32 } from '../core/math';
 import { blastAssets } from '../fx/BlastAssets';
@@ -483,12 +484,16 @@ export class ManilaDistrictBuilder {
       this.b.box('glow#nocast', ax, h + ah, az, 0.14, 0.14, 0.14, '#ff3020');
     }
     if (h < 30) {
-      const lz = z + (r() - 0.5) * 3;
-      this.b.box('steel#nocast', x, h + 1.75, lz, w * 0.5, 0.02, 0.02, '#222222');
-      for (let i = 0; i < 6; i++) {
-        const c = [PAINT.cream, PAINT.pink, PAINT.teal, PAINT.red, '#ffffff', PAINT.blue][i] as string;
-        this.b.box('cloth', x - w * 0.22 + i * w * 0.085, h + 1.35, lz, 0.6, 0.8, 0.02, c);
+      // Two lines between T-posts of welded pipe that stand in tins of concrete.
+      const lz = z + (r() - 0.5) * 1.4;
+      const half = Math.min(w * 0.25, 3.4);
+      for (const s of [-1, 1]) {
+        this.b.box('steel', x + s * half, h + 1.04, lz, 0.055, 2.08, 0.055, '#6f7a78');
+        this.b.box('steel', x + s * half, h + 2.06, lz, 0.045, 0.045, 1.1, '#6f7a78');
+        for (const e of [-1, 1]) this.b.add('steel', new BoxGeometry(0.025, 0.52, 0.025), '#6f7a78', new Matrix4().makeRotationX(e * 0.85).setPosition(x + s * half, h + 1.88, lz + e * 0.19));
+        this.cyl('paint', x + s * half, h + 0.16, lz, 0.17, 0.32, '#8c8a80', 14);
       }
+      for (const e of [-1, 1]) hangWashing(this.b, new Vector3(x - half, h + 2.09, lz + e * 0.5), new Vector3(x + half, h + 2.09, lz + e * 0.5), 0.09, r);
     }
   }
 
@@ -903,9 +908,6 @@ export class ManilaDistrictBuilder {
     }
     // Banderitas strung across the avenue for a barangay fiesta.
     const colors = [PAINT.red, PAINT.yellow, PAINT.blue, PAINT.green, PAINT.pink, PAINT.cream];
-    const flag = new BufferGeometry();
-    flag.setAttribute('position', new BufferAttribute(new Float32Array([-0.17, 0, 0, 0.17, 0, 0, 0, -0.42, 0]), 3));
-    flag.computeVertexNormals();
     for (const z of [22, 26.5, 34, 40, 48, 58, -24, -40, -46, -54]) {
       const a = new Vector3(z > 0 ? -13.8 : -15.8, 9.4 + this.rnd() * 2, z);
       const b = new Vector3(z > 0 ? 16.8 : 15.8, 9.4 + this.rnd() * 0.8, z + (this.rnd() - 0.5) * 6);
@@ -915,8 +917,8 @@ export class ManilaDistrictBuilder {
         const f = i / 44;
         const p = new Vector3().lerpVectors(a, b, f);
         p.y -= sag * 4 * f * (1 - f);
-        const m = new Matrix4().compose(p, new Quaternion().setFromEuler(new Euler((this.rnd() - 0.5) * 0.7, (this.rnd() - 0.5) * 0.5, 0)), new Vector3(1, 1, 1));
-        this.b.add('cloth#nocast', flag, colors[i % colors.length] as string, m);
+        const m = new Matrix4().compose(p, new Quaternion().setFromEuler(new Euler((this.rnd() - 0.5) * 0.4, (this.rnd() - 0.5) * 0.5, 0)), new Vector3(1, 1, 1));
+        this.b.addMapped('laundry#nocast', pennant(0, i, m), colors[i % colors.length] as string);
       }
     }
   }
