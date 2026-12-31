@@ -24,6 +24,7 @@ Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` 
 | `parallax_intramuros/` | Intramuros after rain, 2 m above the street: foreground, street, gate, far buildings, clouds and sky. Each plate is 3840 x 2160 with 20% extra on every side, and carries on behind the nearer ones. Colours are finished, so set Blender's view transform to `Standard` |
 | `parallax_vigan/` | The same for Vigan: seed 2 at noon, north-east to the watch tower. Set the view transform to `Standard` |
 | `parallax_binondo/` | The same for Binondo: seed 10 at blue hour, north over the steel bridge to the red gate. Set the view transform to `Standard` |
+| `parallax_divisoria/`, `parallax_abo/` | The same for Divisoria (seed 2 at night, north past the market hall) and Abo (seed 6 at noon, north-west to the watch tower) |
 | `stages/intramuros/explosion_sheet.jpg`, `blast/` | Step 5 of 8: the supply truck and the generator cart blown up beside a house. `blast/` has the eight numbered stages of each, one shot in the finished street, and both wrecks as `.glb` (one hull and five torn panels, lying where they fell). `blender/sabit_stage_blast.py` runs the whole event: see *Explosions* |
 | `stages/intramuros/characters/` | Step 6 of 8: local outfits for the three fighters. A 4K sheet each, clean views, `in_street.jpg`, `game_models.jpg`, and `maps/` with 2K textures for the game's own UVs. `blender/sabit_outfits.py` holds the outfits and `textures/outfit_patterns/` the patterns: see *Outfits* |
 | `stages/intramuros/*.glb`, `props/`, `textures/`, `stage.json`, `stage.blend` | Step 8 of 8: game models. 16 blocks, 6 pieces that go between and around them, 18 props and 8 texture sets, 7.8 MB in all. `stage.json` lists them with sockets, sizes, looks, palette and the plans of seeds 1 to 100. `stage.blend` is seed 2, ready to open: see *Game models* |
@@ -32,11 +33,15 @@ Start with `gemini/GEMINI_PROMPTS.md` for Blender, or `gemini/SOUND_PROMPTS.md` 
 | `stages/binondo/` | The third stage, built in Antigravity from its prompt and checked here. Sheets of blocks, props and look, `binondo.blend`, and Gemini's own untextured models in `glb/`. The game models are the `.glb` files beside them, with `props/`, `textures/` and `stage.json` (100 layouts, street lights, two looks). `explosion_sheet.jpg` and `blast/` hold its explosions, `characters/` the sheets, views and game maps of its three outfits. `ss.build("binondo", seed=2)` puts one together |
 | `blender/sabit_streets.py`, `sabit_chinatown.py`, `render_binondo_fronts.py` | The new look of Binondo: painted shophouses with open shops, grilles, balconies, cables, poles and lantern strings; the gate, bridges and Chinese signs, all with invented names. `render_binondo_fronts.py` models the sixteen shop fronts and sixteen windows, and `generate_binondo_textures.py` packs them into `textures/shop_front` and `textures/window_wall`. The game models are up to date; the module, prop, environment, stage and explosion sheets, `renders/` and `binondo.blend` still show the old streets with English signs |
 | `stages/intramuros/stage_sheet.jpg` | Step 7 of 8: three stages from seeds 2, 4 and 6, from above with bases, routes, hook points and the longest sight lines, and at eye level |
-| `stages/vigan/stage_sheet.jpg` | The same for Vigan, seeds 2, 5 and 10. `stages/binondo/stage_sheet.jpg` has Binondo's |
+| `stages/vigan/stage_sheet.jpg` | The same for Vigan, seeds 2, 5 and 10. `stages/binondo/`, `stages/divisoria/` and `stages/abo/` have theirs |
 | `blender/pack_stage.mjs` | Packs the finished Vigan or Binondo models (for `intramuros`, only the supply truck and the generator) for the game: one `.glb`, the textures and the block plan go to `src/`. Run `node blender-kit/blender/pack_stage.mjs vigan` after changing a model. It needs the glTF-Transform packages, which are not part of the game's own install |
 | `blender/pack_pictures.py` | Shrinks finished outfits (`outfits vigan`) and blast sheets (`blast truck`) to the pictures the game loads |
-| `depth/intramuros_*`, `depth/vigan_*`, `depth/binondo_*` | Step 7 of 8: depth (16-bit `.png` and `.jpg`, white is near) and camera normals for the wide view, the street view and the block sheet. The `.json` beside each gives near and far in metres |
-| `stages/<location>/` for `divisoria`, `abo`, `laot`, `terraces`, `palawan` | What each prompt builds on: `blockout/modules.json` and `blocks.jpg` (17 blocks), `brief.json` (props, vehicles, textures, palette, cameras, limits), `looks.json` and `sky/` (two times of day). Plans only: the finished blocks, textures and pictures are still to be made. |
+| `depth/intramuros_*`, and the same for `vigan`, `binondo`, `divisoria` and `abo` | Step 7 of 8: depth (16-bit `.png` and `.jpg`, white is near) and camera normals for the wide view, the street view and the block sheet. The `.json` beside each gives near and far in metres |
+| `stages/divisoria/` | The fourth stage: a night market round an open hall. Built in Antigravity from its prompt, then rebuilt here by `blender/sabit_divisoria.py`. The same set as Binondo: sheets of blocks, props, look, explosion and stages, `divisoria.blend`, `renders/`, `blast/`, `characters/`, and the game models with `stage.json`. `glb/` is Gemini's first, untextured version |
+| `stages/abo/` | The fifth stage: a town half buried in ash, with its watch tower, lava cracks and the volcano behind it. Made by `blender/sabit_abo.py`, with the same set of sheets and models. New textures: `volcanic_ash`, `lava_rock`, `ash_dusted_yero`, `scorched_plaster` |
+| `blender/stage_sheets.py` | Pictures and contact sheets for a stage: `python stage_sheets.py abo blocks DIR`, then `props`, `look`, `sheets` and `blend`. A new stage module needs only a `SHEET` with its titles and cameras |
+| `blender/sabit_vehicles.py` | The delivery truck, the evacuation bus and the gas tank trailer |
+| `stages/<location>/` for `laot`, `terraces`, `palawan` | What each prompt builds on: `blockout/modules.json` and `blocks.jpg` (17 blocks), `brief.json` (props, vehicles, textures, palette, cameras, limits), `looks.json` and `sky/` (two times of day). Plans only: the finished blocks, textures and pictures are still to be made. |
 | `sky/` | A 4K panorama as HDR and JPG |
 | `blender/` | `sabit_kit.py` (materials, erosion, waves, atmosphere, parallax), `sabit_fighters.py` (character shaders), `sabit_weapons.py` (gun loader and finishes), `sabit_gear.py` (hook, launcher, ropes, grenades), `sabit_blast.py` (explosions), `sabit_stage_blast.py` (explosions beside a house in a stage), `sabit_loot.py` (armour, ammunition, falling fighters, drops, equip animation), the matching `.blend` files including one ready-to-play scene per blast, `loot_equip.blend`, `loot_drops.blend`, and the three `generate_` texture scripts `make_plans.py` writes and checks the block plans of the seven later stages; It also checks that the two bases cannot see each other in any of the 100 street nets (`sabit_nets.py`). `check_location.py` tests a finished stage before it is handed over. |
 
@@ -92,6 +97,8 @@ sp.export_wreck("supply_truck", "wreck.glb")
 sp.vigan("tour_van", (-5, 9.1, 0), house=math.pi / 2, start=4)      # or "timber_stack"; hang= and pots= place shutters and jars
 sp.binondo("delivery_truck", (-5, 5.6, 0), house=math.pi / 2, start=4)  # awning= sheds rain, lanterns= swing
 sp.binondo("canal_barge", (1.5, 0, -1.95), start=4, floor=-2.2, water=sk.flood(size=66, z=-1.5, cuts=420))
+sp.divisoria("delivery_truck", (-3.6, 4.6, 0), house=math.pi / 2, start=4)  # burning cloth goes up and sinks
+sp.abo("bus", (-3.6, 2.5, 0), house=math.pi / 2, start=4)           # or "gas_tank_trailer", which throws up glowing rocks
 ```
 
 `house` is the turn from +Y to the wall, `eave` the roof edge whose tiles slide off. The wall sheds lime dust, chips and debris bounce off it, and scars appear only on flat wall that is really there. The fire for these two (`truck`, `genset`) was simulated against a wall, 3.2 m and 1.9 m from the middle, so keep about that distance.
@@ -113,7 +120,7 @@ so.recolor(root, "eagles")                                             # change 
 
 Only materials change. Bodies, helmets, joints and UVs stay as they are, and patterns follow the cloth when a rig bends it.
 
-The places are `"intramuros"`, `"vigan"` and `"binondo"`.
+The places are `"intramuros"`, `"vigan"`, `"binondo"`, `"divisoria"` and `"abo"`.
 
 `python bake_outfits.py enforcer intramuros` bakes an outfit onto the models in `src/assets/fighters.glb`:
 

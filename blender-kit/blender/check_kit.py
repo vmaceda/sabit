@@ -68,7 +68,7 @@ for kind in ('modules', 'pieces', 'props'):
             k = s.material.name.split('.')[0]
             pics = [x.image for x in s.material.node_tree.nodes if x.type == 'TEX_IMAGE']
             seen[k] = max(seen.get(k, 0), len({i.filepath for i in pics}))
-            say(all(i and i.size[0] == 1024 for i in pics), f'{n}: {k} has a picture that did not load')
+            say(all(i and i.size[0] in (512, 1024) for i in pics), f'{n}: {k} has a picture that did not load')
         say(lod[0].data.color_attributes, f'{n}: no colours on the mesh')
 sets = {t['name'] for t in D['textures']}
 say(all(seen.get(s, 0) == (1 if s == 'leaf_cards' else 3) or s == 'leaf_cards' and seen.get(s) for s in sets), f'pictures per set: {seen}')

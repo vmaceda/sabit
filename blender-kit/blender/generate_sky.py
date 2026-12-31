@@ -326,6 +326,16 @@ def make(place, time, W=4096, out=None, grid=None):
     # the sun itself sits behind the haze: a soft glow, not a disc, so nothing is lit twice
     glow = np.exp(-np.degrees(np.arccos(np.clip(c, -1, 1))) / 2.2)[..., None] * light * sky['glow'] * (1 - alpha[..., None] * 0.92) * np.exp(np.minimum(el, 0) / 2.5)[:, None, None]
     pano += glow.astype(np.float32)
+    veil = sky.get('veil')                                                 # ash high in the air: the blue goes, the clouds stay as faint shapes
+    if veil:
+        grey = np.array(veil['color'], np.float32) * lum(pano[(el > 5) & (el < 70)].mean((0, 1)))
+        thick = veil['amount'] + (1 - veil['amount']) * 0.8 * np.exp(-np.maximum(el, 0) / 9)[:, None, None]
+        pano = (pano * (1 - thick) + grey * thick * (0.86 + 0.5 * toward[..., None] * np.exp(-np.abs(el) / 60)[:, None, None])).astype(np.float32)
+    fire = sky.get('fire')                                                 # light from the volcano, on the haze low down and on the clouds above it
+    if fire:
+        turn = (np.degrees(az) - fire['from'] + 180) % 360 - 180
+        low_ = np.exp(-(turn / fire['wide']) ** 2)[None] * np.exp(-np.maximum(el, 0) / fire['high'])[:, None] * np.exp(np.minimum(el, 0) / 6)[:, None]
+        pano += (np.array(fire['color'], np.float32) * (low_ * (0.45 + 0.9 * alpha))[..., None]).astype(np.float32)
     name = os.path.join(out, time)
     cv2.imwrite(f'{name}_sky.hdr', pano[..., ::-1])
     view = np.clip(pano / (1 + pano * 0.42) * 1.02, 0, 1) ** (1 / 2.2)
@@ -338,6 +348,8 @@ def make(place, time, W=4096, out=None, grid=None):
         t += shift(d[q], (-sun[1] * off % N, -sun[0] * off % N), order=1, mode='grid-wrap')
     lit = 0.22 + 0.78 * np.exp(-t * DX * cl['extinction'] * 0.22)                    # clouds pass some light on
     lit = gaussian_filter(lit, 1.6, mode='wrap')
+    if veil:
+        lit = lit * (1 - veil['amount']) + lit.mean() * veil['amount']
     big = cv2.resize(np.pad(lit, 4, mode='wrap'), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)[8:-8, 8:-8]
     cv2.imwrite(f'{name}_cloud_shadow.png', (np.clip(big[::-1], 0, 1) * 65535 + 0.5).astype(np.uint16))
     col = d.sum(0) * DX
