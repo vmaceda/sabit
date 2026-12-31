@@ -2261,6 +2261,12 @@ def verify_glbs(scratch_dir):
     bpy.ops.render.render(write_still=True)
 
 
+# for stage_sheets.py: python stage_sheets.py divisoria look DIR night:roof
+SHEET = dict(
+    layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('dense-c', 16, -32)],
+    views=dict(roof=((-26, -31, 10.5), (4, -13, 4.5), 26)), close_time='', close=[])
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if '--' in args:

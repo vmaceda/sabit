@@ -1117,15 +1117,15 @@ def p_concrete_block(m):
     for s in (0, 1):
         m.add(CONCRETE, v, [(s * n + j, 2 * n + s * n + j, 2 * n + s * n + j + 1, s * n + j + 1)[::1 if s == 0 else -1] for j in range(n - 1)], tint=t)
     for e in (0, 1):
-        ring = [e * 2 * n + j for j in range(n)] + [e * 2 * n + n + j for j in range(n)][::-1]
-        m.add(CONCRETE, v, [tuple(ring if e else ring[::-1])], tint=t * 0.9)
+        a = e * 2 * n
+        m.add(CONCRETE, v, [(a + j, a + j + 1, a + n + j + 1, a + n + j)[::1 if e else -1] for j in range(n - 1)], tint=t * 0.9)
     m.box(CONCRETE, 2.4, 0.01, 0.18, (0, 1.035, 0), tint=t)
     for s in (-1, 1):
         for k in range(8):
-            x = -1.05 + k * 0.3
+            x = -1.15 + k * 0.29
             f = lambda q, y: (q, y, s * (0.18 - 0.07 * (y - 0.42) / 0.58 + 0.004))
             m.add(PAINT, [f(x, 0.5), f(x + 0.15, 0.5), f(x + 0.27, 0.88), f(x + 0.12, 0.88)], [(0, 1, 2, 3)[::s]], tint=lin('#c99a2e' if k % 2 else '#26241f') * 0.8)
-    field(m, ASH, np.linspace(-1.18, 1.18, 9), np.linspace(-0.09, 0.09, 4), lambda X, Z: 1.05 + 0.05 * (1 - (Z / 0.09) ** 2) * (0.7 + 0.4 * lumps(X, Z, 3)), (1, 1, 1))
+    field(m, ASH, np.linspace(-1.18, 1.18, 9), np.linspace(-0.09, 0.09, 4), lambda X, Z: 1.036 + 0.06 * (1 - (Z / 0.09) ** 2) * (1 - (X / 1.18) ** 6) * (0.7 + 0.4 * lumps(X, Z, 3)), (1, 1, 1))
     for s in (-1, 1):
         mound(m, s * 0.5, s * 0.33, 0.62, 0.2, s + 5, sides=10, squash=0.4)
 

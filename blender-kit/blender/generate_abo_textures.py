@@ -117,7 +117,7 @@ def lava_rock(out):
         - crack * 0.14
         - vesicle * 0.016
         + fine * 0.008
-    ).astype(F)
+    ).astype(F) * F(0.3)                                           # 15 cm from crack to crust
 
     # Colour: dark charcoal basalt with warm oxidized/ash-dusted tops
     val = np.clip(0.30 + (1.0 - crack) * 0.25 + mid * 0.25 + br[..., 2] * 0.20 - vesicle * 0.25, 0, 1)
@@ -133,14 +133,14 @@ def lava_rock(out):
     met = np.zeros_like(h)
     save(out, 'lava_rock', h, col, rough, met,
          'Blocky basalt lava crust with sharp vesicles, deep cooling cracks, and an ember_mask for glowing cracks.',
-         3.0, 0.30, {'ember_mask': ember})
+         3.0, 0.15, {'ember_mask': ember})
 
 
 def ash_dusted_yero(out):
     """Corrugated roof sheet under 1-3 cm of ash that slid off the ridges, with rust where bare."""
     set_tile(2.0)
-    broad = spectral(4301, 2.2, 1, 16)
-    mid = spectral(4302, 1.8, 8, 200)
+    broad = spectral(4301, 1.0, 4, 24)                              # nothing wider than half a metre: one big rust spot would show the repeat
+    mid = spectral(4302, 1.6, 8, 200)
     fine = spectral(4303, 1.0, 90, 1000)
 
     # Corrugated ribs running vertically (down the roof slope)
@@ -241,7 +241,7 @@ def render_swatches(scratch_dir):
     import sabit_kit as sk
 
     os.makedirs(scratch_dir, exist_ok=True)
-    for name in SETS:
+    for name in sys.argv[sys.argv.index('--swatches') + 2:] or SETS:
         for obj in list(bpy.data.objects):
             bpy.data.objects.remove(obj, do_unlink=True)
         for me in list(bpy.data.meshes):
@@ -305,7 +305,7 @@ def make_boards(scratch_dir):
     os.makedirs(boards_dir, exist_ok=True)
 
     def font(sz, bold=False):
-        for p in ([r'C:\Windows\Fonts\arialbd.ttf'] if bold else [r'C:\Windows\Fonts\arial.ttf']):
+        for p in (r'C:\Windows\Fonts\arial%s.ttf' % ('bd' if bold else ''), '/usr/share/fonts/truetype/liberation/LiberationSans-%s.ttf' % ('Bold' if bold else 'Regular')):
             if os.path.exists(p):
                 return ImageFont.truetype(p, sz)
         return ImageFont.load_default()
@@ -314,7 +314,7 @@ def make_boards(scratch_dir):
     f_sub = font(24, bold=False)
     f_lbl = font(20, bold=True)
 
-    for name in SETS:
+    for name in [n for n in SETS if os.path.exists(os.path.join(scratch_dir, f'{n}_swatch.jpg'))]:
         d = os.path.join(TEX_ROOT, name)
         info = json.load(open(os.path.join(d, f'{name}_info.json')))
         board = Image.new('RGB', (1920, 1080), (34, 37, 42))
@@ -333,7 +333,7 @@ def make_boards(scratch_dir):
 
         sw = Image.open(os.path.join(scratch_dir, f'{name}_swatch.jpg')).convert('RGB').resize((600, 600), Image.Resampling.LANCZOS)
         board.paste(sw, (690, 165))
-        draw.text((690, 778), "Cycles GPU Lit Slab (Displaced)", fill=(205, 210, 216), font=f_lbl)
+        draw.text((690, 778), "Lit slab, displaced (Cycles)", fill=(205, 210, 216), font=f_lbl)
 
         maps = [
             (f'{name}_basecolor.jpg', 'Base Color'),

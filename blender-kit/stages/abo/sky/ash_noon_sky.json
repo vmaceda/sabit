@@ -7,13 +7,13 @@
   0.7
  ],
  "sun_light": 1.6,
- "sky_light": 0.856,
+ "sky_light": 1.22,
  "sky_color": [
-  0.7186,
-  0.8017,
+  0.9566,
+  0.962,
   1.0
  ],
  "covered": 0.568,
  "shadow_side_m": 8192.0,
- "sunlit": 0.545
+ "sunlit": 1.0
 }

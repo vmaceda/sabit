@@ -692,6 +692,113 @@ def binondo(name='delivery_truck', location=(0, 0, 0), house=0.0, start=1, floor
     return made
 
 
+def scraps(origin, start=1, count=70, length=95, floor=0.0, seed=8, reach=7.0, wall=None):
+    """Market cloth and tarp torn loose: thrown up, slowed by the air, then it sinks, turning over, with its edges on fire."""
+    rng = np.random.default_rng(seed)
+    wall_ = None if wall is None else np.array(wall, float)
+    shapes = []
+    for i, c in enumerate(('#2f6f9c', '#c9542f', '#d8a63a', '#e4dccb', '#7a3f6b', '#3f7a52')):
+        mat, g, b, _ = sk._material(f'SABIT burning cloth {i}')
+        q = g.node('ShaderNodeTexCoord').outputs['Object']
+        rim = g.m('ADD', g.node('ShaderNodeVectorMath', {'operation': 'LENGTH'}, Vector=q).outputs['Value'], g.m('MULTIPLY', g.noise(q, 3.0, 5.0, 0.7), 0.7))
+        g.feed(b, 'Base Color', g.mix(sk.lin(c), (0.012, 0.010, 0.009, 1), g.smooth(rim, 0.95, 1.15)))
+        g.feed(b, 'Roughness', 0.9)
+        g.feed(b, 'Emission Color', g.mix((1.0, 0.10, 0.01, 1), (1.0, 0.45, 0.10, 1), g.smooth(rim, 1.18, 1.35)))
+        g.feed(b, 'Emission Strength', g.m('MULTIPLY', g.smooth(rim, 1.12, 1.24), 14.0))
+        n, v, f = 7, [], []
+        bend = rng.uniform(-0.5, 0.5, 4)
+        for y in range(n):
+            for x in range(n):
+                a, d = x / (n - 1) * 2 - 1, y / (n - 1) * 2 - 1
+                edge = 1 - 0.16 * rng.random() if x in (0, n - 1) or y in (0, n - 1) else 1
+                v.append((a * edge, d * edge * 0.8, bend[0] * a * a + bend[1] * d * d + bend[2] * a * d + 0.12 * math.sin(4 * a + bend[3] * 9)))
+        f = [(y * n + x, y * n + x + 1, y * n + n + x + 1, y * n + n + x) for y in range(n - 1) for x in range(n - 1)]
+        shapes.append(_mesh(f'SABIT cloth scrap {i}', v, f, mat, True))
+    made = []
+    for i in range(count):
+        o = bpy.data.objects.new('SABIT cloth scrap', shapes[i % 6])
+        bpy.context.scene.collection.objects.link(o)
+        o.scale = (rng.uniform(0.07, 0.30),) * 3
+        a, r = rng.uniform(0, math.tau), rng.uniform(0.3, 1.6)
+        p = np.array(origin, float) + [math.cos(a) * r, math.sin(a) * r, rng.uniform(0.6, 2.2)]
+        v = np.array([math.cos(a) * rng.uniform(1, reach), math.sin(a) * rng.uniform(1, reach), rng.uniform(9, 24)])
+        turn, spin, sway, go = rng.uniform(0, 6.28, 3), rng.normal(0, 3.0, 3), rng.uniform(0, 6.28), start + int(rng.integers(1, 5))
+        _show(o, go)
+        for k in range(0, length, 2):
+            o.location, o.rotation_euler = Vector(p), tuple(turn)
+            o.keyframe_insert('location', frame=go + k)
+            o.keyframe_insert('rotation_euler', frame=go + k)
+            for _ in range(4):                                             # air holds cloth back hard: it hangs, then sinks slowly
+                v = v + (np.array([0, 0, -9.81]) - v * (0.9 + 0.55 * np.linalg.norm(v))) / 48
+                p = p + v / 48
+            p = p + np.array([math.sin(k * 0.17 + sway), math.cos(k * 0.13 + sway), 0]) * 0.025
+            turn = turn + spin / 12
+            if wall_ is not None and p @ wall_[:3] + wall_[3] < 0.1:
+                p = p + wall_[:3] * (0.1 - p @ wall_[:3] - wall_[3])
+            if p[2] <= floor + 0.03:
+                p[2], v, spin, turn = floor + 0.03, v * 0, spin * 0, turn * [0, 0, 1]
+        sb._linear(o)
+        made.append(o)
+    return made
+
+
+def divisoria(name='delivery_truck', location=(0, 0, 0), house=0.0, start=1, floor=None, wall=None, front=True, lanterns=()):
+    """Blows up the delivery truck beside the market stalls. Burning cloth goes up with it; lanterns are the hanging things that swing."""
+    K = sb.KINDS[KIND[name]]
+    loc = Vector(location)
+    ground = floor if floor is not None else loc.z
+    flat = min(ground(np.array(loc)), loc.z) if callable(ground) else ground
+    wall = wall or K['wall']
+    out = Vector((math.sin(house), -math.cos(house), 0))
+    foot = loc - out * wall
+    side = (-out.x, -out.y, 0, (-out).dot(foot))
+    t = target(name, loc, house)
+    made = {'target': t}
+    made.update(sb.explosion(KIND[name], loc, start, t, power=0.8, floor=flat, wall=wall, front=front, decal='crater_decal', turn=house))
+    made['chips'] = chips((foot.x, foot.y, flat), out, start, 170, 11.0, 4.0, ground, K['frames'] - 6, wall=side, sets=('viaduct_concrete', 'viaduct_concrete', 'viaduct_concrete'))
+    made['scraps'] = scraps(loc, start, 80, K['frames'] - 4, flat, wall=(*out, -out.dot(foot)))
+    if lanterns:
+        swing(lanterns, loc, start, K['frames'])
+    return made
+
+
+def hot_rocks(origin, start=1, count=46, length=95, floor=0.0, seed=9, wall=None):
+    """Lava rock out of the ground, still glowing in its cracks, on high arcs."""
+    rng = np.random.default_rng(seed)
+    mat, g, b, _ = sk._material('SABIT hot rock')
+    q = g.node('ShaderNodeTexCoord').outputs['Object']
+    e = g.node('ShaderNodeTexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=q, Scale=2.2).outputs['Distance']
+    g.feed(b, 'Base Color', g.mix((0.030, 0.026, 0.024, 1), (0.10, 0.09, 0.085, 1), g.noise(q, 6.0, 6.0)))
+    g.feed(b, 'Roughness', 0.9)
+    g.feed(b, 'Emission Color', g.mix((1.0, 0.32, 0.05, 1), (0.9, 0.06, 0.005, 1), g.smooth(e, 0.0, 0.10)))
+    g.feed(b, 'Emission Strength', g.m('MULTIPLY', g.smooth(e, 0.14, 0.02), 18.0))
+    import bmesh
+    shapes = []
+    for i in range(6):
+        w = rng.normal(size=(14, 3))
+        bm = bmesh.new()
+        for c in w / np.linalg.norm(w, axis=1)[:, None] * rng.uniform(0.75, 1.1, (14, 1)):
+            bm.verts.new(c)
+        bmesh.ops.convex_hull(bm, input=bm.verts)
+        me = bpy.data.meshes.new(f'SABIT hot rock {i}')
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(mat)
+        shapes.append(me)
+    made = []
+    for i in range(count):
+        o = bpy.data.objects.new('SABIT hot rock', shapes[i % 6])
+        bpy.context.scene.collection.objects.link(o)
+        size, a = min(0.32, 0.07 * rng.lognormal(0, 0.55)), rng.uniform(0, math.tau)
+        o.scale = (size,) * 3
+        out = rng.uniform(1.5, 9.0)
+        go = start + 1 + int(rng.integers(0, 4))
+        sb._fly(o, np.array(origin, float) + [math.cos(a) * 0.8, math.sin(a) * 0.8, 0.4], (math.cos(a) * out, math.sin(a) * out, rng.uniform(6, 15)), rng.normal(size=3), rng.uniform(3, 12), go, start + length, floor, size * 0.7, 0.2, wall=wall)
+        _show(o, go)
+        made.append(o)
+    return made
+
+
 def abo(name='bus', location=(0, 0, 0), house=0.0, start=1, floor=None, wall=None, front=True):
     """Blows up the evacuation bus or the gas tank trailer beside a scorched house. The blast lifts the ash off the street."""
     kind = KIND[name]
@@ -707,6 +814,8 @@ def abo(name='bus', location=(0, 0, 0), house=0.0, start=1, floor=None, wall=Non
     side = (-out.x, -out.y, 0, (-out).dot(foot))
     made.update(sb.explosion(kind, loc, start, t, power=0.8, floor=flat, wall=wall, front=front, decal='crater_decal', turn=house))
     made['chips'] = chips((foot.x, foot.y, flat), out, start, 200, 11.0, 4.0, ground, K['frames'] - 6, wall=side, sets=('scorched_plaster', 'scorched_plaster', 'viaduct_concrete'))
+    if kind == 'tanker':
+        made['rocks'] = hot_rocks((loc.x, loc.y, flat), start, 46, K['frames'] - 6, flat, wall=side)
     return made
 
 
