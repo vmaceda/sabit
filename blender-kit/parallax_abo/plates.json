@@ -1,0 +1,62 @@
+{
+ "place": "abo",
+ "seed": 6,
+ "time": "ash_noon",
+ "fov_x_deg": 60,
+ "overscan": 1.4,
+ "width": 3840,
+ "height": 2160,
+ "camera_m": {
+  "at": [
+   4,
+   -20,
+   2.2
+  ],
+  "looking": "north-west at the buried watch tower, 6 degrees up",
+  "axes": "Blender, Z up"
+ },
+ "layers": [
+  {
+   "name": "01 Foreground",
+   "file": "01_foreground.png",
+   "near_m": 0.05,
+   "far_m": 9,
+   "distance_m": 7
+  },
+  {
+   "name": "02 Street",
+   "file": "02_street.png",
+   "near_m": 9,
+   "far_m": 17,
+   "distance_m": 13
+  },
+  {
+   "name": "03 Landmark",
+   "file": "03_landmark.png",
+   "near_m": 17,
+   "far_m": 50,
+   "distance_m": 30
+  },
+  {
+   "name": "04 Far buildings",
+   "file": "04_far_buildings.png",
+   "near_m": 50,
+   "far_m": 3000,
+   "distance_m": 110
+  },
+  {
+   "name": "05 Clouds",
+   "file": "05_clouds.png",
+   "near_m": 2000,
+   "far_m": 20000,
+   "distance_m": 2500
+  },
+  {
+   "name": "06 Sky",
+   "file": "06_sky.png",
+   "near_m": 20000,
+   "far_m": 1000000.0,
+   "distance_m": 6000
+  }
+ ]
+}
