@@ -293,41 +293,39 @@ def great_tank(m, items):
         for s in (-1, 1):
             m.push(x, 0, 0, PI / 2)
             m.pop()
-    for z in ((-8, -4, 0, 4, 8) if L < 2 else (0,)):
+    for z in ((-6, 0, 6) if L < 2 else (0,)):
         for a, b, low in ((x0 + 0.2, 13.0, 0.45), (13.0, 19.0, 3.75), (19.0, x1 - 0.2, 0.45)):
             v = [(a, low, z), (b, low, z), (b, h - 0.05, z), (a, h - 0.05, z)]
             m.add(HAZE, v, [(0, 1, 2, 3)], tint=np.array([sea * 0.55] * 2 + [sea * 1.5] * 2))
-    for x in ((-5, 0, 5, 10) if L < 2 else ()):
+    for x in ((-2, 6) if L < 2 else ()):
         v = [(x, 0.45, z0 + 0.2), (x, 0.45, z1 - 0.2), (x, h - 0.05, z1 - 0.2), (x, h - 0.05, z0 + 0.2)]
         m.add(HAZE, v, [(0, 1, 2, 3)], tint=np.array([sea * 0.55] * 2 + [sea * 1.5] * 2))
     # rocks, corals, kelp
     stone = (0.62, 0.66, 0.72)
+    m.level = max(L, 1)                                                      # seen through metres of water: half the detail does
     for i in items:
         if i['material'] == 'coral':
             r = i['w']
             sl.rock(m, (i['x'], 0.3, i['z']), (r, r * 1.05, r), 11 + int(i['x']), ROCK, stone)
-    for q, (cx, cz, a) in enumerate(((-3, 4, 0.3), (5, -5, 2.0), (9, 6, 4.0), (-5, -7, 5.2))):
-        m.push(cx, 0, cz, a)
-        sl.reef(m, -3.4, 3.4, -1.6, 2.6, 0.42, 31 + q * 9, (0.55, 0.45, 0.3)[L], ROCK, 1.15, stone, 2 if L < 2 else 1)
+    for q, (cx, cz, a, w) in enumerate(((-4.6, 8.6, 0.0, 3.6), (7.6, 8.9, 0.0, 4.2), (-3.0, -8.8, PI, 4.6), (8.2, -8.6, PI, 3.4), (2.2, 0.2, 0.9, 3.2))):
+        m.push(cx, 0, cz, a)                                                 # banks of coral, the low side to the glass
+        sl.reef(m, -w, w, -1.7, 2.2, 0.42, 31 + q * 9, (0.34, 0.30, 0.2)[L], ROCK, 1.9, stone, 3 if L < 2 else 1)
         m.pop()
     m.push(20.9, 0, 0, PI / 2)
-    sl.reef(m, -10.5, 10.5, -1.1, 1.1, 0.42, 88, (0.42, 0.34, 0.2)[L], ROCK, 0.9, stone, 2 if L < 2 else 1)
+    sl.reef(m, -10.5, 10.5, -1.1, 1.1, 0.42, 88, (0.30, 0.25, 0.15)[L], ROCK, 1.35, stone, 3 if L < 2 else 1)
     m.pop()
-    if L < 2:
-        g = np.random.default_rng(9)
-        for q in range((16, 7)[L]):
-            t = q * 2.4
-            sl.kelp(m, (1.5 + math.sin(t) * g.uniform(6.5, 9.2), 0.4, math.cos(t) * g.uniform(7.5, 11)), g.uniform(3.0, 5.6), q)
+    m.level = L
     # what swims
     keep = L
     if L < 2:
         mid = (2.0, 0.0)
         m.level = max(L, 1)
-        sl.shoal(m, mid, 7.4, 4.6, (54, 22)[L], 0.36, 0, 3, (1.3, 0.75), None, 2.2)
-        sl.shoal(m, (4.5, 2.5), 4.4, 3.0, (22, 9)[L], 0.30, 3, 4, (0.9, 0.5), None, 2.6)
-        sl.shoal(m, (-2.0, -2.5), 4.6, 2.3, (16, 7)[L], 0.30, 1, 5, (0.8, 0.5))
-        sl.shoal(m, (-3.0, 4.0), 2.9, 2.6, (12, 5)[L], 0.17, 2, 6, (0.4, 0.35))
-        sl.shoal(m, (6.0, -5.0), 3.0, 1.9, 4, 0.75, 4, 7, (0.4, 0.4))
+        m.level = 2                                                          # a wall of trevallies turning as one
+        sl.shoal(m, mid, 7.6, 4.7, (150, 60)[L], 0.62, 0, 3, (1.7, 1.1))
+        m.level = max(L, 1)
+        sl.shoal(m, (4.5, 2.5), 6.6, 2.8, (26, 10)[L], 0.42, 3, 4, (1.2, 0.7))
+        sl.shoal(m, (-2.0, -2.5), 5.4, 2.6, (18, 8)[L], 0.42, 1, 5, (1.0, 0.7))
+        sl.shoal(m, (6.0, -5.0), 3.4, 2.4, 4, 1.05, 4, 7, (0.5, 0.4))
         m.level = keep
         for q, (t, r, y, s) in enumerate(((0.4, 8.8, 3.6, 1.9), (3.6, 9.2, 5.0, 1.6))):
             sl.fish(m, (mid[0] + math.sin(t) * r, y, math.cos(t) * r), t + PI / 2, s, 5, mid, None, -0.25)
