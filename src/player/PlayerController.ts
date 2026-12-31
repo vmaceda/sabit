@@ -276,7 +276,8 @@ export class PlayerController {
       }
       this.bobPhase += Math.hypot(v.x, v.z) * dt * 1.25;
     }
-    if (this.position.y < -6) {
+    // Below any stage's own rescue from water or a fall, which comes first.
+    if (this.position.y < -20) {
       this.position.y = 14;
       v.set(0, 0, 0);
     }

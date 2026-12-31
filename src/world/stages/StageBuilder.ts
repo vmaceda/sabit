@@ -104,6 +104,7 @@ export class StageBuilder {
       coverProps: drawn ? kit.covers.map((p) => ({ position: at(p), alive: true })) : coverProps,
       ...(drawn ? { lamps: kit.lights } : {}),
       ...(plan.location.water === undefined ? {} : { water: plan.location.water }),
+      ...(plan.location.drop ? { drop: true } : {}),
       ...(painted && this.painter ? { update: this.painter.update.bind(this.painter, painted) } : {}),
       playerSpawns: kit.spawns.flatMap((list, side) => list.map((p) => ({ position: at(p), yaw: side === 0 ? 0 : Math.PI }))),
       streetSpawns: rim,

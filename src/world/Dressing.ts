@@ -20,6 +20,7 @@ const RECIPES: Record<string, Recipe> = {
   megamall: { damp: 0, dirt: 0, weeds: 0, leaves: 0, litter: 0.05, pots: 0.15, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },
   ali_mall: { damp: 0.25, dirt: 0.2, weeds: 0, leaves: 0, litter: 0.3, pots: 0.15, bags: 0.08, blossom: 0, cables: 0, washing: 0, pails: 0.12 },
   glorietta: { damp: 0, dirt: 0, weeds: 0, leaves: 0, litter: 0.05, pots: 0.15, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },
+  treetops: { damp: 0.5, dirt: 0.1, weeds: 0.12, leaves: 0.7, litter: 0, pots: 0, bags: 0, blossom: 0.08, cables: 0, washing: 0.03, pails: 0.08 },
   mall_of_asia: { damp: 0, dirt: 0, weeds: 0, leaves: 0.1, litter: 0.1, pots: 0.15, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },
   terraces: { damp: 0.6, dirt: 0.35, weeds: 0.8, leaves: 0.3, litter: 0, pots: 0, bags: 0, blossom: 0.05, cables: 0, washing: 0, pails: 0.05 },
 };

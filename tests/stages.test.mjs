@@ -61,7 +61,8 @@ test('a block from Blender is turned to fit, and what stays open is closed', () 
 for (const id of RANDOM.filter((r) => LOCATIONS[r].models || LOCATIONS[r].extras)) {
   test(`${id}: the model file holds every model a stage asks for, and stays small`, () => {
     const file = readFileSync(new URL(`../src/assets/stages/${id}.glb`, import.meta.url));
-    assert.ok(gzipSync(file).length < 2.5 * 1024 * 1024, 'over 2.5 MB on the way to the player');
+    const most = id === 'treetops' ? 4 : 2.5; // three heights of decks, and every trunk down to the forest floor
+    assert.ok(gzipSync(file).length < most * 1024 * 1024, `over ${most} MB on the way to the player`);
     const { nodes } = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
     const names = new Set(nodes.map((n) => n.name.slice(0, n.name.lastIndexOf(':'))));
     for (let seed = 1; seed <= 25; seed++) {

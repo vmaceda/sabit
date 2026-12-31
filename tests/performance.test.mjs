@@ -138,6 +138,7 @@ test('announcer manifest and clips exist in public and dist with clean naming an
     'stage_intramuros_0', 'stage_binondo_0', 'stage_divisoria_0', 'stage_vigan_0',
     'stage_terraces_0', 'stage_palawan_0', 'stage_laot_0', 'stage_abo_0',
     'stage_megamall_0', 'stage_ali_mall_0', 'stage_glorietta_0', 'stage_mall_of_asia_0',
+    'stage_treetops_0', 'stage_bgc_0', 'stage_manila_zoo_0', 'stage_ocean_park_0',
   ];
   for (const k of newAnnouncerKeys) {
     assert.equal(typeof manifest[k], 'string', `missing announcer clip ${k} in manifest`);

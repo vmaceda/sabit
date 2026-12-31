@@ -147,5 +147,15 @@
   "comeOn_0": "announcer_come_on_1.ogg",
   "comeOn_1": "announcer_come_on_2.ogg",
   "nextMatch_0": "announcer_next_match_1.ogg",
-  "nextMatch_1": "announcer_next_match_2.ogg"
+  "nextMatch_1": "announcer_next_match_2.ogg",
+  "stage_treetops_0": "announcer_stage_treetops_1.ogg",
+  "stage_treetops_1": "announcer_stage_treetops_2.ogg",
+  "stage_bgc_0": "announcer_stage_bgc_1.ogg",
+  "stage_bgc_1": "announcer_stage_bgc_2.ogg",
+  "stage_manila_zoo_0": "announcer_stage_manila_zoo_1.ogg",
+  "stage_manila_zoo_1": "announcer_stage_manila_zoo_2.ogg",
+  "stage_ocean_park_0": "announcer_stage_ocean_park_1.ogg",
+  "stage_ocean_park_1": "announcer_stage_ocean_park_2.ogg",
+  "fell_0": "announcer_fell_1.ogg",
+  "fell_1": "announcer_fell_2.ogg"
 }

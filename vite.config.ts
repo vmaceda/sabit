@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite';
 
+const plans = ['abo', 'ali_mall', 'binondo', 'divisoria', 'glorietta', 'laot', 'mall_of_asia', 'megamall', 'palawan', 'terraces', 'treetops', 'vigan'].map((id) => `src/world/stages/data/${id}.json`);
+
 export default defineConfig({
   base: './',
   server: { host: true, port: 5173 },
@@ -12,6 +14,8 @@ export default defineConfig({
         manualChunks: {
           three: ['three'],
           rapier: ['@dimforge/rapier3d-compat'],
+          // Block plans of the random stages. Fetched with the first of them.
+          plans,
           // Building blocks every map uses, Manila included.
           world: ['src/world/ManilaDistrictBuilder.ts', 'src/world/CommonProps.ts', 'src/world/Parking.ts', 'src/world/MaterialLibrary.ts'],
         },

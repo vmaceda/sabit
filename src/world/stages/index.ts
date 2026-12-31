@@ -16,6 +16,7 @@ import { MALL_OF_ASIA } from './MallOfAsia.ts';
 import { MEGAMALL } from './Megamall.ts';
 import { PALAWAN } from './Palawan.ts';
 import { TERRACES } from './Terraces.ts';
+import { TREETOPS } from './Treetops.ts';
 import { VIGAN } from './Vigan.ts';
 
 export interface Location {
@@ -39,6 +40,8 @@ export interface Location {
   pocket?: number;
   /** Anybody whose feet get below this height is in the water. */
   water?: number;
+  /** There is no water below, only a long drop. */
+  drop?: boolean;
 }
 
 export const LOCATIONS: Record<string, Location> = {
@@ -54,6 +57,7 @@ export const LOCATIONS: Record<string, Location> = {
   ali_mall: ALI_MALL,
   glorietta: GLORIETTA,
   mall_of_asia: MALL_OF_ASIA,
+  treetops: TREETOPS,
 };
 
 export interface StagePlan {
@@ -79,7 +83,7 @@ export const VEHICLE_SIZE: Record<PlacedVehicle['kind'], readonly [number, numbe
   supply_truck: [2.1, 2.6, 5.3], genset: [1.7, 1.3, 1], timber_stack: [2.4, 1.05, 1], bus: [2.5, 3.1, 10.5], gas_tank_trailer: [2.4, 3, 8],
   // Of the sailing boats only the hull: outriggers and sails stop nobody.
   motorboat: [1.5, 1, 6], vinta: [1.3, 1.1, 7.2], bangka: [1.3, 1.1, 7.8], fuel_drums: [1.6, 1, 1.45], farm_tractor: [1.7, 2.2, 3.3],
-  display_car: [1.9, 1.5, 4.4], old_sedan: [1.8, 1.4, 4.4], food_cart: [1.6, 1.9, 1.1], food_truck: [2.1, 2.8, 5.4],
+  display_car: [1.9, 1.5, 4.4], old_sedan: [1.8, 1.4, 4.4], food_cart: [1.6, 1.9, 1.1], food_truck: [2.1, 2.8, 5.4], winch_engine: [1.6, 1.5, 2.2],
 };
 
 export function propSolids(kit: Kit, footprint: Location['footprint']): Solid[] {

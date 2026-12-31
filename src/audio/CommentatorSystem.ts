@@ -73,6 +73,11 @@ const LINES = {
   stage_megamall: ['Three floors, one ice rink, zero refunds. Megamall!', 'Attention, shoppers! The rink is open, and so is the season!'],
   stage_glorietta: ['Easy to walk in, hard to find the way out. Glorietta!', 'All walks lead to the middle. Good luck in Glorietta!'],
   stage_ali_mall: ['In this corner, a spiral ramp. In the other, you! Ali Mall!', 'Round one, straight from the seventies. Ali Mall!'],
+  stage_treetops: ['Thirty metres up, and nothing but rope. The treetops!', 'Do not look down. Tonight we fight in the giants!'],
+  stage_bgc: ['Glass towers, clean streets. Not for long. B, G, C!', 'High street, higher hooks. Welcome to the Global City!'],
+  stage_manila_zoo: ['The animals are out. The wild ones just walked in. Manila Zoo!', 'Mind the lagoon, mind the lions\' rocks. The zoo is open!'],
+  stage_ocean_park: ['Blue light, thick glass, no way up. Ocean Park!', 'Deep breath, everyone. We are going under. Ocean Park!'],
+  fell: ['And it is a long way down!', 'Somebody forgot the rope!'],
   headshot: ['Headshot!', 'Right between the eyes!', 'Clean off the top!'],
   longshot: ['From across the map! Did you see that?', 'Long distance call, and it connects!'],
   melee: ['Up close and personal!', 'No bullets needed!'],
@@ -95,8 +100,8 @@ export type Cue = keyof typeof LINES;
 
 const PRIORITY: Partial<Record<Cue, number>> = { matchStart: 9, died: 10, over: 10, firstBlood: 7, waveClear: 8, waveStart: 7, low: 8, multi: 7, triple: 6, focusStreak: 7,
   dmStart: 9, tdmStart: 9, leadTaken: 7, leadLost: 7, tied: 6, tenToGo: 8, lastMinute: 9, suddenDeath: 10, victory: 10, defeat: 10, teamWipe: 8, savedMate: 6,
-  stage_intramuros: 9, stage_binondo: 9, stage_divisoria: 9, stage_vigan: 9, stage_terraces: 9, stage_palawan: 9, stage_laot: 9, stage_abo: 9, stage_megamall: 9, stage_ali_mall: 9, stage_glorietta: 9, stage_mall_of_asia: 9,
-  headshot: 5, longshot: 6, melee: 5, grenade: 5, wrecked: 6, doubleBlast: 7, lastBullet: 6, revenge: 7, comeback: 7, halfway: 6, tenSeconds: 9, untouched: 8, legend: 9, ended: 10, comeOn: 5, nextMatch: 8,
+  stage_intramuros: 9, stage_binondo: 9, stage_divisoria: 9, stage_vigan: 9, stage_terraces: 9, stage_palawan: 9, stage_laot: 9, stage_abo: 9, stage_megamall: 9, stage_ali_mall: 9, stage_glorietta: 9, stage_mall_of_asia: 9, stage_treetops: 9, stage_bgc: 9, stage_manila_zoo: 9, stage_ocean_park: 9,
+  fell: 7, headshot: 5, longshot: 6, melee: 5, grenade: 5, wrecked: 6, doubleBlast: 7, lastBullet: 6, revenge: 7, comeback: 7, halfway: 6, tenSeconds: 9, untouched: 8, legend: 9, ended: 10, comeOn: 5, nextMatch: 8,
 };
 
 const PLAYER_TAUNTS = [

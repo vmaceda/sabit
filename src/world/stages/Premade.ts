@@ -67,6 +67,8 @@ export interface PremadeOptions {
   walls?: [Triple, Triple, string][];
   /** Feet below this height are in the water. */
   water?: number;
+  /** That height is a long drop, not a surface. */
+  drop?: boolean;
   /** There is water wherever a block has no floor: nobody can walk there, and up to this many boats of these kinds lie in it. */
   gaps?: { boats: PlacedVehicle['kind'][]; most: number; sea: number };
   hookHeight?: number;
@@ -91,6 +93,7 @@ export function premade(o: PremadeOptions): Location {
     id: o.id, name: o.name, modules, looks: o.looks, proven: o.proven, masonry: o.masonry,
     footprint: Object.fromEntries(Object.entries(data.props).map(([k, p]) => [k, p.size])),
     ...(o.water === undefined ? {} : { water: o.water }),
+    ...(o.drop ? { drop: true } : {}),
     ...(o.hookHeight === undefined ? {} : { hookHeight: o.hookHeight }),
     ...(o.gaps || o.pocket ? { pocket: o.pocket ?? 16 } : {}),
     models: true,

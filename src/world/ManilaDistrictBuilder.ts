@@ -50,6 +50,8 @@ export interface District {
   lamps?: Lamp[];
   /** Anybody whose feet get below this height is in the water. */
   water?: number;
+  /** There is no water below, only a long drop. */
+  drop?: boolean;
   /** Called before every frame, by districts with something to do then. */
   update?: (eye: Vector3, zoomed: boolean, dt: number) => void;
   /** Where each team comes in at the start of a match. */

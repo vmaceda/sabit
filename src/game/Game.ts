@@ -903,18 +903,20 @@ export class Game {
     this.release(k.position);
   }
 
-  /** Falling in the water costs some health, never the last of it, and puts the player back on the nearest street. */
+  /** Falling in the water, or out of the trees, costs some health, never the last of it, and puts the player back on the nearest street. */
   private fishOut(): void {
     const { player, audio, physics } = this;
     const from = player.position.clone();
     const shore = this.ashore(from);
     if (!shore) return;
-    audio.splash(from);
+    const { drop } = this.district;
+    if (!drop) audio.splash(from);
     player.move(shore);
     this.engine.cut();
     this.input.rumble(0.7, 0.6, 220);
-    player.hurt(Math.min(WATER_DAMAGE, Math.max(0, player.health - 1)), from, 'the water');
-    this.hud.announce('OUT OF THE WATER');
+    player.hurt(Math.min(WATER_DAMAGE, Math.max(0, player.health - 1)), from, drop ? 'the fall' : 'the water');
+    this.hud.announce(drop ? 'BACK ON THE DECK' : 'OUT OF THE WATER');
+    if (drop) this.commentator.cue('fell');
     player.position.y = Math.max(player.position.y, physics.groundBelow(shore.x, 2.4, shore.z, 4)?.point.y ?? 0);
   }
 
