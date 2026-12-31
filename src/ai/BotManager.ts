@@ -375,6 +375,7 @@ export class BotManager {
       }
     }
     this.ragdolls.update(dt);
+    this.ragdolls.soak(this.bots.map((b) => b.model));
   }
 
   /** Gas from the small of the back: a hard burst as the lines bite, then a thin trail that hangs along the way flown. */
@@ -412,7 +413,7 @@ export class BotManager {
 
   // ------------------------------------------------------------------ damage
 
-  damage(id: number, amount: number, opts: { headshot: boolean; at: Vector3; dir: Vector3; weapon: KillInfo['weapon']; throughCover: boolean; force: number; by?: number }): boolean {
+  damage(id: number, amount: number, opts: { headshot: boolean; at: Vector3; dir: Vector3; weapon: KillInfo['weapon']; throughCover: boolean; force: number; by?: number; burst?: boolean }): boolean {
     const b = this.bots.find((x) => x.id === id);
     if (!b || b.protect > 0) return false;
     const by = opts.by ?? PLAYER;
@@ -434,7 +435,7 @@ export class BotManager {
       if (b.kind === 'enforcer' && b.state === 'peek' && amount > 30) { b.state = 'cover'; b.timer = rand(0.6, 1.2); }
       return false;
     }
-    const death: Death = opts.weapon === 'explosion' || (opts.weapon === 'melee' && amount > 140) ? 'pieces' : opts.headshot ? 'head' : opts.weapon === 'summit' || opts.weapon === 'melee' || Math.random() < 0.4 ? 'limb' : 'whole';
+    const death: Death = opts.burst ? 'burst' : opts.weapon === 'explosion' || (opts.weapon === 'melee' && amount > 140) ? 'pieces' : opts.headshot ? 'head' : opts.weapon === 'summit' || opts.weapon === 'melee' || Math.random() < 0.4 ? 'limb' : 'whole';
     this.ragdolls.spawn(b.model, b.vel.clone(), opts.dir.clone().multiplyScalar(opts.force), opts.headshot ? 'head' : 'torso', death, opts.at);
     if (by === PLAYER) this.events.emit('botKilled', { kind: b.kind, position: b.pos.clone().setY(b.pos.y + 1), headshot: opts.headshot, weapon: opts.weapon, throughCover: opts.throughCover });
     this.dispose(b);
@@ -444,7 +445,7 @@ export class BotManager {
   }
 
   /** Hurts everybody in reach except the friends of whoever set it off. */
-  blast(at: Vector3, radius: number, damage: number, by = PLAYER, side = 0): void {
+  blast(at: Vector3, radius: number, damage: number, by = PLAYER, side = 0, burst = false): void {
     for (const b of [...this.bots]) {
       if (b.side === side && b.seat !== by) continue;
       const c = new Vector3(b.pos.x, b.pos.y + 1, b.pos.z);
@@ -453,7 +454,16 @@ export class BotManager {
       const dir = c.clone().sub(at).normalize();
       dir.y += 0.5;
       const k = 1 - dist / radius;
-      this.damage(b.id, damage * (0.35 + 0.65 * k), { headshot: false, at: c, dir, weapon: 'explosion', throughCover: true, force: 6 + 12 * k, by });
+      this.damage(b.id, damage * (0.35 + 0.65 * k), { headshot: false, at: c, dir, weapon: 'explosion', throughCover: true, force: 6 + 12 * k, by, burst });
+    }
+  }
+
+  /** Blood flies from `at`: whoever stands near with nothing in between gets it. */
+  splatter(at: Vector3, reach: number): void {
+    for (const b of this.bots) {
+      const c = b.pos.clone().setY(b.pos.y + 1);
+      const d = c.distanceTo(at);
+      if (d < reach && d > 0.2 && this.physics.lineOfSight(c, at)) b.model.splatter(at, 0.3 + 0.65 * (1 - d / reach));
     }
   }
 

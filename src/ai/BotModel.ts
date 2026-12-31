@@ -3,7 +3,7 @@ import { type BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshStandardMat
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, groups } from '../core/Physics';
 import { clamp, rand } from '../core/math';
-import { fighterJointGeometry, fighterMaterial, fighterNearGeometry, gearMaterial, launcherPair, loadNearFighters } from '../fx/BlastAssets';
+import { fighterJointGeometry, fighterMaterial, fighterNearGeometry, gearMaterial, launcherPair, loadNearFighters, SOAKED, soaked } from '../fx/BlastAssets';
 import type { Death, Gore } from '../fx/Gore';
 import { TEAMS } from '../game/Match';
 import { clothe } from '../world/Surface';
@@ -160,6 +160,9 @@ export class BotModel {
   /** Every piece that has a rounder version, with its plain geometry. */
   private readonly pieces: { mesh: Mesh; plain: BufferGeometry }[] = [];
   private near = false;
+  /** Other people's blood: how much, 0 to 1, and from which side, seen from the body. */
+  wet = 0;
+  readonly from = new Vector3(0, 0, 1);
 
   constructor(readonly kind: BotKind, look?: TeamLook) {
     const mat = fighterMaterial(kind, look?.color);
@@ -224,6 +227,12 @@ export class BotModel {
     return [botArmorMaterial, fighterMaterial('enforcer'), fighterMaterial('marksman'), fighterMaterial('raider'), ...TEAMS.flatMap((t) => KINDS.map((k) => fighterMaterial(k, t.color))), gearMaterial('rig', 'world'), ...Object.values(visorMaterials)];
   }
 
+  /** Blood lands on this fighter, thrown from `at`. */
+  splatter(at: Vector3, amount: number): void {
+    if (amount > this.wet) this.root.worldToLocal(this.from.copy(at)).setY(0.4).normalize();
+    this.wet = Math.min(1, Math.max(this.wet, amount) + 0.12 * +(this.wet > 0));
+  }
+
   hit(): void {
     this.gait.hit();
   }
@@ -271,6 +280,9 @@ interface Rag {
   sink: number;
   since: number;
   hits: number;
+  /** Blood on it, 0 to 1, and which side of it. */
+  wet: number;
+  from: Vector3;
 }
 
 const MAX_RAGDOLLS = 7;
@@ -299,8 +311,11 @@ export class RagdollPool {
   /** `at` is where the last blow landed. */
   spawn(model: BotModel, velocity: Vector3, impulse: Vector3, struck: JointName, death: Death, at: Vector3): void {
     const gore = this.gore?.enabled ? this.gore : null;
-    const shatter = death === 'pieces';
-    const headless = !!gore && (death === 'head' || (shatter && Math.random() < 0.5));
+    const burst = !!gore && death === 'burst';
+    const shatter = death === 'pieces' || death === 'burst';
+    // After a direct hit only a few parts can still be told apart.
+    const left = new Set<JointName>(burst ? (['foreL', 'foreR', 'shinL', 'shinR', 'legL', 'armR'] as JointName[]).sort(() => Math.random() - 0.5).slice(0, 3) : JOINT_NAMES);
+    const headless = !!gore && (death === 'head' || burst || (shatter && Math.random() < 0.5));
     const lost = gore && death === 'limb' ? nearestLimb(model, at) : null;
     /** Does the joint above this part give way? */
     const torn = (name: JointName): boolean => shatter || name === lost;
@@ -319,6 +334,7 @@ export class RagdollPool {
     });
     for (const { name, pos, quat } of poses) {
       const def = JOINTS[name];
+      if (!left.has(name)) { model.nodes[name].removeFromParent(); continue; }
       if (name === 'head' && headless) { model.nodes.head.removeFromParent(); continue; }
       const vel = velocity.clone().addScaledVector(impulse, name === struck ? 1 : 0.4);
       if (name === lost) vel.add(v(rand(-2, 2), rand(1.5, 4), rand(-2, 2)));
@@ -350,8 +366,10 @@ export class RagdollPool {
         if (!def.parent || !(torn(name) || (name === 'head' && headless))) continue;
         const way = def.at.clone().sub(JOINTS[def.parent].center).normalize();
         const r = Math.max(def.half.x, 0.05) * (name === 'head' ? 0.62 : 1.05);
-        gore.stump(model.nodes[def.parent], def.at, r, way);
-        gore.leak(bodies[def.parent], def.at, way, name === 'head' ? 4.5 : 2.6, name === 'head' ? 4.6 : 3);
+        if (bodies[def.parent]) {
+          gore.stump(model.nodes[def.parent], def.at, r, way);
+          gore.leak(bodies[def.parent], def.at, way, name === 'head' ? 4.5 : 2.6, name === 'head' ? 4.6 : 3);
+        }
         if (!bodies[name]) continue;
         gore.stump(model.nodes[name], v(0, 0, 0), r, v(0, name === 'head' ? -1 : 1, 0));
         gore.leak(bodies[name], v(0, 0, 0), v(0, name === 'head' ? -1 : 1, 0), 1.8, 2.2);
@@ -365,7 +383,7 @@ export class RagdollPool {
         world.createImpulseJoint(RAPIER.JointData.spherical(def.at, { x: 0, y: 0, z: 0 }), bodies[def.parent], bodies[name], true);
       }
     }
-    this.rags.push({ pieces, life: 7, kind: model.kind, torso: bodies.torso, fall: 0, sink: 0, since: 0, hits: 0 });
+    this.rags.push({ pieces, life: 7, kind: model.kind, torso: bodies.torso ?? pieces[0]!.body, fall: 0, sink: 0, since: 0, hits: 0, wet: burst ? 1 : shatter && gore ? 0.75 : model.wet, from: model.from.clone().applyQuaternion(model.root.quaternion) });
   }
 
   update(dt: number): void {
@@ -383,6 +401,29 @@ export class RagdollPool {
       if (dt > 0 && r.life > 0.7) this.land(r, dt);
       return true;
     });
+  }
+
+  /** Tells the fighters' material where the blood is: on the living first, then on what lies about. */
+  soak(living: Iterable<BotModel>): void {
+    const { uWet: { value: wet }, uWetFrom: { value: from } } = soaked;
+    let n = 0;
+    for (const m of living) {
+      if (m.wet <= 0 || n >= SOAKED) continue;
+      const { x, y, z } = m.root.position;
+      wet[n]!.set(x, y + 0.95, z, m.wet);
+      from[n++]!.copy(m.from).applyQuaternion(m.root.quaternion);
+    }
+    for (const r of [...this.rags].reverse()) {
+      if (r.wet <= 0) continue;
+      const loose = r.pieces.length < 6;
+      for (const p of loose ? r.pieces : [r.pieces[0]!]) {
+        if (n >= SOAKED) break;
+        const { x, y, z } = p.node.position;
+        wet[n]!.set(x, y, z, r.wet);
+        from[n++]!.copy(r.from);
+      }
+    }
+    for (; n < SOAKED; n++) wet[n]!.w = 0;
   }
 
   /** Notices the moment the trunk stops falling with ground right under it. */

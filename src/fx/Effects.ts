@@ -204,7 +204,7 @@ export type BlastKind = 'lpg' | 'grenade' | 'tricycle' | 'jeepney' | 'train' | '
 export const HEAVY: ReadonlySet<BlastKind> = new Set<BlastKind>(['jeepney', 'train', 'truck', 'barge', 'rocket']);
 
 /** What a blast shakes off the houses of a place. */
-export interface Masonry { dust: string; chips: string; /** Colour of roof tiles, where there are any to lose. */ tiles?: string }
+export interface Masonry { dust: string; chips: string; /** Colour of roof tiles, where there are any to lose. */ tiles?: string; /** Colour of broken walls, where they are not grey concrete. */ rubble?: string; /** What stands here is rock, not buildings. */ rock?: boolean }
 
 interface BlastLook {
   book: 'grenade' | 'vehicle' | StreetBook;

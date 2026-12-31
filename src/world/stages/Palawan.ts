@@ -29,7 +29,7 @@ const LOOKS: Look[] = [
   },
 ];
 
-export const PALAWAN = premade({ id: 'palawan', name: 'Palawan', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { dust: '#a9a59a', chips: '#c4c0b2' }, water: -0.75,
+export const PALAWAN = premade({ id: 'palawan', name: 'Palawan', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { rock: true, dust: '#a9a59a', chips: '#c4c0b2' }, water: -0.75,
   // Behind the arch there is only a strip of beach with no way out.
   holes: [{ x: 29.5, z: 0, w: 5, d: 32 }],
   gaps: { boats: ['bangka'], most: 0, sea: -0.5 } });

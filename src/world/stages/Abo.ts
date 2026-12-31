@@ -29,4 +29,4 @@ const LOOKS: Look[] = [
   },
 ];
 
-export const ABO = premade({ id: 'abo', name: 'Abo', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { dust: '#8b857e', chips: '#a59a8c' } });
+export const ABO = premade({ id: 'abo', name: 'Abo', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { rubble: '#8f8a86', dust: '#8b857e', chips: '#a59a8c' } });

@@ -429,12 +429,14 @@ export class ProceduralAudio {
   }
 
   /** Buildings being taken apart. `size` 1 is a piece of ordinary size, or a building of four or five storeys. */
-  structure(cue: 'chunk' | 'crack' | 'groan' | 'collapse' | 'settle', at: Vector3, size: number): void {
+  structure(cue: 'chunk' | 'crack' | 'groan' | 'collapse' | 'settle', at: Vector3, size: number, surface: SurfaceKind = 'concrete'): void {
     const big = cue === 'collapse' || cue === 'settle';
     const out = this.spot(at, big ? 320 : 170);
     if (!out) return;
     const far = at.distanceTo(this.ear) > 45;
     const key = cue === 'collapse' || cue === 'chunk' ? `building_${cue}_${far ? 'far' : 'close'}` : `building_${cue}`;
+    if (cue === 'chunk' && !far && surface === 'wood' && this.sample('building_wood_break', out, 0.9, 40)) return;
+    if (cue === 'chunk' && !far) this.sample(surface === 'glass' ? 'building_glass_front' : 'building_rebar_twang', out, 0.6, 60);
     if (this.sample(key, out, cue === 'collapse' ? 1.2 : 0.9, 40)) return;
     if (cue === 'chunk') {
       // The wall breaks, then lands.
@@ -468,9 +470,10 @@ export class ProceduralAudio {
     this.tone(f * 1.04, 0.05, { gain: 0.05, delay: rand(0.09, 0.14), out });
   }
 
-  dryFire(): void {
+  dryFire(id?: WeaponId): void {
     const out = this.spot(null);
     if (!out) return;
+    if (id === 'rpg' && this.sample('rpg_dry_fire', out, 0.7)) return;
     if (this.ctx && this.bank.play(this.ctx, 'gun_dry_fire', out, { gain: 0.6, rate: this.pitch })) return;
     this.burst(out, 'bandpass', 3200, 6, 0.025, 0.5);
   }
@@ -527,9 +530,11 @@ export class ProceduralAudio {
     this.burst(out, 'bandpass', 1500 * f, 3, 0.03, 0.25 * g, { delay: rand(0.07, 0.12) });
   }
 
-  swap(): void {
+  swap(to?: WeaponId, from?: WeaponId): void {
     const out = this.spot(null);
     if (!out) return;
+    if (to === 'rpg' && this.sample('rpg_equip', out, 0.75)) return;
+    if (from === 'rpg' && this.sample('rpg_stow', out, 0.7)) return;
     if (this.ctx && this.bank.play(this.ctx, 'gun_swap', out, { gain: 0.7, rate: this.pitch })) return;
     this.burst(out, 'bandpass', 1100, 0.8, 0.12, 0.2, { to: 2200, attack: 0.03 });
     this.burst(out, 'bandpass', 2800, 5, 0.025, 0.35, { delay: 0.12 });
@@ -897,7 +902,8 @@ export class ProceduralAudio {
     if (out) this.burst(out, 'bandpass', 600, 1, 0.5, 0.25, { to: 4200, attack: 0.1 });
   }
 
-  ammo(): void {
+  ammo(rocket = false): void {
+    if (rocket) this.sample('ammo_rocket_pickup', this.sfx, 0.7);
     if (this.ctx && this.bank.play(this.ctx, 'pickup_ammo', this.sfx, { gain: 0.7 })) return;
     this.reload('magIn', 'ar15');
     this.tone(660, 0.1, { type: 'triangle', gain: 0.12, delay: 0.05 });

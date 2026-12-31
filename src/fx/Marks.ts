@@ -11,7 +11,7 @@ import { rand } from '../core/math';
 import { SMOKE_AIR } from './Blasts';
 import { Grime } from './Grime';
 
-const MAX = 420;
+const MAX = 640;
 /** Pixels across one picture of the 4 x 4 sheet. */
 const CELL = 384;
 const HOLES: Record<Exclude<SurfaceKind, 'glass'>, number[]> = { concrete: [0, 1, 2, 3], metal: [4, 5, 6, 7], wood: [8, 9], asphalt: [10] };

@@ -47,7 +47,7 @@ const STUFF: Record<SurfaceKind, [number, number, number]> = { concrete: [1.05, 
 /** Takes the buildings of a map apart: every rocket tears a piece out of them, and after enough of them they come down. */
 export class Structures {
   readonly group = new Group();
-  onCue: ((cue: StructureCue, at: Vector3, size: number) => void) | null = null;
+  onCue: ((cue: StructureCue, at: Vector3, size: number, surface?: SurfaceKind) => void) | null = null;
   /** Everybody inside these bounds is under the building now. `top` is the height of the heap. */
   onCrush: ((min: readonly number[], max: readonly number[], top: number, by: number) => void) | null = null;
   /** Something of the map that others keep track of is gone. */
@@ -76,9 +76,17 @@ export class Structures {
   private added: RAPIER.Collider[] = [];
   private hidden: Object3D[] = [];
   private broken = false;
+  /** Holes made so far. A rocket into one of them counts, but does not dig on until it comes out at the back. */
+  private holes: { at: Vector3; r: number }[] = [];
+  /** Rocks have no side walls to show when the one beside them goes. */
+  private walled = true;
+  private readonly tint = new Color(1, 1, 1);
+  /** Broken masonry in the colour of the place: brick is red all the way through. */
+  private readonly skin: [MeshStandardMaterial, MeshStandardMaterial];
 
   constructor(private readonly physics: Physics, private readonly destruction: DestructionSystem, private readonly fx: Effects, private readonly mats: MaterialLibrary) {
     const { rubble } = mats;
+    this.skin = [mats.concrete.clone(), rubble.clone()];
     this.inside = new MeshStandardMaterial({ map: rubble.map, roughness: 0.95, metalness: 0, flatShading: true, side: 1 });
     this.inside.userData.shaderPatch = liningPatch;
     const ball = new IcosahedronGeometry(1, 11);
@@ -105,7 +113,7 @@ export class Structures {
     this.group.add(this.lining, ...this.stones, this.rods);
   }
 
-  materials(): Material[] { return [this.inside, this.heap, this.rods.material as Material]; }
+  materials(): Material[] { return [...this.skin, this.inside, this.heap, this.rods.material as Material]; }
 
   /** Longest side one metre. */
   private unit(source: BufferGeometry): BufferGeometry {
@@ -127,8 +135,11 @@ export class Structures {
   }
 
   /** A new map: finds what stands on it. `frames` are buildings without walls. */
-  enter(map: Object3D, frames: readonly Pick<Block, 'min' | 'max'>[] = [], out?: number): void {
+  enter(map: Object3D, frames: readonly Pick<Block, 'min' | 'max'>[] = [], out?: number, rubble = '#ffffff', walled = true): void {
     this.reset();
+    this.walled = walled;
+    this.tint.set(rubble);
+    for (const m of [this.heap, ...this.skin]) m.color.copy(this.tint);
     this.map = map;
     carveMap(map);
     const all = [...this.physics.statics.values()];
@@ -197,7 +208,9 @@ export class Structures {
     if (flat && at.y < 0.7) return;
     const middle = at.clone().addScaledVector(normal, flat ? r * 0.62 : -r * 0.2);
     this.broken = true;
-    if (r > 0.25) {
+    const again = this.holes.some((h) => h.at.distanceTo(at) < h.r * 0.95);
+    if (r > 0.25 && !again) {
+      this.holes.push({ at: middle.clone(), r });
       const near = [...this.physics.statics.values()].filter((s) => {
         const h = extent(s);
         const c = s.center;
@@ -213,7 +226,7 @@ export class Structures {
       // What has been cut from a block before is not in its box any more, but its first shape is.
       const slot = addBite(middle, r, boxes);
       this.biteOf.setX(slot, slot);
-      this.stuffOf.setXYZ(slot, ...STUFF[hit.surface]);
+      this.stuffOf.setXYZ(slot, ...this.stuff(hit.surface));
       this.biteOf.needsUpdate = this.stuffOf.needsUpdate = true;
       this.lining.count = Math.max(this.lining.count, slot + 1);
       if (!flat) for (const s of near) this.open(s, middle, r * 0.6);
@@ -221,8 +234,14 @@ export class Structures {
       this.fx.marks.clearAround(middle, r * 1.15);
       if (hit.surface !== 'wood' && !flat && r > 1) this.reinforce(middle, normal, r);
     }
-    this.throwOut(at, normal, Math.max(r, 0.6), hit.surface);
-    this.onCue?.('chunk', at, r / BITE);
+    // From the mouth of the hole, not from the bottom of it.
+    this.throwOut(again && !flat ? at.clone().addScaledVector(normal, 1.6) : at, normal, Math.max(r, 0.6), hit.surface);
+    this.onCue?.('chunk', at, r / BITE, hit.surface);
+  }
+
+  private stuff(kind: SurfaceKind): [number, number, number] {
+    const [r, g, b] = STUFF[kind];
+    return kind === 'concrete' ? [r * this.tint.r, g * this.tint.g, b * this.tint.b] : [r, g, b];
   }
 
   /** Makes room for whoever flies into the hole. */
@@ -314,8 +333,8 @@ export class Structures {
   }
 
   private throwOut(at: Vector3, normal: Vector3, r: number, surface: SurfaceKind): void {
-    const { rubble, concrete, wood, splinter } = this.mats;
-    const skin = surface === 'wood' ? [wood, splinter] : [concrete, rubble];
+    const { wood, splinter } = this.mats;
+    const skin = surface === 'wood' ? [wood, splinter] : this.skin;
     const across = new Vector3(-normal.z, 0, normal.x);
     if (across.lengthSq() < 0.01) across.set(1, 0, 0);
     across.normalize();
@@ -323,7 +342,7 @@ export class Structures {
     const n = Math.round(6 + 9 * Math.min(1, r / BITE));
     for (let i = 0; i < n; i++) {
       const g = this.chunks[Math.random() < r / BITE * 0.65 ? Math.floor(Math.random() * 9) : 9 + Math.floor(Math.random() * (this.chunks.length - 9))] as BufferGeometry;
-      const spot = at.clone().addScaledVector(normal, rand(0.3, 1)).addScaledVector(across, rand(-0.7, 0.7) * r).addScaledVector(up, rand(-0.6, 0.7) * r);
+      const spot = at.clone().addScaledVector(normal, rand(0.7, 1.5)).addScaledVector(across, rand(-0.7, 0.7) * r).addScaledVector(up, rand(-0.6, 0.7) * r);
       const v = normal.clone().multiplyScalar(rand(3.5, 11)).addScaledVector(across, rand(-4, 4)).add(new Vector3(0, rand(0, 5.5), 0));
       this.destruction.throwPiece(g, skin, spot, new Quaternion().setFromEuler(new Euler(rand(0, 6), rand(0, 6), rand(0, 6))), v);
     }
@@ -428,7 +447,7 @@ export class Structures {
     f.gone = true;
     f.parts = this.takeOut(b, f.height);
     addFallen(b.min, b.max);
-    this.partyWalls(b);
+    if (this.walled) this.partyWalls(b);
     const i = this.buildings.indexOf(b);
     for (const s of [...this.physics.statics.values()]) {
       const h = s.collider.handle;
@@ -638,6 +657,7 @@ export class Structures {
     this.onReset?.();
     for (const h of this.heaps.splice(0)) { h.removeFromParent(); (h.geometry as BufferGeometry).dispose(); }
     clearCarving();
+    this.holes = [];
     this.lining.count = this.rods.count = this.rodNext = 0;
     this.stones.forEach((s, i) => { s.count = 0; this.stoneNext[i] = 0; });
     for (const o of this.hidden.splice(0)) o.visible = true;

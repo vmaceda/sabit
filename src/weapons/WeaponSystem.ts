@@ -59,7 +59,7 @@ export class WeaponSystem {
   ads = 0;
   onDryFire: (() => void) | null = null;
   onReload: ((cue: ReloadCue, id: WeaponId) => void) | null = null;
-  onSwap: (() => void) | null = null;
+  onSwap: ((to: WeaponId, from: WeaponId) => void) | null = null;
   onMelee: (() => void) | null = null;
 
   private readonly slots = new Map<WeaponId, Slot>();
@@ -169,8 +169,12 @@ export class WeaponSystem {
     return [...this.slots.values()].some((s) => s.reserve < s.def.reserve);
   }
 
-  addAmmo(): void {
+  /** True when a rocket was among it. */
+  addAmmo(): boolean {
+    const rpg = this.slots.get('rpg');
+    const before = rpg?.reserve ?? 0;
     for (const s of this.slots.values()) s.reserve = Math.min(s.def.reserve, s.reserve + s.def.magazine * 2);
+    return (rpg?.reserve ?? 0) > before;
   }
 
   /** The left hand is busy, so the gun cannot be used. */
@@ -465,7 +469,7 @@ export class WeaponSystem {
     this.breakOffReload();
     this.swapTo = id;
     this.burstLeft = 0;
-    this.onSwap?.();
+    this.onSwap?.(id, this.current);
   }
 
   private show(id: WeaponId): void {

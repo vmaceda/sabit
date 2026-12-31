@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DoubleSide, FrontSide, type Group, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, type Texture,
-  TextureLoader, ShaderChunk,
+  TextureLoader, ShaderChunk, Vector3, Vector4,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -323,6 +323,14 @@ export function buildVest(): Object3D {
   return root;
 }
 
+/** How many blood-stained bodies, or parts of one, can be about at once. */
+export const SOAKED = 16;
+/** Who has blood on him: middle and amount, and which way it came from. Read by every fighter's material, so they can go on sharing it. */
+export const soaked = {
+  uWet: { value: Array.from({ length: SOAKED }, () => new Vector4()) },
+  uWetFrom: { value: Array.from({ length: SOAKED }, () => new Vector3()) },
+};
+
 const fighterMats = new Map<string, { material: MeshStandardMaterial; kind: FighterKind; worn: { uOutfit: { value: number }; uPaint: { value: Texture } } }>();
 /** The paint of a fighter who belongs to no team, in the clothes of a place. */
 const OWN_PAINT: Record<FighterKind, string> = { enforcer: '#c4491d', marksman: '#b9302a', raider: '#6d35c0' };
@@ -359,17 +367,44 @@ export function fighterMaterial(kind: FighterKind, team?: string): MeshStandardM
     clothe(m, 'body');
     const color = new Color(team ?? OWN_PAINT[kind]);
     const uniforms = { uOutfit: { value: 0 }, uPaint: { value: map } };
-    m.userData.shaderPatch = (shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }): void => {
-      Object.assign(shader.uniforms, uniforms, { uTeam: { value: color } });
+    m.userData.shaderPatch = (shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }): void => {
+      Object.assign(shader.uniforms, uniforms, soaked, { uTeam: { value: color } });
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nuniform vec4 uWet[${SOAKED}]; uniform vec3 uWetFrom[${SOAKED}]; varying vec4 vWet;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vWet = vec4(position, 0.0);
+          {
+            vec3 spot = (modelMatrix * vec4(position, 1.0)).xyz, face = normalize(mat3(modelMatrix) * normal);
+            for (int i = 0; i < ${SOAKED}; i++) if (uWet[i].w > 0.0) {
+              vec3 d = spot - uWet[i].xyz;
+              if (dot(d.xz, d.xz) < 0.8 && abs(d.y) < 1.3) vWet.w = max(vWet.w, uWet[i].w * (0.35 + 0.65 * smoothstep(-0.5, 0.6, dot(face, uWetFrom[i]))));
+            }
+          }`);
       shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec4 vWet;
+          float goreHash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+          float goreNoise(vec3 p) {
+            vec3 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f);
+            return mix(mix(mix(goreHash(i), goreHash(i + vec3(1, 0, 0)), f.x), mix(goreHash(i + vec3(0, 1, 0)), goreHash(i + vec3(1, 1, 0)), f.x), f.y),
+              mix(mix(goreHash(i + vec3(0, 0, 1)), goreHash(i + vec3(1, 0, 1)), f.x), mix(goreHash(i + vec3(0, 1, 1)), goreHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+          }`)
         .replace('#include <common>', '#include <common>\nuniform vec3 uTeam;\nuniform float uOutfit;\nuniform sampler2D uPaint;')
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 painted = diffuseColor.rgb + texture2D(uPaint, vMapUv).g * uTeam;
           ${team ? `float teamLight = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(uTeam, vec3(0.3, 0.59, 0.11))), uTeam, 0.75) * (0.08 + 1.5 * teamLight), 0.5 * smoothstep(0.03, 0.2, teamLight));` : ''}
-          diffuseColor.rgb = mix(diffuseColor.rgb, painted, uOutfit);`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, painted, uOutfit);
+          float gore = 0.0;
+          if (vWet.w > 0.01) {
+            // Splashes, runs that are longer than wide, and small drops between them.
+            float n = 0.5 * goreNoise(vWet.xyz * 13.0) + 0.3 * goreNoise(vWet.xyz * vec3(46.0, 17.0, 46.0) + 7.0) + 0.2 * goreNoise(vWet.xyz * 95.0 + 3.0);
+            float edge = mix(0.78, 0.4, vWet.w);
+            gore = smoothstep(edge, edge + 0.035, n);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.21, 0.006, 0.006) * (0.55 + 0.7 * n), gore * 0.94);
+          }`)
         // One picture holds both, so it is read once. That leaves room for the paint among the 16 a shader may use.
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b;')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b * (1.0 - gore); roughnessFactor = mix(roughnessFactor, 0.28, gore);')
         .replace('#include <aomap_fragment>', ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'texelRoughness.r'));
     };
     hit = { material: m, kind, worn: uniforms };

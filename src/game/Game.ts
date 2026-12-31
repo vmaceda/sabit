@@ -270,7 +270,7 @@ export class Game {
     this.audio.rain = district.look.rain ?? district.look.drumming ?? 0;
     engine.scene.add(district.group);
     this.dress();
-    this.structures.enter(district.group, district.frames, district.overhang);
+    this.structures.enter(district.group, district.frames, district.overhang, plan?.location.masonry.rubble, !plan?.location.masonry.rock);
     engine.registerScene();
     engine.setLook(district.look);
     wear(place?.outfit ?? null);
@@ -883,8 +883,7 @@ export class Game {
       audio.grenadePickup();
       hud.killFeed(`${GRENADES[kind].name} grenade`, 'picked up');
     } else if (kind === 'ammo') {
-      this.weapons.addAmmo();
-      audio.ammo();
+      audio.ammo(this.weapons.addAmmo());
       hud.killFeed('Ammo', 'picked up');
     } else if (kind === 'armor') {
       this.armor.add();
@@ -1124,8 +1123,8 @@ export class Game {
       this.vehicles.blast(at, ROCKET.radius, ROCKET.damage, by);
       this.shock('rocket', at, ROCKET.radius, ROCKET.damage, 'your own rocket', by);
     };
-    this.structures.onCue = (cue, at, size) => {
-      audio.structure(cue, at, size);
+    this.structures.onCue = (cue, at, size, surface) => {
+      audio.structure(cue, at, size, surface);
       const d = player.position.distanceTo(at);
       const felt = cue === 'collapse' ? 60 * size : cue === 'settle' ? 45 * size : 0;
       if (d < felt) { player.addShake(0.8 * (1 - d / felt)); input.rumble(1 - d / felt, 0.5, 700); }
@@ -1153,6 +1152,7 @@ export class Game {
     const ground = (at: Vector3, surface: SurfaceKind): Ground => (surface === 'metal' ? 'metal' : this.mats.wetAt(at) ? 'water' : 'concrete');
     this.bots.ragdolls.onLand = (kind, at, surface, speed, first) => { audio.bodyFall(kind, at, ground(at, surface), speed, first); if (first) fx.gore.pool(at); };
     this.bots.ragdolls.gore = fx.gore;
+    fx.gore.onSplatter = (at, reach) => this.bots.splatter(at, reach);
     fx.gore.onSplat = (at, size) => audio.splat(at, size);
     this.pickups.onLand = (kind, at, surface, bounce) => {
       if (isGrenade(kind)) audio.grenadeDrop(kind, at, ground(at, surface), bounce);
@@ -1171,10 +1171,10 @@ export class Game {
     player.onJump = () => audio.jump();
     player.onLand = (s) => { audio.land(s); if (s > 13) { player.addShake(clamp(s / 90, 0, 0.4)); input.rumble(clamp(s / 40, 0, 0.8), 0.2, 90); } };
     fx.onCasingBounce = (at) => audio.casing(at);
-    this.weapons.onDryFire = () => audio.dryFire();
+    this.weapons.onDryFire = () => audio.dryFire(this.weapons.current);
     this.weapons.onReload = (cue, id) => audio.reload(cue, id);
     fx.onMagazineHit = (at, speed, id) => audio.magazineHit(at, speed, id);
-    this.weapons.onSwap = () => audio.swap();
+    this.weapons.onSwap = (to, from) => audio.swap(to, from);
     this.weapons.onMelee = () => this.melee();
 
     input.onLockLost = () => this.pause();
@@ -1214,9 +1214,10 @@ export class Game {
     if (kind === 'barge') this.audio.splash(position);
     const m = this.match;
     this.blastKills = 0;
+    const wet = kind === 'rocket' || kind === 'grenade';
     // The solo modes credit every explosion to the player.
-    if (m) this.bots.blast(position, radius, damage, by, m.get(by).side);
-    else this.bots.blast(position, radius, damage);
+    if (m) this.bots.blast(position, radius, damage, by, m.get(by).side, wet);
+    else this.bots.blast(position, radius, damage, PLAYER, 0, wet);
     if (this.blastKills > 1) this.commentator.cue('doubleBlast');
     else if (this.blastKills && car) this.commentator.cue('wrecked');
     else if (this.blastKills && kind === 'grenade') this.commentator.cue('grenade');

@@ -8,9 +8,10 @@ import { mulberry32, rand } from '../core/math';
 import type { Marks } from './Marks';
 import type { ParticleSpec } from './Effects';
 
-const MAX_BITS = 110;
-const MAX_DROPS = 90;
-const STRANDS = 6;
+const MAX_BITS = 220;
+const MAX_BONES = 60;
+const MAX_DROPS = 180;
+const STRANDS = 8;
 const NODES = 13;
 const LINK = 0.055;
 const GRAVITY = 15;
@@ -21,8 +22,8 @@ const DARK = new Color(0.09, 0.003, 0.003);
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
 type BitKind = 'meat' | 'bone';
-/** How a fighter goes: shot down, head burst, a limb shot off, or blown to pieces. */
-export type Death = 'whole' | 'head' | 'limb' | 'pieces';
+/** How a fighter goes: shot down, head burst, a limb shot off, blown to pieces, or nothing left but scraps. */
+export type Death = 'whole' | 'head' | 'limb' | 'pieces' | 'burst';
 
 interface Bit {
   kind: BitKind;
@@ -74,6 +75,8 @@ export class Gore {
   enabled = true;
   /** Something wet hit the ground. */
   onSplat: ((at: Vector3, size: number) => void) | null = null;
+  /** Blood was thrown in every direction, `reach` metres far. */
+  onSplatter: ((at: Vector3, reach: number) => void) | null = null;
   private readonly meshes: Record<BitKind, InstancedMesh>;
   private readonly gut: InstancedMesh;
   private readonly bits: Bit[] = [];
@@ -83,7 +86,7 @@ export class Gore {
   private leaks: Leak[] = [];
   private readonly stumpGeo: BufferGeometry;
   private readonly boneGeo: BufferGeometry;
-  private readonly wet = new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0 });
+  private readonly wet = new MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0 });
   /** Same again for single pieces: the shadow cascades keep one compiled form per material. */
   private readonly raw = this.wet.clone();
   private quiet = 0;
@@ -100,8 +103,8 @@ export class Gore {
       this.group.add(m);
       return m;
     };
-    this.meshes = { meat: make(lump(3, 3, 0.19, meat), MAX_BITS), bone: make(lump(8, 1, 0.1, bone), 40) };
-    this.free = { meat: Array.from({ length: MAX_BITS }, (_, i) => i), bone: Array.from({ length: 40 }, (_, i) => i) };
+    this.meshes = { meat: make(lump(3, 4, 0.25, meat), MAX_BITS), bone: make(lump(8, 1, 0.1, bone), MAX_BONES) };
+    this.free = { meat: Array.from({ length: MAX_BITS }, (_, i) => i), bone: Array.from({ length: MAX_BONES }, (_, i) => i) };
     const gut = new CapsuleGeometry(0.021, LINK, 3, 7).deleteAttribute('uv');
     const p = gut.getAttribute('position');
     const col = new Float32Array(p.count * 3);
@@ -137,6 +140,8 @@ export class Gore {
   /** The kill. `at` is the middle of the body, `struck` where it was hit. */
   death(how: Death, at: Vector3, struck: Vector3, dir: Vector3, carried: Vector3): void {
     if (!this.enabled) return;
+    if (how === 'burst') { this.apart(at, dir, carried); return; }
+    if (how === 'pieces') this.onSplatter?.(at, 4);
     const n = { whole: 5, limb: 11, head: 17, pieces: 44 }[how];
     const speed = { whole: 4, limb: 6, head: 7, pieces: 11 }[how];
     const from = how === 'pieces' ? at : struck;
@@ -163,6 +168,30 @@ export class Gore {
       if (g) this.marks.blood(g.point, UP, 'splash', rand(1.9, 2.6));
       this.guts(at, way, 3, 7, carried);
     } else if (how === 'whole' && Math.random() < 0.3) this.guts(struck, way, 1, 3.2, carried);
+  }
+
+  /** A rocket or a grenade right beside somebody: scraps and blood in every direction, and it sticks to whatever is there. */
+  private apart(at: Vector3, dir: Vector3, carried: Vector3): void {
+    const away = dir.clone().multiplyScalar(0.55).add(new Vector3(0, 0.3, 0));
+    const spot = (): Vector3 => at.clone().add(new Vector3(rand(-0.2, 0.2), rand(-0.55, 0.45), rand(-0.2, 0.2)));
+    for (let i = 0; i < 120; i++) {
+      const v = this.cone(away, 1.9, rand(3, 15)).add(carried);
+      v.y += rand(0.5, 6.5);
+      // Mostly small scraps, a few lumps the size of a fist.
+      this.bit(i % 6 === 5 ? 'bone' : 'meat', spot(), v, i % 9 === 0 ? rand(0.05, 0.075) : rand(0.012, 0.042));
+    }
+    for (let i = 0; i < 4; i++) this.burst(spot(), this.cone(away, 1.9, 1), 42, 14, 1.3);
+    for (let i = 0; i < 30; i++) {
+      this.spray({ pos: spot(), vel: this.cone(away, 1.9, rand(0.8, 7)), color: MIST, size: rand(0.3, 0.65), grow: rand(1.6, 3.4), life: rand(1, 2.2), drag: 2.6, gravity: 0.9, alpha: 0.62 });
+    }
+    for (let i = 0; i < 46; i++) this.drop(spot(), this.cone(away, 1.9, rand(3, 13)).addScaledVector(UP, rand(0, 4)).add(carried), rand(0.2, 0.65));
+    // Straight at every wall, floor and ceiling around. The nearer it is, the wider and thicker.
+    for (let i = 0; i < 40; i++) this.stain(at, this.cone(away, 3.2, 1), 9, i % 4 ? rand(0.8, 1.9) : rand(2, 3.1));
+    const g = this.physics.groundBelow(at.x, at.y, at.z, 4);
+    if (g) for (let i = 0; i < 4; i++) this.marks.blood(g.point.clone().add(new Vector3(rand(-1, 1) * i * 0.4, 0, rand(-1, 1) * i * 0.4)), UP, 'splash', i ? rand(1.2, 2.2) : rand(2.8, 3.6));
+    this.guts(at, away.normalize(), 4, 8.5, carried);
+    this.onSplat?.(at, 1.3);
+    this.onSplatter?.(at, 7);
   }
 
   /** Raw ends for a joint that came apart, on both sides of it. */
