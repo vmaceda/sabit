@@ -28,7 +28,8 @@ I3 = np.eye(3)
 METAL, PAINT, CLOTH, DARK, RUBBER, GLOW, WATER, LEAF = 'metal', 'paint', 'cloth', 'dark', 'rubber', 'lit', 'water', 'leaf_cards'      # 'lit' shines in the colour of its corners
 CHROME, GLASS, SHOPS = 'chrome', 'glass', 'mall_shops'
 SETS = {'terrazzo': 3.0, 'barcode_panel': 4.0, 'ice_rink': 4.0, 'ceiling_grid': 2.4, 'terrazzo_brown': 3.0, 'tile_orange': 1.2, 'ramp_concrete': 4.0, 'wood_veneer': 2.4,
-        'marble_inlay': 4.0, 'timber_slat': 2.0, 'green_wall': 2.0, 'plaster_sand': 3.0, 'bay_paver': 3.0, 'shop_glass': 4.0, 'globe_steel': 2.0, 'stucco_cream': 3.0, 'narra_wood': 2.0, LEAF: 1.0}
+        'marble_inlay': 4.0, 'timber_slat': 2.0, 'green_wall': 2.0, 'plaster_sand': 3.0, 'bay_paver': 3.0, 'shop_glass': 4.0, 'globe_steel': 2.0, 'stucco_cream': 3.0, 'narra_wood': 2.0, LEAF: 1.0,
+        'city_asphalt': 4.0, 'granite_paver': 3.0, 'curtain_glass': 7.8, 'mural_paint': 8.0, 'promenade_lawn': 2.0}      # office floors are 3.9 m, the picture of the glass has 3
 STEEL = np.array((0.42, 0.43, 0.44))
 WHITE = np.array((0.78, 0.77, 0.74))
 BLACK = np.array((0.015, 0.015, 0.016))
@@ -249,7 +250,7 @@ def front(P, m, b, face, S, seed, glasses):
     k = max(1, round(wide / 7.4))
     m.push(*face.world(0, 0, 0), face.yaw)
     top = b['y'] + b['h'] / 2
-    floors = max(1, round((min(top, S['storey'] * S['floors'])) / S['storey']))
+    floors = 1 if S.get('low') and S['low'](b, face) else max(1, round((min(top, S['storey'] * S['floors'])) / S['storey']))      # low: something of its own stands over the shops
     for f in range(floors):
         for q in range(k):
             unit(P, m, -wide / 2 + wide * q / k, -wide / 2 + wide * (q + 1) / k, f * S['storey'], seed * 3 + f * 4 + q * 2 + f, f == 0, S)
@@ -290,12 +291,14 @@ def flank(P, m, b, face, S, seed):
             k = max(1, int(wide / 3.4))
             for f in range(S['floors']):
                 y = f * S['storey'] + 1.95
-                if y + 1 > y1:
+                if y + 1 > y1 or S.get('sparse') and f:
                     break
                 for q in range(k):
                     u = (q + 0.5) * wide / k - wide / 2
+                    if S.get('sparse') and q % 2 != int(seed) % 2:
+                        continue
                     if face.clear(u - 1.1, u + 1.1, y - 0.8, y + 0.8):
-                        poster(m, u, y, 0.0, 2.0, 1.375, int(seed + q + f * 3) % 6 + 2)
+                        poster(m, u, y, 0.0, 2.0, 1.375, int(seed + q + f * 3) % 5 + 3 if S.get('sparse') else int(seed + q + f * 3) % 6 + 2)
     m.pop()
 
 
@@ -680,7 +683,7 @@ def stopper(P, m, spans_, h):
             m.pop()
 
 
-def city(m, k, seed=23, near=80, bay=False):
+def city(m, k, seed=23, near=80, bay=False, grow=1.0, light=0.14):
     """Blocks of the city round the mall, seen through the roof or over the walls."""
     for x, z, wd, d in ((0, -290, 1100, 402), (0, 290, 1100, 402), (-320, 0, 462, 178), (320, 0, 462, 178)):
         if not (bay and z > 0):
@@ -690,16 +693,16 @@ def city(m, k, seed=23, near=80, bay=False):
         for i in range(count):
             a = (i + r.uniform(-0.3, 0.3)) / count * 2 * math.pi
             reach = ring / max(abs(math.cos(a)), abs(math.sin(a)))
-            wd, d, h = r.uniform(12, 20) * (1 + ring / 400), r.uniform(12, 18) * (1 + ring / 400), r.uniform(*tall)
+            wd, d, h = r.uniform(12, 20) * (1 + ring / 400), r.uniform(12, 18) * (1 + ring / 400), r.uniform(*tall) * (1 + (grow - 1) * min(1, 200 / ring))
             c, lit = np.array([0.42, 0.41, 0.40]) * r.uniform(0.5, 1.1) * np.array([1, r.uniform(0.94, 1.02), r.uniform(0.86, 1.08)]), r.random(64)
             at = np.array([math.sin(a) * reach, h / 2 - 0.3, math.cos(a) * reach])
             if bay and at[2] > -30:
                 continue
             m.box(si.TOWER, wd, h, d, at, I3, c, skip=('-y',))
             if k < 2:
-                rows = max(1, int(h / (3.6 if k == 0 else 7.2)))
+                rows = max(1, min(22, int(h / (3.6 if k == 0 else 7.2))))
                 for q in range(rows):
-                    glass = np.array([0.05, 0.07, 0.09]) + (lit[q] > 0.86) * np.array([0.35, 0.26, 0.15])
+                    glass = np.array([0.05, 0.07, 0.09]) + (lit[q] > 1 - light) * np.array([0.35, 0.26, 0.15])
                     m.box(si.TOWER, wd * 0.88, h / rows * 0.5, d + 0.3, at + (0, -h / 2 + h * (q + 0.55) / rows, 0), I3, glass, skip=('-y', '+y', '-x', '+x'))
                     m.box(si.TOWER, wd + 0.3, h / rows * 0.5, d * 0.88, at + (0, -h / 2 + h * (q + 0.55) / rows, 0), I3, glass, skip=('-y', '+y', '-z', '+z'))
 

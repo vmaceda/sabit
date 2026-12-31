@@ -167,7 +167,24 @@ def promenade_lawn(out):
     save(out, 'promenade_lawn', 0.022 * h + 0.008 * clump, c, 0.86 - 0.06 * h, ZERO, 'Short tropical lawn in clumps, a few dry and thin spots.')
 
 
-SETS = dict(granite_paver=granite_paver, curtain_glass=curtain_glass, mural_paint=mural_paint, promenade_lawn=promenade_lawn)
+def city_asphalt(out):
+    """Dense dry asphalt on a road that is looked after: small stones in dark binder, a polished shine where wheels run, two sealed cracks."""
+    tile(4.0)
+    d, i = cells(1141, 90000, 1.0)
+    p = per(i, 1142, 90000)
+    e = d[..., 1] - d[..., 0]
+    stone = smooth(0.05, 0.35, e) * (p[..., 1] > 0.35)
+    c = np.ones((N, N, 3), F) * hexc('#3d3d3d') * (0.72 + 0.42 * p[..., :1])
+    c = mix(c, np.ones((N, N, 3), F) * hexc('#7b7873') * (0.7 + 0.5 * p[..., 2:3]), 0.42 * stone * (p[..., 3] > 0.62))
+    old, fine = spectral(1143, 2.4, 1, 24), spectral(1144, 1.6, 20, 300)
+    c = c * (0.88 + 0.22 * old[..., None]) * (0.95 + 0.1 * fine[..., None])
+    way = xx + 0.035 * (spectral(1145, 2.6, 1, 8) - 0.5) - 0.37
+    line = smooth(0.0045, 0.0022, np.abs(way)) * smooth(0.35, 0.5, spectral(1146, 2.2, 1, 6))
+    c = mix(c, np.ones((N, N, 3), F) * hexc('#1b1b1c'), 0.75 * line)
+    save(out, 'city_asphalt', 0.0028 * stone + 0.0008 * fine - 0.0008 * line + 0.001, c, np.clip(0.90 - 0.10 * old - 0.25 * line, 0, 1), ZERO, 'Dry dense asphalt, small stones, soft wear, a sealed crack.')
+
+
+SETS = dict(city_asphalt=city_asphalt, granite_paver=granite_paver, curtain_glass=curtain_glass, mural_paint=mural_paint, promenade_lawn=promenade_lawn)
 
 if __name__ == '__main__':
     for name in sys.argv[2:] or SETS:

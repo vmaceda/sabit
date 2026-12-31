@@ -11,6 +11,7 @@ import random
 import numpy as np
 
 import sabit_chinatown as sc
+import sabit_laundry as sl
 from sabit_chinatown import GLOW, GLOW_RED, GOLD, I3, IRON, METAL, PAINT, STONE, turn_x, turn_y
 
 DECO, SHUTTER, CLOTH, GLAZED, TIMBER = 'deco_plaster', 'painted_shutter', 'cloth', 'glazed_tile', 'dark_timber'
@@ -144,15 +145,11 @@ def pots(m, f, u, y, n, wide, r, count):
 
 
 def washing(m, f, u, y, n, w, r):
-    m.tube(METAL, [f.P(u - w / 2, y, n), f.P(u, y - 0.04, n), f.P(u + w / 2, y, n)], 0.007, 3, (0.4, 0.4, 0.4))
-    a = u - w / 2 + 0.12
-    while a < u + w / 2 - 0.35:
-        ww, h = r.uniform(0.28, 0.55), r.uniform(0.45, 0.85)
-        c = lin(r.choice(WASH))
-        t = r.uniform(-0.06, 0.06)
-        m.add(CLOTH, [f.P(a, y - 0.02, n), f.P(a + ww, y - 0.02, n), f.P(a + ww * 0.96, y - h, n + 0.05 + t), f.P(a + ww * 0.5, y - h * 0.98, n - 0.04), f.P(a + ww * 0.04, y - h, n + 0.04 - t), f.P(a + ww * 0.5, y - 0.04, n)],
-              [(0, 4, 3, 5), (5, 3, 2, 1)], tint=c)
-        a += ww + r.uniform(0.04, 0.25)
+    """Under the slab above, over the rail."""
+    at = lambda q: f.P(u - w / 2 + w * q, y - 0.16 * q * (1 - q), n)
+    m.tube(METAL, [at(q) for q in (0, 0.5, 1)], 0.007, 3, (0.4, 0.4, 0.4))
+    d = at(1) - at(0)
+    sl.hang(m, at, w, math.atan2(-d[2], d[0]), r.random() * 50, 1, 0.85)
 
 
 def balcony(m, f, u, y, w, r, trim):
@@ -170,7 +167,7 @@ def balcony(m, f, u, y, w, r, trim):
         for e in (-1, 1):
             _box(m, PAINT, f, t, t, D - 0.04, u + e * (w / 2 - 0.02), yy, D / 2, c)
     pots(m, f, u, y + 0.07, D - 0.2, w * 0.85, r, r.randrange(1, 4))
-    if r.random() < 0.6:
+    if r.random() < 0.3:
         washing(m, f, u, y + 1.95, 0.42, w * 0.9, r)
 
 

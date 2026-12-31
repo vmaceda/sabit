@@ -340,10 +340,12 @@ def star(m, at, r, hue, yaw=0.0):
             m.add(PAINT, tail, [(0, 3, 2, 1), (0, 1, 2, 3)], at, _turn_y(yaw), lin(hue if q % 2 else '#f0e6c8'))
 
 
-def shirt(m, mat, x, y, z, k, tint, yaw=0.0):
-    p = [(-0.17, 0), (-0.32, -0.13), (-0.24, -0.23), (-0.17, -0.17), (-0.17, -0.6), (0.17, -0.6), (0.17, -0.17), (0.24, -0.23), (0.32, -0.13), (0.17, 0)]
-    f = [(0, 3, 6, 9), (3, 4, 5, 6), (0, 1, 2, 3), (6, 7, 8, 9)]
-    m.add(mat, [(a * k, b * k, 0) for a, b in p], f + [q[::-1] for q in f], (x, y, z), _turn_y(yaw), tint)
+def shirts(m, x, y, z, n, step, seed):
+    """Shirts on hangers in a row, facing out. y: the pole they hang from."""
+    import sabit_laundry as sl
+    g = np.random.default_rng(int(abs(seed) * 977) + 5)
+    for q in range(n):
+        sl.shirt(m, g, (x + (q - (n - 1) / 2) * step, y, z), g.uniform(-0.45, 0.45), q * 5 % 30, 'long' if g.random() < 0.2 else 'tee', 1)
 
 
 # ------------------------------------------------------------------ what the shops sell
@@ -576,8 +578,7 @@ def upper(m, face, y0, y1, seed, main, bright):
                     m.tube(METAL, [(x - 0.9, base + 1.0, 0.45), (x + 0.9, base + 1.0, 0.45)], 0.014, 3, STEEL_COL)
                     for s in (-0.8, 0.8):
                         m.box(METAL, 0.03, 0.03, 0.46, (x + s, base + 1.0, 0.23), tint=IRON, skip=('-z',))
-                    for q in range(4):
-                        shirt(m, PAINT, x - 0.62 + q * 0.42, base + 0.99, 0.45, 0.62, lin(pick(GOODS, x, q, seed)) * 0.8)
+                    shirts(m, x, base + 1.0, 0.45, 4, 0.44, x * 3.1 + base + seed)
             elif r < 0.74:                                          # louvres
                 m.box(METAL, 1.2, 0.9, 0.06, (x, base + 1.8, 0.03), tint=IRON, skip=('-z',))
                 for q in range(6):
@@ -878,7 +879,8 @@ def railing(m, i):
             r = _rnd(q, i['x'] + i['y'], i['z'] + s)
             a = -L / 2 + 1.5 + q * 5 + r * 2
             if a < L / 2 - 1.2 and r > 0.3:                        # cloth thrown over the rail
-                quad(m, PAINT, a - 0.45, a + 0.45, h - 0.62 - 0.2 * r, h + 0.03, 0.06, lin(pick(GOODS, r, q, 2)) * 0.85)
+                import sabit_laundry as sl
+                sl.towel(m, np.random.default_rng(int(r * 9999)), (a, h + 0.045, 0), 0, q * 7 % 30, 0.7 + 0.3 * r, 0.5 + 0.25 * r, 1, 0.05)
         m.pop()
     for q in range(n + 1):
         m.box(METAL, 0.06, h, 0.06, (-L / 2 + L * q / n, h / 2, 0), tint=STEEL_COL, skip=('-y',))
@@ -1018,8 +1020,10 @@ def hall(m, data):
                     write(m, PAINT, words, (a, 3.4, 0.058), bw - 0.6, 0.36, np.array([0.03, 0.02, 0.02]) if lit else lin('#e6dfd0'))
                     quad(m, CORRUGATED, a - bw / 2 + 0.12, a + bw / 2 - 0.12, 3.8, 4.2, 0.0, sheet_tint('#878f93') * 0.7)
                     if k > 0.6:                                    # shirts hung out in front
-                        for t in range(4):
-                            shirt(m, PAINT, a - 0.75 + t * 0.5, 2.62, 0.2, 0.8, lin(pick(GOODS, a, t, z)) * 0.9)
+                        m.tube(METAL, [(a - 1.05, 2.72, 0.26), (a + 1.05, 2.72, 0.26)], 0.014, 4, STEEL_COL)
+                        for e in (-1, 1):
+                            m.tube(METAL, [(a + e, 2.72, 0.26), (a + e, 2.86, 0.0)], 0.01, 3, STEEL_COL)
+                        shirts(m, a, 2.72, 0.26, 4, 0.52, a * 2.3 + z)
                 m.box(METAL, 0.24, 4.2, 0.12, (w / 2 - 0.12, 2.1, 0.02), tint=STEEL_COL, skip=('-z', '-y'))
                 m.pop()
         elif h > 5:                                                # pillars: painted foot, collar, a number
@@ -1360,19 +1364,11 @@ def p_clothes_rail(m):
             m.lathe(PAINT, [(0.04, -0.015), (0.04, 0.015)], 8, (sx, 0.045, sz), np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.0]]), (0.02, 0.02, 0.02))
     m.tube(METAL, [(-0.97, 1.74, 0), (0.97, 1.74, 0)], 0.018, 6, STEEL_COL * np.array(1.6))
     m.box(METAL, 1.94, 0.03, 0.03, (0, 0.14, 0), tint=STEEL_COL)
+    import sabit_laundry as sl
     g = np.random.default_rng(3)
-    for k in range(20):
-        x, c = -0.88 + k * 0.093, lin(GOODS[g.integers(9)]) * g.uniform(0.7, 1.0)
-        long, wide, yaw = g.uniform(0.62, 1.15), g.uniform(0.2, 0.25), math.pi / 2 + g.uniform(-0.25, 0.25)
-        m.tube(METAL, [(x, 1.76, 0), (x, 1.69, 0)], 0.006, 3, STEEL_COL)
-        out = [(-0.07, 0), (-wide, -0.07), (-wide - 0.03, -0.27), (-wide + 0.05, -0.28), (-wide + 0.04, -long), (wide - 0.04, -long), (wide - 0.05, -0.28), (wide + 0.03, -0.27), (wide, -0.07), (0.07, 0)]
-        v = [(a, b, s * 0.022) for s in (-1, 1) for a, b in out]
-        n = len(out)
-        f = [(0, 1, 2, 3), (0, 3, 6, 9), (3, 4, 5, 6), (6, 7, 8, 9)]
-        F = [tuple(n + q for q in r) for r in f]
-        f = [r[::-1] for r in f]
-        rim = [(q, (q + 1) % n, n + (q + 1) % n, n + q) for q in range(n)]
-        m.add(PAINT, v, f[::1] + F + rim, (x, 1.7, 0), _turn_y(yaw), c, smooth=False)
+    for k in range(17):                                                      # hooks over the rail, so each stands across it
+        kind = ('tee', 'long', 'tee', 'dress')[g.integers(4)]
+        sl.shirt(m, g, (-0.87 + k * 0.108, 1.755, 0), math.pi / 2 + g.uniform(-0.22, 0.22), k % 30, kind, 1)
 
 
 def p_parol(m):

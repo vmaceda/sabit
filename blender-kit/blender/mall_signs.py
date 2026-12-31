@@ -191,7 +191,7 @@ def sheet(place, rooms):
         x, y = i % 2 * RW, i // 2 * RH
         im.paste(Image.open(os.path.join(rooms, f'{place}_{k}.png')).convert('RGB').resize((RW, RH)), (x, y))
         where['rooms'][k] = [x, y, RW, RH]
-    extra = {'megamall': ['THE GRAND ATRIUM', 'LEVEL 2'], 'glorietta': ['GARDEN COURT', 'THE ROUND'], 'mall_of_asia': ['BAYWALK', 'GLOBE PLAZA'], 'ali_mall': ['EVENTS ATRIUM', 'PARKING RAMP']}[place]
+    extra = {'megamall': ['THE GRAND ATRIUM', 'LEVEL 2'], 'glorietta': ['GARDEN COURT', 'THE ROUND'], 'mall_of_asia': ['BAYWALK', 'GLOBE PLAZA'], 'ali_mall': ['EVENTS ATRIUM', 'PARKING RAMP'], 'bgc': ['CITY BOWL', 'TOWER LOBBY']}[place]
     for i, (k, words) in enumerate([*[(k, NAMES[place][k]) for k in ROOMS[place]], ('hall_1', extra[0]), ('hall_2', extra[1])]):
         x, y = i % 2 * SW, 7 * RH + i // 2 * SH
         im.paste(sign(words, looks[(i * 3 + len(place)) % len(looks)], i, old), (x, y))

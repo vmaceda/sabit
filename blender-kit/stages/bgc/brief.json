@@ -41,7 +41,7 @@
     "path",
     "wall"
    ],
-   "hooks": 21,
+   "hooks": 26,
    "max_triangles": 50000
   },
   {
@@ -59,7 +59,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 6,
+   "hooks": 11,
    "max_triangles": 25000
   },
   {
@@ -77,7 +77,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 9,
    "max_triangles": 25000
   },
   {
@@ -95,7 +95,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 9,
    "max_triangles": 25000
   },
   {
@@ -203,7 +203,7 @@
     "road"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 7,
    "max_triangles": 25000
   },
   {
@@ -221,7 +221,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 9,
+   "hooks": 15,
    "max_triangles": 25000
   },
   {
@@ -441,7 +441,7 @@
    "size_m_w_h_d": [
     2.5,
     3.1,
-    9.0
+    10.5
    ],
    "use": "can explode",
    "max_triangles": 6000
