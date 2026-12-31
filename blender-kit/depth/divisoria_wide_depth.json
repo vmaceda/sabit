@@ -1,0 +1,19 @@
+{
+ "near_m": 35.099998474121094,
+ "far_m": 119.0,
+ "white": "near",
+ "black": "nothing there (sky)",
+ "metres": "near + (1 - value) / 0.995 * (far - near), value from 0 to 1",
+ "depth": "along the view axis, not along the ray",
+ "normals": "camera space: red right, green up, blue towards the camera; 0.5 is zero",
+ "files": [
+  "divisoria_wide_depth_16bit.png",
+  "divisoria_wide_depth.jpg",
+  "divisoria_wide_normal.png"
+ ],
+ "size": [
+  3840,
+  2160
+ ],
+ "note": "The wide view of the environment sheet (stages/divisoria/renders/night_wide.jpg), at 3840 x 2160"
+}
