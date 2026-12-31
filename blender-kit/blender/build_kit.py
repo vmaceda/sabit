@@ -269,7 +269,7 @@ def levels(name, build, limit, parent):
     setattr(P, NAMES[1], plain)
     out = []
     try:
-        for n, share in enumerate(SHARE):
+        for n, share in enumerate(getattr(P, 'SHARE', SHARE)):
             Lod.level, Lod.limit = n, limit if n == 0 else int(out[0] * share)
             si.roof = flat_roof if n == 2 else keep[2]
             r = build(f'{name}_LOD{n}', n)

@@ -129,6 +129,13 @@ def look(folder, only):
     if hasattr(P, 'horizon'):
         far = getattr(P, P.MODEL)()
         P.horizon(far, 0)
+        full = {(x, y) for _, x, y in placed} | {(-16, 0), (16, 0)}                    # open ground where no block stands
+        for i in range(-6, 6):
+            for j in range(-6, 7):
+                x, z = i * 32 + 16, j * 32
+                if (x, -z) not in full:
+                    v = [(x + a, 0, z + b) for a, b in ((-16, -16), (-16, 16), (16, 16), (16, -16))]
+                    far.add(P.GROUND, v, [(0, 1, 2, 3)], uv=[(p[0] / 3, p[2] / 3) for p in v])
         far.objects('Far')
     os.makedirs(os.path.join(STAGE, 'renders'), exist_ok=True)
     want, _, one = (only or '').partition(':')
