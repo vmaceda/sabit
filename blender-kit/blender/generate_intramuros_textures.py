@@ -340,43 +340,127 @@ def rampart_grass(out):
 
 def leaf_cards(out):
     """A spray of leaves with alpha, for trees, pots and hanging plants. Pale, so models can tint it. Not seamless."""
-    import json, os
-    from PIL import Image, ImageDraw
+    import os
+    from scipy import ndimage as nd
     S = 2048
     rng = np.random.default_rng(12)
-    im = Image.new('RGBA', (S, S), (120, 132, 92, 0))
-    d = ImageDraw.Draw(im)
-    twigs = [(S * 0.5, S * 0.98, -np.pi / 2 + a, S * l) for a, l in ((0, 0.82), (-0.50, 0.72), (0.50, 0.72), (-0.95, 0.44), (0.95, 0.44))]
-    leaves = []
-    for x, y, a, l in twigs:
-        px, py = x, y
-        for j in range(1, 13):
-            a2 = a + 0.22 * np.sin(j * 0.6) * np.sign(a + np.pi / 2 + 0.01)
-            nx, ny = px + np.cos(a2) * l / 12, py + np.sin(a2) * l / 12
-            d.line((px, py, nx, ny), fill=(96, 82, 60, 255), width=max(5, 16 - j))
-            for s in (-1, 1):
-                if j > 2:
-                    leaves.append((nx, ny, a2 + s * rng.uniform(0.6, 1.15), rng.uniform(0.09, 0.145) * S))
-            px, py = nx, ny
-        leaves.append((px, py, a, 0.15 * S))
-    order = rng.permutation(len(leaves))
-    for n, i in enumerate(order):
-        x, y, a, l = leaves[i]
-        t0 = np.linspace(0, 1, 18)
-        half = 0.23 * l * np.sin(np.pi * t0 ** 0.8) ** 0.85
+    col = np.zeros((S, S, 3), np.float32)
+    alpha = np.zeros((S, S), np.float32)
+    cloud = nd.zoom(rng.random((64, 64)), S / 64, order=3).astype(np.float32)
+    grit = nd.gaussian_filter(rng.random((S, S)).astype(np.float32), 1.6)
+    grit = (grit - grit.mean()) / grit.std()
+
+    def stroke(x0, y0, x1, y1, w, c):
+        """One piece of twig or stalk, round and lit from the upper left."""
+        pad = int(w + 3)
+        ax, bx = max(0, int(min(x0, x1)) - pad), min(S, int(max(x0, x1)) + pad)
+        ay, by = max(0, int(min(y0, y1)) - pad), min(S, int(max(y0, y1)) + pad)
+        if ax >= bx or ay >= by:
+            return
+        Y, X = np.mgrid[ay:by, ax:bx].astype(np.float32)
+        dx, dy = x1 - x0, y1 - y0
+        n = np.hypot(dx, dy) + 1e-6
+        f = np.clip(((X - x0) * dx + (Y - y0) * dy) / n ** 2, 0, 1)
+        off = ((X - x0) * -dy + (Y - y0) * dx) / n
+        d = np.hypot(X - x0 - f * dx, Y - y0 - f * dy)
+        m = np.clip(w / 2 - d + 0.5, 0, 1)
+        side = np.sign(-dy * -0.6 + dx * -0.8) or 1
+        lit = 0.72 + 0.34 * side * off / (w / 2) + 0.07 * grit[ay:by, ax:bx]
+        col[ay:by, ax:bx] = col[ay:by, ax:bx] * (1 - m[..., None]) + np.array(c, np.float32) * lit[..., None] * m[..., None]
+        alpha[ay:by, ax:bx] = np.maximum(alpha[ay:by, ax:bx], m)
+
+    def leaf(x, y, a, l, depth):
+        """One blade: midrib, side veins, the bulge between them, a fold, a sheen and the marks of a season outdoors."""
+        r = int(l * 1.12) + 24
+        ax, bx, ay, by = max(0, int(x) - r), min(S, int(x) + r), max(0, int(y) - r), min(S, int(y) + r)
+        Y, X = np.mgrid[ay:by, ax:bx].astype(np.float32)
         c, s = np.cos(a), np.sin(a)
-        bend = 0.10 * l * np.sin(np.pi * t0) * rng.uniform(-1, 1)
-        mx, my = x + c * t0 * l - s * bend, y + s * t0 * l + c * bend
-        k = 0.62 + 0.38 * n / len(order)
-        base = np.array([214, 226, 176]) * k * rng.uniform(0.86, 1.06)
-        for side, shade in ((-1, 1.0), (1, 0.84)):
-            edge = [(mx[j] - s * half[j] * side, my[j] + c * half[j] * side) for j in range(18)]
-            d.polygon([(mx[j], my[j]) for j in range(18)] + edge[::-1], fill=tuple(np.clip(base * shade, 30, 240).astype(int)) + (255,))
-        d.line([(mx[j], my[j]) for j in range(18)], fill=tuple(np.clip(base * 1.12, 30, 240).astype(int)) + (255,), width=4)
-    im = im.resize((1024, 1024), Image.LANCZOS)
+        t = ((X - x) * c + (Y - y) * s) / l
+        bow = rng.uniform(-0.11, 0.11)
+        v = (-(X - x) * s + (Y - y) * c) / l - bow * np.sin(np.pi * np.clip(t, 0, 1))
+        tt = np.clip(t, 0.0, 1.0)
+        broad = rng.uniform(0.185, 0.235)
+        half = broad * np.sin(np.pi * tt ** 0.74) ** 0.9 * (1 - 0.35 * tt ** 6)
+        half = half * (1 + 0.022 * np.sin(tt * rng.uniform(34, 44) + rng.uniform(0, 6))) + 1e-5
+        q = v / half
+        inside = np.clip((half - np.abs(v)) * l + 0.5, 0, 1) * (t > 0) * (t < 1)
+        cl, gr = cloud[ay:by, ax:bx], grit[ay:by, ax:bx]
+        # Side veins leave the midrib in pairs and sweep towards the tip.
+        n = rng.integers(8, 11)
+        u = np.abs(q)
+        ph = tt * n - u * 0.95 * (0.6 + 0.5 * tt) + 0.12 * u * u + (q > 0) * 0.35
+        away = np.abs((ph + 0.5) % 1 - 0.5)
+        wide = 0.075 * (1 - 0.6 * u)
+        vein = np.exp(-(away / wide) ** 2) * (1 - u ** 3)
+        rib = np.exp(-(v * l / (3.4 * (1 - 0.72 * tt) + 0.8)) ** 2)
+        bulge = np.sin(np.pi * (ph % 1))
+        # Light from the upper left, on a blade that is folded along the rib and rolled at its rim.
+        fold = rng.uniform(0.12, 0.32)
+        across = np.sign(q) * fold + q * 0.28 + np.cos(np.pi * (ph % 1)) * 0.16 * (1 - u) + rng.uniform(-0.2, 0.2)
+        length = (tt - 0.45) * rng.uniform(0.1, 0.7) + rng.uniform(-0.15, 0.15)
+        gx, gy = c * length - s * across, s * length + c * across
+        nz = 1 / np.sqrt(1 + gx * gx + gy * gy)
+        lit = np.clip((-0.42 * gx - 0.52 * gy + 0.74) * nz, 0, 1.4) / 0.74
+        shine = np.clip((-0.30 * gx - 0.38 * gy + 0.87) * nz, 0, 1) ** 26
+        hue = rng.random()
+        base = (1 - hue) * np.array([0.62, 0.72, 0.44]) + hue * np.array([0.78, 0.84, 0.50])
+        if rng.random() < 0.02:
+            base = np.array([0.90, 0.82, 0.46])                                                  # one going yellow
+        tone = lit * (0.80 + 0.10 * bulge + 0.22 * (cl - 0.5) + 0.035 * gr)
+        c3 = base[None, None] * tone[..., None]
+        pale = np.array([0.90, 0.96, 0.66])
+        c3 = c3 * (1 - (0.34 * vein)[..., None]) + pale * (0.34 * vein * (0.55 + 0.45 * lit))[..., None]
+        c3 = c3 * (1 - (0.75 * rib)[..., None]) + pale * (0.75 * rib * (0.6 + 0.4 * lit))[..., None]
+        c3 += (shine * 0.22 * (0.7 + 0.3 * gr.clip(-1, 1)))[..., None]
+        # Dry rims and tips, and spots.
+        dry = smooth(0.80, 1.02, u + 0.30 * (cl - 0.5) + 0.22 * smooth(0.8, 1, tt)) * rng.uniform(0, 1) ** 2 * 0.6
+        spot = smooth(2.1, 2.7, gr + 1.2 * (cl - 0.5)) * rng.uniform(0, 1) ** 2 * 0.8
+        for m, k in ((dry, (0.58, 0.42, 0.22)), (spot, (0.40, 0.27, 0.14))):
+            c3 = c3 * (1 - m[..., None]) + np.array(k) * (0.7 + 0.3 * lit)[..., None] * m[..., None]
+        if rng.random() < 0.16:                                                                  # nibbled
+            for _ in range(rng.integers(1, 4)):
+                ht, hq, hr = rng.uniform(0.3, 0.8), rng.choice([-1, 1]) * rng.uniform(0.5, 1.05), rng.uniform(0.02, 0.045)
+                d = np.hypot(t - ht, v - hq * broad * 0.85) + 0.008 * (cl - 0.5)
+                inside = inside * smooth(hr, hr + 0.006, d)
+                rim = np.exp(-((d - hr) / 0.012) ** 2)[..., None] * 0.7
+                c3 = c3 * (1 - rim) + np.array((0.42, 0.29, 0.15)) * rim
+        c3 *= depth
+        # It shades what lies behind it.
+        shade = nd.gaussian_filter(nd.shift(inside, (l * 0.055, l * 0.035), order=1), l * 0.035)
+        col[ay:by, ax:bx] *= (1 - 0.62 * shade)[..., None]
+        col[ay:by, ax:bx] = col[ay:by, ax:bx] * (1 - inside[..., None]) + c3 * inside[..., None]
+        alpha[ay:by, ax:bx] = np.maximum(alpha[ay:by, ax:bx], inside)
+
+    bark = (0.46, 0.38, 0.27)
+    leaves = []
+    for a, l in ((0, 0.82), (-0.50, 0.72), (0.50, 0.72), (-0.95, 0.46), (0.95, 0.46)):
+        a, l = -np.pi / 2 + a, S * l
+        px, py = S * 0.5, S * 0.985
+        n = 15
+        for j in range(1, n + 1):
+            a2 = a + 0.22 * np.sin(j * 0.5) * np.sign(a + np.pi / 2 + 0.01) + rng.normal(0, 0.05)
+            nx, ny = px + np.cos(a2) * l / n, py + np.sin(a2) * l / n
+            stroke(px, py, nx, ny, max(5, 19 - j), bark)
+            for s in (-1, 1, rng.choice([-1, 1])):
+                if j > 1 and rng.random() < 0.95:
+                    size = rng.uniform(0.088, 0.146) * S * (1 - 0.25 * (j / n) ** 3)
+                    leaves.append((nx, ny, a2 + s * rng.uniform(0.35, 1.3), size))
+            px, py = nx, ny
+        for s in (-0.45, 0.1, 0.5):
+            leaves.append((px, py, a + s, rng.uniform(0.10, 0.145) * S))
+    order = rng.permutation(len(leaves))
+    for k, i in enumerate(order):
+        x, y, a, l = leaves[i]
+        sx, sy = x + np.cos(a) * l * 0.09, y + np.sin(a) * l * 0.09
+        depth = 0.50 + 0.50 * (k / len(order)) ** 0.8
+        stroke(x, y, sx + np.cos(a) * 4, sy + np.sin(a) * 4, 6, np.array((0.62, 0.66, 0.36)) * depth)
+        leaf(sx, sy, a, l * 0.95, depth)
+    # The middle colour the models' tints were chosen for.
+    seen = alpha > 0.5
+    col *= np.array([0.612, 0.645, 0.501]) / col[seen].mean(0)
+    im = Image.fromarray(np.dstack([np.clip(col, 0, 1), alpha]).__mul__(255).round().astype(np.uint8)).resize((1024, 1024), Image.LANCZOS)
     a = np.asarray(im).copy()
     ok = a[..., 3] > 200
-    from scipy import ndimage as nd
     idx = nd.distance_transform_edt(~ok, return_distances=False, return_indices=True)
     a[..., :3] = a[idx[0], idx[1], :3]                                       # bleed colour outwards, so edges have no pale rim
     os.makedirs(os.path.join(out, 'leaf_cards'), exist_ok=True)
