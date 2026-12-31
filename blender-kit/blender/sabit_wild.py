@@ -890,10 +890,10 @@ def hull(m, long, wide, deep, at=(0, 0, 0), yaw=0.0, outer=HULL, tint=(1, 1, 1),
         q, Fs = 2 * (nr + 1), []
         for i in range(ns):
             for g, side in ((0, 1), (nr + 1, -1)):
-                Fs += [(i * q + g + j, i * q + g + j + 1, (i + 1) * q + g + j + 1, (i + 1) * q + g + j)[::(-side if not flip else side)] for j in range(nr)]
+                Fs += [(i * q + g + j, i * q + g + j + 1, (i + 1) * q + g + j + 1, (i + 1) * q + g + j)[::(side if not flip else -side)] for j in range(nr)]
         if stern:
             for g, side in ((0, 1),):
-                Fs += [(j, j + 1, nr + 1 + j + 1, nr + 1 + j)[::(1 if not flip else -1)] for j in range(nr)]
+                Fs += [(j, j + 1, nr + 1 + j + 1, nr + 1 + j)[::(-1 if not flip else 1)] for j in range(nr)]
         m.add(mat, V, Fs, turn=R, tint=np.array(C), uv=U, smooth=True)
         return V
     band = stripe if stripe is not None else None
@@ -907,7 +907,7 @@ def hull(m, long, wide, deep, at=(0, 0, 0), yaw=0.0, outer=HULL, tint=(1, 1, 1),
             for p in P:
                 V += [p + (side * 0.035, -0.045, 0), p + (side * 0.035, 0.022, 0), p + (-side * 0.05, 0.022, 0), p + (-side * 0.05, -0.045, 0)]
             for i in range(ns):
-                Fs += [(4 * i + a, 4 * i + a + 1, 4 * i + a + 5, 4 * i + a + 4)[::-side] for a in range(3)]
+                Fs += [(4 * i + a, 4 * i + a + 1, 4 * i + a + 5, 4 * i + a + 4)[::side] for a in range(3)]
             m.add(PLANK, V, Fs, turn=R, tint=(0.7, 0.62, 0.54), uv=[(p[2] / 2, 0.93 + 0.05 * (i % 4) / 4) for i, p in enumerate(V)])
     if inside and k == 0:
         for i in range(2, ns - 1, 2):                                           # ribs
