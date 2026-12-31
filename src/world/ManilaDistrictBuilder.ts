@@ -3,6 +3,7 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, TubeGeometry, Vector3,
 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
+import type { Wire } from './Cables';
 import { hangWashing, pennant } from './Laundry';
 import { Layer, type Physics } from '../core/Physics';
 import { mulberry32 } from '../core/math';
@@ -57,6 +58,8 @@ export interface District {
   water?: number;
   /** There is no water below, only a long drop. */
   drop?: boolean;
+  /** Power lines. They hang by themselves, so a blast can tear them. */
+  wires?: Wire[];
   /** Called before every frame, by districts with something to do then. */
   update?: (eye: Vector3, zoomed: boolean, dt: number) => void;
   /** Where each team comes in at the start of a match. */
@@ -91,6 +94,7 @@ export class ManilaDistrictBuilder {
   private readonly coverProps: Prop[] = [];
   private signCount = 0;
   private readonly parking: Parking;
+  private readonly wires: Wire[] = [];
 
   constructor(
     private readonly physics: Physics,
@@ -132,6 +136,7 @@ export class ManilaDistrictBuilder {
       ],
       coverProps: this.coverProps,
       trims: this.trims,
+      wires: this.wires,
       clean: (p) => p.y < 4.8 && this.shopWalls.some((f) => Math.abs((p.x - f.cx) * Math.sin(f.yaw) + (p.z - f.cz) * Math.cos(f.yaw)) < 0.6 && Math.abs((p.x - f.cx) * Math.cos(f.yaw) - (p.z - f.cz) * Math.sin(f.yaw)) < f.len / 2),
       vehicles: this.vehicles,
       overhang: 2.5,
@@ -900,6 +905,7 @@ export class ManilaDistrictBuilder {
       const c = new CatmullRomCurve3([a, new Vector3().lerpVectors(a, b, 0.25).setY(a.y * 0.75 + b.y * 0.25 - sag * 0.75), mid, new Vector3().lerpVectors(a, b, 0.75).setY(a.y * 0.25 + b.y * 0.75 - sag * 0.75), b]);
       this.b.add('rubber#nocast', new TubeGeometry(c, 14, r, 3), '#141414');
     };
+    const power = (a: Vector3, b: Vector3, sag: number): void => { this.wires.push({ a, b, sag, r: 0.022 }); };
     for (const s of [-1, 1]) {
       const row = poles.filter((p) => Math.sign(p.z) === s);
       for (let i = 0; i < row.length - 1; i++) {
@@ -907,10 +913,10 @@ export class ManilaDistrictBuilder {
         const b = row[i + 1] as Vector3;
         for (let k = 0; k < 7; k++) {
           const o = new Vector3(0, -0.12 - (k % 3) * 0.4, (k - 3) * 0.26);
-          wire(a.clone().add(o), b.clone().add(o), 0.6 + this.rnd() * 1.3);
+          power(a.clone().add(o), b.clone().add(o), 0.6 + this.rnd() * 1.3);
         }
       }
-      for (const p of row) wire(p.clone(), new Vector3(p.x + 4, 11 + this.rnd() * 3, s * 22), 0.8);
+      for (const p of row) power(p.clone(), new Vector3(p.x + 4, 11 + this.rnd() * 3, s * 22), 0.8);
     }
     // Banderitas strung across the avenue for a barangay fiesta.
     const colors = [PAINT.red, PAINT.yellow, PAINT.blue, PAINT.green, PAINT.pink, PAINT.cream];

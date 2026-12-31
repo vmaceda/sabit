@@ -16,6 +16,7 @@ import type { StreetBook } from './PlaceAssets';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 import marksUrl from '../assets/marks.webp?url';
 import { Gore } from './Gore';
+import { Flames } from './Flames';
 import { Marks } from './Marks';
 
 const MAX_PARTICLES = 1600;
@@ -194,7 +195,7 @@ interface Flash {
 const C = {
   spark: new Color(6, 3, 1), hot: new Color(9, 6, 2.5), dust: new Color(0.42, 0.38, 0.34), dark: new Color(0.2, 0.19, 0.19), glass: new Color(1.3, 1.9, 1.9),
   wood: new Color(0.42, 0.29, 0.16), blood: new Color(0.5, 0.02, 0.02), energy: new Color(0.6, 3.6, 5), steam: new Color(0.75, 0.74, 0.76), fire: new Color(7, 2.4, 0.5),
-  water: new Color(0.65, 0.7, 0.78), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
+  water: new Color(0.65, 0.7, 0.78), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), arc: new Color(7, 10, 18), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
   /** Burnt propellant: blue-grey while it is thick, paler as it thins. */
   powder: new Color(0.4, 0.43, 0.49), haze: new Color(0.62, 0.63, 0.66),
 };
@@ -247,6 +248,8 @@ export class Effects {
   private readonly particles = new Particles();
   readonly marks: Marks;
   readonly gore: Gore;
+  /** Fires that go on burning. */
+  readonly flames = new Flames();
   private readonly cracks = glassHoles();
   private crackNext = 0;
   private readonly casingMesh: InstancedMesh;
@@ -267,7 +270,7 @@ export class Effects {
     this.blasts = new Blasts(physics);
     this.marks = new Marks(physics);
     this.gore = new Gore(physics, this.marks, (s) => this.particles.add(s));
-    this.group.add(this.blasts.group, this.particles.mesh, this.gore.group);
+    this.group.add(this.blasts.group, this.particles.mesh, this.gore.group, this.flames.mesh);
     this.casingMesh = new InstancedMesh(WeaponModelFactory.casing(), new MeshStandardMaterial({ color: '#d9a441', metalness: 1, roughness: 0.28 }), MAX_CASINGS);
     this.casingMesh.frustumCulled = false;
     const hidden = new Matrix4().makeScale(0, 0, 0);
@@ -497,6 +500,47 @@ export class Effects {
         grow: rand(0.8, 1.3), life: rand(3, 5.5), drag: 0.18, alpha: 0.45 + heat * 0.35,
       });
     }
+  }
+
+  /** Smoke and embers of a burning patch, with a stray lick now and then. */
+  smoulder(at: Vector3, normal: Vector3, size: number, heat: number): void {
+    const P = this.particles;
+    const wall = 1 - Math.abs(normal.y);
+    const side = (): Vector3 => new Vector3(rand(-1, 1), 0, rand(-1, 1)).projectOnPlane(normal);
+    if (Math.random() < 0.16) P.add({
+      pos: at.clone().addScaledVector(side(), size * 0.8).addScaledVector(normal, 0.05), vel: side().multiplyScalar(0.35).add(new Vector3(0, rand(0.9, 2.3), 0)).addScaledVector(normal, wall * rand(0.05, 0.35)),
+      color: C.flame, size: rand(0.12, 0.34) * size * (0.4 + heat * 0.6), grow: -0.2 * size, life: rand(0.4, 0.85), drag: 0.5, glow: 0.9, stretch: 0.16, alpha: 0.62,
+    });
+    if (Math.random() < 0.13) {
+      P.add({ pos: at.clone().add(new Vector3(0, 0.6, 0)).addScaledVector(normal, 0.2), vel: new Vector3(rand(0, 0.6), rand(1.4, 2.4), rand(-0.1, 0.5)).addScaledVector(normal, 0.3), color: C.soot, size: rand(0.5, 0.9) * size * 1.4, grow: rand(0.5, 0.9), life: rand(2.2, 4), drag: 0.2, alpha: 0.18 + heat * 0.2 });
+    }
+    if (Math.random() < 0.16) P.add({ pos: at.clone(), vel: side().add(new Vector3(0, rand(2, 4), 0)), color: C.spark, size: 0.022, life: rand(0.8, 1.8), gravity: -0.6, drag: 0.7, glow: 1 });
+  }
+
+  /** The flicker a fire throws on what is around it. */
+  glow(at: Vector3, heat: number): void {
+    // Muzzle flashes and blasts come first.
+    if (this.flashes.filter((f) => f.life <= 0.02).length < 2) return;
+    this.flash(at, '#ff8a3a', rand(26, 60) * heat, 0.24, 2.5 * heat, 13);
+  }
+
+  /** A torn power line arcs. */
+  arc(at: Vector3, big: boolean): void {
+    const P = this.particles;
+    this.flash(at, '#a8c8ff', big ? 420 : 170, big ? 0.16 : 0.08, big ? 22 : 9, 20);
+    P.add({ pos: at.clone(), vel: new Vector3(), color: C.arc, size: big ? 0.8 : 0.42, life: 0.07, glow: 1 });
+    for (let i = 0; i < (big ? 46 : 17); i++) {
+      const d = new Vector3(rand(-1, 1), rand(-0.6, 1), rand(-1, 1)).normalize();
+      P.add({ pos: at.clone(), vel: d.multiplyScalar(rand(1.5, big ? 10 : 6)), color: Math.random() < 0.3 ? C.arc : C.spark, size: rand(0.012, 0.028), life: rand(0.3, 1.2), gravity: 10, drag: 0.6, glow: 1, stretch: 0.03 });
+    }
+    if (big || Math.random() < 0.3) P.add({ pos: at.clone(), vel: new Vector3(0.1, 0.7, 0.1), color: C.soot, size: 0.15, grow: 0.5, life: 1.3, drag: 0.8, alpha: 0.25 });
+  }
+
+  /** A few crumbs and a wisp of dust let go of a broken edge. */
+  crumb(at: Vector3, wood: boolean): void {
+    const color = wood ? C.wood : this.wallDust;
+    for (let i = 0; i < 6; i++) this.particles.add({ pos: at.clone(), vel: new Vector3(rand(-0.6, 0.6), rand(-0.5, 0.3), rand(-0.6, 0.6)), color, size: rand(0.02, 0.07), life: rand(0.9, 1.6), gravity: 11, stretch: 0.012 });
+    this.particles.add({ pos: at.clone(), vel: new Vector3(rand(-0.2, 0.2), rand(-1.4, -0.5), rand(-0.2, 0.2)), color, size: rand(0.15, 0.3), grow: 0.6, life: rand(0.8, 1.5), drag: 0.9, alpha: 0.3 });
   }
 
   /** The bright crack of a flash grenade. */

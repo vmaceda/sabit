@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { Layer, type Physics } from '../../core/Physics';
 import { mulberry32 } from '../../core/math';
+import type { Wire } from '../Cables';
 import { hangWashing, pennant } from '../Laundry';
 import { Batcher } from '../Batcher';
 import { defineCommonProps } from '../CommonProps';
@@ -46,6 +47,7 @@ export class StageBuilder {
   private table: Record<string, Material>;
   private painter: ModelPainter | null = null;
   private readonly random = mulberry32(5);
+  private readonly wires: Wire[] = [];
 
   constructor(private readonly physics: Physics, private readonly destruction: DestructionSystem, private readonly mats: MaterialLibrary, private readonly detail = 1) {
     this.table = mats.table();
@@ -102,7 +104,7 @@ export class StageBuilder {
     const open = nav.open();
     const rim = open.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) > 40).filter((_, i) => i % 9 === 0);
     return {
-      group: this.group, nav, look: plan.look, vehicles, trims,
+      group: this.group, nav, look: plan.look, vehicles, trims, wires: this.wires,
       coverProps: drawn ? kit.covers.map((p) => ({ position: at(p), alive: true })) : coverProps,
       ...(drawn ? { lamps: kit.lights } : {}),
       ...(plan.location.water === undefined ? {} : { water: plan.location.water }),
@@ -177,6 +179,7 @@ export class StageBuilder {
     const a = new Vector3(w.a.x, w.a.y, w.a.z);
     const b = new Vector3(w.b.x, w.b.y, w.b.z);
     if (w.flags === 'washing') { hangWashing(this.batch, a, b, w.sag, this.random); return; }
+    if (w.flags === 'none') { this.wires.push({ a, b, sag: w.sag, r: 0.013 }); return; }
     const at = (f: number): Vector3 => { const p = new Vector3().lerpVectors(a, b, f); p.y -= w.sag * 4 * f * (1 - f); return p; };
     this.batch.add('rubber#nocast', new TubeGeometry(new CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 12, 0.013, 3), '#1c1a18');
     const length = a.distanceTo(b);

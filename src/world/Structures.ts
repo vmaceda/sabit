@@ -24,7 +24,19 @@ const FALL = 6.5;
 /** It groans before it goes. */
 const WARN = 1.1;
 
-export type StructureCue = 'chunk' | 'crack' | 'groan' | 'collapse' | 'settle';
+/** Balconies and awnings stop breaking off after this many: each costs a little wherever the map is drawn. */
+const SHED = 48;
+/** The most of a long awning that comes off in one go, metres to each side. */
+const LENGTH = 2.3;
+
+export type StructureCue = 'chunk' | 'crack' | 'groan' | 'collapse' | 'settle' | 'ledge';
+
+/** A balcony or an awning. */
+interface Ledge { solid: StaticBox; /** 0 or 2: the way it runs. */ run: 0 | 2; balcony: boolean }
+/** One on its way down. */
+interface Loose { mesh: Mesh[]; box: Pick<Block, 'min' | 'max'>; pivot: Vector3; axis: Vector3; t: number; drop: number; spin: number; by: number; surface: SurfaceKind }
+/** A broken edge that goes on losing bits for a while. */
+interface Crumbling { at: Vector3; across: Vector3; normal: Vector3; wide: number; left: number; next: number; surface: SurfaceKind }
 
 interface Falling {
   building: Building;
@@ -70,6 +82,17 @@ export class Structures {
   private readonly inside: MeshStandardMaterial;
   private readonly heap: MeshStandardMaterial;
   private falling: Falling[] = [];
+  private ledges: Ledge[] = [];
+  private shed: Pick<Block, 'min' | 'max'>[] = [];
+  private loose: Loose[] = [];
+  /** Cracked, and about to go. */
+  private failing: { ledge: Ledge; at: Vector3; by: number; wait: number }[] = [];
+  private crumbling: Crumbling[] = [];
+  private readonly bits: BufferGeometry[];
+  /** A balcony breaks off: these bounds are gone from the map. */
+  onShed: ((min: readonly number[], max: readonly number[], by: number) => void) | null = null;
+  /** It lands: whoever is inside these bounds is under it. */
+  onLand: ((min: readonly number[], max: readonly number[], by: number) => void) | null = null;
   private readonly heaps: Mesh[] = [];
   /** For putting everything back. */
   private cut = new Map<StaticBox, { center: Vector3; half: Vector3 }>();
@@ -108,6 +131,7 @@ export class Structures {
       voronoi(boxPoly(w, h, d), n, seed).map((p) => polysToGeometry([p], polyCentroid(p), { mode: 'metres', width: 1, height: 1 }, [[0.8, 0.77, 0.72]]));
     // Slabs of wall as thick as a wall, most of them fist to table sized.
     this.chunks = [...pieces(3.2, 2.6, 0.55, 9, 41), ...pieces(1.9, 1.5, 0.5, 9, 43)];
+    this.bits = pieces(0.9, 0.7, 0.32, 8, 47);
     const shapes = [1, 4, 6].map((i) => this.unit(this.chunks[i] as BufferGeometry));
     this.stones = shapes.map((g) => this.pool(g, this.heap, STONES));
     this.stoneNext = shapes.map(() => 0);
@@ -151,6 +175,7 @@ export class Structures {
       const { center: c } = s;
       return { min: [c.x - ex, c.y - ey, c.z - ez], max: [c.x + ex, c.y + ey, c.z + ez], plain: !s.round && Math.abs(s.rotation.x) < 0.07 && Math.abs(s.rotation.z) < 0.07 && s.surface !== 'asphalt' };
     }), frames, out);
+    this.ledges = this.findLedges(all);
     this.hits = this.buildings.map(() => 0);
     this.owner.clear();
     this.buildings.forEach((b, i) => { for (const k of b.blocks) this.owner.set((all[k] as StaticBox).collider.handle, i); });
@@ -166,6 +191,10 @@ export class Structures {
   rocket(at: Vector3, normal: Vector3, handle: number, by: number): number | null {
     let s = this.physics.statics.get(handle);
     if (!s || !this.map) return null;
+    // The wall is hit in any case, and what sticks out of it near there breaks off.
+    this.loosen(at, BITE * 0.75, 1, by, true);
+    this.loosen(at, 4.6, 0.55, by);
+    if (!this.physics.statics.has(handle)) return null;
     // A ledge, an awning or a railing goes with the wall behind it.
     const e = extent(s);
     if (Math.abs(normal.y) < 0.7 && Math.min(e.y, Math.max(e.x, e.z)) < 0.75) {
@@ -191,6 +220,7 @@ export class Structures {
 
   /** Other blasts weaken a building without tearing much out of it. */
   weaken(at: Vector3, radius: number, amount: number, by: number): void {
+    this.loosen(at, radius, 0.8, by);
     this.buildings.forEach((b, i) => {
       const n = this.hits[i] as number;
       if (n >= b.limit) return;
@@ -269,6 +299,7 @@ export class Structures {
       this.hideAround(middle, r);
       this.fx.marks.clearAround(middle, r * 1.15);
       if (hit.surface !== 'wood' && !flat && r > 1) this.reinforce(middle, normal, r);
+      if (!flat && r > 0.8) this.crumble(middle.clone().addScaledVector(normal, r * 0.35).setY(middle.y + r * 0.8), normal, r * 0.7, hit.surface, 6 + Math.round(r * 4));
     }
     // From the mouth of the hole, not from the bottom of it.
     this.throwOut(again && !flat ? at.clone().addScaledVector(normal, 1.6) : at, normal, Math.max(r, 0.6), hit.surface);
@@ -281,13 +312,15 @@ export class Structures {
   }
 
   /** Makes room for whoever flies into the hole. */
-  private open(s: StaticBox, middle: Vector3, half: number): void {
+  private open(s: StaticBox, middle: Vector3, half: number): void { this.openBox(s, middle, new Vector3(half, half, half)); }
+
+  private openBox(s: StaticBox, middle: Vector3, half: Vector3): void {
     if (s.round) return;
     const q = new Quaternion(s.rotation.x, s.rotation.y, s.rotation.z, s.rotation.w);
     const m = middle.clone().sub(s.center).applyQuaternion(q.clone().invert());
     const h = s.half;
-    const lo = [m.x - half, m.y - half, m.z - half];
-    const hi = [m.x + half, m.y + half, m.z + half];
+    const lo = [m.x - half.x, m.y - half.y, m.z - half.z];
+    const hi = [m.x + half.x, m.y + half.y, m.z + half.z];
     const H = [h.x, h.y, h.z];
     if ([0, 1, 2].some((k) => (lo[k] as number) >= (H[k] as number) - 0.02 || (hi[k] as number) <= -(H[k] as number) + 0.02)) return;
     // Up to six boxes are left around the hole: above and below the whole width, then the sides.
@@ -405,6 +438,165 @@ export class Structures {
     return { shape, slot, matrix };
   }
 
+  // ------------------------------------------------------------------ balconies and awnings
+
+  /** Thin slabs that stick out of a wall with room below. */
+  private findLedges(all: StaticBox[]): Ledge[] {
+    return all.flatMap((s): Ledge[] => {
+      const { half: h, center: c, rotation: q } = s;
+      const run = h.x > h.z ? 0 : 2;
+      const [deep, long] = [Math.min(h.x, h.z), Math.max(h.x, h.z)];
+      // Metal ones are footbridges and platforms: people have to be able to use those.
+      if (s.round || s.surface === 'metal' || s.surface === 'asphalt' || Math.abs(q.x) + Math.abs(q.y) + Math.abs(q.z) > 0.02) return [];
+      if (c.y - h.y < 2.1 || h.y > 0.3 || deep < 0.3 || deep > 1.3 || long > 18) return [];
+      const under = this.physics.raycast(new Vector3(c.x, c.y - h.y - 0.05, c.z), new Vector3(0, -1, 0), 60, Layer.STATIC);
+      if (!under || under.distance < 1.9) return [];
+      return [{ solid: s, run, balcony: long < 2.6 }];
+    });
+  }
+
+  /** Those within `reach` of a blast crack, and some of them go: at once, or after hanging on for a moment. */
+  private loosen(at: Vector3, reach: number, chance: number, by: number, now = false): void {
+    for (const ledge of this.ledges) {
+      const { center: c, half: h } = ledge.solid;
+      const d = Math.hypot(Math.max(0, Math.abs(at.x - c.x) - h.x), Math.max(0, Math.abs(at.y - c.y) - h.y - (at.y > c.y && ledge.balcony ? 1 : 0)), Math.max(0, Math.abs(at.z - c.z) - h.z));
+      if (d > reach || this.failing.some((f) => f.ledge === ledge) || Math.random() > chance) continue;
+      this.failing.push({ ledge, at: at.clone(), by, wait: now ? 0.05 : rand(0.25, 1.9) });
+    }
+  }
+
+  private breakOff(ledge: Ledge, at: Vector3, by: number): void {
+    const { solid: s, run } = ledge;
+    if (this.shed.length >= SHED || !this.physics.statics.has(s.collider.handle)) return;
+    const { center: c, half: h } = s;
+    const min: [number, number, number] = [c.x - h.x, c.y - h.y - 0.3, c.z - h.z];
+    const max: [number, number, number] = [c.x + h.x, c.y + h.y + (ledge.balcony ? 1.3 : 0.16), c.z + h.z];
+    const o = run === 0 ? 2 : 0;
+    // Which side is the wall on?
+    const inside = (sign: number): boolean => {
+      const p = c.clone().setY(c.y + h.y + 0.5);
+      return !!this.physics.raycast(p, new Vector3().setComponent(o, sign), h.getComponent(o) + 0.5, Layer.STATIC, new Set([s.collider.handle]));
+    };
+    const wall = inside(1) ? 1 : inside(-1) ? -1 : 0;
+    if (wall > 0) max[o] -= 0.03; else if (wall < 0) min[o] += 0.03;
+    // What hangs over its open edges goes too.
+    if (wall >= 0) min[o] -= 0.16;
+    if (wall <= 0) max[o] += 0.16;
+    if (h.getComponent(run) > LENGTH * 1.4) {
+      const mid = clamp(at.getComponent(run), min[run] + LENGTH, max[run] - LENGTH);
+      min[run] = Math.max(min[run], mid - LENGTH * rand(0.8, 1));
+      max[run] = Math.min(max[run], mid + LENGTH * rand(0.8, 1));
+      // Nothing narrow is left standing on its own.
+      if (min[run] - (c.getComponent(run) - h.getComponent(run)) < 1) min[run] = c.getComponent(run) - h.getComponent(run);
+      if (c.getComponent(run) + h.getComponent(run) - max[run] < 1) max[run] = c.getComponent(run) + h.getComponent(run);
+    } else { min[run] -= 0.12; max[run] += 0.12; }
+    const box = { min, max };
+    this.broken = true;
+    const mid = new Vector3((min[0] + max[0]) / 2, c.y, (min[2] + max[2]) / 2);
+    const under = this.physics.raycast(mid.clone().setY(c.y - h.y - 0.05), new Vector3(0, -1, 0), 60, Layer.STATIC);
+    const parts = this.takeOut({ ...box, core: box }, max[1]);
+    addFallen(min, max);
+    this.shed.push(box);
+    this.openBox(s, mid, new Vector3((max[0] - min[0]) / 2 + 0.01, 3, (max[2] - min[2]) / 2 + 0.01));
+    // It folds down along the wall, hanging on by its steel for a moment.
+    const pivot = mid.clone().setY(c.y - h.y).setComponent(o, wall > 0 ? max[o] : min[o]);
+    const out = new Vector3().setComponent(o, wall > 0 ? -1 : 1);
+    this.loose.push({ mesh: parts.map((p) => p.mesh), box, pivot, axis: new Vector3(0, 1, 0).cross(out), t: 0, drop: under?.distance ?? 8, spin: rand(1.1, 2.3), by, surface: s.surface });
+    this.hide((p) => [p.x, p.y, p.z].every((v, k) => v > (min[k] as number) - 0.15 && v < (max[k] as number) + 0.15));
+    const normal = out.clone();
+    if (wall && s.surface !== 'wood') this.stubs(pivot.clone().setY(c.y), out, (max[run] - min[run]) / 2);
+    this.crumble(pivot.clone().addScaledVector(out, 0.12), normal, (max[run] - min[run]) / 2, s.surface, 7);
+    this.fx.breach(pivot.clone().addScaledVector(out, 0.3), normal, 0.8, s.surface === 'wood');
+    this.onShed?.(min, max, by);
+    this.onCue?.('ledge', mid, 0.5, s.surface);
+    this.fx.marks.clearAround(mid, 1.2);
+  }
+
+  /** The bars it hung on. */
+  private stubs(at: Vector3, out: Vector3, wide: number): void {
+    const across = new Vector3(-out.z, 0, out.x);
+    for (let i = 0; i < 6; i++) {
+      const way = out.clone().add(new Vector3(0, rand(-1.4, 0.1), 0)).normalize();
+      const q = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), way);
+      this.rods.setMatrixAt(this.rodNext, new Matrix4().compose(at.clone().addScaledVector(across, rand(-0.9, 0.9) * wide), q, new Vector3().setScalar(rand(0.35, 0.8))));
+      this.rodNext = (this.rodNext + 1) % RODS;
+      this.rods.count = Math.min(RODS, Math.max(this.rods.count, this.rodNext));
+    }
+    this.rods.instanceMatrix.needsUpdate = true;
+  }
+
+  private crumble(at: Vector3, normal: Vector3, wide: number, surface: SurfaceKind, left: number): void {
+    if (this.crumbling.length > 11) this.crumbling.shift();
+    this.crumbling.push({ at, normal: normal.clone(), across: new Vector3(-normal.z, 0, normal.x), wide, left, next: 0.35, surface });
+  }
+
+  /** Bits that let go of the broken edges, and balconies on their way down. */
+  private pieces(dt: number): void {
+    for (const f of this.failing) {
+      if (f.wait > 0.4 && Math.random() < dt * 9) {
+        const { center: c, half: h } = f.ledge.solid;
+        this.fx.crumb(new Vector3(c.x + rand(-1, 1) * h.x, c.y - h.y, c.z + rand(-1, 1) * h.z), f.ledge.solid.surface === 'wood');
+      }
+      if ((f.wait -= dt) <= 0) this.breakOff(f.ledge, f.at, f.by);
+    }
+    this.failing = this.failing.filter((f) => f.wait > 0);
+    for (const c of this.crumbling) {
+      if ((c.next -= dt) > 0) continue;
+      c.next = rand(0.08, 0.95);
+      c.left--;
+      const at = c.at.clone().addScaledVector(c.across, rand(-1, 1) * c.wide).addScaledVector(c.normal, rand(0.05, 0.3));
+      this.fx.crumb(at, c.surface === 'wood');
+      if (Math.random() < 0.5) {
+        const skin = c.surface === 'wood' ? [this.mats.wood, this.mats.splinter] : this.skin;
+        this.destruction.throwPiece(this.bits[Math.floor(Math.random() * this.bits.length)] as BufferGeometry, skin, at, new Quaternion().setFromEuler(new Euler(rand(0, 6), rand(0, 6), rand(0, 6))), c.normal.clone().multiplyScalar(rand(0.2, 1.3)));
+      }
+    }
+    this.crumbling = this.crumbling.filter((c) => c.left > 0);
+    for (const l of this.loose) {
+      l.t += dt;
+      if (this.fallen(l) < l.drop) continue;
+      for (const m of l.mesh) this.discard(m);
+      l.mesh = [];
+      this.land(l);
+    }
+    this.loose = this.loose.filter((l) => l.mesh.length);
+  }
+
+  /** How far it has come down. At first it only tips. */
+  private fallen(l: Loose): number { return 0.5 * 9.8 * Math.max(0, l.t - 0.28) ** 2; }
+
+  private tilt(): void {
+    const q = new Quaternion();
+    const m = new Matrix4();
+    for (const l of this.loose) {
+      const angle = Math.min(1.9, 0.5 * l.spin * 3 * l.t * l.t);
+      q.setFromAxisAngle(l.axis, angle);
+      m.makeRotationFromQuaternion(q).setPosition(l.pivot.x, l.pivot.y - this.fallen(l), l.pivot.z);
+      m.multiply(new Matrix4().makeTranslation(-l.pivot.x + 1e-3, -l.pivot.y, -l.pivot.z + 1e-3));
+      for (const mesh of l.mesh) { mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; }
+    }
+  }
+
+  private land(l: Loose): void {
+    const { min, max } = l.box;
+    const y = l.pivot.y - l.drop;
+    const at = new Vector3((min[0] + max[0]) / 2, y + 0.3, (min[2] + max[2]) / 2);
+    const wood = l.surface === 'wood';
+    const skin = wood ? [this.mats.wood, this.mats.splinter] : this.skin;
+    const n = Math.round(clamp((max[0] - min[0]) * (max[2] - min[2]) * 1.5, 5, 11));
+    const somewhere = (): Vector3 => new Vector3(rand(min[0], max[0]), y, rand(min[2], max[2]));
+    for (let i = 0; i < n; i++) {
+      const set = i < 3 && !wood ? this.chunks : this.bits;
+      const p = somewhere().setY(y + rand(0.3, 0.8));
+      const v = p.clone().sub(at).setY(0).multiplyScalar(rand(0.8, 2)).setY(rand(0.5, 3));
+      this.destruction.throwPiece(set[Math.floor(Math.random() * set.length)] as BufferGeometry, skin, p, new Quaternion().setFromEuler(new Euler(rand(0, 6), rand(0, 6), rand(0, 6))), v);
+    }
+    if (!wood) for (let i = 0; i < 14; i++) this.stone(somewhere(), rand(0.14, 0.5), 0.3);
+    this.fx.breach(at, new Vector3(0, 1, 0), 0.9, wood);
+    this.onLand?.(min, max, l.by);
+    this.onCue?.('chunk', at, 0.5, l.surface);
+  }
+
   // ------------------------------------------------------------------ the end of a building
 
   private warn(b: Building, how: number): void {
@@ -497,11 +689,13 @@ export class Structures {
   }
 
   /** Every triangle of the map that belongs to the building, in four stacks that go down on their own. They share the corners with the map, so this costs next to no memory. */
-  private takeOut(b: Building, height: number): Falling['parts'] {
+  private takeOut(b: Pick<Building, 'min' | 'max' | 'core'>, height: number): Falling['parts'] {
     const parts: Falling['parts'] = [];
     const { min, max } = b;
     const [mx, mz] = [(b.core.min[0] + b.core.max[0]) / 2, (b.core.min[2] + b.core.max[2]) / 2];
     const meshes: Mesh[] = [];
+    // Balconies that came off before are not up there any more.
+    const gone = this.shed.filter((s) => s !== b);
     this.map?.updateMatrixWorld();
     this.map?.traverseVisible((o) => {
       if (!(o instanceof Mesh) || o instanceof InstancedMesh || Array.isArray(o.material)) return;
@@ -530,6 +724,7 @@ export class Structures {
         if (z < min[2] || z > max[2]) continue;
         const y = ((array[i0 * itemSize + 1] as number) + (array[i1 * itemSize + 1] as number) + (array[i2 * itemSize + 1] as number)) / 3;
         if (y < min[1] || y > max[1]) continue;
+        if (gone.some((s) => x > s.min[0] && x < s.max[0] && y > s.min[1] && y < s.max[1] && z > s.min[2] && z < s.max[2])) continue;
         lists[(x > mx ? 1 : 0) + (z > mz ? 2 : 0)]?.push(i0, i1, i2);
       }
       lists.forEach((list, k) => {
@@ -599,6 +794,7 @@ export class Structures {
   warm(): void { void this.bare; }
 
   fixedUpdate(dt: number): void {
+    this.pieces(dt);
     for (const f of this.falling) {
       f.t += dt;
       if (f.t < 0) {
@@ -654,6 +850,7 @@ export class Structures {
   }
 
   render(): void {
+    this.tilt();
     for (const f of this.falling) {
       if (!f.gone) continue;
       for (const p of f.parts) {
@@ -690,8 +887,13 @@ export class Structures {
   /** Puts every building back up. */
   reset(): void {
     for (const f of this.falling) for (const p of f.parts) this.discard(p.mesh);
+    for (const l of this.loose) for (const m of l.mesh) this.discard(m);
     this.falling = [];
     this.dangers = [];
+    this.loose = [];
+    this.failing = [];
+    this.crumbling = [];
+    this.shed = [];
     if (!this.broken) return;
     this.broken = false;
     this.onReset?.();
@@ -725,6 +927,7 @@ export class Structures {
     this.reset();
     this.map = null;
     this.buildings = [];
+    this.ledges = [];
     this.owner.clear();
   }
 }

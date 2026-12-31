@@ -523,6 +523,16 @@ export class BotManager {
     }
   }
 
+  /** Fire. It does not throw anybody about, and they get out of it. */
+  scald(at: Vector3, reach: number, damage: number, by: number, side: number): void {
+    for (const b of [...this.bots]) {
+      if (b.side === side && b.seat !== by) continue;
+      const c = new Vector3(b.pos.x, b.pos.y + 0.9, b.pos.z);
+      if (Math.min(c.distanceTo(at), b.pos.distanceTo(at)) > reach) continue;
+      this.damage(b.id, damage, { headshot: false, at: c, dir: new Vector3(0, 1, 0), weapon: 'explosion', throughCover: true, force: 1, by });
+    }
+  }
+
   /** Blinds every opponent of the player with a clear view of a flash. Returns how many. */
   flash(at: Vector3, radius: number): number {
     let n = 0;

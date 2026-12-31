@@ -1,8 +1,9 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, type Group, type Material, Matrix4, PlaneGeometry, SphereGeometry, TubeGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CylinderGeometry, type Group, type Material, Matrix4, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
 import { Layer, type Physics } from '../core/Physics';
 import { mulberry32 } from '../core/math';
 import type { Stain } from '../fx/Grime';
 import { Batcher } from './Batcher';
+import type { Wire } from './Cables';
 import { hangWashing } from './Laundry';
 import type { NavGrid } from './NavGrid';
 
@@ -82,7 +83,8 @@ class Confetti {
  * The small stuff that makes a street look lived in. It asks the finished stage where its walls and floors are, so every place gets it whatever it
  * is built from. Nothing here can be walked into or hides anybody. Call with the collision world up to date.
  */
-export function dress(place: string, physics: Physics, nav: NavGrid, materials: Record<string, Material>, seed: number, clean: (p: Vector3) => boolean = () => false): { group: Group; stains: Stain[] } {
+export function dress(place: string, physics: Physics, nav: NavGrid, materials: Record<string, Material>, seed: number, clean: (p: Vector3) => boolean = () => false): { group: Group; stains: Stain[]; wires: Wire[] } {
+  const wires: Wire[] = [];
   const recipe = RECIPES[place] ?? (RECIPES.manila as Recipe);
   const r = mulberry32(seed * 31 + 77);
   const b = new Batcher();
@@ -222,13 +224,13 @@ export function dress(place: string, physics: Physics, nav: NavGrid, materials: 
     for (let k = 0; k < n; k++) {
       const off = new Vector3(way.z, 0, way.x).multiplyScalar(k * 0.09 + (r() - 0.5) * 0.05);
       const sag = 0.25 + r() * 0.5;
-      const at = (f: number): Vector3 => new Vector3().lerpVectors(a.point, c.point, f).add(off).add(new Vector3(0, k * 0.07 - sag * 4 * f * (1 - f), 0));
-      b.add('rubber#nocast', new TubeGeometry(new CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 14, 0.012, 4), '#1b1a18');
+      off.y = k * 0.07;
+      wires.push({ a: a.point.clone().add(off), b: c.point.clone().add(off), sag, r: 0.012 });
     }
   }
 
   loose.flush(b, 'cloth#detail');
-  return { group: b.build(materials), stains };
+  return { group: b.build(materials), stains, wires };
 
   function scrap(at: Vector3, leaf: boolean): void {
     const a = r() * 6.28;

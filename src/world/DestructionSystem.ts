@@ -197,6 +197,11 @@ export class DestructionSystem {
     return false;
   }
 
+  /** Fire eats at whatever stands in it. Gas bottles go up. */
+  scald(at: Vector3, radius: number, damage: number, by: number): void {
+    for (const p of this.props) if (p.alive && (p.arch.explosive || p.arch.surface === 'wood') && p.position.distanceTo(at) < radius) this.damage(p.id, p.arch.explosive ? damage * 0.4 : damage, new Vector3(0, 1, 0), at, by);
+  }
+
   /** Radial damage to props plus an outward shove to loose debris. */
   blast(at: Vector3, radius: number, damage: number, by = PLAYER): void {
     const d = new Vector3();

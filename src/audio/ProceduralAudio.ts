@@ -436,12 +436,43 @@ export class ProceduralAudio {
   }
 
   /** Buildings being taken apart. `size` 1 is a piece of ordinary size, or a building of four or five storeys. */
-  structure(cue: 'chunk' | 'crack' | 'groan' | 'collapse' | 'settle', at: Vector3, size: number, surface: SurfaceKind = 'concrete'): void {
+  /** A torn power line arcs. */
+  arc(at: Vector3, big: boolean): void {
+    const out = this.spot(at, big ? 90 : 45);
+    if (!out) return;
+    if (this.sample(big ? 'power_line_snap' : 'power_line_spark', out, big ? 0.9 : 0.55, 120)) return;
+    if (big) {
+      // The cable parts like a whip.
+      this.burst(out, 'highpass', 2200, 0.7, 0.09, 1.1, { to: 900 });
+      this.tone(210, 0.3, { type: 'sawtooth', to: 70, gain: 0.2, out });
+    }
+    for (let i = 0; i < (big ? 9 : 4); i++) this.burst(out, 'bandpass', rand(2600, 7000), 2.5, rand(0.012, 0.05), rand(0.3, 0.8), { delay: i * rand(0.012, 0.04) });
+    this.tone(120, big ? 0.34 : 0.13, { type: 'sawtooth', to: 118, gain: 0.13, out });
+  }
+
+  private lastCrackle = 0;
+  /** One pop of a fire, and the breath of it. Called for as long as it burns. */
+  crackle(at: Vector3, heat: number): void {
+    const now = performance.now() / 1000;
+    if (now - this.lastCrackle < 0.09) return;
+    this.lastCrackle = now;
+    const out = this.spot(at, 34);
+    if (!out) return;
+    if (Math.random() < 0.55) this.burst(out, 'bandpass', rand(900, 4200), 3, rand(0.006, 0.03), rand(0.15, 0.6) * heat);
+    if (Math.random() < 0.3) this.burst(out, 'lowpass', rand(260, 420), 0.4, 0.75, 0.2 * heat, { attack: 0.3 });
+  }
+
+  structure(cue: 'chunk' | 'crack' | 'groan' | 'collapse' | 'settle' | 'ledge', at: Vector3, size: number, surface: SurfaceKind = 'concrete'): void {
     const big = cue === 'collapse' || cue === 'settle';
     const out = this.spot(at, big ? 320 : 170);
     if (!out) return;
     const far = at.distanceTo(this.ear) > 45;
     const key = cue === 'collapse' || cue === 'chunk' ? `building_${cue}_${far ? 'far' : 'close'}` : `building_${cue}`;
+    if (cue === 'ledge') {
+      if (this.sample(surface === 'wood' ? 'building_wood_break' : 'building_crack', out, 0.8, 120)) return;
+      for (let i = 0; i < 5; i++) this.burst(out, 'bandpass', rand(400, 1700), 2.4, 0.07, 0.8, { delay: Math.random() * 0.3 });
+      return;
+    }
     if (cue === 'chunk' && !far && surface === 'wood' && this.sample('building_wood_break', out, 0.9, 40)) return;
     if (cue === 'chunk' && !far) this.sample(surface === 'glass' ? 'building_glass_front' : 'building_rebar_twang', out, 0.6, 60);
     if (this.sample(key, out, cue === 'collapse' ? 1.2 : 0.9, 40)) return;
