@@ -173,6 +173,8 @@ class Merge {
       const turn = part.material === 'laundry' ? Math.atan2(m[8] as number, m[0] as number) / 7 : 0;
       const round = (2 * Math.PI) / 7;
       const facing = (u: number): number => { const f = u - Math.floor(u) + turn; return Math.floor(u) + (((f % round) + round) % round); };
+      // A fish keeps the way from the middle of its round, in metres.
+      const swims = part.material === 'fish';
       for (let i = 0; i < count; i++) {
         const x = part.position[i * 3] as number;
         const y = part.position[i * 3 + 1] as number;
@@ -187,7 +189,11 @@ class Merge {
         normal[o * 4] = Math.round(((m[0] as number) * a + (m[8] as number) * c) * 127);
         normal[o * 4 + 1] = Math.round((part.normal[i * 3 + 1] as number) * 127);
         normal[o * 4 + 2] = Math.round(((m[2] as number) * a + (m[10] as number) * c) * 127);
-        if (part.uv) { uv[o * 2] = turn ? facing(part.uv[i * 2] as number) : (part.uv[i * 2] as number); uv[o * 2 + 1] = part.uv[i * 2 + 1] as number; }
+        if (part.uv && swims) {
+          const [du, dv] = [part.uv[i * 2] as number, part.uv[i * 2 + 1] as number];
+          uv[o * 2] = (m[0] as number) * du + (m[8] as number) * dv;
+          uv[o * 2 + 1] = (m[2] as number) * du + (m[10] as number) * dv;
+        } else if (part.uv) { uv[o * 2] = turn ? facing(part.uv[i * 2] as number) : (part.uv[i * 2] as number); uv[o * 2 + 1] = part.uv[i * 2 + 1] as number; }
         if (part.color) for (let k = 0; k < 3; k++) color[o * 4 + k] = Math.round((part.color[i * 3 + k] as number) * 255);
       }
       for (let i = 0; i < part.index.length; i++) index[n + i] = (part.index[i] as number) + v;
@@ -207,10 +213,10 @@ class Merge {
 }
 
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
-const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth|lit|glass|mall_shops|terrazzo|terrazzo_brown|marble_inlay|bay_paver|ice_rink)$/;
+const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth|lit|glass|mall_shops|terrazzo|terrazzo_brown|marble_inlay|bay_paver|ice_rink|aquarium_floor|fish|tank_water)$/;
 const UP = new Vector3(0, 1, 0);
 /** Hall floors run on from block to block however those are turned, so their pattern is laid out by where a point is. Metres one picture covers. */
-const SPREAD: Record<string, number> = { terrazzo: 3, terrazzo_brown: 3, marble_inlay: 4, bay_paver: 3 };
+const SPREAD: Record<string, number> = { terrazzo: 3, terrazzo_brown: 3, marble_inlay: 4, bay_paver: 3, aquarium_floor: 4 };
 const spread = (tile: number) => (shader: { vertexShader: string }): void => {
   shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
     if (abs((mat3(modelMatrix) * normal).y) > 0.5) {
@@ -241,6 +247,13 @@ export class ModelPainter {
     // In the malls the corners of a lamp carry its colour, and the rooms behind the shop windows are one lit picture.
     if (name === 'lit') return new MeshBasicMaterial({ color: new Color().setScalar(0.05 + 2.2 * lamps), vertexColors: true });
     if (name === 'mall_shops') return new MeshBasicMaterial({ map: this.pack.pictures.get('mall_shops_base') ?? null, color: new Color().setScalar(0.07 + 1.25 * lamps), vertexColors: true });
+    if (name === 'fish') {
+      // Lit by the lamps over the tank more than by the hall.
+      const m = new MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, vertexColors: true });
+      m.userData.shaderPatch = this.swim(0.25 + 0.75 * lamps);
+      return m;
+    }
+    if (name === 'tank_water') return new MeshBasicMaterial({ color: new Color().setScalar(0.35 + 1.1 * lamps), vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide, forceSinglePass: true });
     if (name === 'glass') {
       const m = new MeshStandardMaterial({ roughness: 0.04, metalness: 0, vertexColors: true, transparent: true, opacity: 0.13, depthWrite: false, side: DoubleSide, forceSinglePass: true });
       m.envMapIntensity = 2.2;
@@ -310,6 +323,28 @@ export class ModelPainter {
       m.emissiveIntensity = 0.55 * lamps;
     }
     return m;
+  }
+
+  /** Every fish goes round the middle of its shoal, and its tail beats. */
+  private swim(light: number): NonNullable<Material['onBeforeCompile']> {
+    return (shader) => {
+      shader.uniforms.waveTime = this.time;
+      shader.vertexShader = shader.vertexShader.replace('void main() {', `uniform float waveTime;
+        // The way from the middle is in the texture coordinates. One rate for all, or a fish would tear between its own points.
+        vec3 swimTurn(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
+        void main() {`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        float swimAngle = waveTime * 0.13;
+        objectNormal = swimTurn(objectNormal, swimAngle);`).replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+          vec3 off = vec3(uv.x, 0.0, uv.y);
+          float beat = sin(dot(uv, vec2(8.0, 6.5)) + waveTime * 6.0) * 0.014;
+          vec3 moved = off * (1.0 + beat / max(length(uv), 0.6));
+          transformed += swimTurn(moved, swimAngle) - off;
+          transformed.y += 0.05 * sin(waveTime * 0.7 + position.y * 0.9);
+        }`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vColor.rgb * vec3(0.55, 0.85, 1.0) * ${(0.42 * light).toFixed(3)};`);
+    };
   }
 
   /** Two trains of small waves across the canal. */

@@ -42,7 +42,7 @@ export interface Point {
 }
 
 /** What can blow up and whose shape comes with the location's own models. */
-export type ModelVehicle = 'tour_van' | 'delivery_truck' | 'delivery_trike' | 'canal_barge' | 'supply_truck' | 'genset' | 'timber_stack' | 'winch_engine' | 'bus' | 'gas_tank_trailer' | 'motorboat' | 'vinta' | 'bangka' | 'fuel_drums' | 'farm_tractor' | 'display_car' | 'old_sedan' | 'food_cart' | 'food_truck' | 'sedan' | 'city_bus';
+export type ModelVehicle = 'tour_van' | 'delivery_truck' | 'delivery_trike' | 'canal_barge' | 'supply_truck' | 'genset' | 'timber_stack' | 'winch_engine' | 'bus' | 'gas_tank_trailer' | 'motorboat' | 'vinta' | 'bangka' | 'fuel_drums' | 'farm_tractor' | 'display_car' | 'old_sedan' | 'food_cart' | 'food_truck' | 'sedan' | 'city_bus' | 'pump_unit' | 'service_cart';
 /** Middle and half sizes of an upright box in which there is no ground. */
 export interface Gap { x: number; z: number; hx: number; hz: number }
 export interface PlacedModel extends Point { name: string; yaw: number }

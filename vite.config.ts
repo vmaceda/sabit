@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
-const plans = ['abo', 'ali_mall', 'bgc', 'binondo', 'divisoria', 'glorietta', 'laot', 'mall_of_asia', 'megamall', 'palawan', 'terraces', 'treetops', 'vigan'].map((id) => `src/world/stages/data/${id}.json`);
+const plans = ['abo', 'ali_mall', 'bgc', 'binondo', 'divisoria', 'glorietta', 'laot', 'mall_of_asia', 'megamall', 'ocean_park', 'palawan', 'terraces', 'treetops', 'vigan'].map((id) => `src/world/stages/data/${id}.json`);
 
 export default defineConfig({
   base: './',
