@@ -182,21 +182,22 @@ for (const p of stage.props) {
 // Coordinates run over many repeats of a texture. Shrunk to -1..1 they fit in 16 bits; the game's textures repeat UV_SPAN times to make up for it.
 const UV_SPAN = 32;
 /** Rounded a little for a location with more loose shapes than the rest: to 16 mm of a 1 m texture. */
-const COARSE = { abo: 16, laot: 16, palawan: 16, terraces: 16 }[id] ?? 1;
+const COARSE = { abo: 16, laot: 16, palawan: 16, terraces: 16, megamall: 16, ali_mall: 16, glorietta: 16, mall_of_asia: 16 }[id] ?? 1;
 for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
   const uv = p.getAttribute('TEXCOORD_0');
   if (!uv) continue;
-  if (/^(metal|paint|glow|glow_red|lava|dark|rubber|cloth|clay|tower|water|car_paint|chrome|car_glass)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
+  if (/^(metal|paint|glow|glow_red|lava|dark|rubber|cloth|clay|tower|water|car_paint|chrome|car_glass|lit|glass)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
   const a = uv.getArray();
   // Whole repeats can go: only the fraction shows.
   const low = [Math.floor(uv.getMinNormalized([])[0]), Math.floor(uv.getMinNormalized([])[1])];
   const high = uv.getMaxNormalized([]);
   const mid = [0, 1].map((k) => Math.round((low[k] + high[k]) / 2));
   const b = new Int16Array(a.length);
+  const step = p.getMaterial().getName() === 'mall_shops' ? 1 : COARSE;       // a picture must not slide
   for (let i = 0; i < a.length; i++) {
     const v = (a[i] - mid[i % 2]) / UV_SPAN;
     if (Math.abs(v) > 1) throw new Error(`${mesh.getName()}: texture runs over more than ${UV_SPAN * 2} repeats`);
-    b[i] = Math.round((v * 32767) / COARSE) * COARSE;
+    b[i] = Math.round((v * 32767) / step) * step;
   }
   p.setAttribute('TEXCOORD_0', out.createAccessor().setType('VEC2').setArray(b).setNormalized(true).setBuffer(buffer));
 }

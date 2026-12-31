@@ -1,0 +1,96 @@
+"""SABIT: Megamall. White halls with a coloured stripe pattern of its own, three floors of shops, an ice rink in the middle.
+
+    python sabit_megamall.py --props all DIR
+    python sabit_megamall.py --block NAME DIR
+"""
+import math
+import os
+import sys
+
+import numpy as np
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+import sabit_divisoria as sd  # noqa: E402
+import sabit_malls as ml  # noqa: E402
+import sabit_mall_props as mp  # noqa: E402
+from sabit_malls import METAL, PAINT, GLASS, GLOW, WHITE, STEEL, WARM, COOL, block3, coarse, lin, rnd  # noqa: E402
+
+SMALL, LARGE = ('ceiling_grid',), (ml.SHOPS, 'barcode_panel')
+TILE = ml.tiles('terrazzo', 'barcode_panel', 'ceiling_grid', 'ice_rink', 'wood_veneer', 'narra_wood')
+STYLE = dict(wall='mall_wall', storey=4.5, floors=3, roofed=True, lid=15.7, ground='terrazzo', ground_tint=np.array((0.95, 0.95, 0.95)), side='barcode_panel', side_tint=(1.0, 1.0, 1.0), band=PAINT, band_tint=(0.74, 0.735, 0.72),
+             pier=PAINT, pier_tint=(0.80, 0.795, 0.78), skirt=METAL, skirt_tint=STEEL * 0.8, edge=np.array((0.82, 0.82, 0.80)), bar=STEEL * 0.9, wood='wood_veneer', wood_tint=(1.7, 1.55, 1.3), sign_mat=METAL, sign_tint=np.array((0.09, 0.09, 0.095)),
+             ceil='ceiling_grid', ceil_tint=(1, 1, 1), lamp=COOL, lamp_r=0.10, room=np.array((1.0, 0.95, 0.86)), rail='glass', sky_tint=(0.72, 0.86, 0.95), frame=np.array((0.82, 0.83, 0.84)), light=(1.0, 0.95, 0.88), top=PAINT, top_tint=(0.4, 0.4, 0.4))
+
+
+def megamall_material(name):
+    return ml.material(name, 'megamall')
+
+
+class MegamallModel(sd.DivisoriaModel):
+    @staticmethod
+    def material(name):
+        return megamall_material(name)                     # looked up each time: the kit builder puts bare materials here
+
+
+MODEL = 'MegamallModel'
+
+
+def own(m, data, items, plan):
+    """The rink."""
+    ice = [i for i in items if i['material'] == 'ice']
+    if not ice:
+        return set()
+    i, L = ice[0], coarse(m)
+    boards = [b for b in items if b['material'] == 'rail_glass' and min(b['w'], b['d']) > 0.1]
+    x0, x1, z0, z1, y = i['x'] - i['w'] / 2, i['x'] + i['w'] / 2, i['z'] - i['d'] / 2, i['z'] + i['d'] / 2, i['y'] + i['h'] / 2 + 0.004
+    ml.flat(m, 'ice_rink', x0, x1, z0, z1, y, (1, 1, 1))
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    for x, w, c in ((cx, 0.14, '#b8322c'), (cx - 5.2, 0.14, '#2c5a9a'), (cx + 5.2, 0.14, '#2c5a9a')):
+        ml.flat(m, PAINT, x - w / 2, x + w / 2, z0 + 0.3, z1 - 0.3, y + 0.004, lin(c) * 0.7 + 0.15)
+    ml.annulus(m, PAINT, cx, cz, 2.0, 2.08, y + 0.005, (48, 24, 12)[L], lin('#2c5a9a') * 0.7 + 0.15)
+    colours = [lin(c) for c in ('#d8392f', '#e8a02c', '#2f8a5a', '#24539a', '#7a3f8f')]
+    for b in boards:                                                         # white boards with a yellow kick strip, glass on top
+        long_x = b['w'] > b['d']
+        n = max(b['w'], b['d'])
+        m.push(b['x'], 0, b['z'], 0 if long_x else math.pi / 2)
+        block3(m, PAINT, -n / 2, n / 2, 0, 0.78, -0.08, 0.08, WHITE * 1.05, bevel=0.012 if L == 0 else 0)
+        block3(m, PAINT, -n / 2 - 0.004, n / 2 + 0.004, 0.02, 0.16, -0.085, 0.085, lin('#e0b02c'))
+        block3(m, PAINT, -n / 2, n / 2, 0.78, 0.83, -0.10, 0.10, lin('#24539a'), bevel=0.01 if L == 0 else 0)
+        ml.quad(m, GLASS, -n / 2, n / 2, 0.83, 1.7, 0, (0.8, 0.92, 0.95))
+        if L < 2:
+            k = max(1, round(n / 1.8))
+            for q in range(k + 1):
+                u = -n / 2 + n * q / k
+                block3(m, METAL, u - 0.02, u + 0.02, 0.83, 1.72, -0.03, 0.03, STEEL * 1.3)
+            for q in range(k):                                               # coloured stripes, the mall's own pattern
+                for s in range(5):
+                    u = -n / 2 + n * (q + 0.5) / k - 0.35 + s * 0.14
+                    for f in (0, 1):
+                        m.push(0, 0, 0, f * math.pi)
+                        ml.quad(m, PAINT, u - 0.05, u + 0.05, 0.24, 0.24 + 0.2 + 0.28 * rnd(q, s), 0.0815, colours[s])
+                        m.pop()
+        m.pop()
+    return {id(q) for q in (*ice, *boards)}
+
+
+PROPS = {
+    'kiosk': ('solid', mp.kiosk(PAINT, (0.8, 0.79, 0.76), '#24539a', (0.85, 0.85, 0.83), 'PHONE CASES AND CHARMS')),
+    'marble_bench': ('solid', lambda m: mp.bench(m, PAINT, (0.72, 0.71, 0.69), mp.WOOD, mp.OAK, back=False)),
+    'planter_box': ('solid', mp.planter_box(PAINT, (0.78, 0.775, 0.76), STEEL * 1.2)),
+    'sale_bin': ('solid', mp.p_sale_bin),
+    'mannequin_group': ('breaks', mp.p_mannequin_group), 'perfume_case': ('breaks', mp.p_perfume_case), 'arcade_cabinet': ('breaks', mp.arcade()), 'popcorn_cart': ('breaks', mp.p_popcorn_cart),
+    'sale_banner': ('hangs', mp.p_sale_banner), 'hanging_sign': ('hangs', mp.p_hanging_sign),
+    'display_car': ('explodes', mp.car('#8f1512')), 'food_cart': ('explodes', mp.food_cart()),
+}
+EYES = dict(landmark=[((-15, 7.0, -9.5), (6, 0.5, 2), 20), ((9, 6.3, 9.6), (-6, 1, -4), 20)])
+SHEET = dict(title='MEGAMALL', under='Two times of day: a busy open day, and closing time.', times=dict(open_day='Daylight through the glass roof', closing_time='Half the lamps out, shops shutting'),
+             layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32)], views={}, close_time='open_day', close=[])
+ml.setup(globals(), 'megamall')
+block, lights, stopper, prop, horizon = (globals()[k] for k in ('block', 'lights', 'stopper', 'prop', 'horizon'))
+
+if __name__ == '__main__':
+    import sabit_wild_views
+    sabit_wild_views.main(sys.modules[__name__], 'megamall')

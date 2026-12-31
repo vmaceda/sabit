@@ -28,17 +28,19 @@ import sabit_vehicles as sv  # noqa: E402
 
 SHARE = (1.0, 0.5, 0.15)                      # of the triangles, near to far
 NEAR, PROP = 25000, 3000
-VEHICLES = {**{k: 24000 for k in ('supply_truck', 'tour_van', 'delivery_truck', 'canal_barge', 'bus')}, 'gas_tank_trailer': 14000, 'buried_car': 9500}
+VEHICLES = {**{k: 24000 for k in ('supply_truck', 'tour_van', 'delivery_truck', 'canal_barge', 'bus')}, 'gas_tank_trailer': 14000, 'buried_car': 9500, 'display_car': 14000, 'old_sedan': 14000, 'food_truck': 18000}
 # Tints go above 1 in Blender. In the game they may not, so the textures are made brighter by this much and the tints darker.
 GAIN = {'adobe_block': 1.25, 'lime_plaster': 1.0, 'dark_timber': 2.6, 'capiz_shell': 1.0, 'clay_roof_tile': 1.35, 'cobble_wet': 1.0, 'rampart_grass': 1.0, 'leaf_cards': 1.0}
 CARDS = (si.LEAF, 'rice_seedling')               # pictures of leaves with holes
 GAINS = {'laot': {'driftwood_plank': 1.2, 'nipa_wall': 1.1}, 'palawan': {'karst_limestone': 1.2, 'driftwood_plank': 1.15, 'nipa_wall': 1.1},
+         'megamall': {'wood_veneer': 1.7, 'narra_wood': 2.1}, 'ali_mall': {'narra_wood': 1.5}, 'glorietta': {'narra_wood': 2.1, 'plaster_sand': 1.05}, 'mall_of_asia': {'narra_wood': 2.1, 'stucco_cream': 1.05},
          'terraces': {'rice_seedling': 1.2, 'driftwood_plank': 1.15, 'thatch_cogon': 1.1, 'leaf_cards': 1.1},
          'abo': {'scorched_plaster': 1.6, 'adobe_block': 1.25, 'volcanic_ash': 1.1, 'lava_rock': 1.5, 'dark_timber': 2.6}, 'binondo': {'deco_plaster': 1.3, 'glazed_tile': 1.1}, 'divisoria': {'viaduct_concrete': 1.0}, 'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
 SETS = list(GAIN)
 SIDE = 'NESW'
 SAME = {'capiz_unlit': 'capiz_shell'}         # materials that differ in Blender and share a texture set in the game
 LIT = {si.GLOW: [1, 0.72, 0.4], 'glow_red': [1, 0.13, 0.07], 'lava': [1, 0.35, 0.08]}      # what shines by itself
+UNLIT = ('lit', 'mall_shops')                 # shown in the colour of their corners, times their picture: lamps, and lit rooms behind glass
 SURVEY = None
 P, NAMES = si, ('Model', 'material')          # the location's own module, and what its mesh builder and material function are called
 
@@ -56,7 +58,7 @@ def use(location):
     mine = [s['name'] for s in brief['textures']]
     # Eight sets at most, unless a location says otherwise: the location's own first. lime_plaster stands in for nothing once a location brings its own wall.
     order = [s for s in have if s in mine] + [s for s in have if s not in mine and s != 'lime_plaster']
-    SETS = order[:getattr(P, 'MOST_SETS', 8)]
+    SETS = order[:getattr(P, 'MOST_SETS', 8)] + list(getattr(P, 'PICTURES', {}))      # a picture has one sheet of its own and no relief
     GAIN = GAINS.get(location, {})
 
 
@@ -222,7 +224,7 @@ def plain(name):
     if name in LIT:
         b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = (*LIT[name], 1), 1.0
     sv.surface(b, name)
-    m.use_backface_culling = name not in (*CARDS, si.CLOTH)
+    m.use_backface_culling = name not in (*CARDS, si.CLOTH, 'glass')
     return m
 
 
@@ -323,6 +325,9 @@ def save(path, up='../'):
         pbr['baseColorFactor'] = [1, 1, 1, 1]
         if s in SETS:
             pbr['baseColorTexture'] = {'index': tex(f'{up}textures/{s}_base.webp')}
+            if s in UNLIT:
+                m['extensions'] = {'KHR_materials_unlit': {}}
+                continue
             if s in CARDS:
                 m.update(alphaMode='MASK', alphaCutoff=0.45, doubleSided=True)
                 pbr.update(roughnessFactor=0.6, metallicFactor=0)
@@ -332,6 +337,13 @@ def save(path, up='../'):
             m['normalTexture'] = {'index': tex(f'{up}textures/{s}_normal.webp')}
         if s in LIT:
             m['emissiveFactor'] = LIT[s]
+        if s in UNLIT:
+            m['extensions'] = {'KHR_materials_unlit': {}}
+        if s == 'glass':
+            m.update(alphaMode='BLEND', doubleSided=True)
+            pbr.update(baseColorFactor=[1, 1, 1, 0.16], roughnessFactor=0.04, metallicFactor=0)
+    if any('KHR_materials_unlit' in m.get('extensions', {}) for m in j.get('materials', [])):
+        j.setdefault('extensionsUsed', []).append('KHR_materials_unlit')
     if images:
         j['images'] = [{'uri': f, 'mimeType': 'image/webp'} for f in images]
         j['textures'] = textures
@@ -580,6 +592,12 @@ def textures(folder):
     os.makedirs(os.path.join(folder, 'textures'), exist_ok=True)
     total = 0
     for s in SETS:
+        if s in getattr(P, 'PICTURES', {}):
+            f = os.path.join(folder, 'textures', f'{s}_base.webp')
+            Image.open(os.path.join(HERE, '..', 'textures', P.PICTURES[s], f'{P.PICTURES[s]}_basecolor.jpg')).convert('RGB').save(f, quality=80, method=6)
+            total += os.path.getsize(f)
+            print('KIT', s, os.path.getsize(f), flush=True)
+            continue
         side = (512, 512) if s in getattr(P, 'SMALL', ()) else (1024, 1024)
         full = 2048 if s in getattr(P, 'LARGE', ()) else 1024                                    # a sheet of lettering keeps its colours sharp
         src = os.path.join(HERE, '..', 'textures', s, s)
@@ -649,7 +667,7 @@ def pack(K, folder, notes):
             c[i['color'].lower()] = c.get(i['color'].lower(), 0) + 1
     out = dict(
         location=K['location'], name=K['name'], units='metres, Y up, north is -Z, yaw in radians, anticlockwise from above. A vehicle is kind, x, z, yaw, and its height where that is not 0', cell_m=K['cell'], cells=[5, 5],
-        textures=[dict(name=s, size=1024, tile_m=P.TILE[s], files=[f'textures/{s}_{k}.webp' for k in (('base',) if s == si.LEAF else ('base', 'normal', 'orm'))]) for s in SETS],
+        textures=[dict(name=s, size=1024, tile_m=P.TILE[s], files=[f'textures/{s}_{k}.webp' for k in (('base',) if s == si.LEAF or s in UNLIT else ('base', 'normal', 'orm'))]) for s in SETS],
         modules=mods, pieces=[dict(name=n, file=f'{n}.glb', triangles=f['triangles'], collision_shapes=f['collision'], bytes=f['bytes']) for n, f in facts['pieces'].items()],
         props=[dict(name=n, file=f'props/{n}.glb', does=f['does'], size_m=f['size'], footprint_m=K['footprint'].get(n), triangles=f['triangles'], bytes=f['bytes']) for n, f in facts['props'].items()],
         vehicles=[dict(name=n, file=f'../../vehicles/{n}.glb', size_m=s) for n, s in (('jeepney', [2.0, 2.6, 6.0]), ('tricycle', [1.9, 1.9, 1.9]))] if P is si else
