@@ -210,7 +210,7 @@ for (const a of out.getRoot().listAccessors()) a.setBuffer(buffer);
 for (const b of out.getRoot().listBuffers()) if (b !== buffer) b.dispose();
 await out.transform(prune({ keepAttributes: true }), dedup({ keepUniqueNames: true }), weld());
 /** Drifts are finer than they need to be where they lie smooth. Their rims stay as they are, or the blocks would gape. */
-const SMOOTH = { abo: /^volcanic_ash$/, laot: /^water$/, palawan: /^(coral_sand|water)$/, terraces: /^trodden_earth$/, treetops: /^none$/ }[id];
+const SMOOTH = { abo: /^volcanic_ash$/, laot: /^water$/, palawan: /^(coral_sand|water)$/, terraces: /^trodden_earth$/, treetops: /^none$/, manila_zoo: /^none$/ }[id];
 if (SMOOTH) {
   await MeshoptSimplifier.ready;
   /** Rock cut by the weather keeps more of its shape. */
@@ -221,7 +221,7 @@ if (SMOOTH) {
     const drift = SMOOTH.test(p.getMaterial().getName());
     if (c) {                                               // shades a little apart become the same: that packs far better
       const top = c.getNormalized() ? (c.getArray() instanceof Uint16Array ? 65535 : 255) : 1;
-      const steps = drift ? 32 : { laot: 17, palawan: 17, treetops: 17 }[id] ?? 51;      // fewer shades where there are many loose boards and leaves: each has one of its own
+      const steps = drift ? 32 : { laot: 17, palawan: 17, treetops: 17, manila_zoo: 17 }[id] ?? 51;      // fewer shades where there are many loose boards and leaves: each has one of its own
       const shades = c.getArray().map((v) => { const q = Math.min(1, Math.round((v / top) * steps) / steps); return top === 1 ? q : Math.round(q * top); });
       c.setArray(shades);
     }

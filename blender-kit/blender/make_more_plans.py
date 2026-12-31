@@ -511,15 +511,25 @@ class Zoo(Place):
         t = 0.35
         for r in ((x0, x1, z0, z0 + t), (x0, x1, z1 - t, z1), (x0, x0 + t, z0, z1), (x1 - t, x1, z0, z1)):
             b.box('rockwork', r[0], r[1], 0, 1.1, r[2], r[3])
-        slab(b, p, 'viewing_glass', 1.1, 2.6, -0.12, 'glass')
+        slab(b, p, 'viewing_glass', 1.1, 2.6, 0.08, 'glass', off=-0.22)
         fx, fz, dx, dz = front(p, -1.4)
         L = (z1 - z0) if dx else (x1 - x0)
         w, d = (2.4, L) if dx else (L, 2.4)
         b.box('timber', fx - w / 2, fx + w / 2, 3.3, 3.5, fz - d / 2, fz + d / 2, solid='wood')     # the deck
-        for sx in (-1, 1):
-            for sz in (-1, 1):
-                b.post('timber', fx + sx * (w / 2 - 0.25), fz + sz * (d / 2 - 0.25), 0.14, 0, 6.6, solid='wood')
-        b.box('thatch', fx - w / 2, fx + w / 2, 6.6, 6.8, fz - d / 2, fz + d / 2, solid='wood')
+        n = max(1, round((L - 0.5) / 4.2))                      # a post every four metres, or the deck would sag
+        for q in range(n + 1):
+            t = (L / 2 - 0.25) * (2 * q / n - 1)
+            for e in (-1, 1):
+                b.post('timber', fx + (e * 0.95 if dx else t), fz + (t if dx else e * 0.95), 0.14, 0, 6.6, solid='wood')
+        b.roof('thatch', fx - w / 2, fx + w / 2, 6.6, fz - d / 2, fz + d / 2, 1.1, 'z' if dx else 'x', over=0.0, solid='wood')
+        for n in (0, 1):                                        # rails at the back and at both ends; the front is open to land on
+            e = -1 if n else 1
+            if dx:
+                b.box('timber', fx - w / 2, fx + w / 2, 3.5, 4.5, fz + e * (d / 2 - 0.05) - 0.04, fz + e * (d / 2 - 0.05) + 0.04, solid='wood')
+            else:
+                b.box('timber', fx + e * (w / 2 - 0.05) - 0.04, fx + e * (w / 2 - 0.05) + 0.04, 3.5, 4.5, fz - d / 2, fz + d / 2, solid='wood')
+        bx, bz = fx - dx * (w / 2 - 0.05), fz - dz * (d / 2 - 0.05)
+        b.box('timber', bx - (0.04 if dx else w / 2), bx + (0.04 if dx else w / 2), 3.5, 4.5, bz - (d / 2 if dx else 0.04), bz + (d / 2 if dx else 0.04), solid='wood')
         b.perch(fx, 3.5, fz)
         gx, gz, _, _ = front(p, 0.25)
         b.hook(gx, 6.5, gz)
@@ -544,6 +554,27 @@ class Zoo(Place):
                 s.house(b, p)
             else:
                 s.pen(b, p)
+
+    def shelter(s, b):
+        b.box('timber', -9.5, 9.5, 3.4, 3.6, -10.5, -3.6, solid='wood')
+        b.roof('thatch', -9.5, 9.5, 3.6, -10.5, -3.6, 2.2, over=0.0, solid='wood')
+        for x in (-9.2, -4.6, 4.6, 9.2):
+            b.post('timber', x, -4, 0.2, 0, 3.4, solid='wood')
+
+    def dress(s, b, sides):
+        """The houses are low: a timber gateway at each end of their walks carries the high hooks."""
+        super().dress(b, sides)
+        if b.d['role'] not in ('dense', 'base'):
+            return
+        for k, (sx, sz) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+            if sides[k] == 'wall':
+                continue
+            w, t = {'road': 6.85, 'path': 1.95}[sides[k]], 13.7
+            for e in (-1, 1):
+                b.post('timber', sx * t + (e * w if sz else 0), sz * t + (e * w if sx else 0), 0.16, 0, 7.3, solid='wood')
+                b.hook(sx * t + (e * w * 0.5 if sz else 0), 6.35, sz * t + (e * w * 0.5 if sx else 0))
+            a, c = (w + 0.5, 0.11) if sz else (0.11, w + 0.5)
+            b.box('timber', sx * t - a, sx * t + a, 6.7, 6.95, sz * t - c, sz * t + c, solid='wood')
 
     def over(s, b):
         b.box('plaster', -2.4, 2.4, 3.6, 5.4, -7, 7)

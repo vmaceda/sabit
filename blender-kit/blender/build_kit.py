@@ -28,7 +28,7 @@ import sabit_vehicles as sv  # noqa: E402
 
 SHARE = (1.0, 0.5, 0.15)                      # of the triangles, near to far
 NEAR, PROP = 25000, 3000
-VEHICLES = {'city_bus': 24000, 'sedan': 14000, **{k: 24000 for k in ('supply_truck', 'tour_van', 'delivery_truck', 'canal_barge', 'bus')}, 'gas_tank_trailer': 14000, 'buried_car': 9500, 'display_car': 14000, 'old_sedan': 14000, 'food_truck': 18000, 'service_cart': 12000, 'pump_unit': 10000}
+VEHICLES = {'city_bus': 24000, 'sedan': 14000, **{k: 24000 for k in ('supply_truck', 'tour_van', 'delivery_truck', 'canal_barge', 'bus')}, 'gas_tank_trailer': 14000, 'buried_car': 9500, 'display_car': 14000, 'old_sedan': 14000, 'food_truck': 18000, 'service_cart': 12000, 'pump_unit': 10000, 'tram_cart': 12000}
 # Tints go above 1 in Blender. In the game they may not, so the textures are made brighter by this much and the tints darker.
 GAIN = {'adobe_block': 1.25, 'lime_plaster': 1.0, 'dark_timber': 2.6, 'capiz_shell': 1.0, 'clay_roof_tile': 1.35, 'cobble_wet': 1.0, 'rampart_grass': 1.0, 'leaf_cards': 1.0}
 CARDS = (si.LEAF, 'rice_seedling')               # pictures of leaves with holes
@@ -57,7 +57,7 @@ def use(location):
     have = [s for s in P.TILE if os.path.isdir(os.path.join(HERE, '..', 'textures', s))]
     mine = [s['name'] for s in brief['textures']]
     # Eight sets at most, unless a location says otherwise: the location's own first. lime_plaster stands in for nothing once a location brings its own wall.
-    order = [s for s in have if s in mine] + [s for s in have if s not in mine and s != 'lime_plaster']
+    order = [s for s in have if s in mine] + [s for s in have if s not in mine and (s != 'lime_plaster' or getattr(P, 'KEEP_LIME', False))]
     SETS = order[:getattr(P, 'MOST_SETS', 8)] + list(getattr(P, 'PICTURES', {}))      # a picture has one sheet of its own and no relief
     GAIN = GAINS.get(location, {})
 
