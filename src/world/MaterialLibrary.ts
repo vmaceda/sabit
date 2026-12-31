@@ -21,6 +21,7 @@ export class MaterialLibrary {
   readonly asphalt: MeshStandardMaterial;
   readonly puddles: Texture;
   /** Share of the puddles that hold water. Shared by every wet material and by the reflections. */
+  /** Share of the puddles that hold water. Below zero there are none: then it is how much a polished floor mirrors. */
   readonly wetness = { value: 1 };
   readonly paver: MeshStandardMaterial;
   readonly paint: MeshStandardMaterial;
@@ -106,7 +107,7 @@ export class MaterialLibrary {
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', 'uniform sampler2D tPuddles;\nuniform float wetness;\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
-          float wet = texture2D(tPuddles, vMapUv * ${(tile / PUDDLE_TILE).toFixed(6)}).r * wetness;
+          float wet = texture2D(tPuddles, vMapUv * ${(tile / PUDDLE_TILE).toFixed(6)}).r * max(wetness, 0.0);
           diffuseColor.rgb *= mix(1.0, 0.36, wet);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.035, wet);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wet));');
@@ -122,7 +123,7 @@ export class MaterialLibrary {
         .replace('void main() {', 'uniform sampler2D tPuddles;\nuniform float wetness;\nvoid main() {')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 stand = cameraPosition - vViewPosition * mat3(viewMatrix);
-          float wet = abs(stand.y) < 0.08 ? texture2D(tPuddles, stand.xz * ${(1 / PUDDLE_TILE).toFixed(6)}).r * wetness : 0.0;
+          float wet = abs(stand.y) < 0.08 ? texture2D(tPuddles, stand.xz * ${(1 / PUDDLE_TILE).toFixed(6)}).r * max(wetness, 0.0) : 0.0;
           diffuseColor.rgb *= mix(1.0, 0.42, wet);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.035, wet);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wet));');

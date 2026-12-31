@@ -70,6 +70,8 @@ export interface PremadeOptions {
   /** There is water wherever a block has no floor: nobody can walk there, and up to this many boats of these kinds lie in it. */
   gaps?: { boats: PlacedVehicle['kind'][]; most: number; sea: number };
   hookHeight?: number;
+  /** Corners of up to this many walkable cells may be cut off by what stands there. */
+  pocket?: number;
   /** Props on top of those the blocks bring, by block. */
   more?: Record<string, [string, number, number, number, number][]>;
 }
@@ -90,7 +92,7 @@ export function premade(o: PremadeOptions): Location {
     footprint: Object.fromEntries(Object.entries(data.props).map(([k, p]) => [k, p.size])),
     ...(o.water === undefined ? {} : { water: o.water }),
     ...(o.hookHeight === undefined ? {} : { hookHeight: o.hookHeight }),
-    ...(o.gaps ? { pocket: 16 } : {}),
+    ...(o.gaps || o.pocket ? { pocket: o.pocket ?? 16 } : {}),
     models: true,
     assemble: (k, layout) => assemble(k, layout, o),
   };

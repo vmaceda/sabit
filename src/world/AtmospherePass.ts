@@ -143,13 +143,15 @@ void main() {
     vec3 v = wp - camPos;
     float dist = length(v);
     if (abs(wp.y) < 0.05 && dist < 90.0) {
-      float wet = texture2D(tPuddles, wp.xz / ${PUDDLE_TILE.toFixed(1)}).r * wetness;
+      float wet = texture2D(tPuddles, wp.xz / ${PUDDLE_TILE.toFixed(1)}).r * max(wetness, 0.0);
+      // Below zero: no puddles, a polished floor instead.
+      float polish = max(-wetness, 0.0);
       v /= dist;
-      vec3 nrm = normalize(vec3(sin(wp.x * 5.1 + time * 1.7) * 0.012, 1.0, cos(wp.z * 4.7 - time * 1.4) * 0.012));
+      vec3 nrm = polish > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(sin(wp.x * 5.1 + time * 1.7) * 0.012, 1.0, cos(wp.z * 4.7 - time * 1.4) * 0.012));
       vec3 r = reflect(v, nrm);
       float fres = 0.04 + 0.96 * pow(1.0 - max(0.0, -dot(v, nrm)), 4.0);
       // Damp asphalt keeps a faint, broken reflection outside the puddles.
-      float strength = mix(0.18 * wetness, 1.0, wet) * clamp(fres * 1.35 + 0.1, 0.0, 1.0) * smoothstep(90.0, 60.0, dist);
+      float strength = mix(max(0.18 * wetness, polish), 1.0, wet) * clamp(fres * 1.35 + 0.1, 0.0, 1.0) * smoothstep(90.0, 60.0, dist);
       if (strength > 0.02) {
         float t = 0.25; float stepLen = 0.35;
         vec3 hit = vec3(0.0); float found = 0.0;

@@ -202,8 +202,17 @@ class Merge {
 }
 
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
-const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth)$/;
+const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth|lit|glass|mall_shops|terrazzo|terrazzo_brown|marble_inlay|bay_paver|ice_rink)$/;
 const UP = new Vector3(0, 1, 0);
+/** Hall floors run on from block to block however those are turned, so their pattern is laid out by where a point is. Metres one picture covers. */
+const SPREAD: Record<string, number> = { terrazzo: 3, terrazzo_brown: 3, marble_inlay: 4, bay_paver: 3 };
+const spread = (tile: number) => (shader: { vertexShader: string }): void => {
+  shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+    if (abs((mat3(modelMatrix) * normal).y) > 0.5) {
+      vec2 lie = (modelMatrix * vec4(position, 1.0)).xz / ${tile.toFixed(2)};
+      vMapUv = lie; vNormalMapUv = lie; vRoughnessMapUv = lie; vMetalnessMapUv = lie;
+    }`);
+};
 const matrixOf = (m: { x: number; y: number; z: number; yaw: number }): Matrix4 => new Matrix4().makeRotationAxis(UP, m.yaw).setPosition(m.x, m.y, m.z);
 
 /** Puts the models of a location in place: one mesh per material and cell, in three levels of detail. */
@@ -223,6 +232,14 @@ export class ModelPainter {
     if (name === 'glow' || name === 'glow_red') {
       const c = name === 'glow' ? new Color(1, 0.62, 0.3) : new Color(1, 0.1, 0.05);
       return new MeshBasicMaterial({ color: c.multiplyScalar(0.7 + 2.1 * lamps), vertexColors: true });
+    }
+    // In the malls the corners of a lamp carry its colour, and the rooms behind the shop windows are one lit picture.
+    if (name === 'lit') return new MeshBasicMaterial({ color: new Color().setScalar(0.05 + 2.2 * lamps), vertexColors: true });
+    if (name === 'mall_shops') return new MeshBasicMaterial({ map: this.pack.pictures.get('mall_shops_base') ?? null, color: new Color().setScalar(0.07 + 1.25 * lamps), vertexColors: true });
+    if (name === 'glass') {
+      const m = new MeshStandardMaterial({ roughness: 0.04, metalness: 0, vertexColors: true, transparent: true, opacity: 0.13, depthWrite: false, side: DoubleSide, forceSinglePass: true });
+      m.envMapIntensity = 2.2;
+      return m;
     }
     if (name === 'lava') {
       const m = new MeshBasicMaterial({ vertexColors: true });
@@ -256,7 +273,12 @@ export class ModelPainter {
     if (name === 'volcanic_ash') m.normalScale.multiplyScalar(0.38);
     if (name === 'coral_sand' || name === 'trodden_earth') m.normalScale.multiplyScalar(0.55);
     if (name === 'tarp_blue' || name === 'sail_striped') m.side = DoubleSide;
-    if (name === 'narra_wood') m.userData.shaderPatch = rooms(lamps);
+    if (name === 'narra_wood' && !this.pack.pictures.has('mall_shops_base')) m.userData.shaderPatch = rooms(lamps);
+    const tile = SPREAD[name];
+    if (tile) {
+      const [lay, puddles] = [spread(tile), look.wet > 0 ? this.mats.puddlesInPlace() : null];
+      m.userData.shaderPatch = (shader: Parameters<ReturnType<MaterialLibrary['puddlesInPlace']>>[0]) => { lay(shader); puddles?.(shader); };
+    }
     if (name === 'rain_asphalt' || name === 'market_floor_wet') {
       // Seen flat along the street, its full relief would look like a ploughed field.
       m.normalScale.multiplyScalar(0.4);
@@ -456,7 +478,7 @@ export class ModelPainter {
       mesh.geometry.computeBoundingBox();
       min.min((mesh.geometry.boundingBox as { min: Vector3 }).min);
       max.max((mesh.geometry.boundingBox as { max: Vector3 }).max);
-      mesh.receiveShadow = !/^(glow|lava)/.test(name);
+      mesh.receiveShadow = !/^(glow|lava|lit|glass|mall_shops)/.test(name);
       mesh.castShadow = shadows && name === 'leaf_cards';
       g.add(mesh);
     }

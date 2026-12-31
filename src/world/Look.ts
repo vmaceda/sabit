@@ -25,11 +25,15 @@ export interface Look {
   air: { density: number; ambient: RGB; sun: number; far: string; farDensity: number };
   /** Share of the puddles that hold water, 0..1. */
   wet: number;
+  /** How much a polished floor mirrors, 0..1. Not together with puddles. */
+  polish?: number;
   environment: number;
   /** Street lamps, 0 (off) to about 1. Left out: off. */
   lamps?: number;
   /** How hard it rains, 0..1. */
   rain?: number;
+  /** Rain on a roof: heard, not seen. */
+  drumming?: number;
   /** Height of the waves on open water, 1 for a sheltered canal. */
   waves?: number;
   /** How thick the ash falls, 0..1, and how many of its flakes still glow. */

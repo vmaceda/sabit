@@ -1,7 +1,7 @@
 import { type Material, Mesh, type Object3D, type Texture, Vector3 } from 'three';
 import { BOT_NAMES, type BotKind, BotManager, type Down, PROTECTION } from '../ai/BotManager';
 import { BotModel } from '../ai/BotModel';
-import { CommentatorSystem } from '../audio/CommentatorSystem';
+import { CommentatorSystem, type Cue } from '../audio/CommentatorSystem';
 import { MusicPlayer } from '../audio/MusicPlayer';
 import { type Ground, ProceduralAudio } from '../audio/ProceduralAudio';
 import { Engine } from '../core/Engine';
@@ -32,7 +32,7 @@ import { type District, ManilaDistrictBuilder } from '../world/ManilaDistrictBui
 import type { StageModels } from '../world/stages/StageModels';
 import { VehicleSystem } from '../world/VehicleSystem';
 import { MaterialLibrary } from '../world/MaterialLibrary';
-import { Match, type MatchCue, PLAYER, TEAMS } from './Match';
+import { Match, PLAYER, TEAMS } from './Match';
 import { pickSpawn } from './Spawns';
 import { FIXED, type StageChoice, address, fromAddress, newSeed, pickStage } from './Stages';
 import { Accolades } from './Accolades';
@@ -99,6 +99,12 @@ export class Game {
   private spawnedAt: Vector3 | undefined;
   private boardFor = 0;
   private lastCountdownSec = -1;
+  /** For the announcer: the player's kills in the blast being worked out, who dropped the player last, how far the side was behind, how long nobody has scored. */
+  private blastKills = 0;
+  private nemesis: number | null = null;
+  private behind = 0;
+  private quiet = 0;
+  private halved = false;
   private wasProtected = false;
   private boardOpen = false;
   /** Fighter behind the damage the player is about to take, and what with. */
@@ -186,7 +192,10 @@ export class Game {
     this.music.unlock();
     const to = this.destination(mode, fresh);
     if (to.id === this.stage.id && to.seed === this.stage.seed) this.begin(mode);
-    else void this.travel(to, mode);
+    else {
+      if (this.state !== 'title') this.commentator.cue('nextMatch');
+      void this.travel(to, mode);
+    }
   }
 
   private destination(mode: GameMode, fresh: boolean): StageChoice {
@@ -206,7 +215,7 @@ export class Game {
     this.hud.root.hidden = true;
     // Asked for now, while the click still counts.
     this.input.requestLock();
-    const name = to.id === FIXED ? 'Metro Manila' : to.id.charAt(0).toUpperCase() + to.id.slice(1);
+    const name = to.id === FIXED ? 'Metro Manila' : to.id.split('_').map((w) => (w === 'of' ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
     this.travelScreen.replaceChildren(el('span', 'boot-board', { text: name.toUpperCase() }), el('span', '', { text: 'Laying out the streets' }));
     this.travelScreen.hidden = false;
     this.audio.matchCue('stage_reveal');
@@ -244,8 +253,8 @@ export class Game {
     this.streets = [];
     this.vehicles.load(district.vehicles);
     this.bots.enterDistrict(district);
-    mats.wetness.value = district.look.wet;
-    this.audio.rain = district.look.rain ?? 0;
+    mats.wetness.value = district.look.polish ? -district.look.polish : district.look.wet;
+    this.audio.rain = district.look.rain ?? district.look.drumming ?? 0;
     engine.scene.add(district.group);
     this.dress();
     engine.registerScene();
@@ -323,6 +332,9 @@ export class Game {
     this.touch.setScores(!!this.match);
     this.boardFor = 0;
     this.lastCountdownSec = -1;
+    this.nemesis = null;
+    this.behind = this.quiet = 0;
+    this.halved = false;
     this.wasProtected = false;
     this.boardOpen = false;
     this.lastSpawn.clear();
@@ -654,8 +666,14 @@ export class Game {
   private versus(m: Match, world: number, real: number): void {
     const { due, cues } = m.tick(real, world);
     this.call(cues);
+    this.quiet += real;
+    if (!m.over && this.quiet > 40) {
+      this.quiet = 0;
+      this.commentator.cue('comeOn');
+    }
     const sec = Math.ceil(m.timeLeft);
     if (!m.over && sec <= 10 && sec > 0 && sec !== this.lastCountdownSec) {
+      if (sec === 10) this.commentator.cue('tenSeconds');
       this.lastCountdownSec = sec;
       this.audio.matchCue('tdm_countdown_tick');
     }
@@ -671,7 +689,7 @@ export class Game {
     if (next !== undefined) this.enter(m, next);
   }
 
-  private call(cues: MatchCue[]): void {
+  private call(cues: Cue[]): void {
     const { hud, commentator, audio } = this;
     for (const c of cues) commentator.cue(c);
     if (cues.includes('leadTaken')) audio.matchCue('tdm_lead_taken');
@@ -701,12 +719,27 @@ export class Game {
   private down(by: number, victim: number, weapon: KillInfo['weapon'], headshot: boolean): void {
     const m = this.match;
     if (!m || m.over) return;
-    const { assists, cues } = m.kill(by, victim);
+    const { assists, cues: news } = m.kill(by, victim);
+    const cues: Cue[] = news;
     if (m.rules.teams) {
       if (by !== PLAYER && victim !== PLAYER && m.get(by).side === 0 && !m.friends(by, victim)) this.audio.matchCue('tdm_kill_team');
       else if (victim !== PLAYER && m.get(victim).side === 0) this.audio.matchCue('tdm_lost_mate');
     }
     this.hud.versusFeed(m, by, this.how(weapon, headshot), victim);
+    this.quiet = 0;
+    if (victim === PLAYER) this.nemesis = by === PLAYER ? null : by;
+    else if (by === PLAYER && victim === this.nemesis) {
+      this.nemesis = null;
+      cues.push('revenge');
+    }
+    const lead = (m.scores[0] as number) - (m.scores[m.rivalSide()] as number);
+    this.behind = Math.max(this.behind, -lead);
+    if (lead >= 0 && this.behind >= 10) cues.push('comeback');
+    if (lead >= 0) this.behind = 0;
+    if (!this.halved && Math.max(...m.scores) * 2 >= m.rules.target) {
+      this.halved = true;
+      cues.push('halfway');
+    }
     if (assists.includes(PLAYER)) {
       this.accolades.award(ASSIST_POINTS);
       this.hud.points(ASSIST_POINTS, ['Assist']);
@@ -849,13 +882,21 @@ export class Game {
 
     // One callout per kill, most impressive first.
     const c = this.commentator;
+    const { slot } = this.weapons;
+    if (k.weapon === 'explosion') this.blastKills++;
     if (s.firstBlood) c.cue('firstBlood');
+    else if (this.accolades.streak === 12) c.cue('legend');
+    else if (this.accolades.streak === 8) c.cue('untouched');
     else if (s.chain >= 4) c.cue('multi');
     else if (focus.active && focus.streak === 3) c.cue('focusStreak');
     else if (s.chain === 3) c.cue('triple');
     else if (s.streaker) c.cue('streak');
     else if (s.aerial) c.cue('aerial');
-    else if (s.chain === 2) c.cue('double');
+    else if (k.weapon === slot.def.id && slot.ammo === 0) c.cue('lastBullet');
+    else if (k.weapon !== 'explosion' && k.weapon !== 'melee' && k.position.distanceTo(player.position) > 60) c.cue('longshot');
+    else if (s.chain === 2 && k.weapon !== 'explosion') c.cue('double');
+    else if (k.weapon === 'melee' && Math.random() < 0.8) c.cue('melee');
+    else if (k.headshot && Math.random() < 0.6) c.cue('headshot');
     else if (s.demolition && Math.random() < 0.7) c.cue('demolition');
     else if (s.time && Math.random() < 0.6) c.cue('time');
 
@@ -916,12 +957,13 @@ export class Game {
     events.on('lowHealth', () => commentator.cue('low'));
     events.on('playerDied', ({ killer }) => {
       this.killer = killer;
+      const run = this.accolades.streak;
       this.accolades.death();
       this.focus.stop();
       hud.announce('DOWN!');
       if (this.match) this.down(this.attacker.id, PLAYER, this.attacker.weapon, false);
       else hud.killFeed('You', `taken out by ${this.killer}`);
-      commentator.cue('died');
+      commentator.cue(run >= 5 ? 'ended' : 'died');
       events.emit('botAlert', { reason: 'kill', kind: 'enforcer', position: player.position.clone() });
     });
     events.on('hookLatched', ({ position, surface }) => {
@@ -1054,9 +1096,13 @@ export class Game {
     this.audio.explosion(position, kind);
     if (kind === 'barge') this.audio.splash(position);
     const m = this.match;
+    this.blastKills = 0;
     // The solo modes credit every explosion to the player.
     if (m) this.bots.blast(position, radius, damage, by, m.get(by).side);
     else this.bots.blast(position, radius, damage);
+    if (this.blastKills > 1) this.commentator.cue('doubleBlast');
+    else if (this.blastKills && car) this.commentator.cue('wrecked');
+    else if (this.blastKills && kind === 'grenade') this.commentator.cue('grenade');
     const to = player.chest.sub(position);
     const d = to.length();
     const felt = radius * (HEAVY.has(kind) ? 3.4 : 1.7);

@@ -290,6 +290,7 @@ test('all 13 team-match SFX and 20 match/stage commentator cues are wired', () =
   const stageCues = [
     'stage_intramuros', 'stage_binondo', 'stage_divisoria', 'stage_vigan',
     'stage_terraces', 'stage_palawan', 'stage_laot', 'stage_abo',
+    'stage_megamall', 'stage_ali_mall', 'stage_glorietta', 'stage_mall_of_asia',
   ];
   const matchCues = [
     'dmStart', 'tdmStart', 'leadTaken', 'leadLost', 'tied', 'tenToGo',
