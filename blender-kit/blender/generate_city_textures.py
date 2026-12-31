@@ -188,13 +188,13 @@ def galvanized_steel(out):
     fine = spectral(985, 1.2, 60, 1000)
     h = 0.00008 * r[..., 0] + 0.00003 * feather - 0.00004 * rim + 0.0007 * cloud + white * 0.00022 * sand + red * (0.0004 * fine + 0.00025)
     col = ramp(r[..., 0] * 0.6 + feather * 0.12 + cloud * 0.28, (0, '#9b9fa1'), (0.5, '#b7babb'), (1, '#d3d5d4'))
-    col = mix(col, hexc('#e3e4e1'), white * 0.6)
+    col = mix(col, hexc('#d3d5d3'), white * 0.28)
     col = mix(col, hexc('#8d6a4c'), np.clip(halo * 0.35 + bleed * 0.55, 0, 0.7))
     col = mix(col, ramp(fine * 0.75 + cloud * 0.25, (0, '#3d2014'), (0.5, '#7c4222'), (1, '#b06d3b')), red * 0.94)
     col *= (1 - 0.16 * smooth(0.5, 0.9, spectral(986, 1.6, 2, 500, (1, 14))) - 0.07 * rim)[..., None]
-    rough = 0.36 + 0.14 * r[..., 2] + 0.10 * cloud + white * 0.34 + bleed * 0.15
+    rough = 0.36 + 0.14 * r[..., 2] + 0.10 * cloud + white * 0.14 + bleed * 0.15
     rough = rough + (0.9 - rough) * red
-    metal = 0.92 * (1 - white * 0.55) * (1 - halo * 0.3) * (1 - red * 0.85) * (1 - bleed * 0.4)
+    metal = 0.92 * (1 - white * 0.14) * (1 - halo * 0.3) * (1 - red * 0.85) * (1 - bleed * 0.4)
     save(out, 'galvanized_steel', h, col, np.clip(rough, 0, 1), np.clip(metal, 0, 1), 'Galvanised steel with zinc spangle, white rust, red rust and its stains.', 1.3, 0.012)
 
 

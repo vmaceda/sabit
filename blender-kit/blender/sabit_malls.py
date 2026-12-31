@@ -553,9 +553,12 @@ def fern(m, x, y, z, k, seed, tint=(1, 1, 1)):
         P = np.array([x, y, z]) + np.stack([math.sin(a) * t * l * T, l * 1.25 * T - t * l * 0.95 * T * T, math.cos(a) * t * l * T], 1)
         side = np.array([math.cos(a), 0.0, -math.sin(a)]) * 0.06 * k
         wd = np.sin(np.pi * np.clip(T * 0.9 + 0.08, 0, 1)) ** 0.7
-        v = [p - side * q for p, q in zip(P, wd)] + [p + side * q for p, q in zip(P, wd)]
-        f = [(j, j + 1, j + s + 1, j + s) for j in range(s - 1)]
-        c = np.array([g * (0.45 + 0.75 * q) for q in T] * 2) * (0.75 + 0.5 * rnd(seed, i, 2))
+        # Folded along the middle, so each half takes the light its own way.
+        dip = np.array([0, -0.45 * 0.06 * k, 0])
+        v = [p - side * q for p, q in zip(P, wd)] + [p + dip * q for p, q in zip(P, wd)] + [p + side * q for p, q in zip(P, wd)]
+        f = [(r + j, r + j + 1, r + j + s + 1, r + j + s) for r in (0, s) for j in range(s - 1)]
+        c = np.array([g * (0.40 + 0.70 * q) * w for w in (1.0, 0.62, 1.0) for q in T]) * (0.65 + 0.6 * rnd(seed, i, 2))
+        c = c * (1 - 0.55 * (rnd(seed, i, 4) > 0.86)) + np.array((0.16, 0.11, 0.03)) * 0.55 * (rnd(seed, i, 4) > 0.86)      # one in seven has dried
         m.add(CLOTH, v, f, tint=c)
 
 
