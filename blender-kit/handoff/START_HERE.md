@@ -1,18 +1,31 @@
-# Handing stages to Gemini in Antigravity
+# Handing work to Gemini in Antigravity
 
-Seven stages are ready to hand over. Each has a block plan, a brief, look settings and its own prompt. Gemini builds the models, textures and pictures on your PC through Blender MCP. Claude checks the result and puts it in the game.
+Two packages are ready: the announcer's voice, and eight new stages. They do not depend on each other, so you can run the voices first or in between.
+
+## 1. Announcer voices (Voicebox MCP)
+
+Paste `prompts/announcer_voices.md`. It makes 92 new lines: names for the new stages, new calls such as headshots and comebacks, and more takes of the old ones so that they repeat less. The list to read or change is `voices/LINES.md`.
+
+You need Voicebox open on the PC. Add its server to Antigravity: Manage MCP Servers, View raw config, then the `voicebox` entry from `handoff/mcp_config.json`. If Antigravity does not accept `url`, try `serverUrl`; if that fails too, use the `voicebox-mcp` program that comes with Voicebox (Settings, MCP shows its path).
+
+## 2. New stages (Blender MCP)
+
+Each has a block plan, a brief, look settings, skies and its own prompt. Gemini builds the models, textures and pictures on your PC. Claude checks the result and puts it in the game.
 
 | Order | Stage | Prompt | Why this order |
 | --- | --- | --- | --- |
-| 1 | Vigan | `prompts/vigan.md` | Closest to Intramuros, so most of the example code applies |
-| 2 | Binondo | `prompts/binondo.md` | Houses again, plus a canal |
-| 3 | Divisoria | `prompts/divisoria.md` | Many small props |
-| 4 | Abo | `prompts/abo.md` | Simple shapes, strong mood |
-| 5 | Laot | `prompts/laot.md` | Everything stands over water |
-| 6 | Terraces | `prompts/terraces.md` | Organic ground |
-| 7 | Palawan | `prompts/palawan.md` | Rock is the hardest to make look real |
+| 1 | Treetops | `prompts/treetops.md` | The most different one: fights on decks in giant trees, 26 m up |
+| 2 | Mall of Asia | `prompts/mall_of_asia.md` | Open air, and its shop fronts help the other malls |
+| 3 | Megamall | `prompts/megamall.md` | First indoor stage: ice rink under three galleries |
+| 4 | Glorietta | `prompts/glorietta.md` | Same parts, round centre |
+| 5 | Ali Mall | `prompts/ali_mall.md` | Same parts, spiral car ramp |
+| 6 | BGC | `prompts/bgc.md` | Glass towers |
+| 7 | Manila Zoo | `prompts/manila_zoo.md` | Rock and plants, the hardest to make look real |
+| 8 | Manila Ocean Park | `prompts/ocean_park.md` | Water light indoors |
 
-Do one stage at a time. Do not give Gemini Intramuros, the game code or the shared Python modules: Claude is working on those.
+`gemini/NEW_STAGES_PLAN.md` says what is known about each real place and what is a choice for the game. **Before you start a stage, look at current photos of the place and tell Gemini what to correct.** The plans come from written descriptions only.
+
+Do one stage at a time. The first seven stages (Vigan, Binondo, Divisoria, Abo, Laot, Terraces, Palawan) are already delivered: do not run their prompts again. Do not give Gemini the game code or the shared Python modules: Claude is working on those.
 
 ## Set up once
 
@@ -53,14 +66,14 @@ Your content is not sent to the makers unless you opt in. Leave the telemetry bo
 **5. Check Python**, in the `blender-kit` folder. This fetches what the scripts need and should end with "0 passed" or a list of FAIL lines, because nothing is built yet:
 
 ```bash
-uv run --no-project --with numpy --with scipy --with pillow python blender/check_location.py vigan textures
+uv run --no-project --with numpy --with scipy --with pillow python blender/check_location.py treetops textures
 ```
 
 **6. Test it.** Open the `sabit` folder in Antigravity and paste this:
 
-> Use the Blender MCP server. Run Python in Blender that adds `blender-kit/blender` to `sys.path`, imports `sabit_stage as ss`, and calls `ss.blockout(ss.module(ss.load("stages/vigan/blockout/modules.json"), "landmark"))`. Take a viewport screenshot and tell me what you see. Change no files.
+> Use the Blender MCP server. Run Python in Blender that adds `blender-kit/blender` to `sys.path`, imports `sabit_stage as ss`, and calls `ss.blockout(ss.module(ss.load("stages/treetops/blockout/modules.json"), "landmark"))`. Take a viewport screenshot and tell me what you see. Change no files.
 
-You should see a tall four-tier tower between houses. If you do, everything works.
+You should see a tower of hanging roots between giant trunks. If you do, everything works.
 
 ## For each stage
 
@@ -68,7 +81,7 @@ You should see a tall four-tier tower between houses. If you do, everything work
 2. Paste the whole of `handoff/prompts/<stage>.md`.
 3. Gemini stops after each of its five steps and shows pictures. Look at them, ask for changes, then say "go on".
 4. At the end it runs `check_location.py`. Ask for the full output. Every line should say PASS, or Gemini must say why not.
-5. Let it push the branch `gemini/<stage>`. Then tell Claude: "Vigan is pushed, check it and add it to the game."
+5. Let it push the branch `gemini/<stage>`. Then tell Claude: "Treetops is pushed, check it and add it to the game."
 
 Save your Blender file before you start: the MCP server runs any code Gemini writes. Leave Antigravity's approval for terminal commands on.
 

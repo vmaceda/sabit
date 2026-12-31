@@ -1,0 +1,579 @@
+{
+ "location": "glorietta",
+ "name": "Glorietta",
+ "branch": "gemini/glorietta",
+ "module_file": "stages/glorietta/blockout/modules.json",
+ "look_file": "stages/glorietta/looks.json",
+ "palette": {
+  "marble_inlay": "#cfc3ae",
+  "mall_wall": "#e2d8c6",
+  "shop_glass": "#77888a",
+  "glass_roof": "#c4d8d6",
+  "steel": "#9a8f7c",
+  "gallery": "#c7b89c",
+  "rail_glass": "#9fb5ae",
+  "sign": "#7a4c34",
+  "stage": "#5a3a2a",
+  "planter": "#6e7b5a",
+  "bark": "#6b5844",
+  "leaf": "#4c7f3a",
+  "dome": "#b9cfd2"
+ },
+ "avoid": "No real mall, shop or sponsor names or logos. No religious figures among the holiday lights.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Round activity centre with a stage",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 24,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Drop-off hall",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Shop walk",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 20,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Walk with cafes",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 20,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Rounded corner",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner to the park",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a lift tower",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing of the walks",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a tree",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Office lobby passage",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Basement grocery",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Maze of small shops",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 16,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Palm court",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 15,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Garden bridges",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 26,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Outer shops",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Corner shop",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "kiosk",
+   "size_m_w_h_d": [
+    2.4,
+    1.2,
+    1.4
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "wood_bench_planter",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "planter_box",
+   "size_m_w_h_d": [
+    2.2,
+    1.1,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "stage_case",
+   "size_m_w_h_d": [
+    1.4,
+    1.1,
+    0.8
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "mannequin_group",
+   "size_m_w_h_d": [
+    1.4,
+    1.9,
+    0.8
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "cafe_set",
+   "size_m_w_h_d": [
+    1.4,
+    1.0,
+    1.4
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "book_table",
+   "size_m_w_h_d": [
+    1.6,
+    0.9,
+    0.9
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "grocery_shelf",
+   "size_m_w_h_d": [
+    2.0,
+    1.7,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "holiday_lights",
+   "size_m_w_h_d": [
+    6.0,
+    0.6,
+    0.3
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_plant",
+   "size_m_w_h_d": [
+    0.8,
+    1.0,
+    0.8
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "display_car",
+   "size_m_w_h_d": [
+    1.9,
+    1.5,
+    4.4
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "food_cart",
+   "size_m_w_h_d": [
+    1.6,
+    1.9,
+    1.1
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "marble_inlay",
+   "tile_m": 4.0,
+   "height_m": 0.002,
+   "what": "Cream marble with brown veins and an inlaid pattern of darker circles, polished, dull along the walking lines",
+   "colors": [
+    "#cfc3ae",
+    "#9c8a6e",
+    "#e6dcc8"
+   ],
+   "roughness": [
+    0.12,
+    0.4
+   ]
+  },
+  {
+   "name": "timber_slat",
+   "tile_m": 2.0,
+   "height_m": 0.03,
+   "what": "Vertical hardwood slats 6 cm wide with dark gaps, oiled, sun-bleached at the top",
+   "colors": [
+    "#8a5f3c",
+    "#5a3a24",
+    "#b08a62"
+   ],
+   "roughness": [
+    0.45,
+    0.75
+   ]
+  },
+  {
+   "name": "green_wall",
+   "tile_m": 2.0,
+   "height_m": 0.15,
+   "what": "Living wall: ferns, pothos and moss in felt pockets, some brown leaves, wet dark felt between",
+   "colors": [
+    "#4c7f3a",
+    "#2f5226",
+    "#86a85a"
+   ],
+   "roughness": [
+    0.55,
+    0.9
+   ]
+  },
+  {
+   "name": "plaster_sand",
+   "tile_m": 3.0,
+   "height_m": 0.004,
+   "what": "Fine sand-coloured plaster, soft trowel marks, scuffs at trolley height",
+   "colors": [
+    "#e2d8c6",
+    "#c2b498",
+    "#f0e8d8"
+   ],
+   "roughness": [
+    0.7,
+    0.9
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "display_car",
+   "different": "Fire rolls round the ring gallery, the big light curtain falls"
+  },
+  {
+   "target": "food_cart",
+   "different": "Cafe umbrellas burn, planters burst into earth and leaves"
+  }
+ ],
+ "times": [
+  "bright_noon",
+  "holiday_night"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -21,
+    -13,
+    9.6
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

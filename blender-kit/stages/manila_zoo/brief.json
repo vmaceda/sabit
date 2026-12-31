@@ -1,0 +1,580 @@
+{
+ "location": "manila_zoo",
+ "name": "Manila Zoo",
+ "branch": "gemini/manila_zoo",
+ "module_file": "stages/manila_zoo/blockout/modules.json",
+ "look_file": "stages/manila_zoo/looks.json",
+ "palette": {
+  "zoo_path": "#a5957c",
+  "zoo_soil": "#6f5d43",
+  "rockwork": "#8d8473",
+  "mesh_steel": "#6f7a70",
+  "viewing_glass": "#7fa6a4",
+  "timber": "#7a5b3c",
+  "thatch": "#a08a5a",
+  "lagoon": "#4f7f72",
+  "bark": "#5e4b38",
+  "leaf": "#3f7a35",
+  "leaf_dark": "#2f5f2c",
+  "sign": "#3f7a4c",
+  "plaster": "#d3c6a5"
+ },
+ "avoid": "No animals in the pens, none hurt and none lying about. Birds only, high in the trees. No real zoo name or logo, and no picture of a known animal of that zoo.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Lagoon with an island and a bridge",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 13,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Keeper yard",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 5,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Path between open enclosures",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Path by the big cat rocks",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Corner under a fig tree",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner with a viewing deck",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee at the plains",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a signpost",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Reptile house",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Butterfly garden under a net",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 5,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Botanical walks",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 4,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Dancing fountain",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Treetop deck walk",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Outer wall and trees",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Wall corner",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "rock",
+   "size_m_w_h_d": [
+    2.0,
+    1.3,
+    1.6
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "log_bench",
+   "size_m_w_h_d": [
+    2.4,
+    1.05,
+    0.8
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "concrete_planter",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "feed_crates",
+   "size_m_w_h_d": [
+    1.4,
+    1.4,
+    1.2
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "ticket_box",
+   "size_m_w_h_d": [
+    1.2,
+    2.0,
+    1.2
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "drink_cooler",
+   "size_m_w_h_d": [
+    1.0,
+    1.2,
+    0.8
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "info_board",
+   "size_m_w_h_d": [
+    1.6,
+    1.8,
+    0.2
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "glass_terrarium",
+   "size_m_w_h_d": [
+    1.4,
+    1.5,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "fern_clump",
+   "size_m_w_h_d": [
+    1.2,
+    0.9,
+    1.2
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_vine",
+   "size_m_w_h_d": [
+    2.0,
+    3.0,
+    0.4
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "tram_cart",
+   "size_m_w_h_d": [
+    1.6,
+    2.1,
+    4.6
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "food_truck",
+   "size_m_w_h_d": [
+    2.1,
+    2.8,
+    5.4
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "zoo_path",
+   "tile_m": 3.0,
+   "height_m": 0.01,
+   "what": "Stamped concrete path in sandy tones with leaf prints, wet patches, fallen leaves and roots lifting the edge",
+   "colors": [
+    "#a5957c",
+    "#74664f",
+    "#c6b89c"
+   ],
+   "roughness": [
+    0.6,
+    0.9
+   ]
+  },
+  {
+   "name": "rockwork",
+   "tile_m": 4.0,
+   "height_m": 0.2,
+   "what": "Artificial rock: sprayed concrete carved into ledges and cracks, stained in ochre and grey, green algae below drips",
+   "colors": [
+    "#8d8473",
+    "#5a5346",
+    "#b0a68e"
+   ],
+   "roughness": [
+    0.7,
+    0.93
+   ]
+  },
+  {
+   "name": "mesh_steel",
+   "tile_m": 1.0,
+   "height_m": 0.006,
+   "what": "Woven steel mesh in diamonds 5 cm wide, dull green paint flaking to grey, with an alpha mask",
+   "colors": [
+    "#6f7a70",
+    "#3f463f",
+    "#99a398"
+   ],
+   "roughness": [
+    0.4,
+    0.7
+   ],
+   "alpha": true
+  },
+  {
+   "name": "jungle_litter",
+   "tile_m": 2.0,
+   "height_m": 0.06,
+   "what": "Ground under big trees: brown leaves in layers, twigs, dark wet soil, small ferns",
+   "colors": [
+    "#6f5d43",
+    "#3f3323",
+    "#96835c"
+   ],
+   "roughness": [
+    0.7,
+    0.95
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "tram_cart",
+   "different": "Canvas roof burns, bench rows scatter"
+  },
+  {
+   "target": "food_truck",
+   "different": "Parrots rise from the trees, thatch catches fire"
+  }
+ ],
+ "times": [
+  "humid_morning",
+  "hard_noon"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -21,
+    -13,
+    9.6
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

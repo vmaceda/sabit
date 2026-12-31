@@ -1,0 +1,579 @@
+{
+ "location": "mall_of_asia",
+ "name": "Mall of Asia",
+ "branch": "gemini/mall_of_asia",
+ "module_file": "stages/mall_of_asia/blockout/modules.json",
+ "look_file": "stages/mall_of_asia/looks.json",
+ "palette": {
+  "bay_paver": "#b7ac9a",
+  "mall_wall": "#e3ddd0",
+  "shop_glass": "#5f8290",
+  "steel": "#8b9298",
+  "gallery": "#c9c0b0",
+  "rail_glass": "#8fb0b8",
+  "sign": "#d9803a",
+  "globe": "#3f78b0",
+  "bay_water": "#2f6f86",
+  "planter": "#8d8577",
+  "bark": "#6b5844",
+  "leaf": "#4c7f3a",
+  "canopy": "#e8e6df"
+ },
+ "avoid": "No real mall, shop or sponsor names or logos anywhere, the globe included. No copy of the real mall's sign.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "The great globe on its roundabout",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 22,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Transport terminal",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 16,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Open-air shop street",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Palm walk",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Corner deck",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 12,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner by the car park ramp",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 12,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee with an escalator",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 12,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee at the music hall",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 12,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing under canopies",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a clock mast",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Passage through the main hall",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Car park decks",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Back kitchens",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 16,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Seaside fun park with a small wheel",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 17,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Elevated walkway",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 24,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Sea wall and the bay",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Sea wall corner",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "seawall_block",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    0.8
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "planter_box",
+   "size_m_w_h_d": [
+    2.2,
+    1.1,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "food_stall",
+   "size_m_w_h_d": [
+    2.2,
+    1.3,
+    1.4
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "stone_bench",
+   "size_m_w_h_d": [
+    2.4,
+    1.0,
+    0.8
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "cafe_set",
+   "size_m_w_h_d": [
+    1.4,
+    1.0,
+    1.4
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "parasol",
+   "size_m_w_h_d": [
+    2.2,
+    2.4,
+    2.2
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "balloon_cart",
+   "size_m_w_h_d": [
+    1.0,
+    1.8,
+    0.8
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "ice_box",
+   "size_m_w_h_d": [
+    1.1,
+    1.0,
+    0.7
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "light_garland",
+   "size_m_w_h_d": [
+    6.0,
+    0.5,
+    0.2
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "palm_pot",
+   "size_m_w_h_d": [
+    1.2,
+    2.6,
+    1.2
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "jeepney",
+   "size_m_w_h_d": [
+    2.0,
+    2.6,
+    6.0
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "food_truck",
+   "size_m_w_h_d": [
+    2.1,
+    2.8,
+    5.4
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "bay_paver",
+   "tile_m": 3.0,
+   "height_m": 0.012,
+   "what": "Large sand-coloured pavers in three tones with a wave pattern in darker stone, chewing gum spots, salt bloom, sand in the joints",
+   "colors": [
+    "#b7ac9a",
+    "#8c8170",
+    "#d6ccb8"
+   ],
+   "roughness": [
+    0.55,
+    0.85
+   ]
+  },
+  {
+   "name": "shop_glass",
+   "tile_m": 4.0,
+   "height_m": 0.002,
+   "what": "Shop front glass with steel mullions every 2 m, fingerprints at hand height, faint reflections, dust along the bottom",
+   "colors": [
+    "#5f8290",
+    "#2f4650",
+    "#a9bfc6"
+   ],
+   "roughness": [
+    0.08,
+    0.35
+   ]
+  },
+  {
+   "name": "globe_steel",
+   "tile_m": 2.0,
+   "height_m": 0.02,
+   "what": "Steel lattice in triangles with small round lamps at the knots, blue panels behind it, rust at the welds",
+   "colors": [
+    "#3f78b0",
+    "#8b9298",
+    "#1f3c58"
+   ],
+   "roughness": [
+    0.3,
+    0.6
+   ]
+  },
+  {
+   "name": "stucco_cream",
+   "tile_m": 3.0,
+   "height_m": 0.004,
+   "what": "Smooth cream wall render with expansion joints, rain streaks under ledges, repair patches",
+   "colors": [
+    "#e3ddd0",
+    "#c4baa5",
+    "#f0ebe0"
+   ],
+   "roughness": [
+    0.7,
+    0.9
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "jeepney",
+   "different": "Fireball between shop fronts, glass rain from both sides"
+  },
+  {
+   "target": "food_truck",
+   "different": "Roof lifts off, awning burns, steam from a broken water tank"
+  }
+ ],
+ "times": [
+  "bay_sunset",
+  "neon_night"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -21,
+    -13,
+    9.6
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

@@ -1,0 +1,577 @@
+{
+ "location": "megamall",
+ "name": "Megamall",
+ "branch": "gemini/megamall",
+ "module_file": "stages/megamall/blockout/modules.json",
+ "look_file": "stages/megamall/looks.json",
+ "palette": {
+  "terrazzo": "#c9c6bf",
+  "mall_wall": "#dcdad4",
+  "shop_glass": "#6f8a94",
+  "glass_roof": "#bcd3dc",
+  "steel": "#8b9298",
+  "gallery": "#b9b6ae",
+  "rail_glass": "#8fb0b8",
+  "sign": "#3f6f9c",
+  "ice": "#d6ebf2",
+  "planter": "#6e7b5a",
+  "stripe": "#aeb4b8"
+ },
+ "avoid": "No real mall, shop, film or sponsor names or logos. The stripes on the front are your own pattern.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Ice rink under three galleries",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 19,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Loading dock",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Fashion hall",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 20,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Hall with a restaurant bridge",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 20,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Corner atrium",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner with a book shop",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee with an escalator well",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee at the cinema stairs",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Main crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a tall banner",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Cinema lobby and corridor",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Bowling lanes and arcade",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Service corridors",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 16,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Activity court",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 15,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Glass bridges",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 26,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Outer shops",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Corner shop",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "kiosk",
+   "size_m_w_h_d": [
+    2.4,
+    1.2,
+    1.4
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "marble_bench",
+   "size_m_w_h_d": [
+    2.4,
+    1.05,
+    0.9
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "planter_box",
+   "size_m_w_h_d": [
+    2.2,
+    1.1,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "sale_bin",
+   "size_m_w_h_d": [
+    1.6,
+    1.0,
+    1.2
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "mannequin_group",
+   "size_m_w_h_d": [
+    1.4,
+    1.9,
+    0.8
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "perfume_case",
+   "size_m_w_h_d": [
+    1.2,
+    1.4,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "arcade_cabinet",
+   "size_m_w_h_d": [
+    0.8,
+    1.8,
+    0.9
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "popcorn_cart",
+   "size_m_w_h_d": [
+    1.2,
+    1.7,
+    0.8
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "sale_banner",
+   "size_m_w_h_d": [
+    2.4,
+    3.0,
+    0.1
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_sign",
+   "size_m_w_h_d": [
+    2.0,
+    0.8,
+    0.2
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "display_car",
+   "size_m_w_h_d": [
+    1.9,
+    1.5,
+    4.4
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "food_cart",
+   "size_m_w_h_d": [
+    1.6,
+    1.9,
+    1.1
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "terrazzo",
+   "tile_m": 3.0,
+   "height_m": 0.002,
+   "what": "Polished pale terrazzo with grey and gold chips, brass strips every 1.5 m, scuffs and wheel marks, wax shine worn in the middle",
+   "colors": [
+    "#c9c6bf",
+    "#9a968c",
+    "#e2dfd8"
+   ],
+   "roughness": [
+    0.12,
+    0.4
+   ]
+  },
+  {
+   "name": "barcode_panel",
+   "tile_m": 4.0,
+   "height_m": 0.03,
+   "what": "White and silver metal panels in vertical stripes of uneven width, screw heads, grey water marks below the joints",
+   "colors": [
+    "#dcdad4",
+    "#aeb4b8",
+    "#f0efec"
+   ],
+   "roughness": [
+    0.25,
+    0.6
+   ]
+  },
+  {
+   "name": "ice_rink",
+   "tile_m": 4.0,
+   "height_m": 0.004,
+   "what": "Skating ice: pale blue white, thousands of fine curved scratches, snow dust at the edges, faint painted lines below",
+   "colors": [
+    "#d6ebf2",
+    "#a9c8d6",
+    "#eef7fa"
+   ],
+   "roughness": [
+    0.08,
+    0.45
+   ]
+  },
+  {
+   "name": "ceiling_grid",
+   "tile_m": 2.4,
+   "height_m": 0.02,
+   "what": "White ceiling tiles in a metal grid, some with lamps, some with vents, a few stained or missing",
+   "colors": [
+    "#dedcd6",
+    "#b5b2aa",
+    "#efeeea"
+   ],
+   "roughness": [
+    0.75,
+    0.92
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "display_car",
+   "different": "Showroom car lifts and lands on its roof, ceiling tiles rain down"
+  },
+  {
+   "target": "food_cart",
+   "different": "Blue then yellow flame, glass fronts burst outward one after another"
+  }
+ ],
+ "times": [
+  "open_day",
+  "closing_time"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -21,
+    -13,
+    9.6
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

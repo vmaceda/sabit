@@ -1,0 +1,751 @@
+"""Block plans for the eight stages after Abo: treetops, four malls, BGC, the zoo and the ocean park. Same format and checks as make_plans.py.
+
+    python make_more_plans.py                  # every location
+    python make_more_plans.py treetops bgc     # some
+
+Writes stages/<location>/blockout/modules.json, brief.json, looks.json and sky/, and handoff/prompts/<location>.md. What the places are like is in gemini/NEW_STAGES_PLAN.md.
+"""
+import json
+import math
+import os
+import shutil
+import sys
+
+from make_plans import OUT, PI, Block, Place, bases, check, front, inside, lots, spread, slab, strips, tidy
+from more_stages import STAGES
+
+
+
+def beam(b, mat, p, q, w, h, solid='wood'):
+    """A straight piece from p to q (the middle of its ends)."""
+    dx, dy, dz = (q[k] - p[k] for k in range(3))
+    flat = math.hypot(dx, dz)
+    b.put('box', mat, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, w, h, math.hypot(flat, dy), yaw=math.atan2(dx, dz), rx=-math.atan2(dy, flat), solid=solid)
+
+
+def ring(b, mat, cx, cz, r0, r1, y0, y1, n=16, solid='concrete', gaps=()):
+    """A flat ring of boxes. gaps: pairs of angles in degrees to leave open, 0 is south."""
+    r, deep = (r0 + r1) / 2, r1 - r0
+    for i in range(n):
+        a = (i + 0.5) / n * 2 * PI
+        if any(g <= math.degrees(a) <= h for g, h in gaps):
+            continue
+        b.put('box', mat, cx + math.sin(a) * r, (y0 + y1) / 2, cz + math.cos(a) * r, 2 * r1 * math.tan(PI / n), y1 - y0, deep, yaw=a, solid=solid)
+
+
+# ------------------------------------------------------------------ malls
+class Mall(Place):
+    """Halls 12 m wide between shops on several floors, with galleries over the shop fronts and a glass roof."""
+    storey, floors, roofed = 4.5, 3, True
+    ground, kerb, mast = 'terrazzo', 'terrazzo', 'steel'
+    wall = 'mall_wall'
+    glass = 'shop_glass'
+
+    @property
+    def top(s):
+        return s.storey * s.floors
+
+    def floor(s, b, sides):
+        b.box(s.ground, -16, 16, -0.12, 0, -16, 16)
+        s.lid(b, 16)
+
+    def lid(s, b, w):
+        if not s.roofed:
+            return
+        y = s.top + 2.2
+        b.box('glass_roof', -w, w, y, y + 0.12, -16, 16, solid='glass')
+        for z in (-12, -4, 4, 12):
+            b.box('steel', -w, w, y - 0.5, y, z - 0.12, z + 0.12, solid='metal')
+
+    def shop(s, b, p, floors=None):
+        """One shop front per floor: glass, a sign band, and the gallery of the floor above it."""
+        x0, x1, z0, z1, f = p
+        n = floors or s.floors
+        b.box(s.wall, x0, x1, 0, n * s.storey, z0, z1)
+        for k in range(n):
+            y = k * s.storey
+            slab(b, p, s.glass, y + 0.35, y + 3.2, 0.06)
+            slab(b, p, 'sign', y + 3.3, y + 4.0, 0.18)
+            if k:
+                slab(b, p, 'gallery', y - 0.3, y, 2.2, 'concrete')
+                s.rail(b, p, y)
+
+    def rail(s, b, p, y):
+        """Glass rail at the outer edge of a gallery, open where an escalator lands."""
+        x0, x1, z0, z1, f = p
+        cut = getattr(b, 'cut', None)
+        if cut and f == 'E' and cut[0] == y and z0 < cut[2] and z1 > cut[1]:
+            for a, c in ((z0, cut[1]), (cut[2], z1)):
+                if c - a > 0.2:
+                    slab(b, (x0, x1, a, c, f), 'rail_glass', y, y + 1.05, 0.06, 'glass', off=2.1)
+            return
+        slab(b, p, 'rail_glass', y, y + 1.05, 0.06, 'glass', off=2.1)
+
+    def fill(s, b, rect):
+        x0, x1, z0, z1, f = rect
+        for p in strips(rect, 8.0, b.rng):
+            s.shop(b, p)
+            fx, fz, dx, dz = front(p, 2.4)
+            for k in range(1, s.floors):
+                b.hook(fx, k * s.storey - 0.4, fz)
+            fx, fz, dx, dz = front(p, 1.0)
+            b.perch(fx, (s.floors - 1) * s.storey, fz)
+
+    def escalator(s, b, x=-5.2, z0=-2.6, z1=-10.4):
+        """From the hall to the first gallery, on the north-west side."""
+        beam(b, 'steel', (x, -0.1, z0), (x, s.storey - 0.1, z1), 1.4, 0.3, 'metal')
+        for q in (x - 0.72, x + 0.72):
+            beam(b, 'rail_glass', (q, 0.55, z0), (q, s.storey + 0.55, z1), 0.06, 0.9, None)
+        b.box('gallery', -6.0, x + 0.7, s.storey - 0.3, s.storey, z1 - 1.5, z1 + 0.02)
+
+    def dress(s, b, sides):
+        super().dress(b, sides)
+        for x, z in ((0, -9), (0, 9)) if s.roofed else ():
+            b.hook(x, s.top + 1.5, z)
+
+    def start(s, b, name):
+        if name in ('straight-a', 'straight-b', 'crossing-a', 'crossing-b', 'tee-a', 'tee-b'):
+            b.cut = (s.storey, -11.9, -10.4)
+            s.escalator(b)
+
+    def high(s, b):
+        """A glass bridge between the galleries."""
+        y = s.storey
+        b.box('gallery', -6.0, 6.0, y - 0.3, y, -4.4, -2.4)
+        b.box('gallery', -6.0, 6.0, 2 * y - 0.3, 2 * y, 3.2, 5.2)
+        for z in (-4.35, -2.45):
+            b.box('rail_glass', -5.9, 5.9, y, y + 1.05, z - 0.03, z + 0.03, solid='glass')
+        for z in (3.25, 5.15):
+            b.box('rail_glass', -5.9, 5.9, 2 * y, 2 * y + 1.05, z - 0.03, z + 0.03, solid='glass')
+        for x in (-3, 0, 3):
+            b.hook(x, y - 0.4, -2.2)
+            b.hook(x, 2 * y - 0.4, 3.0)
+        b.perch(0, 2 * y, 4.2)
+
+    def middle(s, b):
+        b.post('planter', 0, 0, 2.6, 0, 0.6, n=16)
+        b.post('steel', 0, 0, 0.3, 0.6, 7.6, 0.2, solid='metal')
+        ring(b, 'sign', 0, 0, 2.0, 2.4, 6.4, 7.4, 12, 'metal')
+        for a in (0, 1, 2, 3):
+            b.hook(math.sin(a * PI / 2) * 2.7, 6.3, math.cos(a * PI / 2) * 2.7)
+
+    def edge(s, b, w):
+        """The outside wall, seen from inside as one more row of shops."""
+        b.box(s.ground, -w, w, -0.12, 0, -4.5, 4.5)
+        s.shop(b, (-w, w, -4.4, 1.6, 'S'))
+
+    def atrium(s, b, x0=-9.6, x1=13.4, z=10.4, back=True):
+        """Galleries on every floor along both long sides of the open middle of the landmark, and shops at the far ends."""
+        b.box(s.ground, -32, 32, -0.12, 0, -16, 16)
+        s.lid(b, 32)
+        for r in ((-32, -24.2, -16, 16, 'E'), (20.4, 32, -16, 16, 'W')):
+            for p in strips(r, 8.0, b.rng):
+                s.shop(b, p)
+            for k in range(1, s.floors):
+                for q in (-8, 8):
+                    b.hook(-21.8 if r[4] == 'E' else 18.0, k * s.storey - 0.4, q)
+        for f in (-1, 1):
+            a, c = sorted((f * 12.6, f * 16))
+            s.shop(b, (x0, x1, a, c, 'S' if f < 0 else 'N'))
+            for k in range(1, s.floors):
+                for x in (x0 + 4, x1 - 4):
+                    b.hook(x, k * s.storey - 0.4, f * (z - 0.4))
+                b.perch((x0 + x1) / 2 + 5 * f, k * s.storey, f * 11.4)
+
+
+class Megamall(Mall):
+    name, title = 'megamall', 'Megamall'
+    colors = dict(terrazzo='#c9c6bf', mall_wall='#dcdad4', shop_glass='#6f8a94', glass_roof='#bcd3dc', steel='#8b9298', gallery='#b9b6ae', rail_glass='#8fb0b8', sign='#3f6f9c', ice='#d6ebf2', planter='#6e7b5a', stripe='#aeb4b8')
+    footprint = dict(kiosk=[2.4, 1.2, 1.4], marble_bench=[2.4, 1.05, 0.9], planter_box=[2.2, 1.1, 1.0], sale_bin=[1.6, 1.0, 1.2], mannequin_group=[1.4, 1.9, 0.8], perfume_case=[1.2, 1.4, 0.6], arcade_cabinet=[0.8, 1.8, 0.9], popcorn_cart=[1.2, 1.7, 0.8],
+                     sale_banner=[2.4, 3.0, 0.1], hanging_sign=[2.0, 0.8, 0.2])
+    vehicle_size = dict(display_car=[1.9, 1.5, 4.4], food_cart=[1.6, 1.9, 1.1])
+    cars, cover, small = ('display_car', 'food_cart'), ('kiosk', 'marble_bench', 'planter_box', 'sale_bin'), ('mannequin_group', 'perfume_case', 'arcade_cabinet', 'popcorn_cart')
+    titles = {'landmark': 'Ice rink under three galleries', 'straight-a': 'Fashion hall', 'straight-b': 'Hall with a restaurant bridge', 'corner-a': 'Corner atrium', 'corner-b': 'Corner with a book shop', 'tee-a': 'Tee with an escalator well', 'tee-b': 'Tee at the cinema stairs',
+              'crossing-a': 'Main crossing', 'crossing-b': 'Crossing with a tall banner', 'dense-a': 'Cinema lobby and corridor', 'dense-b': 'Bowling lanes and arcade', 'dense-c': 'Service corridors', 'plaza': 'Activity court', 'high': 'Glass bridges', 'base': 'Loading dock',
+              'edge': 'Outer shops', 'edge-corner': 'Corner shop'}
+
+    def landmark(s, b):
+        s.atrium(b)
+        b.box('ice', -7.5, 11.5, 0, 0.04, -7.5, 7.5)
+        for z in (-7.6, 7.6):                                   # the boards, with gates at the corners
+            b.box('rail_glass', -5.5, 9.5, 0, 1.1, z - 0.08, z + 0.08, solid='glass')
+        for x in (-7.6, 11.6):
+            b.box('rail_glass', x - 0.08, x + 0.08, 0, 1.1, -5.5, 5.5, solid='glass')
+        for x, z in ((-3, -3), (2, 3.5), (7, -3.5), (3, -0.5)):
+            b.prop('marble_bench' if x == 3 else 'planter_box', x, z, b.rng.uniform(0, PI), True, 0.04)
+        for x in (-4, 2, 8):
+            b.hook(x, s.top + 1.5, 0)
+        b.car('display_car', -12.0, 12.5, 0.1)
+
+
+class MallOfAsia(Mall):
+    name, title, floors, roofed = 'mall_of_asia', 'Mall of Asia', 2, False
+    ground, kerb = 'bay_paver', 'bay_paver'
+    colors = dict(bay_paver='#b7ac9a', mall_wall='#e3ddd0', shop_glass='#5f8290', steel='#8b9298', gallery='#c9c0b0', rail_glass='#8fb0b8', sign='#d9803a', globe='#3f78b0', bay_water='#2f6f86', planter='#8d8577', bark='#6b5844', leaf='#4c7f3a', canopy='#e8e6df')
+    footprint = dict(seawall_block=[2.4, 1.1, 0.8], planter_box=[2.2, 1.1, 1.0], food_stall=[2.2, 1.3, 1.4], stone_bench=[2.4, 1.0, 0.8], cafe_set=[1.4, 1.0, 1.4], parasol=[2.2, 2.4, 2.2], balloon_cart=[1.0, 1.8, 0.8], ice_box=[1.1, 1.0, 0.7],
+                     light_garland=[6.0, 0.5, 0.2], palm_pot=[1.2, 2.6, 1.2])
+    vehicle_size = dict(jeepney=[2.0, 2.6, 6.0], food_truck=[2.1, 2.8, 5.4])
+    cars, cover, small = ('jeepney', 'food_truck'), ('seawall_block', 'planter_box', 'food_stall', 'stone_bench'), ('cafe_set', 'balloon_cart', 'ice_box', 'parasol')
+    titles = {'landmark': 'The great globe on its roundabout', 'straight-a': 'Open-air shop street', 'straight-b': 'Palm walk', 'corner-a': 'Corner deck', 'corner-b': 'Corner by the car park ramp', 'tee-a': 'Tee with an escalator', 'tee-b': 'Tee at the music hall',
+              'crossing-a': 'Crossing under canopies', 'crossing-b': 'Crossing with a clock mast', 'dense-a': 'Passage through the main hall', 'dense-b': 'Car park decks', 'dense-c': 'Back kitchens', 'plaza': 'Seaside fun park with a small wheel', 'high': 'Elevated walkway', 'base': 'Transport terminal',
+              'edge': 'Sea wall and the bay', 'edge-corner': 'Sea wall corner'}
+
+    def fill(s, b, rect):
+        super().fill(b, rect)
+        for p in strips(rect, 8.0, b.rng):                      # a flat roof with a canopy that shades the gallery
+            slab(b, p, 'canopy', s.top + 0.1, s.top + 0.3, 1.6, 'metal')
+            fx, fz, _, _ = front(p, 1.8)
+            b.hook(fx, s.top, fz)
+            b.perch((p[0] + p[1]) / 2, s.top, (p[2] + p[3]) / 2)
+
+    def middle(s, b):                                           # a wheel 11 m across, standing still
+        r, y, n = 5.5, 7.6, 12
+        for x in (-0.7, 0.7):
+            for i in range(n):
+                a, c = i / n * 2 * PI, (i + 1) / n * 2 * PI
+                b.put('box', 'steel', x, y + r * math.cos((a + c) / 2), r * math.sin((a + c) / 2), 0.18, 0.2, 2 * r * math.tan(PI / n), rx=(a + c) / 2, solid='metal')
+            for z in (-3.4, 3.4):
+                beam(b, 'steel', (x * 1.6, 0, z), (x * 1.3, y, 0), 0.3, 0.3, 'metal')
+        for i in range(8):
+            a = i / 8 * 2 * PI + 0.2
+            q = (y + r * math.cos(a), r * math.sin(a))
+            if q[0] > 4.2:
+                b.box('sign', -0.55, 0.55, q[0] - 1.7, q[0] - 0.3, q[1] - 0.6, q[1] + 0.6, solid='metal')
+                b.hook(1.1, q[0] - 0.1, q[1])
+        for x, z in ((-8.5, -9), (8.6, 10)):
+            b.tree(x, z, 6.0, palm=True)
+
+    def edge(s, b, w):
+        b.box(s.ground, -w, w, -0.12, 0, 1.2, 4.5)
+        b.box('planter', -w, w, -2.6, 0.9, 0.4, 1.2)
+        b.box('bay_water', -w, w, -2.6, -1.6, -4.5, 0.4, solid=None)
+        for k in range(int(w // 1.6)):
+            b.put('dome', 'planter', b.rng.uniform(-w + 1, w - 1), -1.9, b.rng.uniform(-2.6, -0.6), b.rng.uniform(0.6, 0.95), 0.9, 1, solid=None)
+
+    def landmark(s, b):
+        b.box(s.ground, -32, 32, -0.12, 0, -16, 16)
+        cx = 2.0
+        for r, h in ((8.4, 0.35), (7.2, 0.7), (6.0, 1.05)):     # steps up to it
+            b.post('planter', cx, 0, r, 0, h, n=16)
+        b.post('steel', cx, 0, 1.2, 1.05, 3.2, 0.9, solid='metal')
+        y, r = 8.0, 5.0
+        b.put('leaves', 'globe', cx, y, 0, r, r, r, solid=None)
+        for k in range(-3, 4):                                  # what stops you: a stack of discs
+            q = math.sqrt(max(0.1, r * r - (k * 1.35) ** 2))
+            b.d['solids'].append(dict(round=True, x=cx, y=y + k * 1.35, z=0, hx=q, hy=0.67, hz=q, yaw=0., rx=0., rz=0., surface='metal'))
+        ring(b, 'steel', cx, 0, 5.4, 6.3, y - 0.15, y + 0.15, 16, 'metal')
+        for i in range(6):
+            a = i / 6 * 2 * PI
+            b.hook(cx + math.sin(a) * 6.5, y - 0.2, math.cos(a) * 6.5)
+        b.perch(cx + 5.85, y + 0.15, 0)
+        b.perch(cx - 5.85, y + 0.15, 0)
+        for r in ((-32, -24.2, -16, 16, 'E'), (20.4, 32, -16, 16, 'W')):
+            s.fill(b, r)
+        for x, z in ((-7, -12), (11, -12), (-7, 12), (11, 12)):
+            b.tree(x, z, 6.5, palm=True)
+            b.prop('planter_box', x * 0.8, z * 0.75, 0, True)
+        b.car('jeepney', -20.5, 8, 0.05)
+
+
+class Glorietta(Mall):
+    name, title, floors = 'glorietta', 'Glorietta', 3
+    storey = 4.2
+    ground = kerb = 'marble_inlay'
+    colors = dict(marble_inlay='#cfc3ae', mall_wall='#e2d8c6', shop_glass='#77888a', glass_roof='#c4d8d6', steel='#9a8f7c', gallery='#c7b89c', rail_glass='#9fb5ae', sign='#7a4c34', stage='#5a3a2a', planter='#6e7b5a', bark='#6b5844', leaf='#4c7f3a', dome='#b9cfd2')
+    footprint = dict(kiosk=[2.4, 1.2, 1.4], wood_bench_planter=[2.4, 1.1, 1.0], planter_box=[2.2, 1.1, 1.0], stage_case=[1.4, 1.1, 0.8], mannequin_group=[1.4, 1.9, 0.8], cafe_set=[1.4, 1.0, 1.4], book_table=[1.6, 0.9, 0.9], grocery_shelf=[2.0, 1.7, 0.6],
+                     holiday_lights=[6.0, 0.6, 0.3], hanging_plant=[0.8, 1.0, 0.8])
+    vehicle_size = dict(display_car=[1.9, 1.5, 4.4], food_cart=[1.6, 1.9, 1.1])
+    cars, cover, small = ('display_car', 'food_cart'), ('kiosk', 'wood_bench_planter', 'planter_box', 'stage_case'), ('mannequin_group', 'cafe_set', 'book_table', 'grocery_shelf')
+    titles = {'landmark': 'Round activity centre with a stage', 'straight-a': 'Shop walk', 'straight-b': 'Walk with cafes', 'corner-a': 'Rounded corner', 'corner-b': 'Corner to the park', 'tee-a': 'Tee', 'tee-b': 'Tee with a lift tower', 'crossing-a': 'Crossing of the walks', 'crossing-b': 'Crossing with a tree',
+              'dense-a': 'Office lobby passage', 'dense-b': 'Basement grocery', 'dense-c': 'Maze of small shops', 'plaza': 'Palm court', 'high': 'Garden bridges', 'base': 'Drop-off hall', 'edge': 'Outer shops', 'edge-corner': 'Corner shop'}
+
+    def middle(s, b):
+        super().middle(b)
+        for x, z in ((-8.6, -9), (8.6, 10)):
+            b.tree(x, z, 6.0, palm=True)
+
+    def landmark(s, b):
+        s.atrium(b)
+        cx = 2.0
+        b.post('stage', cx, 0, 4.2, 0, 0.8, n=16)
+        for k in (1, 2):                                        # ring galleries, open to the walks on four sides
+            y = k * s.storey
+            ring(b, 'gallery', cx, 0, 7.4, 9.4, y - 0.3, y, 16)
+            ring(b, 'rail_glass', cx, 0, 7.4, 7.46, y, y + 1.05, 16, 'glass')
+            for i in range(4):
+                a = (i + 0.5) / 4 * 2 * PI
+                b.hook(cx + math.sin(a) * 7.0, y - 0.4, math.cos(a) * 7.0)
+        for i in range(8):
+            a = (i + 0.5) / 8 * 2 * PI
+            b.post('steel', cx + math.sin(a) * 8.8, math.cos(a) * 8.8, 0.28, 0, 2 * s.storey - 0.3, solid='metal')
+        for f in (-1, 1):                                       # joins the rings to the side galleries
+            z0, z1 = sorted((f * 9.0, f * 10.5))
+            b.box('gallery', cx - 1.5, cx + 1.5, s.storey - 0.3, s.storey, z0, z1)
+        b.put('dome', 'dome', cx, s.top + 2.3, 0, 8.0, 3.0, 8.0, solid=None)
+        for x, z in ((-3, 5.2), (7, -5.2), (7.4, 4.4), (-3.4, -4.4)):
+            b.prop('wood_bench_planter', x, z, b.rng.uniform(0, PI), True)
+        beam(b, 'steel', (-20.8, -0.1, -2.6), (-20.8, s.storey - 0.1, -10), 1.4, 0.3, 'metal')
+
+
+class AliMall(Mall):
+    name, title, floors, storey = 'ali_mall', 'Ali Mall', 3, 4.0
+    ground, kerb = 'terrazzo_brown', 'terrazzo_brown'
+    colors = dict(terrazzo_brown='#a3866a', mall_wall='#c9b593', shop_glass='#6b7a78', glass_roof='#b9c4ba', steel='#7c7468', gallery='#a8977c', rail_glass='#8a6a4a', sign='#c0502e', ramp='#9a948a', planter='#6e7b5a', tile_orange='#c8743a')
+    footprint = dict(kiosk=[2.4, 1.2, 1.4], concrete_planter=[2.4, 1.1, 1.0], ticket_booth=[1.6, 1.5, 1.2], concrete_block=[2.4, 1.1, 0.7], phone_booth=[0.9, 2.1, 0.9], arcade_cabinet=[0.8, 1.8, 0.9], record_bin=[1.4, 1.0, 0.7], shoe_rack=[1.6, 1.6, 0.4],
+                     neon_sign=[1.8, 0.8, 0.2], wire_tangle=[8.0, 0.8, 0.5])
+    vehicle_size = dict(old_sedan=[1.8, 1.4, 4.4], food_cart=[1.6, 1.9, 1.1])
+    cars, cover, small = ('old_sedan', 'food_cart'), ('kiosk', 'concrete_planter', 'ticket_booth', 'concrete_block'), ('phone_booth', 'arcade_cabinet', 'record_bin', 'shoe_rack')
+    titles = {'landmark': 'Spiral car ramp round an open core', 'straight-a': 'Arcade of shoe shops', 'straight-b': 'Arcade with a food row', 'corner-a': 'Tiled corner', 'corner-b': 'Corner with a barber', 'tee-a': 'Tee', 'tee-b': 'Tee with a ticket hall', 'crossing-a': 'Crossing', 'crossing-b': 'Crossing with a neon mast',
+              'dense-a': 'Passage under the cinema', 'dense-b': 'Repair stalls', 'dense-c': 'Four back corridors', 'plaza': 'Events atrium with the glass picture', 'high': 'Closed footbridge', 'base': 'Car park bay', 'edge': 'Outer shops', 'edge-corner': 'Corner shop'}
+
+    def middle(s, b):
+        super().middle(b)
+        b.box('sign', -7.2, -6.9, 0.8, 6.2, -9.5, -4.5, solid='glass')          # the glass picture: two boxing gloves
+
+    def landmark(s, b):
+        s.atrium(b)
+        cx, r0, r1, n = 2.0, 4.4, 8.2, 16
+        r = (r0 + r1) / 2
+        for i in range(int(n * 2.5)):                           # two and a half turns, one floor each
+            a, y = PI + (i + 0.5) / n * 2 * PI, s.storey * (i + 0.5) / n
+            b.put('box', 'ramp', cx + math.sin(a) * r, y - 0.15, math.cos(a) * r, r1 - r0, 0.3, 2 * r1 * math.tan(PI / n), yaw=a + PI / 2, rx=-math.atan2(s.storey / n, 2 * PI * r / n))
+            b.put('box', 'tile_orange', cx + math.sin(a) * (r1 - 0.1), y + 0.4, math.cos(a) * (r1 - 0.1), 0.18, 0.8, 2 * r1 * math.tan(PI / n), yaw=a + PI / 2, rx=-math.atan2(s.storey / n, 2 * PI * r / n))
+        for i in range(8):
+            a = i / 8 * 2 * PI
+            b.post('mall_wall', cx + math.sin(a) * 4.1, math.cos(a) * 4.1, 0.26, 0, s.top + 1.6)
+        for k in (1.55, 2.55):
+            for a in (0.8, 2.4, 4.0, 5.6):
+                b.hook(cx + math.sin(a) * 8.6, s.storey * k, math.cos(a) * 8.6)
+        b.car('old_sedan', -12.2, 12.4, 0.05)
+        b.prop('concrete_planter', cx, 0, 0, True)
+        for x, z in ((-8.0, 9), (12.2, -9)):
+            b.prop('kiosk', x, z, 0.3, True)
+
+
+class OceanPark(Mall):
+    name, title, floors = 'ocean_park', 'Manila Ocean Park', 2
+    storey = 4.8
+    ground, kerb, wall, glass = 'aquarium_floor', 'aquarium_floor', 'aquarium_wall', 'tank_glass'
+    colors = dict(aquarium_floor='#3f4a55', aquarium_wall='#24323f', tank_glass='#2f86a8', glass_roof='#27414f', steel='#5f6f78', gallery='#46525c', rail_glass='#5f9ab0', sign='#58b0c8', tank_water='#1c6f96', planter='#4d5a50', coral='#c07a64', jelly='#9a6fd0', rock='#5d6a6c')
+    footprint = dict(rock_planter=[2.4, 1.1, 1.2], touch_pool=[2.4, 1.0, 1.4], concrete_block=[2.4, 1.1, 0.7], ticket_desk=[2.2, 1.15, 0.9], jelly_tube=[1.0, 2.6, 1.0], info_stand=[0.9, 1.5, 0.4], gift_shelf=[1.6, 1.7, 0.5], dive_rack=[1.8, 1.6, 0.6],
+                     hanging_ray=[3.0, 0.8, 2.4], coral_cluster=[1.6, 1.0, 1.4])
+    vehicle_size = dict(pump_unit=[1.8, 1.7, 2.6], service_cart=[1.5, 1.9, 2.8])
+    cars, cover, small = ('pump_unit', 'service_cart'), ('rock_planter', 'touch_pool', 'concrete_block', 'ticket_desk'), ('jelly_tube', 'info_stand', 'gift_shelf', 'dive_rack')
+    titles = {'landmark': 'The great tank with a glass tunnel through it', 'straight-a': 'River hall', 'straight-b': 'Reef hall', 'corner-a': 'Corner with a tall tank', 'corner-b': 'Corner with ray pool', 'tee-a': 'Tee', 'tee-b': 'Tee at the ice hall', 'crossing-a': 'Crossing under a whale skeleton', 'crossing-b': 'Crossing',
+              'dense-a': 'Jellyfish passage', 'dense-b': 'Pump rooms', 'dense-c': 'Four dark galleries', 'plaza': 'Open-air show pool', 'high': 'Glass-floor bridges', 'base': 'Ticket hall', 'edge': 'Outer tanks', 'edge-corner': 'Corner tank'}
+
+    def floor(s, b, sides):
+        b.box(s.ground, -16, 16, -0.12, 0, -16, 16)
+        if b.d['role'] != 'plaza':
+            s.lid(b, 16)
+
+    def middle(s, b):                                           # an empty show pool with steps round it
+        ring(b, 'rock', 0, 0, 2.5, 2.95, 0, 1.0, 16)
+        b.post('tank_water', 0, 0, 2.5, 0, 0.7, n=16, solid=None)
+        for x, z in ((-6.5, 3.6), (6.4, -3.4)):
+            b.post('steel', x, z, 0.2, 0, 8.2, 0.14, solid='metal')
+            b.hook(x, 8.3, z)
+        for x in (-8.6, 8.6):
+            b.hook(x, s.top + 0.1, 0)
+
+    def landmark(s, b):
+        b.box(s.ground, -32, 32, -0.12, 0, -16, 16)
+        s.lid(b, 32)
+        h = 7.6
+        for x0, x1 in ((-9.4, 13.2), (18.8, 23.0)):             # water on both sides of the path, glass over it
+            b.box('tank_water', x0 + 0.3, x1 - 0.3, 0.3, h - 0.4, -12, 12, solid=None)
+            for x in (x0, x1):
+                b.box('tank_glass', x - 0.15, x + 0.15, 0, h, -12.2, 12.2, solid='glass')
+            for z in (-12.2, 12.2):
+                b.box('tank_glass', x0, x1, 0, h, z - 0.15, z + 0.15, solid='glass')
+            b.box('steel', x0, x1, h, h + 0.3, -12.3, 12.3, solid='metal')
+        for z in range(-12, 13, 3):                             # the arch over the tunnel
+            for x0, y0, x1, y1 in ((13.3, 2.4, 14.6, 3.5), (14.6, 3.5, 17.4, 3.5), (17.4, 3.5, 18.7, 2.4)):
+                b.put('box', 'tank_glass', (x0 + x1) / 2, (y0 + y1) / 2, z, math.hypot(x1 - x0, y1 - y0), 0.14, 3.0, rz=math.atan2(y1 - y0, x1 - x0), solid='glass')
+        for x, z, q in ((-3, 4, 2.4), (5, -5, 2.0), (9, 6, 1.6), (-5, -7, 1.7)):
+            b.put('dome', 'coral', x, 0.3, z, q, q * 0.8, q, solid=None)
+        for p in strips((-32, -24.2, -16, 16, 'E'), 8.0, b.rng):
+            s.shop(b, p)
+        s.shop(b, (25.4, 32, -16, 16, 'W'))
+        for z in (-9, -3, 3, 9):
+            b.hook(-9.9, h - 0.3, z)
+        for x, z in ((-1, -12.7), (7, 12.7), (7, -12.7), (-1, 12.7)):
+            b.hook(x, h - 0.2, z)
+        b.perch(-8.6, h + 0.3, 8)
+        b.perch(12, h + 0.3, -8)
+        for x, z in ((-12.4, -9), (-19.6, 8), (-12.4, 11)):
+            b.prop('rock_planter', x, z, 1.4, True)
+
+
+# ------------------------------------------------------------------ open air
+class BGC(Place):
+    name, title, wall = 'bgc', 'Bonifacio Global City', 'pale_concrete'
+    ground, kerb, mast = 'granite_paver', 'granite_paver', 'steel'
+    colors = dict(granite_paver='#a7a49d', pale_concrete='#cfcac0', curtain_glass='#4f7d92', steel='#7f888d', mural='#e07a4a', shop_glass='#6b8a92', timber_slat='#9a6b42', lawn='#6f9a48', fountain='#6fb0c0', bark='#6b5844', leaf='#4c7f3a', sign='#2f6f78', crane='#d9a62e')
+    footprint = dict(granite_bench=[2.4, 1.05, 0.8], planter_box=[2.2, 1.1, 1.0], art_block=[1.8, 1.4, 1.4], road_barrier=[2.4, 1.1, 0.6], cafe_set=[1.4, 1.0, 1.4], bike_rack=[1.8, 1.0, 0.6], bin_pair=[1.0, 1.1, 0.6], glass_poster_stand=[1.2, 1.9, 0.3],
+                     street_banner=[0.8, 2.4, 0.1], shrub=[1.6, 1.2, 1.6])
+    vehicle_size = dict(sedan=[1.9, 1.5, 4.5], city_bus=[2.5, 3.1, 9.0])
+    cars, cover, small = ('sedan',), ('granite_bench', 'planter_box', 'art_block', 'road_barrier'), ('cafe_set', 'bike_rack', 'bin_pair', 'glass_poster_stand')
+    titles = {'landmark': 'Amphitheatre and fountain between two towers', 'straight-a': 'High street promenade', 'straight-b': 'Street with a mural wall', 'corner-a': 'Glass corner', 'corner-b': 'Corner cafe', 'tee-a': 'Tee', 'tee-b': 'Tee with a sculpture', 'crossing-a': 'Avenue crossing', 'crossing-b': 'Crossing with a light mast',
+              'dense-a': 'Tower lobby passage', 'dense-b': 'Building site with a crane', 'dense-c': 'Mural alleys', 'plaza': 'Bus stop plaza', 'high': 'Covered footbridge', 'base': 'Underground car park ramp', 'edge': 'Tower fronts', 'edge-corner': 'Corner tower'}
+
+    def fill(s, b, rect):
+        for n, p in enumerate(strips(rect, 10.5, b.rng)):
+            x0, x1, z0, z1, f = p
+            b.box(s.wall, x0, x1, 0, 7.4, z0, z1)
+            slab(b, p, 'shop_glass', 0.3, 3.4, 0.08)
+            slab(b, p, 'timber_slat', 3.6, 3.8, 1.5, 'wood')
+            slab(b, p, b.rng.choice(('shop_glass', 'shop_glass', 'mural')), 4.3, 7.0, 0.1)
+            if min(x1 - x0, z1 - z0) > 6.4 and b.rng.random() < 0.55:       # a tower on the shops, set back
+                h = b.rng.choice((14.0, 18.0, 22.0))
+                b.box('curtain_glass', x0 + 1.6, x1 - 1.6, 7.4, h, z0 + 1.6, z1 - 1.6, solid='glass')
+                b.box('pale_concrete', x0 + 1.4, x1 - 1.4, h, h + 0.5, z0 + 1.4, z1 - 1.4)
+                fx, fz, dx, dz = front(p, -1.2)
+                b.hook(fx, 11.5, fz)
+                b.perch(*(lambda q: (q[0], 7.4, q[1]))(front(p, -0.8)[:2]))
+            else:
+                b.perch((x0 + x1) / 2, 7.4, (z0 + z1) / 2)
+            spread(b, p, 7.3)
+
+    def middle(s, b):
+        b.box('lawn', -6, 6, 0, 0.16, -4.5, 4.5)
+        ring(b, 'mural', 0, 0, 1.6, 2.0, 0.16, 3.0, 10, gaps=((60, 130), (240, 300)))
+        b.box('steel', -3.4, 3.4, 4.6, 4.8, -2.4, 2.4, solid='metal')
+        for x, z in ((-3.1, -2.1), (3.1, -2.1), (-3.1, 2.1), (3.1, 2.1)):
+            b.post('steel', x, z, 0.12, 0, 4.6, solid='metal')
+        b.hook(-3.7, 4.7, 0)
+        b.hook(3.7, 4.7, 0)
+        b.car('city_bus', 12.6, -4.0, PI / 2)
+
+    def high(s, b):
+        super().high(b, 7.4)
+
+    def landmark(s, b):
+        b.box(s.ground, -32, 32, -0.12, 0, -16, 16)
+        cx = 2.0
+        b.post('fountain', cx, 0, 3.2, 0, 0.12, n=16)
+        for i, r in enumerate((5.4, 6.7, 8.0)):                 # three rows of steps, open to the west and the east
+            ring(b, 'granite_paver', cx, 0, r, r + 1.3, 0, 0.45 * (i + 1), 20, gaps=((62, 118), (242, 298)))
+        for sx, h in ((-7.4, 26.0), (10.6, 32.0)):
+            z = -12.8 if sx < 0 else 12.8
+            b.box('curtain_glass', sx - 2.2, sx + 2.8, 0, h, z - 3, z + 3, solid='glass')
+            for y in range(6, int(h), 5):
+                b.box('pale_concrete', sx - 2.5, sx + 3.1, y, y + 0.4, z - 3.15, z + 3.15)
+                b.hook(sx + 0.3, y - 0.1, z + (3.5 if z < 0 else -3.5))
+        b.box('steel', -7.4, 12.6, 8.6, 9.0, -1.2, 1.2, solid='metal')   # a beam sculpture across the bowl
+        for x in (-7.2, 12.4):
+            b.box('steel', x - 0.4, x + 0.4, 0, 8.6, -0.9, 0.9, solid='metal')
+        for x in (-4, 2, 8):
+            b.hook(x, 8.5, 1.4)
+        b.perch(2, 9.0, 0)
+        s.fill(b, (-32, -24.2, -16, 16, 'E'))
+        s.fill(b, (20.4, 32, -16, 16, 'W'))
+        for x, z in ((-7, 10.5), (11, -10.5), (-12.0, -11)):
+            b.prop('granite_bench', x, z, 0.6, True)
+        b.car('sedan', -20.4, 8, 0.05)
+
+
+class Zoo(Place):
+    name, title, wall = 'manila_zoo', 'Manila Zoo', 'rockwork'
+    ground, kerb, setback = 'zoo_path', 'zoo_soil', 1.2
+    colors = dict(zoo_path='#a5957c', zoo_soil='#6f5d43', rockwork='#8d8473', mesh_steel='#6f7a70', viewing_glass='#7fa6a4', timber='#7a5b3c', thatch='#a08a5a', lagoon='#4f7f72', bark='#5e4b38', leaf='#3f7a35', leaf_dark='#2f5f2c', sign='#3f7a4c', plaster='#d3c6a5')
+    footprint = dict(rock=[2.0, 1.3, 1.6], log_bench=[2.4, 1.05, 0.8], concrete_planter=[2.4, 1.1, 1.0], feed_crates=[1.4, 1.4, 1.2], ticket_box=[1.2, 2.0, 1.2], drink_cooler=[1.0, 1.2, 0.8], info_board=[1.6, 1.8, 0.2], glass_terrarium=[1.4, 1.5, 0.6],
+                     fern_clump=[1.2, 0.9, 1.2], hanging_vine=[2.0, 3.0, 0.4])
+    vehicle_size = dict(tram_cart=[1.6, 2.1, 4.6], food_truck=[2.1, 2.8, 5.4])
+    cars, cover, small = ('tram_cart', 'food_truck'), ('rock', 'log_bench', 'concrete_planter', 'feed_crates'), ('ticket_box', 'drink_cooler', 'info_board', 'glass_terrarium')
+    titles = {'landmark': 'Lagoon with an island and a bridge', 'straight-a': 'Path between open enclosures', 'straight-b': 'Path by the big cat rocks', 'corner-a': 'Corner under a fig tree', 'corner-b': 'Corner with a viewing deck', 'tee-a': 'Tee', 'tee-b': 'Tee at the plains', 'crossing-a': 'Crossing', 'crossing-b': 'Crossing with a signpost',
+              'dense-a': 'Reptile house', 'dense-b': 'Butterfly garden under a net', 'dense-c': 'Botanical walks', 'plaza': 'Dancing fountain', 'high': 'Treetop deck walk', 'base': 'Keeper yard', 'edge': 'Outer wall and trees', 'edge-corner': 'Wall corner'}
+
+    def pen(s, b, p):
+        """An empty enclosure: low wall, glass, rocks at the back, a deck above the front."""
+        x0, x1, z0, z1, f = p
+        t = 0.35
+        for r in ((x0, x1, z0, z0 + t), (x0, x1, z1 - t, z1), (x0, x0 + t, z0, z1), (x1 - t, x1, z0, z1)):
+            b.box('rockwork', r[0], r[1], 0, 1.1, r[2], r[3])
+        slab(b, p, 'viewing_glass', 1.1, 2.6, -0.12, 'glass')
+        fx, fz, dx, dz = front(p, -1.4)
+        L = (z1 - z0) if dx else (x1 - x0)
+        w, d = (2.4, L) if dx else (L, 2.4)
+        b.box('timber', fx - w / 2, fx + w / 2, 3.3, 3.5, fz - d / 2, fz + d / 2, solid='wood')     # the deck
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                b.post('timber', fx + sx * (w / 2 - 0.25), fz + sz * (d / 2 - 0.25), 0.14, 0, 6.6, solid='wood')
+        b.box('thatch', fx - w / 2, fx + w / 2, 6.6, 6.8, fz - d / 2, fz + d / 2, solid='wood')
+        b.perch(fx, 3.5, fz)
+        gx, gz, _, _ = front(p, 0.25)
+        b.hook(gx, 6.5, gz)
+        deep = (x1 - x0) if dx else (z1 - z0)
+        if deep > 5.5:
+            q = min(2.6, deep * 0.28)
+            cx, cz = (x0 + x1) / 2 - dx * deep * 0.22, (z0 + z1) / 2 - dz * deep * 0.22
+            b.put('dome', 'rockwork', cx, 0, cz, q, b.rng.uniform(2.6, 4.4), q)
+            ends = b.rng.choice((-1, 1)) * (L / 2 - 1.3)
+            b.tree(cx + (0 if dx else ends), cz + (ends if dx else 0), b.rng.uniform(6.5, 9), 2.0, leaf=b.rng.choice(('leaf', 'leaf_dark')))
+
+    def house(s, b, p):
+        x0, x1, z0, z1, f = p
+        b.box('plaster', x0, x1, 0, 4.6, z0, z1)
+        slab(b, p, 'viewing_glass', 0.7, 3.0, 0.08)
+        b.roof('thatch', x0, x1, 4.6, z0, z1, min(2.4, 0.35 * min(x1 - x0, z1 - z0)), 'z' if f in 'EW' else 'x', over=0.0, solid='wood')
+        spread(b, p, 4.6)
+
+    def fill(s, b, rect):
+        for n, p in enumerate(strips(rect, 10.0, b.rng)):
+            if b.d['role'] in ('dense', 'base', 'edge') or min(p[1] - p[0], p[3] - p[2]) < 4:
+                s.house(b, p)
+            else:
+                s.pen(b, p)
+
+    def over(s, b):
+        b.box('plaster', -2.4, 2.4, 3.6, 5.4, -7, 7)
+        b.box('viewing_glass', -2.4, 2.4, 5.4, 5.6, -7, 7, solid='glass')
+        b.hook(0, 5.5, -7.3)
+        b.hook(0, 5.5, 7.3)
+
+    def high(s, b):
+        super().high(b, 6.9, 'timber')
+
+    def middle(s, b):
+        b.post('rockwork', 0, 0, 3.0, 0, 0.5, n=16)
+        b.post('lagoon', 0, 0, 2.6, 0.5, 0.56, n=16, solid=None)
+        b.put('dome', 'rockwork', 0, 0.5, 0, 1.1, 2.4, 1.1)
+        for x, z in ((-8.6, -9), (8.6, 10)):
+            b.tree(x, z, 8.0, 2.6)
+            b.hook(x + (1.0 if x < 0 else -1.0), 7.0, z)
+
+    def edge(s, b, w):
+        b.box('zoo_soil', -w, w, -0.12, 0, -4.5, 4.5)
+        b.box('plaster', -w, w, 0, 4.2, 1.6, 2.0)
+        for k in range(max(1, int(w / 2.6))):
+            x = -w + 1.7 + (2 * w - 3.4) * (k + 0.5) / max(1, int(w / 2.6))
+            b.tree(x, b.rng.uniform(-2.2, -1), b.rng.uniform(7.5, 10.5), 1.65, leaf=b.rng.choice(('leaf', 'leaf_dark')))
+
+    def landmark(s, b):
+        for x0, x1 in ((-32, -8.6), (12.6, 32)):
+            b.box(s.ground, x0, x1, -0.12, 0, -16, 16)
+        for z0, z1 in ((-16, -11.5), (11.5, 16)):
+            b.box(s.ground, -8.6, 12.6, -0.12, 0, z0, z1)
+        b.box('zoo_soil', -8.6, 12.6, -1.6, -1.3, -11.5, 11.5)     # wading depth: nobody has to swim
+        b.box('lagoon', -8.6, 12.6, -1.3, -0.55, -11.5, 11.5, solid=None)
+        for z, t in ((-11.2, 1), (11.2, -1)):
+            for i in range(4):                                  # steps out of the water
+                b.box('rockwork', -8.6, 12.6, -1.6, -0.12 - 0.36 * i, *sorted((z - t * 0.3 + t * 0.5 * i, z - t * 0.3 + t * 0.5 * (i + 1))))
+        cx = 2.0
+        b.post('rockwork', cx, 0, 4.4, -1.5, 0.1, 4.0, n=14)
+        b.tree(cx, 0, 10.5, 4.0)
+        b.put('dome', 'rockwork', cx + 1.6, 0.0, 1.8, 1.5, 2.0, 1.5)
+        for x0, x1 in ((-9.4, -2.0), (6.0, 13.4)):              # the bridge in two halves
+            b.box('timber', x0, x1, -0.1, 0.1, -1.4, 1.4, solid='wood')
+            for z in (-1.35, 1.35):
+                b.box('timber', x0, x1, 0.95, 1.05, z - 0.05, z + 0.05, solid=None)
+        for x in (-8.9, 12.9):                                  # rope towers at both ends
+            for z in (-8.4, 8.4):
+                b.post('timber', x, z, 0.2, 0, 8.2, solid='wood')
+                b.hook(x + (0.4 if x < 0 else -0.4), 8.0, z)
+        for a in (0.6, 2.7, 4.8):
+            beam(b, 'bark', (cx, 7.4, 0), (cx + math.sin(a) * 3.6, 9.2, math.cos(a) * 3.6), 0.3, 0.3)
+            b.hook(cx + math.sin(a) * 3.2, 8.6, math.cos(a) * 3.2)
+        s.fill(b, (-32, -23.2, -16, 16, 'E'))
+        s.fill(b, (19.6, 32, -16, 16, 'W'))
+        for x, z in ((-12.0, -8), (-20.0, 9), (-11.8, 13.4)):
+            b.prop('log_bench', x, z, 1.5, True)
+
+
+class Treetops(Place):
+    """Wooden decks high in the crowns. Height 0 is the main deck; the forest floor is 26 m below and out of reach."""
+    name, title, wall = 'treetops', 'Treetops', 'woven_bamboo'
+    road, path, setback = 6.0, 2.2, 0.0
+    ground = kerb = 'deck_plank'
+    mast = 'bark_giant'
+    FLOOR, CROWN = -26.0, 21.0
+    colors = dict(deck_plank='#8c7352', bark_giant='#6a5542', balete_root='#7d6a54', woven_bamboo='#a8925c', thatch='#7f6a40', rope='#a08f68', moss='#5d7a38', leaf='#3f7a35', leaf_dark='#2c5a2a', leaf_light='#6a9a3f', mist='#b9c9c4', timber='#6d5238')
+    footprint = dict(log_barrier=[2.4, 1.1, 0.8], crate_stack=[1.4, 1.5, 1.2], rope_coil_stack=[1.6, 1.1, 1.4], root_knot=[2.0, 1.3, 1.4], orchid_basket=[0.8, 1.0, 0.8], clay_jar=[0.7, 0.9, 0.7], bamboo_screen=[1.8, 1.8, 0.15], lantern_post=[0.4, 2.2, 0.4],
+                     fern_clump=[1.2, 0.9, 1.2], hanging_vine=[2.0, 3.0, 0.4], hanging_moss=[1.6, 1.4, 0.3])
+    vehicle_size = dict(fuel_drums=[1.6, 1.0, 1.6], winch_engine=[1.8, 1.6, 2.2])
+    cars, cover, small = ('fuel_drums', 'winch_engine'), ('log_barrier', 'crate_stack', 'rope_coil_stack', 'root_knot'), ('orchid_basket', 'clay_jar', 'bamboo_screen', 'lantern_post')
+    titles = {'landmark': 'The great balete: a tower of roots you can climb through', 'straight-a': 'Main deck between giants', 'straight-b': 'Deck along a fallen trunk', 'corner-a': 'Bend round a trunk', 'corner-b': 'Bend with a hanging hut', 'tee-a': 'Tee deck', 'tee-b': 'Tee with a crane arm', 'crossing-a': 'Crossing deck',
+              'crossing-b': 'Crossing with a crow\'s nest', 'dense-a': 'Tunnel of fig roots', 'dense-b': 'Village of nests', 'dense-c': 'Four rope walks', 'plaza': 'Waterfall gap', 'high': 'Two rope bridges', 'base': 'Ranger camp', 'edge': 'Wall of trunks', 'edge-corner': 'Corner trunks'}
+
+    def mist(s, b, w=16, d=16):
+        b.box('mist', -w, w, s.FLOOR - 0.4, s.FLOOR, -d, d, solid=None)
+
+    def deck(s, b, x0, x1, z0, z1, y=0.):
+        b.box(s.ground, x0, x1, y - 0.18, y, z0, z1, solid='wood')
+        along = x1 - x0 > z1 - z0                               # two bearers below, braced to the nearest trunk in the finished model
+        for t in (0.22, 0.78):
+            if along:
+                z = z0 + (z1 - z0) * t
+                b.box('timber', x0, x1, y - 0.62, y - 0.18, z - 0.14, z + 0.14, solid='wood')
+            else:
+                x = x0 + (x1 - x0) * t
+                b.box('timber', x - 0.14, x + 0.14, y - 0.62, y - 0.18, z0, z1, solid='wood')
+
+    def floor(s, b, sides):
+        s.mist(b)
+        w = [dict(road=s.road, path=s.path, wall=0)[k] for k in sides]
+        c = max(w)
+        s.deck(b, -c, c, -c, c)
+        for k, (sx, sz) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+            if w[k] and c < 16:
+                if sz:
+                    s.deck(b, -w[k], w[k], *sorted((sz * c, sz * 16)))
+                else:
+                    s.deck(b, *sorted((sx * c, sx * 16)), -w[k], w[k])
+
+    def giant(s, b, x, z, r, crown=True):
+        """A trunk as wide as a room, with limbs to swing from and leaves far above."""
+        b.post('bark_giant', x, z, r * 1.15, s.FLOOR, -4, r, n=12, solid='wood')
+        b.post('bark_giant', x, z, r, -4, s.CROWN, r * 0.72, n=12, solid='wood')
+        if crown:
+            m = 16 - max(abs(x), abs(z))
+            b.put('leaves', b.rng.choice(('leaf', 'leaf_dark')), x, s.CROWN + 2, z, min(6.5, m + 3), 3.6, 1, solid=None)
+
+    def fill(s, b, rect):
+        x0, x1, z0, z1, f = rect
+        for p in strips(rect, 10.0, b.rng):
+            x0, x1, z0, z1, f = p
+            w, d = x1 - x0, z1 - z0
+            if min(w, d) < 3.2:
+                continue
+            fx, fz, dx, dz = front(p, 0.0)
+            r = min(1.9, min(w, d) * 0.22)
+            out = r + 2.3                                       # the trunk stands behind a strip of deck
+            cx, cz = (fx - dx * out, fz - dz * out)
+            if abs(dx * (cx - (x0 + x1) / 2)) + r > w / 2 and dx or dz and abs(cz - (z0 + z1) / 2) + r > d / 2:
+                cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+            half = min((d if dx else w) / 2 - 0.2, 4.6)
+            deep = min(w if dx else d, out + r + 1.2)
+            q = sorted((fx, fx - dx * deep)) + sorted((cz - half, cz + half)) if dx else sorted((cx - half, cx + half)) + sorted((fz, fz - dz * deep))
+            q = [max(q[0], x0), min(q[1], x1), max(q[2], z0), min(q[3], z1)]
+            s.deck(b, *q)
+            s.giant(b, cx, cz, r)
+            y = b.rng.choice((4.4, 5.2, 6.0))                   # a nest round the trunk
+            e = min(r + 1.7, half, deep / 2 if min(w, d) < 7 else 9, 15.95 - abs(cx), 15.95 - abs(cz))
+            for sx, sz, hx, hz in ((0, -1, e, (e - r) / 2), (0, 1, e, (e - r) / 2), (-1, 0, (e - r) / 2, r), (1, 0, (e - r) / 2, r)):
+                m = (e + r) / 2
+                b.put('box', 'deck_plank', cx + sx * m, y, cz + sz * m, 2 * hx, 0.16, 2 * hz, solid='wood')
+            b.perch(cx + dx * (e - 0.6), y + 0.08, cz + dz * (e - 0.6))
+            if b.rng.random() < 0.5:
+                b.put('prism', 'thatch', cx, y + 4.2, cz, 2 * e, 1.6, 2 * e, solid='wood')
+            for k, h in enumerate((8.2, 12.6)):                 # limbs over the deck
+                t = b.rng.uniform(-0.45, 0.45)
+                reach = r + 3.6
+                ex, ez = cx + (dx * math.cos(t) + dz * math.sin(t)) * reach, cz + (dz * math.cos(t) + dx * math.sin(t)) * reach
+                beam(b, 'bark_giant', (cx, h - 0.9, cz), (ex, h + 0.5, ez), 0.5 - 0.1 * k, 0.5 - 0.1 * k)
+                b.hook(cx + (ex - cx) * 0.9, h - 0.1, cz + (ez - cz) * 0.9)
+
+    def shelter(s, b):
+        s.deck(b, -10, 10, -11.6, -5.9)
+        b.box('timber', -9.8, 9.8, 3.6, 3.8, -11.4, -3.4, solid='wood')
+        b.roof('thatch', -9.8, 9.8, 3.8, -11.4, -3.4, 2.2, over=0.0, solid='wood')
+        for x in (-9.5, -4.7, 4.7, 9.5):
+            b.post('timber', x, -5.2 if abs(x) < 6 else -6.3, 0.18, 0, 3.6, solid='wood')
+
+    def screen(s, b):
+        super().screen(b)
+        for x in (-1, 1):                                       # woven screens slung between two trunks, right across the block
+            b.box(s.wall, *sorted((x * 5.9, x * 15.9)), -0.6, 3.4, 15.0, 15.8, solid='wood')
+            b.post('bark_giant', x * 11, 14.4, 0.7, s.FLOOR, s.CROWN, 0.5, n=10, solid='wood')
+
+    def over(s, b):
+        """Roots that close over the walk like a tunnel."""
+        for z in (-10, -5, 0, 5, 10):
+            for sx in (-1, 1):
+                b.box('balete_root', *sorted((sx * 2.3, sx * 2.8)), 0, 3.6, z - 0.4, z + 0.4, solid='wood')
+            b.box('balete_root', -2.8, 2.8, 3.6, 4.4, z - 0.5, z + 0.5, solid='wood')
+            if z in (-5, 5):
+                b.hook(0, 4.6, z)
+
+    def high(s, b):
+        super().high(b, 7.0, 'timber')
+        for x in (-9.5, 9.5):
+            b.hook(x, 6.6, -1.8)
+
+    def middle(s, b):                                           # the gap: the deck ends and water falls past it
+        s.deck(b, 8, 16, 7.2, 14.5)
+        for x, z in ((-8.6, 0), (5.6, -9.0)):
+            s.giant(b, x, z, 1.3)
+            b.hook(x + 1.7, 7.4, z + 1.2)
+        b.box('mist', 11, 14, s.FLOOR, 18, -14.6, -14.2, solid=None)
+        b.box('moss', 9.6, 15.6, 14.5, 18, -16, -14.7, solid='concrete')
+        b.hook(12.5, 14.2, -14.2)
+
+    def edge(s, b, w):
+        s.mist(b, w, 4.5)
+        n = max(2, int(2 * w / 3.6))
+        for i in range(n):
+            x = -w + 1.9 + (2 * w - 3.8) * i / (n - 1)
+            r = b.rng.uniform(1.1, 1.75)
+            b.post('bark_giant', x, b.rng.uniform(-1.8, 1.0), r, s.FLOOR, s.CROWN, r * 0.8, n=10, solid='wood')
+        b.put('leaves', 'leaf_dark', 0, s.CROWN, 0, w, 4, 1, solid=None)
+
+    def landmark(s, b):
+        s.mist(b, 32)
+        s.deck(b, -22, -10, -16, 16)
+        s.deck(b, 13.8, 18.2, -16, 16)
+        cx = 2.0
+        for z0, z1 in ((-3.0, 3.0),):                            # the way through, inside the root tower
+            s.deck(b, -10, 13.8, z0, z1)
+        n = 14
+        for i in range(n):                                      # hanging roots stand in a ring and leave doors on the deck
+            a = (i + 0.5) / n * 2 * PI
+            x, z = cx + math.sin(a) * 5.6, math.cos(a) * 5.6
+            y0 = 3.4 if abs(z) < 2.6 else s.FLOOR
+            b.post('balete_root', x, z, 0.75, y0, 20, 0.5, n=8, solid='wood')
+        for k, y in enumerate((5.0, 10.0, 15.0)):               # floors inside, each half open so you can swing up
+            z0, z1 = ((-4.4, 0), (0, 4.4), (-4.4, 0))[k]
+            b.box('deck_plank', cx - 4.0, cx + 4.0, y - 0.18, y, z0, z1, solid='wood')
+            b.perch(cx, y, (z0 + z1) / 2)
+            b.hook(cx, y - 0.4, 0.4 if k % 2 == 0 else -0.4)
+            for a in (0.8, 2.4, 3.9, 5.5):
+                q = a + 0.35 * k
+                beam(b, 'balete_root', (cx + math.sin(q) * 5.4, y + 1.5, math.cos(q) * 5.4), (cx + math.sin(q) * 9.6, y + 2.6, math.cos(q) * 9.6), 0.5, 0.5)
+                b.hook(cx + math.sin(q) * 8.6, y + 1.9, math.cos(q) * 8.6)
+        for a in range(5):
+            b.put('leaves', ('leaf', 'leaf_dark', 'leaf_light')[a % 3], cx + math.sin(a * 1.26) * 6, 21.5, math.cos(a * 1.26) * 6, 6.5, 3.4, 1, solid=None)
+        for x, z in ((-7.4, 0), (11.4, 0)):
+            b.prop('root_knot', x, z - 1.9, 0, True)
+        for z in (-12.4, 12.4):
+            s.giant(b, 21.4, z, 1.5)
+        s.fill(b, (-32, -22, -16, 16, 'E'))
+        s.fill(b, (24.0, 32, -9, 9, 'W'))
+        s.deck(b, 18.2, 24, -3, 3)
+        for x, z in ((-20.4, 9), (-11.8, -9), (-20.2, -4)):
+            b.prop('log_barrier', x, z, 1.5, True)
+
+
+PLACES = {c.name: c for c in (Treetops, MallOfAsia, Megamall, Glorietta, AliMall, BGC, Zoo, OceanPark)}
+
+
+def build(P):
+    """Place.build with an escalator in the blocks that have one: it has to be known before the galleries are made."""
+    s = P()
+    if isinstance(s, Mall):
+        inner = s.floor
+
+        def floor(b, sides):
+            inner(b, sides)
+            s.start(b, b.d['name'])
+        s.floor = floor
+    return s.build()
+
+
+if __name__ == '__main__':
+    wrong = 0
+    for n in sys.argv[1:] or PLACES:
+        P, S = PLACES[n], STAGES[n]
+        plan = tidy(build(P))
+        folder = os.path.join(OUT, n)
+        for q in ('blockout', 'sky'):
+            os.makedirs(os.path.join(folder, q), exist_ok=True)
+        json.dump(plan, open(os.path.join(folder, 'blockout', 'modules.json'), 'w'), separators=(',', ':'))
+        bad = check(plan)
+        seen = bases(plan)
+        if seen:
+            bad.append(f'{n}: the bases can see each other in stages {seen}')
+        S.write(P, plan, OUT, shutil)
+        wrong += len(bad)
+        print(n, len(plan['modules']), 'blocks', sum(len(m['items']) for m in plan['modules']), 'shapes', len(bad), 'problems')
+        for q in bad[:14]:
+            print('   ', q)
+    sys.exit(bool(wrong))

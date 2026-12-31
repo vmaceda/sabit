@@ -1,0 +1,19 @@
+{
+ "sun_height": 13,
+ "sun_from": 262,
+ "sun_color": [
+  1.0,
+  0.6,
+  0.27
+ ],
+ "sun_light": 5.4,
+ "sky_light": 1.135,
+ "sky_color": [
+  0.7947,
+  0.8176,
+  1.0
+ ],
+ "covered": 0.393,
+ "shadow_side_m": 8192.0,
+ "sunlit": 0.639
+}

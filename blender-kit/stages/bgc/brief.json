@@ -1,0 +1,579 @@
+{
+ "location": "bgc",
+ "name": "Bonifacio Global City",
+ "branch": "gemini/bgc",
+ "module_file": "stages/bgc/blockout/modules.json",
+ "look_file": "stages/bgc/looks.json",
+ "palette": {
+  "granite_paver": "#a7a49d",
+  "pale_concrete": "#cfcac0",
+  "curtain_glass": "#4f7d92",
+  "steel": "#7f888d",
+  "mural": "#e07a4a",
+  "shop_glass": "#6b8a92",
+  "timber_slat": "#9a6b42",
+  "lawn": "#6f9a48",
+  "fountain": "#6fb0c0",
+  "bark": "#6b5844",
+  "leaf": "#4c7f3a",
+  "sign": "#2f6f78",
+  "crane": "#d9a62e"
+ },
+ "avoid": "No real company, bank, shop or developer names or logos. Murals are your own designs, none copied from an artist, no portraits.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Amphitheatre and fountain between two towers",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 21,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Underground car park ramp",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 6,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "High street promenade",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Street with a mural wall",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Glass corner",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 12,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner cafe",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 11,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a sculpture",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Avenue crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a light mast",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Tower lobby passage",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Building site with a crane",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Mural alleys",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 7,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Bus stop plaza",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 11,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Covered footbridge",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 12,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Tower fronts",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Corner tower",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "granite_bench",
+   "size_m_w_h_d": [
+    2.4,
+    1.05,
+    0.8
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "planter_box",
+   "size_m_w_h_d": [
+    2.2,
+    1.1,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "art_block",
+   "size_m_w_h_d": [
+    1.8,
+    1.4,
+    1.4
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "road_barrier",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    0.6
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "cafe_set",
+   "size_m_w_h_d": [
+    1.4,
+    1.0,
+    1.4
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "bike_rack",
+   "size_m_w_h_d": [
+    1.8,
+    1.0,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "bin_pair",
+   "size_m_w_h_d": [
+    1.0,
+    1.1,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "glass_poster_stand",
+   "size_m_w_h_d": [
+    1.2,
+    1.9,
+    0.3
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "street_banner",
+   "size_m_w_h_d": [
+    0.8,
+    2.4,
+    0.1
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "shrub",
+   "size_m_w_h_d": [
+    1.6,
+    1.2,
+    1.6
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "sedan",
+   "size_m_w_h_d": [
+    1.9,
+    1.5,
+    4.5
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "city_bus",
+   "size_m_w_h_d": [
+    2.5,
+    3.1,
+    9.0
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "granite_paver",
+   "tile_m": 3.0,
+   "height_m": 0.006,
+   "what": "Flamed granite slabs in two greys, laid in long bands, thin joints with moss, drip marks from planters",
+   "colors": [
+    "#a7a49d",
+    "#7a7872",
+    "#c6c3bb"
+   ],
+   "roughness": [
+    0.6,
+    0.88
+   ]
+  },
+  {
+   "name": "curtain_glass",
+   "tile_m": 6.0,
+   "height_m": 0.01,
+   "what": "Office tower glass: blue-green panes 1.5 x 3.5 m, thin aluminium frames, some blinds down, uneven reflections",
+   "colors": [
+    "#4f7d92",
+    "#26414e",
+    "#9dbcc6"
+   ],
+   "roughness": [
+    0.05,
+    0.3
+   ]
+  },
+  {
+   "name": "mural_paint",
+   "tile_m": 8.0,
+   "height_m": 0.002,
+   "what": "Mural of large leaves, waves and birds in flat colours on render, roller marks, fading at the top; your own drawing",
+   "colors": [
+    "#e07a4a",
+    "#2f7f86",
+    "#f0c85a"
+   ],
+   "roughness": [
+    0.6,
+    0.85
+   ]
+  },
+  {
+   "name": "promenade_lawn",
+   "tile_m": 2.0,
+   "height_m": 0.05,
+   "what": "Short tropical lawn, blades in clumps, a worn path, dry spots, a few fallen leaves",
+   "colors": [
+    "#6f9a48",
+    "#46682c",
+    "#9aa860"
+   ],
+   "roughness": [
+    0.75,
+    0.95
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "sedan",
+   "different": "Tower panes shatter in a rising wave and rain down"
+  },
+  {
+   "target": "city_bus",
+   "different": "Long fire through all windows, bus shelter folds"
+  }
+ ],
+ "times": [
+  "golden_hour",
+  "rain_night"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -21,
+    -13,
+    9.6
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

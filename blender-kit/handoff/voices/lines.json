@@ -1,0 +1,922 @@
+[
+ {
+  "id": "stage_treetops_0",
+  "file": "announcer_stage_treetops_1.ogg",
+  "cue": "stage_treetops",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Hushed awe, then a grin on the last word",
+  "most_seconds": 6.0,
+  "text": "Thirty metres up, and nothing but rope. The treetops!"
+ },
+ {
+  "id": "stage_treetops_1",
+  "file": "announcer_stage_treetops_2.ogg",
+  "cue": "stage_treetops",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Hushed awe, then a grin on the last word",
+  "most_seconds": 6.0,
+  "text": "Do not look down. Tonight we fight in the giants!"
+ },
+ {
+  "id": "stage_mall_of_asia_0",
+  "file": "announcer_stage_mall_of_asia_1.ogg",
+  "cue": "stage_mall_of_asia",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Big and sunny, arms wide",
+  "most_seconds": 6.0,
+  "text": "Sunset on the bay, trouble on the boardwalk. Mall of Asia!"
+ },
+ {
+  "id": "stage_mall_of_asia_1",
+  "file": "announcer_stage_mall_of_asia_2.ogg",
+  "cue": "stage_mall_of_asia",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Big and sunny, arms wide",
+  "most_seconds": 6.0,
+  "text": "Grab a hook, skip the queue. We are by the bay!"
+ },
+ {
+  "id": "stage_megamall_0",
+  "file": "announcer_stage_megamall_1.ogg",
+  "cue": "stage_megamall",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Shop loudspeaker turned ring announcer",
+  "most_seconds": 6.0,
+  "text": "Three floors, one ice rink, zero refunds. Megamall!"
+ },
+ {
+  "id": "stage_megamall_1",
+  "file": "announcer_stage_megamall_2.ogg",
+  "cue": "stage_megamall",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Shop loudspeaker turned ring announcer",
+  "most_seconds": 6.0,
+  "text": "Attention, shoppers! The rink is open, and so is the season!"
+ },
+ {
+  "id": "stage_glorietta_0",
+  "file": "announcer_stage_glorietta_1.ogg",
+  "cue": "stage_glorietta",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Smooth and sly",
+  "most_seconds": 6.0,
+  "text": "Easy to walk in, hard to find the way out. Glorietta!"
+ },
+ {
+  "id": "stage_glorietta_1",
+  "file": "announcer_stage_glorietta_2.ogg",
+  "cue": "stage_glorietta",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Smooth and sly",
+  "most_seconds": 6.0,
+  "text": "All walks lead to the middle. Good luck in Glorietta!"
+ },
+ {
+  "id": "stage_ali_mall_0",
+  "file": "announcer_stage_ali_mall_1.ogg",
+  "cue": "stage_ali_mall",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Old boxing ring announcer, long vowels",
+  "most_seconds": 6.0,
+  "text": "In this corner, a spiral ramp. In the other, you! Ali Mall!"
+ },
+ {
+  "id": "stage_ali_mall_1",
+  "file": "announcer_stage_ali_mall_2.ogg",
+  "cue": "stage_ali_mall",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Old boxing ring announcer, long vowels",
+  "most_seconds": 6.0,
+  "text": "Round one, straight from the seventies. Ali Mall!"
+ },
+ {
+  "id": "stage_bgc_0",
+  "file": "announcer_stage_bgc_1.ogg",
+  "cue": "stage_bgc",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Crisp and fast, a little posh",
+  "most_seconds": 6.0,
+  "text": "Glass towers, clean streets. Not for long. B, G, C!"
+ },
+ {
+  "id": "stage_bgc_1",
+  "file": "announcer_stage_bgc_2.ogg",
+  "cue": "stage_bgc",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Crisp and fast, a little posh",
+  "most_seconds": 6.0,
+  "text": "High street, higher hooks. Welcome to the Global City!"
+ },
+ {
+  "id": "stage_manila_zoo_0",
+  "file": "announcer_stage_manila_zoo_1.ogg",
+  "cue": "stage_manila_zoo",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Nature film whisper that bursts into a shout",
+  "most_seconds": 6.0,
+  "text": "The animals are out. The wild ones just walked in. Manila Zoo!"
+ },
+ {
+  "id": "stage_manila_zoo_1",
+  "file": "announcer_stage_manila_zoo_2.ogg",
+  "cue": "stage_manila_zoo",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Nature film whisper that bursts into a shout",
+  "most_seconds": 6.0,
+  "text": "Mind the lagoon, mind the lions' rocks. The zoo is open!"
+ },
+ {
+  "id": "stage_ocean_park_0",
+  "file": "announcer_stage_ocean_park_1.ogg",
+  "cue": "stage_ocean_park",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Low and mysterious",
+  "most_seconds": 6.0,
+  "text": "Blue light, thick glass, no way up. Ocean Park!"
+ },
+ {
+  "id": "stage_ocean_park_1",
+  "file": "announcer_stage_ocean_park_2.ogg",
+  "cue": "stage_ocean_park",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Low and mysterious",
+  "most_seconds": 6.0,
+  "text": "Deep breath, everyone. We are going under. Ocean Park!"
+ },
+ {
+  "id": "stage_intramuros_1",
+  "file": "announcer_stage_intramuros_2.ogg",
+  "cue": "stage_intramuros",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Proud, like opening a gate",
+  "most_seconds": 6.0,
+  "text": "Four hundred years of walls, and they still will not save you. Intramuros!"
+ },
+ {
+  "id": "stage_binondo_1",
+  "file": "announcer_stage_binondo_2.ogg",
+  "cue": "stage_binondo",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Festive, quick",
+  "most_seconds": 6.0,
+  "text": "Under the red gate, over the canal. Binondo!"
+ },
+ {
+  "id": "stage_divisoria_1",
+  "file": "announcer_stage_divisoria_2.ogg",
+  "cue": "stage_divisoria",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Market barker",
+  "most_seconds": 6.0,
+  "text": "Everything must go! Including you. Divisoria!"
+ },
+ {
+  "id": "stage_vigan_1",
+  "file": "announcer_stage_vigan_2.ogg",
+  "cue": "stage_vigan",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Elegant, with a wink",
+  "most_seconds": 6.0,
+  "text": "Mind the old stones. They have seen worse. Vigan!"
+ },
+ {
+  "id": "stage_abo_1",
+  "file": "announcer_stage_abo_2.ogg",
+  "cue": "stage_abo",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Ominous",
+  "most_seconds": 6.0,
+  "text": "The mountain is awake, and so are they. Abo!"
+ },
+ {
+  "id": "stage_laot_1",
+  "file": "announcer_stage_laot_2.ogg",
+  "cue": "stage_laot",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Salty and loud, over wind",
+  "most_seconds": 6.0,
+  "text": "One wrong step and you swim. The stilt village!"
+ },
+ {
+  "id": "stage_palawan_1",
+  "file": "announcer_stage_palawan_2.ogg",
+  "cue": "stage_palawan",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Holiday advert that turns",
+  "most_seconds": 6.0,
+  "text": "Paradise has cliffs, and the cliffs have snipers. Palawan!"
+ },
+ {
+  "id": "stage_terraces_1",
+  "file": "announcer_stage_terraces_2.ogg",
+  "cue": "stage_terraces",
+  "group": "Stage names",
+  "when": "The stage appears",
+  "how": "Breathless, thin mountain air",
+  "most_seconds": 6.0,
+  "text": "Steps cut by hand, two thousand years old. Watch your own!"
+ },
+ {
+  "id": "headshot_0",
+  "file": "announcer_headshot_1.ogg",
+  "cue": "headshot",
+  "group": "New calls",
+  "when": "A kill by a hit on the head",
+  "how": "Sharp, one breath, first word loudest",
+  "most_seconds": 2.2,
+  "text": "Headshot!"
+ },
+ {
+  "id": "headshot_1",
+  "file": "announcer_headshot_2.ogg",
+  "cue": "headshot",
+  "group": "New calls",
+  "when": "A kill by a hit on the head",
+  "how": "Sharp, one breath, first word loudest",
+  "most_seconds": 2.2,
+  "text": "Right between the eyes!"
+ },
+ {
+  "id": "headshot_2",
+  "file": "announcer_headshot_3.ogg",
+  "cue": "headshot",
+  "group": "New calls",
+  "when": "A kill by a hit on the head",
+  "how": "Sharp, one breath, first word loudest",
+  "most_seconds": 2.2,
+  "text": "Clean off the top!"
+ },
+ {
+  "id": "longshot_0",
+  "file": "announcer_longshot_1.ogg",
+  "cue": "longshot",
+  "group": "New calls",
+  "when": "A kill from more than 60 m",
+  "how": "Disbelief that rises",
+  "most_seconds": 3.6,
+  "text": "From across the map! Did you see that?"
+ },
+ {
+  "id": "longshot_1",
+  "file": "announcer_longshot_2.ogg",
+  "cue": "longshot",
+  "group": "New calls",
+  "when": "A kill from more than 60 m",
+  "how": "Disbelief that rises",
+  "most_seconds": 3.6,
+  "text": "Long distance call, and it connects!"
+ },
+ {
+  "id": "melee_0",
+  "file": "announcer_melee_1.ogg",
+  "cue": "melee",
+  "group": "New calls",
+  "when": "A kill hand to hand",
+  "how": "Wince, then laugh",
+  "most_seconds": 2.2,
+  "text": "Up close and personal!"
+ },
+ {
+  "id": "melee_1",
+  "file": "announcer_melee_2.ogg",
+  "cue": "melee",
+  "group": "New calls",
+  "when": "A kill hand to hand",
+  "how": "Wince, then laugh",
+  "most_seconds": 2.2,
+  "text": "No bullets needed!"
+ },
+ {
+  "id": "grenade_0",
+  "file": "announcer_grenade_1.ogg",
+  "cue": "grenade",
+  "group": "New calls",
+  "when": "A kill with a grenade",
+  "how": "Roar over a blast",
+  "most_seconds": 2.2,
+  "text": "Special delivery!"
+ },
+ {
+  "id": "grenade_1",
+  "file": "announcer_grenade_2.ogg",
+  "cue": "grenade",
+  "group": "New calls",
+  "when": "A kill with a grenade",
+  "how": "Roar over a blast",
+  "most_seconds": 2.2,
+  "text": "Boom! Right in the lap!"
+ },
+ {
+  "id": "wrecked_0",
+  "file": "announcer_wrecked_1.ogg",
+  "cue": "wrecked",
+  "group": "New calls",
+  "when": "A kill by an exploding vehicle",
+  "how": "Roar, then a chuckle",
+  "most_seconds": 3.6,
+  "text": "That was somebody's ride home!"
+ },
+ {
+  "id": "wrecked_1",
+  "file": "announcer_wrecked_2.ogg",
+  "cue": "wrecked",
+  "group": "New calls",
+  "when": "A kill by an exploding vehicle",
+  "how": "Roar, then a chuckle",
+  "most_seconds": 3.6,
+  "text": "The whole street felt that one!"
+ },
+ {
+  "id": "doubleBlast_0",
+  "file": "announcer_double_blast_1.ogg",
+  "cue": "doubleBlast",
+  "group": "New calls",
+  "when": "Two or more fall to one blast",
+  "how": "Louder on every word",
+  "most_seconds": 3.6,
+  "text": "One blast, two bodies!"
+ },
+ {
+  "id": "doubleBlast_1",
+  "file": "announcer_double_blast_2.ogg",
+  "cue": "doubleBlast",
+  "group": "New calls",
+  "when": "Two or more fall to one blast",
+  "how": "Louder on every word",
+  "most_seconds": 3.6,
+  "text": "Buy one, get one free!"
+ },
+ {
+  "id": "fell_0",
+  "file": "announcer_fell_1.ogg",
+  "cue": "fell",
+  "group": "New calls",
+  "when": "Somebody drops out of the treetops",
+  "how": "Voice follows them down, then a thud of a pause",
+  "most_seconds": 3.6,
+  "text": "And it is a long way down!"
+ },
+ {
+  "id": "fell_1",
+  "file": "announcer_fell_2.ogg",
+  "cue": "fell",
+  "group": "New calls",
+  "when": "Somebody drops out of the treetops",
+  "how": "Voice follows them down, then a thud of a pause",
+  "most_seconds": 3.6,
+  "text": "Somebody forgot the rope!"
+ },
+ {
+  "id": "lastBullet_0",
+  "file": "announcer_last_bullet_1.ogg",
+  "cue": "lastBullet",
+  "group": "New calls",
+  "when": "A kill with the last round in the magazine",
+  "how": "Held breath, then release",
+  "most_seconds": 3.6,
+  "text": "With the very last bullet!"
+ },
+ {
+  "id": "lastBullet_1",
+  "file": "announcer_last_bullet_2.ogg",
+  "cue": "lastBullet",
+  "group": "New calls",
+  "when": "A kill with the last round in the magazine",
+  "how": "Held breath, then release",
+  "most_seconds": 3.6,
+  "text": "Empty gun, full score!"
+ },
+ {
+  "id": "revenge_0",
+  "file": "announcer_revenge_1.ogg",
+  "cue": "revenge",
+  "group": "New calls",
+  "when": "You drop the one who dropped you",
+  "how": "Wicked grin",
+  "most_seconds": 2.2,
+  "text": "Payback!"
+ },
+ {
+  "id": "revenge_1",
+  "file": "announcer_revenge_2.ogg",
+  "cue": "revenge",
+  "group": "New calls",
+  "when": "You drop the one who dropped you",
+  "how": "Wicked grin",
+  "most_seconds": 2.2,
+  "text": "And that is revenge, served hot!"
+ },
+ {
+  "id": "comeback_0",
+  "file": "announcer_comeback_1.ogg",
+  "cue": "comeback",
+  "group": "New calls",
+  "when": "Your side closes a gap of ten kills",
+  "how": "Growing belief",
+  "most_seconds": 3.6,
+  "text": "Do not call it over! They are coming back!"
+ },
+ {
+  "id": "comeback_1",
+  "file": "announcer_comeback_2.ogg",
+  "cue": "comeback",
+  "group": "New calls",
+  "when": "Your side closes a gap of ten kills",
+  "how": "Growing belief",
+  "most_seconds": 3.6,
+  "text": "Would you believe it? A comeback!"
+ },
+ {
+  "id": "halfway_0",
+  "file": "announcer_halfway_1.ogg",
+  "cue": "halfway",
+  "group": "New calls",
+  "when": "Half the kills are made",
+  "how": "Businesslike, keen",
+  "most_seconds": 3.6,
+  "text": "Halfway there, and nobody is slowing down!"
+ },
+ {
+  "id": "halfway_1",
+  "file": "announcer_halfway_2.ogg",
+  "cue": "halfway",
+  "group": "New calls",
+  "when": "Half the kills are made",
+  "how": "Businesslike, keen",
+  "most_seconds": 3.6,
+  "text": "Half time on the scoreboard. No break for you!"
+ },
+ {
+  "id": "tenSeconds_0",
+  "file": "announcer_ten_seconds_1.ogg",
+  "cue": "tenSeconds",
+  "group": "New calls",
+  "when": "Ten seconds left",
+  "how": "Fast, urgent",
+  "most_seconds": 2.2,
+  "text": "Ten seconds!"
+ },
+ {
+  "id": "tenSeconds_1",
+  "file": "announcer_ten_seconds_2.ogg",
+  "cue": "tenSeconds",
+  "group": "New calls",
+  "when": "Ten seconds left",
+  "how": "Fast, urgent",
+  "most_seconds": 2.2,
+  "text": "Ten on the clock! Do something!"
+ },
+ {
+  "id": "untouched_0",
+  "file": "announcer_untouched_1.ogg",
+  "cue": "untouched",
+  "group": "New calls",
+  "when": "Eight kills without falling",
+  "how": "Awe, slower than usual",
+  "most_seconds": 3.6,
+  "text": "Eight, and not a scratch! Who is this?"
+ },
+ {
+  "id": "untouched_1",
+  "file": "announcer_untouched_2.ogg",
+  "cue": "untouched",
+  "group": "New calls",
+  "when": "Eight kills without falling",
+  "how": "Awe, slower than usual",
+  "most_seconds": 3.6,
+  "text": "Somebody stop this fighter! Anybody!"
+ },
+ {
+  "id": "legend_0",
+  "file": "announcer_legend_1.ogg",
+  "cue": "legend",
+  "group": "New calls",
+  "when": "Twelve kills without falling",
+  "how": "Full voice, longest vowels of all",
+  "most_seconds": 3.6,
+  "text": "Twelve in a row! That is a legend!"
+ },
+ {
+  "id": "ended_0",
+  "file": "announcer_ended_1.ogg",
+  "cue": "ended",
+  "group": "New calls",
+  "when": "A long run is stopped",
+  "how": "Groan from the crowd's side",
+  "most_seconds": 3.6,
+  "text": "The run is over! What a way to go!"
+ },
+ {
+  "id": "ended_1",
+  "file": "announcer_ended_2.ogg",
+  "cue": "ended",
+  "group": "New calls",
+  "when": "A long run is stopped",
+  "how": "Groan from the crowd's side",
+  "most_seconds": 3.6,
+  "text": "Stopped at last!"
+ },
+ {
+  "id": "comeOn_0",
+  "file": "announcer_come_on_1.ogg",
+  "cue": "comeOn",
+  "group": "New calls",
+  "when": "Nobody has scored for 40 seconds",
+  "how": "Teasing",
+  "most_seconds": 3.6,
+  "text": "I can hear crickets. Somebody shoot somebody!"
+ },
+ {
+  "id": "comeOn_1",
+  "file": "announcer_come_on_2.ogg",
+  "cue": "comeOn",
+  "group": "New calls",
+  "when": "Nobody has scored for 40 seconds",
+  "how": "Teasing",
+  "most_seconds": 3.6,
+  "text": "Lovely view. Now fight!"
+ },
+ {
+  "id": "nextMatch_0",
+  "file": "announcer_next_match_1.ogg",
+  "cue": "nextMatch",
+  "group": "New calls",
+  "when": "The next stage is being picked",
+  "how": "Winding down, then winking",
+  "most_seconds": 3.6,
+  "text": "New stage coming up. Check your ropes!"
+ },
+ {
+  "id": "nextMatch_1",
+  "file": "announcer_next_match_2.ogg",
+  "cue": "nextMatch",
+  "group": "New calls",
+  "when": "The next stage is being picked",
+  "how": "Winding down, then winking",
+  "most_seconds": 3.6,
+  "text": "Same fighters, new address. Stay close!"
+ },
+ {
+  "id": "firstBlood_2",
+  "file": "announcer_first_blood_3.ogg",
+  "cue": "firstBlood",
+  "group": "More takes",
+  "when": "The first kill of a match",
+  "how": "Explodes",
+  "most_seconds": 3.6,
+  "text": "First blood! And we have barely started!"
+ },
+ {
+  "id": "firstBlood_3",
+  "file": "announcer_first_blood_4.ogg",
+  "cue": "firstBlood",
+  "group": "More takes",
+  "when": "The first kill of a match",
+  "how": "Explodes",
+  "most_seconds": 3.6,
+  "text": "There it is! First blood of the night!"
+ },
+ {
+  "id": "double_2",
+  "file": "announcer_double_3.ogg",
+  "cue": "double",
+  "group": "More takes",
+  "when": "Two kills quickly",
+  "how": "Punchy",
+  "most_seconds": 2.2,
+  "text": "Two for two!"
+ },
+ {
+  "id": "double_3",
+  "file": "announcer_double_4.ogg",
+  "cue": "double",
+  "group": "More takes",
+  "when": "Two kills quickly",
+  "how": "Punchy",
+  "most_seconds": 2.2,
+  "text": "Double! That was quick!"
+ },
+ {
+  "id": "double_4",
+  "file": "announcer_double_5.ogg",
+  "cue": "double",
+  "group": "More takes",
+  "when": "Two kills quickly",
+  "how": "Punchy",
+  "most_seconds": 2.2,
+  "text": "And another one!"
+ },
+ {
+  "id": "triple_2",
+  "file": "announcer_triple_3.ogg",
+  "cue": "triple",
+  "group": "More takes",
+  "when": "Three kills quickly",
+  "how": "Punchy, higher than double",
+  "most_seconds": 3.6,
+  "text": "Three! Three! Three!"
+ },
+ {
+  "id": "triple_3",
+  "file": "announcer_triple_4.ogg",
+  "cue": "triple",
+  "group": "More takes",
+  "when": "Three kills quickly",
+  "how": "Punchy, higher than double",
+  "most_seconds": 3.6,
+  "text": "Triple kill! Somebody count them!"
+ },
+ {
+  "id": "multi_2",
+  "file": "announcer_multi_3.ogg",
+  "cue": "multi",
+  "group": "More takes",
+  "when": "Four or more kills quickly",
+  "how": "Almost losing the voice",
+  "most_seconds": 3.6,
+  "text": "Oh, this is just unfair now!"
+ },
+ {
+  "id": "multi_3",
+  "file": "announcer_multi_4.ogg",
+  "cue": "multi",
+  "group": "More takes",
+  "when": "Four or more kills quickly",
+  "how": "Almost losing the voice",
+  "most_seconds": 3.6,
+  "text": "They are dropping like mangoes!"
+ },
+ {
+  "id": "multi_4",
+  "file": "announcer_multi_5.ogg",
+  "cue": "multi",
+  "group": "More takes",
+  "when": "Four or more kills quickly",
+  "how": "Almost losing the voice",
+  "most_seconds": 3.6,
+  "text": "Clear the street! They cannot be stopped!"
+ },
+ {
+  "id": "aerial_3",
+  "file": "announcer_aerial_4.ogg",
+  "cue": "aerial",
+  "group": "More takes",
+  "when": "A kill in mid-air",
+  "how": "Sweeping up",
+  "most_seconds": 3.6,
+  "text": "From the sky! Straight from the sky!"
+ },
+ {
+  "id": "aerial_4",
+  "file": "announcer_aerial_5.ogg",
+  "cue": "aerial",
+  "group": "More takes",
+  "when": "A kill in mid-air",
+  "how": "Sweeping up",
+  "most_seconds": 3.6,
+  "text": "Feet off the ground, finger on the trigger!"
+ },
+ {
+  "id": "time_3",
+  "file": "announcer_time_4.ogg",
+  "cue": "time",
+  "group": "More takes",
+  "when": "A kill in bullet time",
+  "how": "Slow start, fast end",
+  "most_seconds": 3.6,
+  "text": "Slow hands? Never. Slow world!"
+ },
+ {
+  "id": "time_4",
+  "file": "announcer_time_5.ogg",
+  "cue": "time",
+  "group": "More takes",
+  "when": "A kill in bullet time",
+  "how": "Slow start, fast end",
+  "most_seconds": 3.6,
+  "text": "Blink, and it is already over!"
+ },
+ {
+  "id": "demolition_2",
+  "file": "announcer_demolition_3.ogg",
+  "cue": "demolition",
+  "group": "More takes",
+  "when": "A kill through cover",
+  "how": "Laughing",
+  "most_seconds": 3.6,
+  "text": "That wall was load-bearing!"
+ },
+ {
+  "id": "demolition_3",
+  "file": "announcer_demolition_4.ogg",
+  "cue": "demolition",
+  "group": "More takes",
+  "when": "A kill through cover",
+  "how": "Laughing",
+  "most_seconds": 3.6,
+  "text": "Hide behind something thicker next time!"
+ },
+ {
+  "id": "streak_2",
+  "file": "announcer_streak_3.ogg",
+  "cue": "streak",
+  "group": "More takes",
+  "when": "Five kills without falling",
+  "how": "Building",
+  "most_seconds": 3.6,
+  "text": "Five straight! Who wants to be number six?"
+ },
+ {
+  "id": "streak_3",
+  "file": "announcer_streak_4.ogg",
+  "cue": "streak",
+  "group": "More takes",
+  "when": "Five kills without falling",
+  "how": "Building",
+  "most_seconds": 3.6,
+  "text": "On fire, and nobody has any water!"
+ },
+ {
+  "id": "waveStart_3",
+  "file": "announcer_wave_start_4.ogg",
+  "cue": "waveStart",
+  "group": "More takes",
+  "when": "A new wave comes",
+  "how": "Warning",
+  "most_seconds": 3.6,
+  "text": "Company! And they did not bring food!"
+ },
+ {
+  "id": "waveStart_4",
+  "file": "announcer_wave_start_5.ogg",
+  "cue": "waveStart",
+  "group": "More takes",
+  "when": "A new wave comes",
+  "how": "Warning",
+  "most_seconds": 3.6,
+  "text": "Reload now. You will thank me."
+ },
+ {
+  "id": "waveClear_3",
+  "file": "announcer_wave_clear_4.ogg",
+  "cue": "waveClear",
+  "group": "More takes",
+  "when": "A wave is beaten",
+  "how": "Breath out",
+  "most_seconds": 3.6,
+  "text": "Quiet. I do not trust it. Reload!"
+ },
+ {
+  "id": "waveClear_4",
+  "file": "announcer_wave_clear_5.ogg",
+  "cue": "waveClear",
+  "group": "More takes",
+  "when": "A wave is beaten",
+  "how": "Breath out",
+  "most_seconds": 3.6,
+  "text": "Not one left standing!"
+ },
+ {
+  "id": "low_2",
+  "file": "announcer_low_3.ogg",
+  "cue": "low",
+  "group": "More takes",
+  "when": "Your health is low",
+  "how": "Real worry, close to the microphone",
+  "most_seconds": 3.6,
+  "text": "You are leaking! Get behind something!"
+ },
+ {
+  "id": "low_3",
+  "file": "announcer_low_4.ogg",
+  "cue": "low",
+  "group": "More takes",
+  "when": "Your health is low",
+  "how": "Real worry, close to the microphone",
+  "most_seconds": 3.6,
+  "text": "One more hit and it is lights out!"
+ },
+ {
+  "id": "died_2",
+  "file": "announcer_died_3.ogg",
+  "cue": "died",
+  "group": "More takes",
+  "when": "You fall",
+  "how": "Sympathy with a smile",
+  "most_seconds": 3.6,
+  "text": "Ooh, that had to hurt!"
+ },
+ {
+  "id": "died_3",
+  "file": "announcer_died_4.ogg",
+  "cue": "died",
+  "group": "More takes",
+  "when": "You fall",
+  "how": "Sympathy with a smile",
+  "most_seconds": 3.6,
+  "text": "Dust off. You are not done yet!"
+ },
+ {
+  "id": "leadTaken_2",
+  "file": "announcer_lead_taken_3.ogg",
+  "cue": "leadTaken",
+  "group": "More takes",
+  "when": "Your side takes the lead",
+  "how": "Bright",
+  "most_seconds": 3.6,
+  "text": "Top of the board! Hold on to it!"
+ },
+ {
+  "id": "leadLost_2",
+  "file": "announcer_lead_lost_3.ogg",
+  "cue": "leadLost",
+  "group": "More takes",
+  "when": "Your side loses the lead",
+  "how": "Pushing",
+  "most_seconds": 3.6,
+  "text": "Second place is just the first to lose! Move!"
+ },
+ {
+  "id": "lastMinute_2",
+  "file": "announcer_last_minute_3.ogg",
+  "cue": "lastMinute",
+  "group": "More takes",
+  "when": "One minute left",
+  "how": "Urgent",
+  "most_seconds": 3.6,
+  "text": "One minute! Empty those magazines!"
+ },
+ {
+  "id": "suddenDeath_2",
+  "file": "announcer_sudden_death_3.ogg",
+  "cue": "suddenDeath",
+  "group": "More takes",
+  "when": "The tie-break starts",
+  "how": "Low and slow, a pause in the middle",
+  "most_seconds": 3.6,
+  "text": "Next one down, loses everything!"
+ },
+ {
+  "id": "victory_2",
+  "file": "announcer_victory_3.ogg",
+  "cue": "victory",
+  "group": "More takes",
+  "when": "You win",
+  "how": "Full stadium",
+  "most_seconds": 3.6,
+  "text": "Winner, winner! Somebody hang a banner!"
+ },
+ {
+  "id": "victory_3",
+  "file": "announcer_victory_4.ogg",
+  "cue": "victory",
+  "group": "More takes",
+  "when": "You win",
+  "how": "Full stadium",
+  "most_seconds": 3.6,
+  "text": "They came, they swung, they conquered!"
+ },
+ {
+  "id": "defeat_2",
+  "file": "announcer_defeat_3.ogg",
+  "cue": "defeat",
+  "group": "More takes",
+  "when": "You lose",
+  "how": "Warm",
+  "most_seconds": 3.6,
+  "text": "So close! Same time tomorrow?"
+ },
+ {
+  "id": "defeat_3",
+  "file": "announcer_defeat_4.ogg",
+  "cue": "defeat",
+  "group": "More takes",
+  "when": "You lose",
+  "how": "Warm",
+  "most_seconds": 3.6,
+  "text": "Not your night. But what a show!"
+ }
+]
