@@ -2,7 +2,7 @@
 
 **[Play it in your browser](https://vmaceda.github.io/sabit/)**
 
-*Kapit lang.* A first-person shooter for the browser: twin zip-line hooks, bullet time, and a destructible Metro Manila block built around an LRT viaduct. The district, vehicles and guns are built in code. The hook, launchers, grenades, train, wrecks, ropes and explosions are made in Blender.
+*Kapit lang.* A first-person shooter for the browser: twin zip-line hooks, bullet time, and destructible battlegrounds across the Philippines, starting with a Metro Manila block built around an LRT viaduct. The district, vehicles and guns are built in code. The hook, launchers, grenades, train, wrecks, ropes and explosions are made in Blender.
 
 ## Run it
 
@@ -73,6 +73,8 @@ Every enemy drops something when they go down, more often what you are short of.
 
 | Drop | What you get |
 | --- | --- |
+
+On phones and tablets, Settings has auto aim (on at first), auto fire (off at first) and hiding the touch controls while a controller is connected (on at first). Graphics start on Low there: fewer and simpler far-off models, and shadows drawn in turns.
 | Green cross | 35 health |
 | Big amber cross (rare) | 100 health, up to 150 |
 | Violet plate | An armor plate to carry, up to 3. You start with one |
