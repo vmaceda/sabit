@@ -109,6 +109,16 @@ const ENEMY_TAUNTS = {
     'That armor will not hold much longer!',
     'Drop the grapple and face us!',
     'We own these streets!',
+    'I am going to tear you apart, piece by piece!',
+    'Run all you want! When I catch you, there will be nothing left!',
+    'Your bones are going to snap under my boots!',
+    'Bleed out in the dirt! Nobody is coming to save you!',
+    'I can hear you breathing! You are dead meat!',
+    'Drop your weapon and beg! It will not save your life!',
+    'I am going to rip that grapple right out of your hands!',
+    'Every bullet I put in you is going to hurt!',
+    'Hide behind that wall! I will blast right through it and bury you!',
+    'You are trapped! Tonight, I paint these streets red with you!',
   ],
 } as const;
 
