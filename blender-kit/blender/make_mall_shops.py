@@ -24,6 +24,7 @@ ROOMS = {
     'glorietta': ['clothes', 'books', 'cafe', 'cosmetics', 'jewels', 'home', 'grocer', 'flowers', 'bags', 'food', 'optics', 'shoes', 'phones', 'bakery'],
     'mall_of_asia': ['food', 'cafe', 'sport', 'clothes', 'toys', 'bakery', 'phones', 'shoes', 'bags', 'arcade', 'cosmetics', 'home', 'ice', 'books'],
     'bgc': ['cafe', 'clothes', 'food', 'books', 'sport', 'bakery', 'home', 'flowers', 'jewels', 'grocer', 'phones', 'cosmetics', 'optics', 'shoes'],
+    'ocean_park': ['reef', 'deep', 'kelp', 'jellies', 'rays', 'shoal', 'wreck', 'anemones', 'river', 'eels', 'seagrass', 'ice', 'gift', 'snack'],      # tanks: make_tanks.py
     'ali_mall': ['repair', 'barber', 'records', 'uniforms', 'keys', 'noodles', 'pawn', 'shoes', 'arcade', 'fabrics', 'toys', 'optics', 'shut', 'bakery'],
 }
 NAMES = {
@@ -31,6 +32,7 @@ NAMES = {
     'glorietta': {'clothes': 'Habi & Linen', 'books': 'The Reading Tree', 'cafe': 'Verandah Coffee', 'cosmetics': 'PETAL BAR', 'jewels': 'Luzviminda Gems', 'home': 'CASA TAHANAN', 'grocer': 'GREEN CRATE MARKET', 'flowers': 'Sampaguita Florist', 'bags': 'CARRYWELL', 'food': 'Terrace Kitchen', 'optics': 'CLEARVUE EYES', 'shoes': 'SOLE GARDEN', 'phones': 'signal & co.', 'bakery': 'Butter Moon'},
     'mall_of_asia': {'food': 'BAYSIDE GRILL', 'cafe': 'Sunset Brew', 'sport': 'WAVE & RUN', 'clothes': 'SEABREEZE WEAR', 'toys': 'BIG BALLOON', 'bakery': 'Pandan Bakehouse', 'phones': 'DIALTONE', 'shoes': 'FLIPSIDE', 'bags': 'TIDE TOTES', 'arcade': 'GAME PIER', 'cosmetics': 'coral & co.', 'home': 'Balay Living', 'ice': 'HALO ICE BAR', 'books': 'LIGHTHOUSE BOOKS'},
     'bgc': {'cafe': 'Third Pour Coffee', 'clothes': 'NORTHLOOM', 'food': 'BRICKLANE GRILL', 'books': 'CORNER CHAPTER', 'sport': 'LONG RUN CO.', 'bakery': 'Little Crumb', 'home': 'STILL HOUSE', 'flowers': 'Wild Stem', 'jewels': 'KINTAB', 'grocer': 'DAILY HARVEST', 'phones': 'HELLO DEVICE', 'cosmetics': 'dew room', 'optics': 'FRAME & FOCUS', 'shoes': 'PAVEMENT'},
+    'ocean_park': {'reef': 'REEF EDGE', 'deep': 'THE DROP-OFF', 'kelp': 'KELP FOREST', 'jellies': 'Drifters', 'rays': 'WING HALL', 'shoal': 'SILVER SHOAL', 'wreck': 'THE OLD BANCA', 'anemones': 'Clown Garden', 'river': 'RAINFOREST RIVER', 'eels': 'CREVICE DWELLERS', 'seagrass': 'SEAGRASS MEADOW', 'ice': 'THE ICE HALL', 'gift': 'DEEP BLUE GIFTS', 'snack': 'Tidepool Cafe'},
     'ali_mall': {'repair': 'QUICK SOLE SHOE REPAIR', 'barber': 'GENTLEMEN BARBER', 'records': 'GROOVE RECORD BAR', 'uniforms': 'SCHOOL & OFFICE UNIFORMS', 'keys': 'KEYS WHILE YOU WAIT', 'noodles': 'Lucky Bowl Noodles', 'pawn': 'GOLDEN SCALE PAWNSHOP', 'shoes': 'MODERN SHOE PALACE', 'arcade': 'STAR GAMES', 'fabrics': 'TEXTILE CORNER', 'toys': 'HAPPY HOBBY', 'optics': 'VISTA OPTICAL', 'shut': 'FOR RENT', 'bakery': 'Merry Bakeshop'},
 }
 #        wall, back wall, wood tint, accent, floor tint, floor set, lamp colour, bright
@@ -39,6 +41,7 @@ STYLE = {
     'glorietta': dict(wall='#e2d8c6', back='#c8b79a', wood='#a3703f', accent='#5d7a4a', floor='#c8b79c', lamp=(1.0, 0.86, 0.68), old=0),
     'mall_of_asia': dict(wall='#e6e1d6', back='#b9d0d2', wood='#c29a68', accent='#e08a3a', floor='#cfc4ae', lamp=(1.0, 0.92, 0.80), old=0),
     'bgc': dict(wall='#d9d7d1', back='#b9bcbc', wood='#a87a4c', accent='#2f6f78', floor='#b9b5ac', lamp=(1.0, 0.90, 0.76), old=0),
+    'ocean_park': dict(wall='#26323c', back='#22485c', wood='#8a6a48', accent='#2f8aa8', floor='#3a444c', lamp=(0.8, 0.93, 1.0), old=0),
     'ali_mall': dict(wall='#cdb994', back='#a8824f', wood='#6b4424', accent='#c8602a', floor='#9a7a55', lamp=(1.0, 0.95, 0.80), old=1),
 }
 

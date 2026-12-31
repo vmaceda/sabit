@@ -29,11 +29,11 @@ def lumps(P, k, s=0.0):
 
 
 def fish(m, at, yaw, size, kind=0, centre=None, mat=None, bend=0.0):
-    """kind: 0 slim and silver, 1 tall and striped, 2 orange with white bands, 3 blue with a yellow tail, 4 a grouper. yaw 0 swims to +z. centre: the middle (x, z) of its round."""
+    """kind: 0 slim and silver, 1 tall and striped, 2 orange with white bands, 3 blue with a yellow tail, 4 a grouper, 5 a reef shark. yaw 0 swims to +z. centre: the middle (x, z) of its round."""
     L = coarse(m)
     n, k = (10, 6, 4)[L], (9, 5, 4)[L]
     T = np.linspace(0, 1, k)
-    tall, wide = ((0.17, 0.09), (0.40, 0.10), (0.27, 0.13), (0.30, 0.10), (0.27, 0.19))[kind]
+    tall, wide = ((0.17, 0.09), (0.40, 0.10), (0.27, 0.13), (0.30, 0.10), (0.27, 0.19), (0.17, 0.14))[kind]
     prof = np.interp(T, (0, 0.06, 0.2, 0.42, 0.7, 0.9, 1.0), (0.04, 0.42, 0.85, 1.0, 0.62, 0.24, 0.20))
     V, C = [], []
     curve = lambda t: bend * (t - 0.35) ** 2 * np.sign(t - 0.35)
@@ -51,9 +51,15 @@ def fish(m, at, yaw, size, kind=0, centre=None, mat=None, bend=0.0):
     e = curve(1.0)
     q = 0.42
     fins.append(((e, 0.02, -q), (e * 1.5, tall * 0.55, -q - 0.17), (e * 1.3, 0.0, -q - 0.09), (e * 1.5, -tall * 0.55, -q - 0.17), (e, -0.02, -q)))
-    fins.append(((0, tall * 0.44, 0.18), (0, tall * 0.74, 0.02), (0, tall * 0.60, -0.2), (curve(0.72), tall * 0.28, -0.2)))
-    fins.append(((0, -tall * 0.36, -0.04), (0, -tall * 0.66, -0.14), (curve(0.72), -tall * 0.26, -0.2)))
-    if L < 2:
+    if kind == 5:
+        fins[0] = ((e, 0.02, -q), (e * 1.6, 0.17, -q - 0.15), (e * 1.3, 0.02, -q - 0.06), (e * 1.5, -0.08, -q - 0.09), (e, -0.02, -q))
+        fins.append(((0, 0.07, 0.10), (0, 0.19, -0.04), (0, 0.17, -0.055), (0, 0.075, -0.05)))
+        for s in (-1, 1):
+            fins.append(((s * 0.06, -0.03, 0.14), (s * 0.22, -0.10, -0.03), (s * 0.20, -0.10, -0.05), (s * 0.06, -0.045, 0.03)))
+    else:
+        fins.append(((0, tall * 0.44, 0.18), (0, tall * 0.74, 0.02), (0, tall * 0.60, -0.2), (curve(0.72), tall * 0.28, -0.2)))
+        fins.append(((0, -tall * 0.36, -0.04), (0, -tall * 0.66, -0.14), (curve(0.72), -tall * 0.26, -0.2)))
+    if L < 2 and kind != 5:
         for s in (-1, 1):
             fins.append(((s * wide * 0.46, -0.01, 0.16), (s * (wide * 0.5 + 0.09), -0.05, 0.03), (s * (wide * 0.5 + 0.03), -0.07, 0.05)))
     for i, P in enumerate(fins):
@@ -81,6 +87,8 @@ def colour(kind, t, up):
         return np.array((0.85, 0.85, 0.82)) if white else lin('#ea6a1e') * (0.9 if up < 1.2 else 0.7)
     if kind == 3:
         return lin('#f2c422') if t > 0.86 else lin('#2458c8') * (0.6 if up > 0.5 else 1.0)
+    if kind == 5:
+        return np.array((0.20, 0.22, 0.24)) * (0.8 if up > 0.2 else 1.0) if up > -0.25 else np.array((0.62, 0.64, 0.64))
     return lin('#6d5a44') * (0.7 + 0.5 * (math.sin(t * 31) * math.cos(up * 7) > 0.2)) * (0.8 if up > 0 else 1.2)
 
 

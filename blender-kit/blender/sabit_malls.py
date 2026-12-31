@@ -29,7 +29,8 @@ METAL, PAINT, CLOTH, DARK, RUBBER, GLOW, WATER, LEAF = 'metal', 'paint', 'cloth'
 CHROME, GLASS, SHOPS = 'chrome', 'glass', 'mall_shops'
 SETS = {'terrazzo': 3.0, 'barcode_panel': 4.0, 'ice_rink': 4.0, 'ceiling_grid': 2.4, 'terrazzo_brown': 3.0, 'tile_orange': 1.2, 'ramp_concrete': 4.0, 'wood_veneer': 2.4,
         'marble_inlay': 4.0, 'timber_slat': 2.0, 'green_wall': 2.0, 'plaster_sand': 3.0, 'bay_paver': 3.0, 'shop_glass': 4.0, 'globe_steel': 2.0, 'stucco_cream': 3.0, 'narra_wood': 2.0, LEAF: 1.0,
-        'city_asphalt': 4.0, 'granite_paver': 3.0, 'curtain_glass': 7.8, 'mural_paint': 8.0, 'promenade_lawn': 2.0}      # office floors are 3.9 m, the picture of the glass has 3
+        'city_asphalt': 4.0, 'granite_paver': 3.0, 'curtain_glass': 7.8, 'mural_paint': 8.0, 'promenade_lawn': 2.0,
+        'aquarium_wall': 3.0, 'aquarium_floor': 4.0, 'rockwork': 4.0, 'coral_sand': 4.0}      # office floors are 3.9 m, the picture of the glass has 3
 STEEL = np.array((0.42, 0.43, 0.44))
 WHITE = np.array((0.78, 0.77, 0.74))
 BLACK = np.array((0.015, 0.015, 0.016))
@@ -163,7 +164,7 @@ def unit(P, m, x0, x1, y0, n, ground, S):
     top, sign0, sign1 = y0 + 3.18, y0 + 3.3, y0 + min(4.0, S['storey'] - 0.32)
     rooms, signs = list(P.WHERE['rooms'].items()), P.WHERE['signs']
     S['count'] += 1
-    kind, rect = rooms[(S['count'] * 5 + S['first']) % len(rooms)]        # every kind once before any comes again
+    kind, rect = S.get('force') or rooms[(S['count'] * 5 + S['first']) % len(rooms)]        # every kind once before any comes again
     pier = min(0.42, wide * 0.07)
     a, b = x0 + pier, x1 - pier
     deep = 1.15 if ground else 0.75
@@ -253,7 +254,7 @@ def front(P, m, b, face, S, seed, glasses):
     floors = 1 if S.get('low') and S['low'](b, face) else max(1, round((min(top, S['storey'] * S['floors'])) / S['storey']))      # low: something of its own stands over the shops
     for f in range(floors):
         for q in range(k):
-            unit(P, m, -wide / 2 + wide * q / k, -wide / 2 + wide * (q + 1) / k, f * S['storey'], seed * 3 + f * 4 + q * 2 + f, f == 0, S)
+            S.get('unit', unit)(P, m, -wide / 2 + wide * q / k, -wide / 2 + wide * (q + 1) / k, f * S['storey'], seed * 3 + f * 4 + q * 2 + f, f == 0, S)
     y = floors * S['storey']
     if top - y > 0.3:                                                        # up to the roof: a plain band with a hidden lamp
         quad(m, S['band'], -wide / 2, wide / 2, y, top, 0.0, S['band_tint'])
@@ -304,7 +305,7 @@ def flank(P, m, b, face, S, seed):
 
 def walls(P, m, items, limit, S, seed):
     W = [i for i in items if i['material'] == S['wall'] and i['shape'] == 'box' and not abs(i['rx']) > 0.01]
-    G = [i for i in items if i['material'] == 'shop_glass']
+    G = [i for i in items if i['material'] == S.get('glass', 'shop_glass')]
     for n, b in enumerate(W):
         y1 = b['y'] + b['h'] / 2
         if b['h'] < 0.6:                                                     # a floor between columns
@@ -631,7 +632,7 @@ def block(P, data, name=None, props=True, floor_=True, far=False, detail=True, l
         if abs(i['rx']) < 0.01:
             rail(m, i, S)
     if S['roofed']:
-        (coffers if S.get('coffers') else skylight)(P, m, W, half, S)
+        (S.get('ceiling') or (coffers if S.get('coffers') else skylight))(P, m, W, half, S)
     for i in of('canopy'):
         canopy(m, i, S)
     for i in of('steel'):
