@@ -506,11 +506,11 @@ export class BotManager {
   }
 
   /** Blood flies from `at`: whoever stands near with nothing in between gets it. */
-  splatter(at: Vector3, reach: number): void {
+  splatter(at: Vector3, reach: number, most = 1): void {
     for (const b of this.bots) {
       const c = b.pos.clone().setY(b.pos.y + 1);
       const d = c.distanceTo(at);
-      if (d < reach && d > 0.2 && this.physics.lineOfSight(c, at)) b.model.splatter(at, 0.3 + 0.65 * (1 - d / reach));
+      if (d < reach && d > 0.2 && this.physics.lineOfSight(c, at)) b.model.splatter(at, most * (0.3 + 0.65 * (1 - d / reach)));
     }
   }
 

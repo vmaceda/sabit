@@ -76,7 +76,7 @@ export class Gore {
   /** Something wet hit the ground. */
   onSplat: ((at: Vector3, size: number) => void) | null = null;
   /** Blood was thrown in every direction, `reach` metres far. */
-  onSplatter: ((at: Vector3, reach: number) => void) | null = null;
+  onSplatter: ((at: Vector3, reach: number, most: number) => void) | null = null;
   private readonly meshes: Record<BitKind, InstancedMesh>;
   private readonly gut: InstancedMesh;
   private readonly bits: Bit[] = [];
@@ -141,7 +141,8 @@ export class Gore {
   death(how: Death, at: Vector3, struck: Vector3, dir: Vector3, carried: Vector3): void {
     if (!this.enabled) return;
     if (how === 'burst') { this.apart(at, dir, carried); return; }
-    if (how === 'pieces') this.onSplatter?.(at, 4);
+    if (how === 'pieces') this.onSplatter?.(at, 4, 1);
+    else this.onSplatter?.(struck, { whole: 2.6, limb: 3, head: 3.6 }[how], { whole: 0.35, limb: 0.55, head: 0.8 }[how]);
     const n = { whole: 5, limb: 11, head: 17, pieces: 44 }[how];
     const speed = { whole: 4, limb: 6, head: 7, pieces: 11 }[how];
     const from = how === 'pieces' ? at : struck;
@@ -191,7 +192,7 @@ export class Gore {
     if (g) for (let i = 0; i < 4; i++) this.marks.blood(g.point.clone().add(new Vector3(rand(-1, 1) * i * 0.4, 0, rand(-1, 1) * i * 0.4)), UP, 'splash', i ? rand(1.2, 2.2) : rand(2.8, 3.6));
     this.guts(at, away.normalize(), 4, 8.5, carried);
     this.onSplat?.(at, 1.3);
-    this.onSplatter?.(at, 7);
+    this.onSplatter?.(at, 7, 1);
   }
 
   /** Raw ends for a joint that came apart, on both sides of it. */

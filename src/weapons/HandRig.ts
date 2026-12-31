@@ -1,3 +1,4 @@
+import { splashed } from '../fx/Splash';
 import { type Bone, BufferAttribute, type BufferGeometry, Group, Matrix4, type MeshStandardMaterial, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -26,7 +27,7 @@ export async function loadHands(): Promise<void> {
     mat.metalnessMap = null;
     clothe(mat, 'uv', mat.name === 'sleeve' ? 9 : 14);
     weatherDefine(mat, true);
-    mat.onBeforeCompile = fibrePatch;
+    mat.onBeforeCompile = (shader) => { fibrePatch(shader); splashed(shader); };
   });
   source = { left, right: mirror(left) };
 }

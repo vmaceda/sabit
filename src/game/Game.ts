@@ -10,6 +10,7 @@ import { Layer, type Physics } from '../core/Physics';
 import { SettingsManager } from '../core/SettingsManager';
 import { clamp, damp, pick, rand, smoothstep } from '../core/math';
 import { type BlastKind, type CarBlast, Effects, HEAVY } from '../fx/Effects';
+import { Splash } from '../fx/Splash';
 import { type PlaceAssets, loadPlace } from '../fx/PlaceAssets';
 import { InputManager } from '../input/InputManager';
 import { BulletTimeSystem } from '../player/BulletTimeSystem';
@@ -79,6 +80,7 @@ export class Game {
   readonly rockets: Rockets;
   readonly structures: Structures;
   /** Places that went down with a building, and how high they were. */
+  private readonly splash = new Splash();
   private readonly moved: [Vector3, number][] = [];
   /** Cover that fallen buildings have left. */
   private readonly heaps: CoverSpot[] = [];
@@ -458,6 +460,7 @@ export class Game {
     this.grenades.reset();
     this.armor.reset();
     this.deadFor = 0;
+    this.splash.clean();
   }
 
   private lineUp(m: Match): void {
@@ -578,6 +581,8 @@ export class Game {
     if (playing) this.pickups.update(dt, player.position, (k) => this.wants(k), (k, at) => this.collect(k, at));
 
     engine.viewVisible = this.state !== 'title' && this.state !== 'results' && player.alive;
+    if (this.state !== 'paused') this.splash.update(dt * focus.playerScale, this.district.look.rain ? 1 : 0);
+    engine.splash.set((this.state === 'playing' || this.state === 'paused') && player.alive ? this.splash.view : 0, this.splash.age, this.splash.seed);
     this.hurtFx = Math.max(0, this.hurtFx - dt * 1.6);
     if (this.state !== 'paused') this.dazzle = Math.max(0, this.dazzle - dt / 2.4);
     const live = this.state === 'playing' || this.state === 'paused';
@@ -864,6 +869,7 @@ export class Game {
       const fast = clamp((speed - 8) / 30, 0, 1);
       const damage = 65 + fast * 190;
       this.fx.gore.wound(hit.position, dir, damage, fast > 0.3);
+      this.stain(hit.position, MELEE_RANGE + 1, 0.55);
       this.bots.damage(hit.id, damage, { headshot: false, at: hit.position, dir, weapon: 'melee', throughCover: false, force: 7 + speed * 0.4 });
       this.input.rumble(0.9, 0.5, 130);
       player.addShake(0.25);
@@ -987,7 +993,7 @@ export class Game {
     const shore = this.ashore(from);
     if (!shore) return;
     const { drop } = this.district;
-    if (!drop) audio.splash(from);
+    if (!drop) { audio.splash(from); this.splash.clean(); }
     player.move(shore);
     this.engine.cut();
     this.input.rumble(0.7, 0.6, 220);
@@ -1073,6 +1079,7 @@ export class Game {
       const dir = h.hit.point.clone().sub(h.shot.origin).normalize();
       fx.gore.wound(h.hit.point, dir, h.damage, head);
       const { owner } = h.shot;
+      if (owner === PLAYER) this.stain(h.hit.point, 3, head ? 0.32 : 0.2);
       this.bots.damage(id, owner < 0 ? h.damage : h.damage * BOT_ON_BOT, { by: owner, headshot: head, at: h.hit.point, dir, weapon: h.shot.weapon, throughCover: h.throughCover, force: h.shot.impulse * 0.55 });
     };
     this.projectiles.onPlayerHit = (h) => {
@@ -1178,7 +1185,7 @@ export class Game {
     const ground = (at: Vector3, surface: SurfaceKind): Ground => (surface === 'metal' ? 'metal' : this.mats.wetAt(at) ? 'water' : 'concrete');
     this.bots.ragdolls.onLand = (kind, at, surface, speed, first) => { audio.bodyFall(kind, at, ground(at, surface), speed, first); if (first) fx.gore.pool(at); };
     this.bots.ragdolls.gore = fx.gore;
-    fx.gore.onSplatter = (at, reach) => this.bots.splatter(at, reach);
+    fx.gore.onSplatter = (at, reach, most) => { this.bots.splatter(at, reach, most); this.stain(at, reach, most); };
     fx.gore.onSplat = (at, size) => audio.splat(at, size);
     this.pickups.onLand = (kind, at, surface, bounce) => {
       if (isGrenade(kind)) audio.grenadeDrop(kind, at, ground(at, surface), bounce);
@@ -1261,6 +1268,15 @@ export class Game {
     this.attacker = { id: by, weapon: 'explosion' };
     player.hurt(damage * 0.3 * k, position, what);
     this.input.rumble(1, 1, 320);
+  }
+
+  /** Blood reaches the player: gloves, gun and view. */
+  private stain(at: Vector3, reach: number, most: number): void {
+    const { player } = this;
+    if (!player.alive || !this.fx.gore.enabled) return;
+    const eye = player.eyePosition;
+    const d = Math.min(eye.distanceTo(at), player.chest.distanceTo(at));
+    if (d < reach && this.physics.lineOfSight(eye, at)) this.splash.hit(most * (0.25 + 0.75 * (1 - d / reach)));
   }
 
   private flashbang(at: Vector3, radius: number): void {

@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { VIEW_SPLASH } from '../fx/Splash';
 import { AtmospherePass } from '../world/AtmospherePass';
 import { type Look, MANILA_LOOK, NEUTRAL } from '../world/Look';
 import { createSky, dressSky } from '../world/Sky';
@@ -29,7 +30,7 @@ const FINISH_SHADER = {
     tDiffuse: { value: null }, focus: { value: 0 }, damage: { value: 0 }, danger: { value: 0 }, speed: { value: 0 }, time: { value: 0 }, aspect: { value: 1 },
     soften: { value: 0 }, tView: { value: null }, white: { value: 0 },
     gain: { value: new Vector3(1, 1, 1) }, lift: { value: new Vector3() }, saturation: { value: 1 }, contrast: { value: 1 },
-    tDepth: { value: null }, unproject: { value: new Matrix4() }, before: { value: new Matrix4() }, smear: { value: 0 },
+    tDepth: { value: null }, unproject: { value: new Matrix4() }, before: { value: new Matrix4() }, smear: { value: 0 }, splash: { value: new Vector3() },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
@@ -40,6 +41,7 @@ const FINISH_SHADER = {
     uniform vec3 gain, lift;
     uniform sampler2D tDepth;
     uniform mat4 unproject, before;
+    ${VIEW_SPLASH.head}
     float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec2 c = vUv - 0.5;
@@ -92,6 +94,7 @@ const FINISH_SHADER = {
         col = mix(col, blur / 5.0, clamp(r2 * 1.6, 0.0, 0.7) * clamp(focus + speed, 0.0, 1.0));
       }
       col = max(vec3(0.0), col * gain + lift);
+      ${VIEW_SPLASH.body}
       col = 0.18 * pow(col / 0.18, vec3(contrast));
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = max(vec3(0.0), mix(vec3(l), col, saturation));
@@ -146,6 +149,8 @@ export class Engine {
   timeScale = 1;
   fps = 60;
   /** Post-process drivers, 0..1. */
+  /** Blood across the view: how much, for how long, and which pattern. */
+  readonly splash = new Vector3();
   readonly fx = { focus: 0, damage: 0, danger: 0, speed: 0, soften: 0, white: 0 };
   onFixed: ((dt: number) => void) | null = null;
   onFrame: ((dt: number, alpha: number) => void) | null = null;
@@ -408,6 +413,7 @@ export class Engine {
     this.paceShadows();
     this.atmosphere.time = this.time;
     const u = this.finish.uniforms as Record<string, { value: number }>;
+    (this.finish.uniforms.splash as { value: Vector3 }).value.copy(this.splash);
     u.focus!.value = this.fx.focus;
     u.damage!.value = this.fx.damage;
     u.danger!.value = this.fx.danger;

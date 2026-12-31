@@ -2,6 +2,7 @@ import {
   BufferAttribute, type BufferGeometry, CanvasTexture, Color, Data3DTexture, LinearFilter, Mesh, MeshStandardMaterial, PlaneGeometry, RedFormat, SRGBColorSpace, type Texture, UnsignedByteType, Vector2, Vector3,
 } from 'three';
 import { TileNoise, bakePBR } from '../world/Textures';
+import { splashed } from '../fx/Splash';
 import { clamp, lerp, smoothstep } from '../core/math';
 
 /** The finishes a gun is made of. Every one is a full PBR set; wear, grime and contact shadow are added per gun in the shader. */
@@ -286,6 +287,7 @@ export function wornMaterials(mats: Mats, used: readonly MatName[], meshes: read
           reflectedLight.indirectSpecular *= mix(wOpen, 1.0, 0.12) * wOpen;
           reflectedLight.directDiffuse *= mix(1.0, wOpen, 0.55);
           reflectedLight.directSpecular *= mix(1.0, wOpen, 0.65);`);
+      splashed(shader, 'vRest');
     };
     out[name] = m;
   }
