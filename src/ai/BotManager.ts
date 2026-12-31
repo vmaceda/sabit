@@ -338,7 +338,8 @@ export class BotManager {
       const flat = Math.hypot(target.x - p.x, target.z - p.z);
       b.model.animate(dt, {
         speed: Math.hypot(b.vel.x, b.vel.z), strafe: b.vel.x * c - b.vel.z * s, forward: -(b.vel.x * s + b.vel.z * c), crouch: b.crouched ? 1 : 0,
-        pitch: clamp(Math.atan2(target.y + 1.1 - eyeY, Math.max(flat, 1)), -1, 1), airborne: b.kind === 'raider' || b.hop !== null, firing: b.firing,
+        pitch: clamp(Math.atan2(target.y + 1.1 - eyeY, Math.max(flat, 1)), -1.1, 1.15), airborne: b.kind === 'raider' || b.hop !== null, firing: b.firing, climb: b.vel.y,
+        aim: b.stun <= 0 && (b.sees || b.unseenFor < 2.4 || b.firing > 0 || b.burst > 0) ? 1 : 0,
       });
       if (b.badge) this.drawBadge(b, p);
       if (b.laser) this.drawLaser(b);

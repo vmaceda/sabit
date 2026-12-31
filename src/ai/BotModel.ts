@@ -2,11 +2,12 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { type BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, SpriteMaterial, Vector3 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, groups } from '../core/Physics';
-import { clamp, damp, rand } from '../core/math';
+import { clamp, rand } from '../core/math';
 import { fighterJointGeometry, fighterMaterial, gearMaterial, launcherPair } from '../fx/BlastAssets';
 import type { Death, Gore } from '../fx/Gore';
 import { TEAMS } from '../game/Match';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
+import { ANKLE, BotGait, type GaitPose, WAIST, cut, filler } from './BotGait';
 import type { BotKind } from './BotManager';
 
 interface Palette {
@@ -86,36 +87,70 @@ export function badgeMaterial(look: TeamLook, through: boolean): SpriteMaterial 
 
 const weaponGeo = new Map<string, BufferGeometry>();
 
-export interface BotPose {
-  speed: number;
-  /** Local-space movement direction, x right, z forward. */
-  strafe: number;
-  forward: number;
-  crouch: number;
-  pitch: number;
-  airborne: boolean;
-  firing: number;
+export type BotPose = GaitPose;
+
+/** Weapons in hand: where each hand goes, and from the grip back to the butt. */
+const HOLD: Record<BotKind, { grip: Vector3; fore: Vector3; butt: number }> = {
+  enforcer: { grip: v(0.012, -0.05, 0.02), fore: v(-0.01, -0.02, -0.2), butt: 0.2 },
+  marksman: { grip: v(0.012, -0.05, 0.02), fore: v(-0.01, -0.03, -0.2), butt: 0.2 },
+  raider: { grip: v(0.012, -0.05, 0.02), fore: v(-0.01, -0.03, -0.16), butt: 0.18 },
+};
+
+const split = new Map<string, { upper: BufferGeometry; lower: BufferGeometry }>();
+const balls = new Map<string, BufferGeometry>();
+/** Fills the inside of a bend: hip, knee and ankle. */
+function ball(kind: BotKind, name: JointName, body: BufferGeometry): BufferGeometry | null {
+  if (!name.startsWith('leg') && !name.startsWith('shin')) return null;
+  const key = `${kind}${name}`;
+  let hit = balls.get(key);
+  if (!hit) {
+    hit = name.startsWith('leg') ? filler(body, v(0, -0.2, 0.12), 0.1, 1.45) : filler(body, v(0, -0.12, 0.12), 0.066, 1.1);
+    balls.set(key, hit);
+  }
+  return hit;
+}
+/** The part above and below a joint the model came without. */
+function parts(kind: BotKind, name: JointName, body: BufferGeometry): { upper: BufferGeometry; lower: BufferGeometry } {
+  const key = `${kind}${name}`;
+  let hit = split.get(key);
+  if (!hit) {
+    hit = name === 'torso' ? cut(body, WAIST, 0.035, (x, z) => Math.abs(x) < 0.235 && z > -0.2 && z < 0.165) : cut(body, ANKLE.y + 0.03, 0.02, () => true);
+    split.set(key, hit);
+  }
+  return hit;
 }
 
 export class BotModel {
   readonly root = new Group();
   readonly nodes = {} as Record<JointName, Group>;
   readonly weapon: Mesh;
-  private phase = rand(0, 6);
-  private flinch = 0;
-  private readonly smooth = { crouch: 0, air: 0, pitch: 0 };
+  private readonly gait: BotGait;
 
   constructor(readonly kind: BotKind, look?: TeamLook) {
     const mat = fighterMaterial(kind, look?.color);
+    const pelvis = new Group();
+    const toes: [Group, Group] = [new Group(), new Group()];
+    const solid = (g: BufferGeometry): Mesh => {
+      const m = new Mesh(g, mat);
+      m.castShadow = m.receiveShadow = true;
+      return m;
+    };
     for (const name of JOINT_NAMES) {
       const def = JOINTS[name];
       const node = new Group();
       node.position.copy(def.at);
       const part = fighterJointGeometry(kind, name);
-      const body = new Mesh(part.body, mat);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      node.add(body);
+      const foot = name === 'shinL' ? toes[0] : name === 'shinR' ? toes[1] : null;
+      if (name === 'torso' || foot) {
+        const { upper, lower } = parts(kind, name, part.body);
+        const low = solid(lower);
+        const joint = foot ?? pelvis;
+        if (foot) { joint.position.copy(ANKLE); low.position.copy(ANKLE).negate(); }
+        joint.add(low);
+        node.add(solid(upper), joint);
+      } else node.add(solid(part.body));
+      const fill = ball(kind, name, part.body);
+      if (fill) node.add(solid(fill));
       if (part.glow) node.add(new Mesh(part.glow, visorMaterials[kind]));
       (def.parent ? this.nodes[def.parent] : this.root).add(node);
       this.nodes[name] = node;
@@ -129,12 +164,12 @@ export class BotModel {
       gear.position.set(0, 0.03, 0.02);
       gear.rotation.x = -0.1;
       gear.receiveShadow = true;
-      this.nodes.torso.add(gear);
+      pelvis.add(gear);
     }
     this.weapon = new Mesh(g, botArmorMaterial);
     this.weapon.castShadow = true;
-    this.weapon.position.set(0.1, 0.42, -0.3);
     this.nodes.torso.add(this.weapon);
+    this.gait = new BotGait(this.root, this.nodes, pelvis, toes, this.weapon, HOLD[kind], rand(0, 6));
   }
 
   static materials(): MeshStandardMaterial[] {
@@ -142,7 +177,7 @@ export class BotModel {
   }
 
   hit(): void {
-    this.flinch = 1;
+    this.gait.hit();
   }
 
   /** Where a line leaves the right-hand launcher. */
@@ -155,31 +190,7 @@ export class BotModel {
   }
 
   animate(dt: number, pose: BotPose): void {
-    const n = this.nodes;
-    const s = this.smooth;
-    s.crouch = damp(s.crouch, pose.crouch, 9, dt);
-    s.air = damp(s.air, pose.airborne ? 1 : 0, 8, dt);
-    s.pitch = damp(s.pitch, pose.pitch, 14, dt);
-    this.flinch = Math.max(0, this.flinch - dt * 5);
-    this.phase += pose.speed * dt * 1.55;
-    const run = clamp(pose.speed / 5, 0, 1) * (1 - s.air) * (1 - s.crouch);
-    const a = Math.sin(this.phase) * 0.8 * run;
-    const dir = pose.forward >= -0.2 ? 1 : -1;
-    n.torso.position.y = 0.95 - s.crouch * 0.42 + Math.abs(Math.cos(this.phase)) * 0.045 * run;
-    n.torso.rotation.set(-0.1 * run * dir - s.crouch * 0.12 + s.pitch * 0.45 - s.air * 0.25 + this.flinch * 0.22, 0.16, -pose.strafe * 0.08 * run);
-    n.head.rotation.set(s.pitch * 0.5 + s.crouch * 0.12 + s.air * 0.2, -0.16, 0);
-    // Kneeling folds one leg under; hanging in the air trails both.
-    n.legL.rotation.set(a * dir + s.crouch * 1.55 - s.air * 0.25, 0, -0.03);
-    n.legR.rotation.set(-a * dir + s.crouch * 0.15 - s.air * 0.6, 0, 0.03);
-    n.shinL.rotation.x = -Math.max(0, -a * dir) * 1.25 - s.crouch * 1.55 - s.air * 0.45;
-    n.shinR.rotation.x = -Math.max(0, a * dir) * 1.25 - s.crouch * 1.75 - s.air * 0.75;
-    const p = s.pitch * 0.5;
-    n.armR.rotation.set(0.72 + p, 0, 0.12);
-    n.foreR.rotation.set(1.05, -0.5, 0);
-    n.armL.rotation.set(1.05 + p, 0.42, 0);
-    n.foreL.rotation.set(0.62, 0.32, 0);
-    this.weapon.position.z = -0.3 + pose.firing * 0.035;
-    this.weapon.rotation.set(p, -0.16, 0);
+    this.gait.animate(dt, pose);
   }
 }
 
