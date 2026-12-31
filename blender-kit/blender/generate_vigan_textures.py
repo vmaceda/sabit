@@ -110,8 +110,12 @@ def vigan_brick(out):
     h = h - pit * 0.0022 * brick + fine * 0.0009 + (1 - brick) * (0.0035 + 0.0030 * mid)
 
     tone = np.clip(r[..., 0] * 0.58 + mid * 0.26 + fine * 0.16, 0, 1)
-    col = ramp(tone, (0.0, '#7a3b29'), (0.35, '#8f442e'), (0.7, '#9c4f36'), (1.0, '#b56347'))
-    col = mix(col, ramp(fine, (0, '#a85a3f'), (1, '#c2775b')), spall * 0.45)
+    col = ramp(tone, (0.0, '#5f3a2f'), (0.3, '#7d4a3a'), (0.6, '#935c48'), (0.85, '#a9755c'), (1.0, '#bd947a'))
+    odd = (r[..., 0] * 37.7 + r[..., 3] * 11.3) % 1
+    # A few came out of the kiln nearly black, a few too pale
+    col = mix(col, ramp(mid, (0, '#3a2a27'), (1, '#5a423a')), smooth(0.90, 0.93, odd) * 0.8)
+    col = mix(col, ramp(mid, (0, '#b08a68'), (1, '#cdb08c')), smooth(0.08, 0.05, odd) * 0.7)
+    col = mix(col, ramp(fine, (0, '#9c6650'), (1, '#bc8a70')), spall * 0.45)
     col = mix(col, hexc('#5c2d1f'), pit * 0.65)
     mortar = smooth(0.75, 0.25, brick)
     col = mix(col, ramp(mid, (0, '#b5a284'), (1, '#cdb99a')), mortar * 0.90)
