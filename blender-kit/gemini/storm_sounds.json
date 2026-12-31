@@ -1,0 +1,45 @@
+{
+ "style": "Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.",
+ "sounds": [
+  {
+   "section": "Power lines",
+   "file": "power_line_snap.wav",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 3,
+   "prompt": "A live overhead street power cable tearing apart, heard from about 10 m. At 0 s one violent electric crack with a hard blue-white snap to it. At once the cable whips through the air, a fast falling whoosh with a thin metallic twang, gone by 0.5 s. Until the end the loose end spits short, irregular, dry electric bursts."
+  },
+  {
+   "section": "Power lines",
+   "file": "power_line_spark.wav",
+   "seconds": 0.6,
+   "loop": false,
+   "takes": 5,
+   "prompt": "One short burst from the loose end of a live power cable touching wet concrete: two to four sharp, dry electric crackles with a buzzing 60 Hz edge, then nothing. No explosion."
+  },
+  {
+   "section": "Storm",
+   "file": "step_water.wav",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 6,
+   "prompt": "One step of a boot wading through knee-deep flood water in a street: the leg pushes in with a heavy, dull slosh, then a short trickle off the trousers. Close, dry, no voice."
+  },
+  {
+   "section": "Brownout",
+   "file": "power_cut.wav",
+   "seconds": 1.8,
+   "loop": false,
+   "takes": 2,
+   "prompt": "The electricity of a whole street failing. At 0 s a heavy relay clunk from a transformer. The hum of lamps, signs and fans sags in pitch and stops within 1.2 s, like many small motors running down. The rest is nearly silent."
+  },
+  {
+   "section": "Brownout",
+   "file": "power_back.wav",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 2,
+   "prompt": "The electricity of a whole street coming back. At 0 s a heavy switch clunk, then the hum of a transformer jumps in, lamps tick and flicker on one after the other, and it settles into a soft steady hum that fades out by the end."
+  }
+ ]
+}
