@@ -233,3 +233,13 @@ test('armor plate and vest assets ship and stay small', () => {
   }
   assert.ok(total < 1.2 * 1024 * 1024, `armor assets should stay under 1.2 MB, got ${(total / (1024 * 1024)).toFixed(2)} MB`);
 });
+
+test('a browser without a graphics card, or a weak one, is noticed and eased', () => {
+  const engine = fs.readFileSync(path.join(root, 'src', 'core', 'Engine.ts'), 'utf8');
+  assert.match(engine, /swiftshader\|llvmpipe[^/]*basic render/);
+  assert.match(engine, /this\.settings\.stepDown\(\)/);
+  // Very long frames have to count: they are when help is needed most.
+  assert.doesNotMatch(engine, /raw > 0\.25/);
+  const menu = fs.readFileSync(path.join(root, 'src', 'ui', 'PauseMenu.ts'), 'utf8');
+  assert.match(menu, /graphics acceleration/);
+});

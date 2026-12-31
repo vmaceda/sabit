@@ -163,7 +163,7 @@ export class ReloadAnimator {
   private readonly targetQ = new Quaternion();
 
   constructor() {
-    for (const rig of Object.values(RELOADS)) for (const clip of [rig.tactical, rig.empty]) this.compiled.set(clip, compile(clip));
+    for (const rig of Object.values(RELOADS)) for (const clip of [rig.loaded, rig.empty]) this.compiled.set(clip, compile(clip));
   }
 
   jolt(cue: ReloadCue, id: WeaponId): void {

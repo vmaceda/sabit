@@ -125,6 +125,11 @@ class ScenePass extends Pass {
   }
 }
 
+function chip(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+}
+
 export class Engine {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -163,10 +168,18 @@ export class Engine {
   /** Dynamic resolution factor, lowered when the GPU cannot hold the frame rate. */
   private dynScale = 1;
   private slowTime = 0;
+  private crawlTime = 0;
+  /** The graphics chip the browser draws with, as it names it. */
+  readonly gpu: string;
+  /** The browser draws with the processor instead of a graphics chip, which is far too slow for a match. */
+  readonly software: boolean;
 
   constructor(readonly container: HTMLElement, private readonly settings: SettingsManager) {
     this.renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
     const r = this.renderer;
+    this.gpu = chip(r.getContext());
+    this.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(this.gpu);
+    if (this.software) settings.ceiling = 'low';
     r.outputColorSpace = SRGBColorSpace;
     r.toneMapping = ACESFilmicToneMapping;
     r.toneMappingExposure = 1.02;
@@ -289,7 +302,8 @@ export class Engine {
 
   applyQuality(): void {
     const q = this.settings.preset;
-    this.dynScale = 1;
+    this.dynScale = this.software ? 0.55 : 1;
+    this.slowTime = this.crawlTime = 0;
     if (this.csm) {
       for (const l of this.csm.lights) l.dispose();
       this.csm.remove();
@@ -432,14 +446,24 @@ export class Engine {
   private readonly shadowSeen: number[][] = [];
 
   private adaptResolution(raw: number): void {
-    // Ignore tab switches and loading hitches; react only to a sustained low frame rate.
-    if (raw > 0.25 || document.hidden) return;
-    this.slowTime = raw > 1 / 48 ? this.slowTime + raw : Math.max(0, this.slowTime - raw * 0.5);
-    if (this.slowTime > 2.5 && this.dynScale > 0.55) {
+    // Ignore tab switches and loading hitches; react only to a sustained low frame rate. One long frame counts for little, a row of them for a lot.
+    if (raw > 1.5 || document.hidden) return;
+    const spent = Math.min(raw, 0.5);
+    this.slowTime = raw > 1 / 48 ? this.slowTime + spent : Math.max(0, this.slowTime - raw * 0.5);
+    // Browsers that save power hold every page at 30 frames, which is no reason to give up detail.
+    this.crawlTime = raw > 1 / 26 ? this.crawlTime + spent : Math.max(0, this.crawlTime - raw);
+    const crawls = raw > 1 / 26;
+    const floor = crawls ? 0.55 : 0.76;
+    if (this.slowTime > 2.5 && this.dynScale > floor) {
       this.slowTime = 0;
-      this.dynScale = Math.max(0.55, this.dynScale - 0.12);
+      this.dynScale = Math.max(floor, this.dynScale - (raw > 0.1 ? 0.45 : crawls ? 0.24 : 0.12));
       this.resize();
+    } else if (this.crawlTime > 6 && this.dynScale <= 0.55) {
+      this.crawlTime = 0;
+      this.settings.stepDown();
     }
+    // The lower resolution gets three seconds to help before detail goes.
+    if (this.dynScale > 0.55) this.crawlTime = Math.min(this.crawlTime, 3);
   }
 
   private bakeEnvironment(): void {

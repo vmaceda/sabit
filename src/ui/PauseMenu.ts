@@ -31,6 +31,8 @@ export interface MenuActions {
   /** Name and seed of the current stage, and the address that builds it again. */
   stage: () => { name: string; link: string } | null;
   quit: () => void;
+  /** What the browser draws with, and how fast it goes. */
+  machine: () => { gpu: string; software: boolean; fps: number };
 }
 
 const MEDAL_NAMES: Record<string, string> = {
@@ -177,6 +179,11 @@ export class PauseMenu {
   private title(col: Element): void {
     this.board(col, 'SABIT', 'HANG ON, PHILIPPINES', true);
     el('p', 'lede', { parent: col, text: `Two hooks, four guns, ${RANDOM.length + 1} battlegrounds across the islands. Swing through city streets, malls, rice terraces and giant trees, bend time, and leave nothing standing.` });
+    if (this.actions.machine().software) {
+      el('p', 'warn', { parent: col, attrs: { role: 'status' } },
+        el('strong', '', { text: 'This browser is not using your graphics card, so the game will be very slow.' }),
+        el('span', '', { text: ' Open the browser settings, search for "graphics acceleration", turn it on and restart the browser. If it is already on, update the graphics driver or play in another browser.' }));
+    }
     const list = el('div', 'list', { parent: col });
     this.button(list, 'Wave Survival', 'Endless waves, one life. Street, rooftop and sky.', () => { void toggleFullscreen(true); this.actions.start('survival'); });
     this.button(list, 'Team Deathmatch', 'Eagles against Crocs, 6 v 6. First team to 50 kills.', () => { void toggleFullscreen(true); this.actions.start('teams'); });
@@ -290,6 +297,9 @@ export class PauseMenu {
       seg('Fullscreen', [['on', 'On'], ['off', 'Off']], document.fullscreenElement ? 'on' : 'off', (o) => { void toggleFullscreen(o === 'on'); });
     }
     seg<Quality>('Graphics quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], v.quality, (q) => this.settings.set('quality', q));
+    const { gpu, fps } = this.actions.machine();
+    const { running } = this.settings;
+    el('p', 'fine', { parent: list, text: `${running === v.quality ? '' : `Running at ${running} for now, to keep up. Pick a quality to change that. `}Drawn by ${gpu || 'an unnamed graphics chip'}, ${Math.round(fps)} frames a second.` });
     toggle('Motion blur', 'motionBlur');
     toggle('Blood and gore', 'gore');
     toggle('Invert Y-axis', 'invertY');

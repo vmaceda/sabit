@@ -58,7 +58,7 @@ export const QUALITY_PRESETS: Record<Quality, QualityPreset> = {
   high: {
     cascades: 3, shadowMapSize: 2048, shadowDistance: 140, fogSteps: 20, reflectionSteps: 18,
     pixelRatio: 1.25, msaa: 2, bloom: true, debrisCap: 100, particleCap: 1000, scopeResolution: 768, cloudSteps: 14, motionBlur: true,
-    shadowEvery: 1, detail: 1, smallMaps: false,
+    shadowEvery: 2, detail: 1, smallMaps: false,
   },
   medium: {
     cascades: 2, shadowMapSize: 1024, shadowDistance: 90, fogSteps: 10, reflectionSteps: 0,
@@ -72,6 +72,8 @@ export const QUALITY_PRESETS: Record<Quality, QualityPreset> = {
     shadowEvery: 2, detail: 0.6, smallMaps: true,
   },
 };
+
+const LADDER: readonly Quality[] = ['low', 'medium', 'high', 'ultra'];
 
 const STORAGE_KEY = 'sabit.settings.v1';
 /** Written along with the settings. Before 2 there was no Low, and phones were given Medium without asking. */
@@ -109,8 +111,26 @@ export class SettingsManager {
     this.values = { ...defaults(), ...this.load() };
   }
 
+  /** The best this machine turned out to manage. Never saved; choosing a quality by hand lifts it. */
+  ceiling: Quality | null = null;
+
+  /** The quality in use: the chosen one, or less on a machine that cannot keep up with it. */
+  get running(): Quality {
+    const { quality } = this.values;
+    return this.ceiling && LADDER.indexOf(this.ceiling) < LADDER.indexOf(quality) ? this.ceiling : quality;
+  }
+
   get preset(): QualityPreset {
-    return QUALITY_PRESETS[this.values.quality];
+    return QUALITY_PRESETS[this.running];
+  }
+
+  /** One quality down until the next choice. False when there is nothing lower. */
+  stepDown(): boolean {
+    const lower = LADDER[LADDER.indexOf(this.running) - 1];
+    if (!lower) return false;
+    this.ceiling = lower;
+    for (const l of this.listeners) l(this.values, 'quality');
+    return true;
   }
 
   /** A phone or tablet, or somebody who wants its controls anyway. */
@@ -123,7 +143,9 @@ export class SettingsManager {
   }
 
   set<K extends keyof Settings>(key: K, value: Settings[K]): void {
-    if (this.values[key] === value) return;
+    const lifted = key === 'quality' && this.ceiling !== null;
+    if (lifted) this.ceiling = null;
+    if (this.values[key] === value && !lifted) return;
     this.values[key] = value;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.values, saved: SAVED }));

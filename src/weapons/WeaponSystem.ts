@@ -135,7 +135,7 @@ export class WeaponSystem {
   private get reloadLength(): number { return this.clip.length; }
   /** Clip seconds into the reload. */
   private get reloadClock(): number { return this.reloadLength - Math.max(this.reloading, 0); }
-  private get clip(): ReloadClip { return RELOADS[this.current][this.reloadEmpty ? 'empty' : 'tactical']; }
+  private get clip(): ReloadClip { return RELOADS[this.current][this.reloadEmpty ? 'empty' : 'loaded']; }
   /** 0..1 while the player is busy with the gun: softens the background. */
   get attention(): number { return this.hands.attention * (1 - this.ads * 0.35); }
   /** Camera follow-through in radians. It never moves the aim. */
