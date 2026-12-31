@@ -1095,22 +1095,12 @@ def net(m, w, h, at, turn=I3, sag=0.2, mesh=0.16, tint=(0.05, 0.16, 0.15), seed=
 
 def washing(m, a, b, seed, sag=0.18):
     """Clothes on a line."""
+    import sabit_laundry as sl
     f = sd.rope(m, a, b, sag, 6, 0.008, (0.10, 0.09, 0.07))
-    a, b = np.asarray(a, float), np.asarray(b, float)
-    L = np.linalg.norm(b - a)
     if coarse(m) == 2:
         return
-    yaw = math.atan2(-(b - a)[2], (b - a)[0])
-    t = 0.35 / L
-    i = 0
-    while t < 1 - 0.3 / L:
-        w, h = pick([(0.55, 0.62), (0.42, 0.8), (0.8, 0.95), (0.35, 0.4)], seed, i)
-        hue = lin(pick(['#c9c2b2', '#35618a', '#a5443a', '#c79a3c', '#4c7f70', '#7a4f7c', '#d8d3c8', '#2c3444'], seed, i, 2))
-        p = f(min(1, t + w / 2 / L))
-        n = 4 if not coarse(m) else 1
-        m.sheet(CLOTH, w, h, n, n, lambda s, q, i=i: np.array((0, 0, 0.09 * q * math.sin(s * 5 + i * 2 + seed * 7) + 0.05 * q)), p, turn_y(yaw), hue * 0.85)
-        t += (w + 0.08 + 0.25 * rnd(seed, i, 4)) / L
-        i += 1
+    d = np.asarray(b, float) - np.asarray(a, float)
+    sl.hang(m, f, float(np.linalg.norm(d)), math.atan2(-d[2], d[0]), seed, coarse(m))
 
 
 def sea(m, x0, x1, z0, z1, y, tint, step=4.0):

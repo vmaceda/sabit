@@ -392,28 +392,49 @@ class BGC(Place):
     colors = dict(granite_paver='#a7a49d', pale_concrete='#cfcac0', curtain_glass='#4f7d92', steel='#7f888d', mural='#e07a4a', shop_glass='#6b8a92', timber_slat='#9a6b42', lawn='#6f9a48', fountain='#6fb0c0', bark='#6b5844', leaf='#4c7f3a', sign='#2f6f78', crane='#d9a62e')
     footprint = dict(granite_bench=[2.4, 1.05, 0.8], planter_box=[2.2, 1.1, 1.0], art_block=[1.8, 1.4, 1.4], road_barrier=[2.4, 1.1, 0.6], cafe_set=[1.4, 1.0, 1.4], bike_rack=[1.8, 1.0, 0.6], bin_pair=[1.0, 1.1, 0.6], glass_poster_stand=[1.2, 1.9, 0.3],
                      street_banner=[0.8, 2.4, 0.1], shrub=[1.6, 1.2, 1.6])
-    vehicle_size = dict(sedan=[1.9, 1.5, 4.5], city_bus=[2.5, 3.1, 9.0])
+    vehicle_size = dict(sedan=[1.9, 1.5, 4.5], city_bus=[2.5, 3.1, 10.5])
     cars, cover, small = ('sedan',), ('granite_bench', 'planter_box', 'art_block', 'road_barrier'), ('cafe_set', 'bike_rack', 'bin_pair', 'glass_poster_stand')
     titles = {'landmark': 'Amphitheatre and fountain between two towers', 'straight-a': 'High street promenade', 'straight-b': 'Street with a mural wall', 'corner-a': 'Glass corner', 'corner-b': 'Corner cafe', 'tee-a': 'Tee', 'tee-b': 'Tee with a sculpture', 'crossing-a': 'Avenue crossing', 'crossing-b': 'Crossing with a light mast',
               'dense-a': 'Tower lobby passage', 'dense-b': 'Building site with a crane', 'dense-c': 'Mural alleys', 'plaza': 'Bus stop plaza', 'high': 'Covered footbridge', 'base': 'Underground car park ramp', 'edge': 'Tower fronts', 'edge-corner': 'Corner tower'}
 
+    PODIUM, FLOOR = 8.4, 3.9                                    # two shop floors of 4.2 m; office and flat floors above
+
     def fill(s, b, rect):
+        """Real heights: shops on two floors, and towers of six to twelve floors over them. A tower fills the back of its lot, so with the next block it makes one deep building."""
+        H, (W, D) = s.PODIUM, (b.d['size'][0] / 2, b.d['size'][1] / 2)
         for n, p in enumerate(strips(rect, 10.5, b.rng)):
             x0, x1, z0, z1, f = p
-            b.box(s.wall, x0, x1, 0, 7.4, z0, z1)
+            b.box(s.wall, x0, x1, 0, H, z0, z1)
             slab(b, p, 'shop_glass', 0.3, 3.4, 0.08)
-            slab(b, p, 'timber_slat', 3.6, 3.8, 1.5, 'wood')
-            slab(b, p, b.rng.choice(('shop_glass', 'shop_glass', 'mural')), 4.3, 7.0, 0.1)
-            if min(x1 - x0, z1 - z0) > 6.4 and b.rng.random() < 0.55:       # a tower on the shops, set back
-                h = b.rng.choice((14.0, 18.0, 22.0))
-                b.box('curtain_glass', x0 + 1.6, x1 - 1.6, 7.4, h, z0 + 1.6, z1 - 1.6, solid='glass')
-                b.box('pale_concrete', x0 + 1.4, x1 - 1.4, h, h + 0.5, z0 + 1.4, z1 - 1.4)
+            slab(b, p, 'timber_slat', 4.24, 4.4, 1.5, 'wood')
+            slab(b, p, b.rng.choice(('shop_glass', 'shop_glass', 'mural')), 4.7, 7.8, 0.1)
+            if min(x1 - x0, z1 - z0) > 4 and b.rng.random() < 0.62:       # a tower on the shops, set back from the street and from lower neighbours
+                h = H + s.FLOOR * b.rng.choice((6, 7, 8, 9, 10, 12))
+                at = lambda v, lo, edge: v if abs(abs(v) - edge) < 0.2 else v + (1.6 if lo else -1.6)
+                a0, a1, c0, c1 = at(x0, 1, W), at(x1, 0, W), at(z0, 1, D), at(z1, 0, D)
+                if min(a1 - a0, c1 - c0) < 2.8:
+                    a0, a1, c0, c1 = x0, x1, z0, z1
+                    if f in 'EW':
+                        a0, a1 = (x0, x1 - 1.6) if f == 'E' else (x0 + 1.6, x1)
+                    else:
+                        c0, c1 = (z0, z1 - 1.6) if f == 'S' else (z0 + 1.6, z1)
+                b.box('curtain_glass', a0, a1, H, h, c0, c1, solid='glass')
                 fx, fz, dx, dz = front(p, -1.2)
-                b.hook(fx, 11.5, fz)
-                b.perch(*(lambda q: (q[0], 7.4, q[1]))(front(p, -0.8)[:2]))
+                b.hook(fx, 12.6, fz)
+                b.perch(*(lambda q: (q[0], H, q[1]))(front(p, -0.8)[:2]))
             else:
-                b.perch((x0 + x1) / 2, 7.4, (z0 + z1) / 2)
-            spread(b, p, 7.3)
+                b.perch((x0 + x1) / 2, H, (z0 + z1) / 2)
+            spread(b, p, H - 0.1)
+
+    def edge(s, b, w):
+        """The border: towers only, so nobody looks out of the city."""
+        b.box(s.ground, -w, w, -0.12, 0, -4.5, 4.5)
+        s.fill(b, (-w, w, -4.4, 2.2, 'S'))
+        b.d['hooks'].clear()
+        b.d['perches'].clear()
+
+    def over(s, b):
+        super().over(b, 4.7, 8.0)
 
     def middle(s, b):
         b.box('lawn', -6, 6, 0, 0.16, -4.5, 4.5)
@@ -423,10 +444,18 @@ class BGC(Place):
             b.post('steel', x, z, 0.12, 0, 4.6, solid='metal')
         b.hook(-3.7, 4.7, 0)
         b.hook(3.7, 4.7, 0)
-        b.car('city_bus', 12.6, -4.0, PI / 2)
+        b.car('city_bus', 10.4, -4.0, PI / 2)
 
     def high(s, b):
-        super().high(b, 7.4)
+        super().high(b, 8.4)
+
+    def dress(s, b, sides):
+        """Street trees at the kerb, one to an arm."""
+        super().dress(b, sides)
+        for k, (dx, dz) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):
+            if sides[k] == 'road' and not (b.d['role'] == 'high' and dx):
+                e = (1 if k % 2 else -1) * 6.55
+                b.tree(dx * 13.4 + abs(dz) * e, dz * 13.4 + abs(dx) * e, 5.4, 1.9)
 
     def landmark(s, b):
         b.box(s.ground, -32, 32, -0.12, 0, -16, 16)
@@ -434,12 +463,15 @@ class BGC(Place):
         b.post('fountain', cx, 0, 3.2, 0, 0.12, n=16)
         for i, r in enumerate((5.4, 6.7, 8.0)):                 # three rows of steps, open to the west and the east
             ring(b, 'granite_paver', cx, 0, r, r + 1.3, 0, 0.45 * (i + 1), 20, gaps=((62, 118), (242, 298)))
-        for sx, h in ((-7.4, 26.0), (10.6, 32.0)):
-            z = -12.8 if sx < 0 else 12.8
-            b.box('curtain_glass', sx - 2.2, sx + 2.8, 0, h, z - 3, z + 3, solid='glass')
-            for y in range(6, int(h), 5):
-                b.box('pale_concrete', sx - 2.5, sx + 3.1, y, y + 0.4, z - 3.15, z + 3.15)
-                b.hook(sx + 0.3, y - 0.1, z + (3.5 if z < 0 else -3.5))
+        for x0, x1, k, n in ((-9.6, 2.8, -1, 11), (1.2, 13.4, 1, 13)):      # two towers, 47 and 55 m, with a glass lobby at the foot
+            z0, z1 = sorted((k * 9.9, k * 16))
+            b.box('curtain_glass', x0, x1, 0, 4.4 + s.FLOOR * n, z0, z1, solid='glass')
+            y = 4.4
+            for q in range(3):                                  # ledges to swing from
+                b.box('pale_concrete', x0, x1, y, y + 0.3, *sorted((k * 9.4, k * 9.9)))
+                for x in (x0 + 2.4, x1 - 2.4):
+                    b.hook(x, y - 0.1, k * 9.3)
+                y += s.FLOOR
         b.box('steel', -7.4, 12.6, 8.6, 9.0, -1.2, 1.2, solid='metal')   # a beam sculpture across the bowl
         for x in (-7.2, 12.4):
             b.box('steel', x - 0.4, x + 0.4, 0, 8.6, -0.9, 0.9, solid='metal')
