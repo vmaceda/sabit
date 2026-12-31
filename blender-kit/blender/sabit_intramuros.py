@@ -85,6 +85,46 @@ def _bevel_faces():
 _BEVEL = _bevel_faces()
 
 
+def _inside_out(v, faces):
+    """True for a closed shape whose faces all look inwards: the game does not draw those."""
+    edges = set()
+    for f in faces:
+        for a, b in zip(f, (*f[1:], f[0])):
+            if (a, b) in edges:
+                return False
+            edges.add((a, b))
+    if any((b, a) not in edges for a, b in edges):
+        return False
+    c = v - v.mean(0)
+    return sum(c[f[0]] @ np.cross(c[f[i]], c[f[i + 1]]) for f in faces for i in range(1, len(f) - 1)) < -1e-9
+
+
+def _cut(w, f):
+    """A face of five or more corners as triangles. From its first corner if that works; a face that bends inwards is cut ear by ear, or holes would show."""
+    fan = [(f[0], f[i], f[i + 1]) for i in range(1, len(f) - 1)]
+    area = lambda t: np.cross(w[t[1]] - w[t[0]], w[t[2]] - w[t[0]])
+    n = sum(area(t) for t in fan)
+    size = np.linalg.norm(n)
+    if size < 1e-12 or all(area(t) @ n >= -1e-6 * size * size for t in fan):
+        return fan
+    left, out = list(f), []
+    while len(left) > 3:
+        best = None
+        for i in range(len(left)):
+            t = (left[i - 1], left[i], left[(i + 1) % len(left)])
+            a = area(t) @ n
+            if a <= 0 or any(all(np.cross(w[t[(k + 1) % 3]] - w[t[k]], w[q] - w[t[k]]) @ n >= 0 for k in range(3)) for q in left if q not in t):
+                continue
+            e = [np.linalg.norm(w[t[k]] - w[t[k - 1]]) for k in range(3)]
+            if best is None or a / max(e) ** 2 > best[0]:
+                best = (a / max(e) ** 2, i, t)
+        if best is None:
+            return fan
+        out.append(best[2])
+        left.pop(best[1])
+    return out + [tuple(left)]
+
+
 class Model:
     """Collects shapes by material, in the game's axes (Y up, north is -Z), and writes one Blender object per material."""
 
@@ -110,12 +150,14 @@ class Model:
         tile = TILE.get(mat, 1.0)
         square = np.allclose(np.abs(R).max(0), 1, atol=1e-3)
         tint = np.asarray(tint, float)
+        if normal is None and len(faces) > 3 and _inside_out(v, faces):
+            faces = [tuple(f)[::-1] for f in faces]
         groups = {3: [], 4: []}
         for f in faces:
             if len(f) <= 4:
                 groups[len(f)].append(f)
             else:
-                groups[3] += [(f[0], f[i], f[i + 1]) for i in range(1, len(f) - 1)]
+                groups[3] += _cut(w, f)
         vn = None
         if smooth:
             vn = np.zeros_like(w)
@@ -745,7 +787,7 @@ def p_barrier(m):
         x0, x1 = -1.5 + j * 0.5, -1.0 + j * 0.5
         v = [(x, y, z) for x in (x0, x1) for z, y in q]
         for k in range(1, 9):
-            m.add(PLASTER, v, [(k, k + 1, 10 + k + 1, 10 + k)][:1], tint=amber if j % 2 and k in (3, 7) else grey, uv='wall')
+            m.add(PLASTER, v, [(10 + k, 10 + k + 1, k + 1, k)], tint=amber if j % 2 and k in (3, 7) else grey, uv='wall')
     for s in (-1, 1):
         m.add(PLASTER, [(s * 1.5, y, z) for z, y in q], [tuple(range(10))[::-s]], tint=grey)
         m.tube(METAL, [(s * 0.8, 1.05, 0.05), (s * 0.8, 1.16, 0.04), (s * 0.8, 1.16, -0.04), (s * 0.8, 1.05, -0.05)], 0.014, 4, (0.16, 0.09, 0.05))

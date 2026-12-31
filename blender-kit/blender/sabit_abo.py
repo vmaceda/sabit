@@ -1157,7 +1157,7 @@ def p_concrete_block(m):
         m.add(CONCRETE, v, [(s * n + j, 2 * n + s * n + j, 2 * n + s * n + j + 1, s * n + j + 1)[::1 if s == 0 else -1] for j in range(n - 1)], tint=t)
     for e in (0, 1):
         a = e * 2 * n
-        m.add(CONCRETE, v, [(a + j, a + j + 1, a + n + j + 1, a + n + j)[::1 if e else -1] for j in range(n - 1)], tint=t * 0.9)
+        m.add(CONCRETE, v, [(a + j, a + j + 1, a + n + j + 1, a + n + j)[::-1 if e else 1] for j in range(n - 1)], tint=t * 0.9)
     m.box(CONCRETE, 2.4, 0.01, 0.18, (0, 1.035, 0), tint=t)
     for s in (-1, 1):
         for k in range(8):
