@@ -67,6 +67,9 @@ export interface PremadeOptions {
   walls?: [Triple, Triple, string][];
   /** Feet below this height are in the water. */
   water?: number;
+  /** There is water wherever a block has no floor: nobody can walk there, and up to this many boats of these kinds lie in it. */
+  gaps?: { boats: PlacedVehicle['kind'][]; most: number; sea: number };
+  hookHeight?: number;
   /** Props on top of those the blocks bring, by block. */
   more?: Record<string, [string, number, number, number, number][]>;
 }
@@ -86,6 +89,8 @@ export function premade(o: PremadeOptions): Location {
     id: o.id, name: o.name, modules, looks: o.looks, proven: o.proven, masonry: o.masonry,
     footprint: Object.fromEntries(Object.entries(data.props).map(([k, p]) => [k, p.size])),
     ...(o.water === undefined ? {} : { water: o.water }),
+    ...(o.hookHeight === undefined ? {} : { hookHeight: o.hookHeight }),
+    ...(o.gaps ? { pocket: 16 } : {}),
     models: true,
     assemble: (k, layout) => assemble(k, layout, o),
   };
@@ -101,15 +106,55 @@ function solids(k: Kit, rows: readonly SolidRow[], at: { x: number; y: number; z
   }
 }
 
+/** The parts of a block without a floor, as few upright boxes as it takes. */
+export function gaps(rows: readonly SolidRow[], half: [number, number]): Hole[] {
+  const floors = rows.filter(([, round, , y, , , hy, , , rx, rz]) => !round && !rx && !rz && y + hy > -0.5 && y - hy < 1.7).map(([, , x, , z, hx, , hz, yaw]) => {
+    const [c, s] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+    return [x - hx * c - hz * s, x + hx * c + hz * s, z - hx * s - hz * c, z + hx * s + hz * c] as const;
+  });
+  const lines = (a: 0 | 2, h: number): number[] => [...new Set([-h, h, ...floors.flatMap((f) => [f[a], f[a + 1] as number])].map((v) => Math.round(Math.max(-h, Math.min(h, v)) * 100) / 100))].sort((p, q) => p - q);
+  const xs = lines(0, half[0]);
+  const zs = lines(2, half[1]);
+  const out: (Hole & { from: number; to: number })[] = [];
+  for (let j = 1; j < zs.length; j++) {
+    const [z0, z1] = [zs[j - 1] as number, zs[j] as number];
+    let start: number | null = null;
+    for (let i = 1; i <= xs.length; i++) {
+      const x = i < xs.length ? ((xs[i - 1] as number) + (xs[i] as number)) / 2 : NaN;
+      const open = i < xs.length && !floors.some((f) => x > f[0] && x < f[1] && (z0 + z1) / 2 > f[2] && (z0 + z1) / 2 < f[3]);
+      if (open) start ??= xs[i - 1] as number;
+      else if (start !== null) {
+        const [from, to] = [start, xs[i - 1] as number];
+        const above = out.find((h) => h.from === from && h.to === to && Math.abs(h.z + h.d / 2 - z0) < 1e-6);
+        if (above) { above.d += z1 - z0; above.z = z1 - above.d / 2; }
+        else out.push({ from, to, x: (from + to) / 2, w: to - from, z: (z0 + z1) / 2, d: z1 - z0 });
+        start = null;
+      }
+    }
+  }
+  // Cracks between two decks are stepped over.
+  return out.filter((h) => h.w > 0.5 && h.d > 0.5).map(({ x, z, w, d }) => ({ x, z, w, d }));
+}
+
 function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
   const { data } = o;
   const parked: Omit<PlacedVehicle, 'style'>[] = [];
   const stacks: Omit<PlacedVehicle, 'style'>[] = [];
+  const moorings: Omit<PlacedVehicle, 'style'>[] = [];
+  const open = new Map<string, Hole[]>();
   /** Puts one block down at the frame the kit is at. */
   const block = (name: string, side: 0 | 1 = 0): void => {
     const m = data.modules[name] as ModuleData;
     k.model(name);
     solids(k, m.solids);
+    if (o.gaps && m.role !== 'edge') {
+      const holes = open.get(name) ?? open.set(name, gaps(m.solids, m.role === 'landmark' ? [32, 16] : [16, 16])).get(name) as Hole[];
+      for (const h of holes) {
+        k.hole(h.x, h.z, h.w, h.d);
+        const [wide, long] = [Math.min(h.w, h.d), Math.max(h.w, h.d)];
+        if (m.role !== 'landmark' && wide > 3.4 && long > 8.4) moorings.push({ kind: o.gaps.boats[0] as PlacedVehicle['kind'], ...k.point(h.x, o.gaps.sea, h.z), yaw: (h.w > h.d ? Math.PI / 2 : 0) + k.heading });
+      }
+    }
     for (const h of m.hooks) k.hook(...h);
     for (const p of m.perches) k.perch(...p);
     for (const [x, , z] of m.covers) k.cover(x, z);
@@ -161,6 +206,12 @@ function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
   k.model('skyline');
   // Every street block brings vehicles. All of them would be one long traffic jam that goes up in a chain, so the best spread few stay.
   k.shuffle(parked);
+  if (o.gaps) {
+    const { boats, most } = o.gaps;
+    k.shuffle(moorings);
+    const taken = parked.filter((v) => v.y < 0);
+    parked.push(...spread(moorings.filter((v) => taken.every((t) => Math.hypot(t.x - v.x, t.z - v.z) > 12)), most).map((v, i) => ({ ...v, kind: boats[i % boats.length] as PlacedVehicle['kind'] })));
+  }
   // Boats, and what only this place has, come before the jeepneys.
   const stay = spread(parked, VEHICLES, [...parked.filter((v) => v.y < 0), ...spread(parked.filter((v) => v.kind === 'bus' || v.kind === 'gas_tank_trailer'), 4)]);
   // A few of the timber stacks go up in flames; the rest are only something to hide behind.

@@ -103,15 +103,17 @@ test('a wreck lies the way its vehicle stood', () => {
   }
 });
 
-test('binondo: nobody starts in the canal or is sent through it', () => {
-  for (const seed of [1, 2, 3, 40, 77]) {
-    const { kit, nav } = plan('binondo', seed);
-    assert.equal(kit.holes.length, 3);
-    for (const h of kit.holes) assert.ok(!nav.walkable(h.x, h.z));
-    const inside = (p) => kit.holes.some((h) => Math.abs(p.x - h.x) < h.hx && Math.abs(p.z - h.z) < h.hz);
-    assert.ok(![...kit.spawns.flat(), ...nav.open()].some(inside));
-  }
-});
+for (const [id, least] of [['binondo', 3], ['laot', 4], ['palawan', 1]]) {
+  test(`${id}: nobody starts in the water or is sent through it`, () => {
+    for (const seed of [1, 2, 3, 40, 77]) {
+      const { kit, nav } = plan(id, seed);
+      assert.ok(id === 'binondo' ? kit.holes.length === least : kit.holes.length >= least, `${kit.holes.length} openings`);
+      for (const h of kit.holes) assert.ok(!nav.walkable(h.x, h.z));
+      const inside = (p) => kit.holes.some((h) => Math.abs(p.x - h.x) < h.hx && Math.abs(p.z - h.z) < h.hz);
+      assert.ok(![...kit.spawns.flat(), ...nav.open()].some(inside));
+    }
+  });
+}
 
 test('the checks notice a broken layout', () => {
   const { modules } = LOCATIONS.intramuros;

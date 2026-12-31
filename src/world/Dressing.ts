@@ -15,6 +15,9 @@ const RECIPES: Record<string, Recipe> = {
   binondo: { damp: 0.8, dirt: 0.7, weeds: 0.25, leaves: 0.1, litter: 0.7, pots: 0.2, bags: 0.4, blossom: 0, cables: 0.35, washing: 0.4, pails: 0.35 },
   divisoria: { damp: 0.9, dirt: 0.8, weeds: 0.12, leaves: 0.1, litter: 1, pots: 0.05, bags: 0.55, blossom: 0, cables: 0.6, washing: 0.3, pails: 0.6 },
   abo: { damp: 0.25, dirt: 1, weeds: 0, leaves: 0, litter: 0.45, pots: 0, bags: 0.2, blossom: 0, cables: 0.35, washing: 0.05, pails: 0.35 },
+  laot: { damp: 0.3, dirt: 0.12, weeds: 0, leaves: 0, litter: 0.04, pots: 0.12, bags: 0.03, blossom: 0, cables: 0, washing: 0.3, pails: 0.35 },
+  palawan: { damp: 0.35, dirt: 0.06, weeds: 0.25, leaves: 0.35, litter: 0, pots: 0, bags: 0, blossom: 0.05, cables: 0, washing: 0.1, pails: 0.08 },
+  terraces: { damp: 0.6, dirt: 0.35, weeds: 0.8, leaves: 0.3, litter: 0, pots: 0, bags: 0, blossom: 0.05, cables: 0, washing: 0, pails: 0.05 },
 };
 
 const LEAF = ['#7a5a26', '#8f7430', '#5d5a24', '#6b4320', '#a08438'];

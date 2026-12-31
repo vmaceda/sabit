@@ -51,7 +51,7 @@ const ASSIST_POINTS = 50;
 const BOARD_SECONDS = 4;
 /** One plate from the ground. */
 const TRIM_DISTANCE = 42;
-/** What a dip in the canal costs. */
+/** What a dip in the water costs. */
 const WATER_DAMAGE = 20;
 
 /** Owns every system, wires them together, and runs the two game modes. */
@@ -862,7 +862,7 @@ export class Game {
     this.release(k.position);
   }
 
-  /** Falling in the canal costs some health, never the last of it, and puts the player back on the nearest street. */
+  /** Falling in the water costs some health, never the last of it, and puts the player back on the nearest street. */
   private fishOut(): void {
     const { player, audio, physics } = this;
     const from = player.position.clone();
@@ -872,7 +872,7 @@ export class Game {
     player.move(shore);
     this.engine.cut();
     this.input.rumble(0.7, 0.6, 220);
-    player.hurt(Math.min(WATER_DAMAGE, Math.max(0, player.health - 1)), from, 'the canal');
+    player.hurt(Math.min(WATER_DAMAGE, Math.max(0, player.health - 1)), from, 'the water');
     this.hud.announce('OUT OF THE WATER');
     player.position.y = Math.max(player.position.y, physics.groundBelow(shore.x, 2.4, shore.z, 4)?.point.y ?? 0);
   }

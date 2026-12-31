@@ -11,6 +11,7 @@ const drum = (r: number, h: number, x: number, y: number, z: number, pieces: num
 
 const CLAY: RGB = [0.42, 0.2, 0.13];
 const BROWN: RGB = [0.8, 0.7, 0.62];
+const CANE: RGB = [0.42, 0.31, 0.14];
 const GLAZE: RGB[] = [[0.12, 0.28, 0.42], [0.62, 0.66, 0.6], [0.36, 0.12, 0.08], [0.16, 0.34, 0.24]];
 
 interface Recipe extends Pick<PropArchetypeDef, 'hp' | 'density' | 'surface'> { skin: string; parts: PropPart[] }
@@ -41,6 +42,17 @@ const RECIPES: Record<string, Recipe> = {
   school_desk: { hp: 16, density: 14, surface: 'wood', skin: 'paint', parts: [box(0.42, 0.04, 0.4, 0, 0.44, 0, 3, [0.3, 0.19, 0.1]), box(0.42, 0.3, 0.04, 0, 0.7, -0.2, 3, [0.3, 0.19, 0.1]), box(0.3, 0.03, 0.36, 0.2, 0.68, 0.12, 2, [0.34, 0.22, 0.12]), box(0.04, 0.44, 0.38, -0.19, 0.22, 0, 1, [0.12, 0.12, 0.12]), box(0.04, 0.44, 0.38, 0.19, 0.22, 0, 1, [0.12, 0.12, 0.12])] },
   water_drum: { hp: 30, density: 14, surface: 'metal', skin: 'paint', parts: [drum(0.29, 0.44, 0, 0.23, 0, 6, [0.03, 0.12, 0.34]), drum(0.29, 0.44, 0, 0.68, 0, 6, [0.03, 0.12, 0.34])] },
   window_frame: { hp: 14, density: 14, surface: 'glass', skin: 'paint', parts: [box(1.2, 1.2, 0.03, 0, 0.72, 0, 14, [0.4, 0.42, 0.42]), box(0.09, 1.4, 0.1, -0.65, 0.72, 0, 2, [0.24, 0.16, 0.1]), box(0.09, 1.4, 0.1, 0.65, 0.72, 0, 2, [0.24, 0.16, 0.1]), box(1.3, 0.09, 0.1, 0, 1.38, 0, 2, [0.24, 0.16, 0.1]), box(1.3, 0.09, 0.1, 0, 0.06, 0, 2, [0.24, 0.16, 0.1])] },
+  fish_basket: { hp: 12, density: 8, surface: 'wood', skin: 'sawali_weave', parts: [drum(0.33, 0.4, 0, 0.2, 0, 8, [0.8, 0.72, 0.58]), drum(0.38, 0.14, 0, 0.47, 0, 6, [0.85, 0.76, 0.6])] },
+  clay_jar: { hp: 16, density: 26, surface: 'concrete', skin: 'clay', parts: [drum(0.24, 0.32, 0, 0.16, 0, 4, CLAY), drum(0.32, 0.34, 0, 0.49, 0, 7, CLAY), drum(0.2, 0.2, 0, 0.77, 0, 3, CLAY)] },
+  clay_pot: { hp: 14, density: 26, surface: 'concrete', skin: 'clay', parts: [drum(0.24, 0.28, 0, 0.14, 0, 4, CLAY), drum(0.32, 0.3, 0, 0.43, 0, 7, CLAY), drum(0.2, 0.2, 0, 0.69, 0, 3, CLAY)] },
+  drying_rack: { hp: 14, density: 8, surface: 'wood', skin: 'paint', parts: [...[-1, 1].map((x) => box(0.07, 1.7, 0.5, x, 0.85, 0, 2, CANE)), ...[0.85, 1.6].map((y) => box(2.1, 0.06, 0.06, 0, y, 0, 4, CANE)), box(1.8, 0.4, 0.04, 0, 1.32, 0, 9, [0.3, 0.24, 0.18])] },
+  bamboo_rack: { hp: 14, density: 8, surface: 'wood', skin: 'paint', parts: [...[-0.9, 0.9].map((x) => box(0.07, 1.7, 0.5, x, 0.85, 0, 2, CANE)), ...[0.85, 1.6].map((y) => box(1.9, 0.06, 0.06, 0, y, 0, 4, CANE)), box(1.6, 0.4, 0.04, 0, 1.32, 0, 8, [0.3, 0.24, 0.18])] },
+  bamboo_screen: { hp: 16, density: 9, surface: 'wood', skin: 'sawali_weave', parts: [box(1.72, 1.66, 0.04, 0, 0.9, 0, 15, [0.9, 0.82, 0.66]), ...[-0.87, 0, 0.87].map((x) => box(0.06, 1.8, 0.07, x, 0.9, 0, 2, [0.8, 0.7, 0.5]))] },
+  bamboo_fence: { hp: 16, density: 9, surface: 'wood', skin: 'paint', parts: [...[-1.1, -0.37, 0.37, 1.1].map((x) => box(0.07, 1.2, 0.07, x, 0.6, 0, 2, CANE)), ...[0.3, 0.68, 1.05].map((y) => box(2.36, 0.05, 0.05, 0, y, 0.03, 5, CANE)), ...[-0.93, -0.74, -0.55, -0.18, 0, 0.18, 0.55, 0.74, 0.93].map((x) => box(0.035, 1, 0.035, x, 0.55, -0.03, 2, CANE))] },
+  fish_crate: { hp: 20, density: 14, surface: 'wood', skin: 'driftwood_plank', parts: [box(0.95, 0.38, 0.72, 0, 0.2, 0, 7, BROWN), box(0.9, 0.36, 0.7, 0.04, 0.58, 0, 7, BROWN)] },
+  glass_floats: { hp: 8, density: 14, surface: 'glass', skin: 'paint', parts: [[-0.2, 0.16, -0.18], [0.2, 0.16, -0.14], [-0.02, 0.16, 0.22], [0, 0.42, 0]].map(([x, y, z], i) => drum(0.17, 0.3, x as number, y as number, z as number, 5, ([[0.06, 0.3, 0.24], [0.05, 0.2, 0.34], [0.1, 0.34, 0.2], [0.08, 0.26, 0.3]] as RGB[])[i] as RGB, 8)) },
+  basket_stack: { hp: 14, density: 8, surface: 'wood', skin: 'sawali_weave', parts: [drum(0.38, 0.42, 0, 0.21, 0, 7, [0.8, 0.72, 0.58]), drum(0.3, 0.34, 0.03, 0.59, 0, 5, [0.75, 0.66, 0.52]), drum(0.25, 0.32, -0.03, 0.94, 0.02, 4, [0.85, 0.78, 0.64])] },
+  rice_mortar: { hp: 45, density: 30, surface: 'wood', skin: 'driftwood_plank', parts: [drum(0.28, 0.2, 0, 0.1, 0, 4, BROWN), drum(0.21, 0.14, 0, 0.27, 0, 2, BROWN), drum(0.32, 0.26, 0, 0.47, 0, 6, BROWN), box(0.07, 0.42, 0.07, 0.15, 0.66, 0.05, 2, BROWN)] },
   relief_boxes: { hp: 18, density: 8, surface: 'wood', skin: 'paint', parts: [box(0.56, 0.4, 0.44, -0.3, 0.2, 0.1, 4, [0.38, 0.26, 0.14]), box(0.56, 0.4, 0.44, 0.3, 0.2, 0, 4, [0.42, 0.29, 0.16]), box(0.5, 0.36, 0.42, 0, 0.6, 0.05, 5, [0.36, 0.24, 0.13]), box(0.6, 0.24, 0.4, 0, 0.12, -0.32, 3, [0.4, 0.28, 0.16])] },
 };
 

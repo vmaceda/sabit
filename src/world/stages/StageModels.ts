@@ -70,7 +70,9 @@ export async function loadStageModels(id: string): Promise<StageModels> {
 }
 
 /** Surfaces whose texture is laid on from the sides and from above, and the metres one picture covers: their files hold no coordinates. */
-const PLACED: Record<string, number> = { volcanic_ash: 3, lava_rock: 3, scorched_plaster: 2, adobe_block: 2, viaduct_concrete: 2 };
+const PLACED: Record<string, number> = { volcanic_ash: 3, lava_rock: 3, scorched_plaster: 2, adobe_block: 2, viaduct_concrete: 2, karst_limestone: 4, coral_sand: 2, trodden_earth: 3 };
+/** Lies flat enough to be laid on from above alone. */
+const FLAT = /^(volcanic_ash|coral_sand|trodden_earth)$/;
 
 function placed(position: ArrayLike<number>, normal: ArrayLike<number>, tile: number, flat: boolean): Float32Array {
   const uv = new Float32Array((position.length / 3) * 2);
@@ -82,6 +84,38 @@ function placed(position: ArrayLike<number>, normal: ArrayLike<number>, tile: nu
     uv[i * 2 + 1] = (up ? z : -y) / tile;
   }
   return uv;
+}
+
+/** Rough rock, where neighbouring corners face different ways: each face is laid on from one side, and corners two sides share are doubled. */
+function split(position: Float32Array, normal: Float32Array, color: Float32Array | null, index: ArrayLike<number>, tile: number): Omit<Part, 'material'> {
+  const known = new Map<number, number>();
+  const P: number[] = [];
+  const N: number[] = [];
+  const U: number[] = [];
+  const C: number[] = [];
+  const I = new Uint32Array(index.length);
+  const n = [0, 0, 0];
+  for (let f = 0; f < index.length; f += 3) {
+    for (let k = 0; k < 3; k++) n[k] = Math.abs([0, 1, 2].reduce((s, c) => s + (normal[(index[f + c] as number) * 3 + k] as number), 0));
+    const [a, b, c] = n as [number, number, number];
+    const side = b > a * 1.3 && b > c * 1.3 ? 1 : a > c ? 0 : 2;
+    for (let c3 = 0; c3 < 3; c3++) {
+      const v = index[f + c3] as number;
+      const key = v * 3 + side;
+      let at = known.get(key);
+      if (at === undefined) {
+        at = P.length / 3;
+        known.set(key, at);
+        const [x, y, z] = [position[v * 3], position[v * 3 + 1], position[v * 3 + 2]] as [number, number, number];
+        P.push(x, y, z);
+        N.push(normal[v * 3] as number, normal[v * 3 + 1] as number, normal[v * 3 + 2] as number);
+        if (color) C.push(color[v * 3] as number, color[v * 3 + 1] as number, color[v * 3 + 2] as number);
+        U.push((side === 0 ? z : x) / tile, (side === 1 ? z : -y) / tile);
+      }
+      I[f + c3] = at;
+    }
+  }
+  return { position: new Float32Array(P), normal: new Float32Array(N), uv: new Float32Array(U), color: color ? new Float32Array(C) : null, index: I };
 }
 
 function read(mesh: Mesh): Part {
@@ -97,9 +131,11 @@ function read(mesh: Mesh): Part {
   const material = (mesh.material as Material).name;
   const normal = flat('normal', 3) as Float32Array;
   const tile = PLACED[material];
+  const index = (g.index as BufferAttribute).array;
+  if (material === 'karst_limestone' && !g.getAttribute('uv')) return { material, ...split(position.array as Float32Array, normal, flat('color', 3), index, tile as number) };
   return {
     material, position: position.array as Float32Array, normal,
-    uv: flat('uv', 2, UV_SPAN) ?? (tile ? placed(position.array, normal, tile, material === 'volcanic_ash') : null), color: flat('color', 3), index: (g.index as BufferAttribute).array,
+    uv: flat('uv', 2, UV_SPAN) ?? (tile ? placed(position.array, normal, tile, FLAT.test(material)) : null), color: flat('color', 3), index,
   };
 }
 
@@ -166,7 +202,7 @@ class Merge {
 }
 
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
-const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards)$/;
+const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth)$/;
 const UP = new Vector3(0, 1, 0);
 const matrixOf = (m: { x: number; y: number; z: number; yaw: number }): Matrix4 => new Matrix4().makeRotationAxis(UP, m.yaw).setPosition(m.x, m.y, m.z);
 
@@ -206,7 +242,7 @@ export class ModelPainter {
       const m = new MeshStandardMaterial({ roughness, metalness, vertexColors: true, side: name === 'cloth' ? DoubleSide : 0 });
       if (name === 'water') {
         m.envMapIntensity = 1.4;
-        m.userData.shaderPatch = this.ripples();
+        m.userData.shaderPatch = this.ripples(look.waves ?? 1);
       }
       return m;
     }
@@ -214,9 +250,12 @@ export class ModelPainter {
     const m = new MeshStandardMaterial({ map, normalMap: picture('normal'), roughnessMap: orm, metalnessMap: orm, roughness: orm ? 1 : 0.6, metalness: orm ? 1 : 0, vertexColors: true });
     // Turned over like the pictures themselves: glTF space runs the other way.
     m.normalScale.set(1, -1);
-    if (name === 'leaf_cards') { m.alphaTest = 0.45; m.side = DoubleSide; }
+    if (name === 'leaf_cards' || name === 'rice_seedling') { m.alphaTest = 0.45; m.side = DoubleSide; }
+    // Grass and seedlings are lit from above whichever side is seen.
+    if (name === 'rice_seedling') m.userData.shaderPatch = (shader: { fragmentShader: string }) => { shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;'); };
     if (name === 'volcanic_ash') m.normalScale.multiplyScalar(0.38);
-    if (name === 'tarp_blue') m.side = DoubleSide;
+    if (name === 'coral_sand' || name === 'trodden_earth') m.normalScale.multiplyScalar(0.55);
+    if (name === 'tarp_blue' || name === 'sail_striped') m.side = DoubleSide;
     if (name === 'narra_wood') m.userData.shaderPatch = rooms(lamps);
     if (name === 'rain_asphalt' || name === 'market_floor_wet') {
       // Seen flat along the street, its full relief would look like a ploughed field.
@@ -246,14 +285,14 @@ export class ModelPainter {
   }
 
   /** Two trains of small waves across the canal. */
-  private ripples(): NonNullable<Material['onBeforeCompile']> {
+  private ripples(height: number): NonNullable<Material['onBeforeCompile']> {
     return (shader) => {
       shader.uniforms.waveTime = this.time;
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float waveTime;\nvoid main() {').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix);
           vec2 s = vec2(0.0);
-          float a = 0.05;
+          float a = ${(0.05 * height).toFixed(4)};
           vec2 k = vec2(3.1, 1.3);
           for (int i = 0; i < 4; i++) { s += k * cos(dot(at.xz, k) + waveTime * (1.0 + float(i) * 0.45)) * a / length(k); k = mat2(0.35, 1.5, -1.45, 0.4) * k; a *= 0.72; }
           normal = normalize(mat3(viewMatrix) * normalize(vec3(-s.x, 1.0, -s.y)));

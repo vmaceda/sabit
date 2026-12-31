@@ -99,10 +99,12 @@ export interface Report {
 }
 
 const HOOK_REACH = 22;
+/** Lower ones do not count towards the chain, except in a place of low houses. */
+export const HOOK_HEIGHT = 6;
 const eye = (p: Point): Point => ({ x: p.x, y: p.y + 1.4, z: p.z });
 
-/** Runs every rule a stage has to pass. Also seals tiny pockets in `nav` and drops perches that overlook a base. */
-export function check(layout: Layout, modules: readonly ModuleSpec[], kit: Kit, nav: NavGrid, propSolids: readonly Solid[]): Report {
+/** Runs every rule a stage has to pass. Also seals pockets of up to `pocket` cells in `nav` and drops perches that overlook a base. */
+export function check(layout: Layout, modules: readonly ModuleSpec[], kit: Kit, nav: NavGrid, propSolids: readonly Solid[], hookHeight = HOOK_HEIGHT, pocket = 8): Report {
   const problems = mismatches(layout.cells, modules);
   const blocks = new Blocks(kit.solids);
   for (const s of [...kit.solids, ...propSolids]) blockNav(nav, s);
@@ -118,7 +120,7 @@ export function check(layout: Layout, modules: readonly ModuleSpec[], kit: Kit, 
   const walk: [number, number] = [length(homes[0], middle), length(homes[1], middle)];
   if (!Number.isFinite(walk[0] + walk[1])) problems.push('a base is cut off from the landmark');
   else if (Math.abs(walk[0] - walk[1]) / Math.max(...walk) >= 0.1) problems.push(`unequal walk to the middle, ${walk.map((w) => Math.round(w)).join(' and ')} m`);
-  const lost = nav.seal(homes[0], 8);
+  const lost = nav.seal(homes[0], pocket);
   if (lost) problems.push(`${lost} walkable cells cannot be reached`);
   for (const cell of layout.cells) {
     cell.sides.forEach((s, i) => {
@@ -167,7 +169,7 @@ export function check(layout: Layout, modules: readonly ModuleSpec[], kit: Kit, 
   if (longest > 45) problems.push(`${Math.round(longest)} m of road without cover`);
 
   // Hooks: a chain across the stage that never needs the ground.
-  const hooks = kit.hooks.filter((h) => h.y >= 6 && blocks.gap(h) < 0.6);
+  const hooks = kit.hooks.filter((h) => h.y >= hookHeight && blocks.gap(h) < 0.6);
   const group = hooks.map((_, i) => i);
   const root = (i: number): number => { while (group[i] !== i) i = group[i] as number; return i; };
   hooks.forEach((a, i) => hooks.forEach((b, j) => { if (j > i && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= HOOK_REACH) group[root(i)] = root(j); }));

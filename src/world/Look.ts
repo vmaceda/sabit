@@ -30,6 +30,8 @@ export interface Look {
   lamps?: number;
   /** How hard it rains, 0..1. */
   rain?: number;
+  /** Height of the waves on open water, 1 for a sheltered canal. */
+  waves?: number;
   /** How thick the ash falls, 0..1, and how many of its flakes still glow. */
   ash?: { fall: number; embers: number };
   grade: { gain: RGB; lift: RGB; saturation: number; contrast: number };
