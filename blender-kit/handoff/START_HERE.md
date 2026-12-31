@@ -42,7 +42,17 @@ cd sabit
 ```
 
 ```bash
-git sparse-checkout set blender-kit/blender blender-kit/stages blender-kit/handoff blender-kit/gemini blender-kit/textures/boards blender-kit/textures/adobe_block blender-kit/textures/cobble_wet blender-kit/textures/capiz_shell blender-kit/textures/clay_roof_tile blender-kit/textures/lime_plaster blender-kit/textures/dark_timber blender-kit/textures/rampart_grass blender-kit/textures/leaf_cards blender-kit/textures/viaduct_concrete blender-kit/textures/rusted_yero blender-kit/textures/rain_asphalt blender-kit/textures/eroded_mud blender-kit/textures/flood_water blender-kit/textures/jeepney_paint
+git sparse-checkout set blender-kit/blender blender-kit/stages blender-kit/handoff blender-kit/gemini blender-kit/textures/boards blender-kit/textures/adobe_block blender-kit/textures/cobble_wet blender-kit/textures/capiz_shell blender-kit/textures/clay_roof_tile blender-kit/textures/lime_plaster blender-kit/textures/dark_timber blender-kit/textures/rampart_grass blender-kit/textures/leaf_cards blender-kit/textures/viaduct_concrete blender-kit/textures/rusted_yero blender-kit/textures/rain_asphalt blender-kit/textures/eroded_mud blender-kit/textures/flood_water blender-kit/textures/jeepney_paint public/audio/announcer src/audio
+```
+
+If you already have the folder from last time, run these two in it instead:
+
+```bash
+git pull
+```
+
+```bash
+git sparse-checkout add public/audio/announcer src/audio
 ```
 
 **2. Install uv.** On Windows, then open a new terminal:
