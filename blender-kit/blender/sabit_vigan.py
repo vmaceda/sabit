@@ -640,10 +640,10 @@ def p_hanging_plant(m):
 def p_kalesa(m):
     """1.6 x 2.2 x 2.6 m Vigan heritage kalesa carriage."""
     wood = lin('#5a3521') / lin('#5a3521')
-    body = lin('#6d2922')
+    body = np.array((0.8, 0.22, 0.18))                                 # wine-red paint, thin enough to show the boards
     # Carriage body, floorboard & seats
     m.box(NARRA, 1.04, 0.10, 1.18, (0, 0.68, -0.25), tint=wood, bevel=0.01)
-    m.box(BRICK, 1.02, 0.62, 0.92, (0, 0.98, -0.35), tint=body, bevel=0.02)
+    m.box(NARRA, 1.02, 0.62, 0.92, (0, 0.98, -0.35), tint=body, bevel=0.02)
     m.box(NARRA, 0.98, 0.12, 0.44, (0, 0.96, 0.08), tint=wood)
     # Folding dark canopy hood reaching y = 2.18
     for z, y in ((-0.84, 1.62), (-0.66, 2.08), (-0.22, 2.18), (0.14, 1.98)):
