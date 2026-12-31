@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DoubleSide, FrontSide, type Group, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, type Texture,
-  TextureLoader,
+  TextureLoader, ShaderChunk,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -50,6 +50,8 @@ import shellNormalUrl from '../assets/train_shell_normal.webp?url';
 import shellOrmUrl from '../assets/train_shell_orm.webp?url';
 import wrecksUrl from '../assets/wrecks.glb?url';
 import { normalizeGeometry } from '../world/Batcher';
+import { smoothstep } from '../core/math';
+import { clothe } from '../world/Surface';
 import type { Outfit } from './PlaceAssets';
 
 export type GrenadeKind = 'sabog' | 'usok' | 'kidlat';
@@ -353,6 +355,7 @@ export function fighterMaterial(kind: FighterKind, team?: string): MeshStandardM
       side: kind === 'marksman' ? DoubleSide : FrontSide,
     });
     m.normalScale.set(1, -1);
+    clothe(m, 'body');
     const color = new Color(team ?? OWN_PAINT[kind]);
     const uniforms = { uOutfit: { value: 0 }, uPaint: { value: map } };
     m.userData.shaderPatch = (shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }): void => {
@@ -365,13 +368,22 @@ export function fighterMaterial(kind: FighterKind, team?: string): MeshStandardM
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(uTeam, vec3(0.3, 0.59, 0.11))), uTeam, 0.75) * (0.08 + 1.5 * teamLight), 0.5 * smoothstep(0.03, 0.2, teamLight));` : ''}
           diffuseColor.rgb = mix(diffuseColor.rgb, painted, uOutfit);`)
         // One picture holds both, so it is read once. That leaves room for the paint among the 16 a shader may use.
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b;');
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b;')
+        .replace('#include <aomap_fragment>', ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'texelRoughness.r'));
     };
     hit = { material: m, kind, worn: uniforms };
     dress(hit);
     fighterMats.set(key, hit);
   }
   return hit.material;
+}
+
+/** How dusty each point is: boots most, up to the knee. */
+function soiled(g: BufferGeometry, joint: string): BufferGeometry {
+  const at = g.getAttribute('position');
+  const soil = new Float32Array(at.count);
+  if (joint.startsWith('shin')) for (let i = 0; i < soil.length; i++) soil[i] = 0.62 * smoothstep(0.12, 0.5, -at.getY(i));
+  return g.setAttribute('soil', new BufferAttribute(soil, 1));
 }
 
 const fighterGeos = new Map<string, { body: BufferGeometry; glow: BufferGeometry | null }>();
@@ -385,7 +397,7 @@ export function fighterJointGeometry(kind: FighterKind, joint: string): { body: 
     if (!(bodyMesh instanceof Mesh)) throw new Error(`fighters.glb has no mesh "${key}"`);
     const glowObj = root.getObjectByName(`${key}_glow`);
     hit = {
-      body: floats(bodyMesh.geometry as BufferGeometry),
+      body: soiled(floats(bodyMesh.geometry as BufferGeometry), joint),
       glow: glowObj instanceof Mesh ? floats(glowObj.geometry as BufferGeometry) : null,
     };
     fighterGeos.set(key, hit);

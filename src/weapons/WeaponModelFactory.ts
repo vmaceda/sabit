@@ -34,6 +34,12 @@ export interface WeaponModel {
 
 type V2 = [number, number];
 
+/** Roughness and metalness of each finish where a gun is one plain piece. */
+const FINISH: Record<MatName, readonly [number, number]> = {
+  gunmetal: [0.42, 0.8], black: [0.5, 0.45], anodized: [0.46, 0.5], bronze: [0.48, 0.5], polymer: [0.6, 0], grip: [0.72, 0], tan: [0.62, 0],
+  wood: [0.5, 0], rubber: [0.85, 0], knurl: [0.5, 0.7], steel: [0.3, 1], brass: [0.3, 1], accent: [0.45, 0],
+};
+
 /** Kitbash helper: +f is towards the muzzle (-Z), +u is up, +x is right. */
 class Kit {
   private readonly bins = new Map<PartName, Map<MatName, BufferGeometry[]>>();
@@ -193,17 +199,25 @@ class Kit {
     return { root, parts, triangles };
   }
 
-  /** Everything as one coloured piece, for the fighters' hands. */
+  /** Everything as one piece, for the fighters' hands: colour and, in `finish`, roughness, metalness and how far an edge sticks out. */
   flat(mats: Mats): BufferGeometry {
     const all: BufferGeometry[] = [];
     for (const bin of this.bins.values()) {
       for (const [mat, list] of bin) {
-        const c = mat === 'wood' ? new Color('#5c3a22') : mats[mat].color;
+        const c = mat === 'wood' ? new Color('#5c3a22') : mat === 'tan' ? new Color('#7f7869') : mats[mat].color;
         for (const g of list) {
           const n = g.getAttribute('position').count;
           const color = new Float32Array(n * 3);
-          for (let i = 0; i < n; i++) c.toArray(color, i * 3);
+          const finish = new Float32Array(n * 3);
+          const [rough, metal] = FINISH[mat];
+          const edge = g.getAttribute('edge');
+          for (let i = 0; i < n; i++) {
+            // The pictures the first-person gun wears take this much off its colour.
+            color.set([c.r * 0.62, c.g * 0.62, c.b * 0.62], i * 3);
+            finish.set([rough, metal, edge ? edge.getX(i) : 0], i * 3);
+          }
           g.setAttribute('color', new BufferAttribute(color, 3));
+          g.setAttribute('finish', new BufferAttribute(finish, 3));
           all.push(g);
         }
       }

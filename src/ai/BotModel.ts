@@ -6,6 +6,7 @@ import { clamp, rand } from '../core/math';
 import { fighterJointGeometry, fighterMaterial, gearMaterial, launcherPair } from '../fx/BlastAssets';
 import type { Death, Gore } from '../fx/Gore';
 import { TEAMS } from '../game/Match';
+import { clothe } from '../world/Surface';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 import { ANKLE, BotGait, type GaitPose, type Tumble, WAIST, cut, filler } from './BotGait';
 import type { BotKind } from './BotManager';
@@ -49,7 +50,18 @@ export const JOINTS: Record<JointName, JointDef> = {
 };
 const JOINT_NAMES = Object.keys(JOINTS) as JointName[];
 
-export const botArmorMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
+export const botArmorMaterial = clothe(new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), 'hard');
+/** Every part of a gun keeps its own finish, and its edges are rubbed bare. */
+botArmorMaterial.userData.shaderPatch = (shader: { vertexShader: string; fragmentShader: string }): void => {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 finish; varying vec3 vFinish;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFinish;')
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      float bared = smoothstep(0.35, 0.9, vFinish.z) * 0.45;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.35, 0.36), bared);
+      roughnessFactor = mix(vFinish.x, 0.34, bared);`)
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(vFinish.y, bared);');
+};
 /** Smoked glass with a trace of its colour in it, not a lamp. */
 const visor = (kind: BotKind): MeshStandardMaterial => new MeshStandardMaterial({ color: new Color('#0b0c0e').lerp(new Color(PALETTE[kind].visor), 0.12), emissive: PALETTE[kind].visor, emissiveIntensity: 0.06, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.6 });
 const visorMaterials: Record<BotKind, MeshStandardMaterial> = { enforcer: visor('enforcer'), marksman: visor('marksman'), raider: visor('raider') };

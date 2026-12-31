@@ -48,18 +48,115 @@ export function weather<M extends MeshStandardMaterial>(m: M, { fade = 1, stain 
   return m;
 }
 
-/** Switches the ageing of a material on or off. True when its shader has to change. */
+const FIBRE = 'FIBRE';
+let threads: Texture | null = null;
+
+/** Red and green: slopes of a plain weave with a doubled thread now and then. Blue: its height. Alpha: smudges and scuffs. */
+function weaveTexture(): Texture {
+  const size = 256;
+  const count = 32;
+  const n = new TileNoise(77);
+  const high = new Float32Array(size * size);
+  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
+    const [u, v] = [(x / size) * count, (y / size) * count];
+    const [cu, cv] = [Math.floor(u), Math.floor(v)];
+    const round = (t: number): number => Math.sin(Math.PI * (t % 1));
+    const over = (cu + cv) % 2 === 0;
+    // The thread on top bulges over the one it crosses.
+    const warp = round(u) * (over ? 0.65 + 0.35 * round(v) : 0.45);
+    const weft = round(v) * (over ? 0.45 : 0.65 + 0.35 * round(u));
+    const thick = cu % 8 === 0 || cv % 8 === 0 ? 0.22 : 0;
+    high[i] = Math.max(warp, weft) + thick + (n.sample(x / size, y / size, 128) - 0.5) * 0.3 + (n.sample(cu / count, cv / count, 32) - 0.5) * 0.25;
+  }
+  const at = (x: number, y: number): number => high[((y + size) % size) * size + ((x + size) % size)] as number;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
+    data[i * 4] = Math.min(255, Math.max(0, 127.5 + (at(x - 1, y) - at(x + 1, y)) * 130));
+    data[i * 4 + 1] = Math.min(255, Math.max(0, 127.5 + (at(x, y - 1) - at(x, y + 1)) * 130));
+    data[i * 4 + 2] = Math.min(255, (high[i] as number) * 200);
+    data[i * 4 + 3] = Math.min(255, Math.max(0, (n.fbm(x / size, y / size, 4, 5) - 0.5) * 2.2 + 0.5) * 255);
+  }
+  return dataTexture(data, size, false, 4);
+}
+
+/**
+ * Gives baked clothing the threads, scuffs and dust its picture is too coarse for.
+ * `lie`: 'body' lays them over the shape itself, 'uv' follows the picture, `repeat` times over it. 'hard' has scuffs and dust, but no threads.
+ */
+export function clothe<M extends MeshStandardMaterial>(m: M, lie: 'body' | 'uv' | 'hard', repeat = 1): M {
+  m.userData.fibre = lie === 'body' ? '0.0' : lie === 'hard' ? '(-1.0)' : repeat.toFixed(1);
+  return m;
+}
+
+/** Adds the threads to a lit material that defines them. */
+export function fibrePatch(shader: WebGLProgramParametersWithUniforms): void {
+  shader.uniforms.tWeave = { value: (threads ??= weaveTexture()) };
+  shader.vertexShader = shader.vertexShader
+    .replace('void main() {', `#ifdef ${FIBRE}
+      attribute float soil;
+      varying vec4 vLaid; varying vec3 vLaidOn;
+      #endif
+      void main() {`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef ${FIBRE}
+        vLaid = vec4(position, soil); vLaidOn = normal;
+      #endif`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('void main() {', `#ifdef ${FIBRE}
+      uniform sampler2D tWeave; uniform mat3 normalMatrix;
+      varying vec4 vLaid; varying vec3 vLaidOn;
+      #endif
+      void main() {`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      #ifdef ${FIBRE}
+        vec3 facing = abs(vLaidOn);
+        bool sideways = facing.x > facing.y && facing.x > facing.z;
+        bool upwards = !sideways && facing.y > facing.z;
+        vec2 laid = sideways ? vLaid.zy : upwards ? vLaid.xz : vLaid.xy;
+        vec4 thread = texture2D(tWeave, ${FIBRE} > 0.0 ? vMapUv * ${FIBRE} : laid * 21.0);
+        vec4 scuff = texture2D(tWeave, ${FIBRE} > 0.0 ? vMapUv * 1.7 : laid * 1.9 + vLaid.z * 0.7);
+        #ifdef USE_ROUGHNESSMAP
+          float woven = smoothstep(0.5, 0.75, texelRoughness.g) * (1.0 - smoothstep(0.1, 0.4, texelRoughness.b));
+        #else
+          float woven = step(0.0, ${FIBRE});
+        #endif
+        diffuseColor.rgb *= 1.0 + (thread.b - 0.5) * 0.55 * woven;
+        // Sun-bleached and rubbed here, sweat and oil there; dust from the road up to the knee.
+        diffuseColor.rgb *= 1.0 + (scuff.a - 0.5) * 0.45;
+        float dusty = clamp(vLaid.w * (0.35 + 0.9 * scuff.a) + smoothstep(0.62, 0.95, scuff.a) * 0.12, 0.0, 0.8);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.205, 0.165, 0.118) * (0.8 + 0.4 * thread.b), dusty);
+        roughnessFactor = clamp(roughnessFactor + (scuff.a - 0.5) * 0.24 + dusty * 0.3, 0.05, 1.0);
+      #endif`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef ${FIBRE}
+        vec2 slope = (thread.rg - 0.5) * mix(0.18, 1.1, woven);
+        if (${FIBRE} > 0.0) {
+          #ifdef USE_NORMALMAP_TANGENTSPACE
+            normal = normalize(normal + tbn * vec3(slope, 0.0));
+          #endif
+        } else normal = normalize(normal + normalMatrix * (sideways ? vec3(0.0, slope.y, slope.x) : upwards ? vec3(slope.x, 0.0, slope.y) : vec3(slope, 0.0)));
+      #endif`);
+}
+
+/** Switches the ageing and the threads of a material on or off. True when its shader has to change. */
 export function weatherDefine(m: MeshStandardMaterial, on: boolean): boolean {
   const wear = m.userData.wear as string[] | undefined;
+  const fibre = m.userData.fibre as string | undefined;
   const defines = ((m as { defines?: Record<string, unknown> }).defines ??= {});
-  if (!wear || KEY in defines === on) return false;
-  if (on) defines[KEY] = `vec4(${wear.join(', ')})`;
-  else delete defines[KEY];
+  if ((!wear && !fibre) || (KEY in defines || FIBRE in defines) === on) return false;
+  if (on) {
+    if (wear) defines[KEY] = `vec4(${wear.join(', ')})`;
+    if (fibre) defines[FIBRE] = fibre;
+  } else {
+    delete defines[KEY];
+    delete defines[FIBRE];
+  }
   return true;
 }
 
 /** Adds the ageing to a lit material. Does nothing unless the material defines it. */
 export function weatherPatch(shader: WebGLProgramParametersWithUniforms): void {
+  fibrePatch(shader);
   shader.uniforms.tWear = { value: (noise ??= noiseTexture()) };
   shader.fragmentShader = shader.fragmentShader
     .replace('void main() {', `#ifdef ${KEY}

@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type InterleavedBufferAttribute, LineSegments, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Points, RepeatWrapping,
-  SRGBColorSpace, ShaderMaterial, type Texture, TextureLoader, Vector3,
+  SRGBColorSpace, ShaderMaterial, type Texture, TextureLoader, Vector3, ShaderChunk,
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -242,6 +242,13 @@ class Merge {
 
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
 const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth|lit|glass|mall_shops|terrazzo|terrazzo_brown|marble_inlay|bay_paver|ice_rink|aquarium_floor|fish|tank_water|zoo_path|jungle_litter)$/;
+/** Leaves glow yellow-green with the sun behind them. Goes by the same shadows as all other light. */
+function shineThrough(shader: { fragmentShader: string }): void {
+  const lit = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', ShaderChunk.lights_physical_pars_fragment.replace(lit, `${lit}
+    reflectedLight.directDiffuse += saturate( - dot( geometryNormal, directLight.direction ) ) * directLight.color * vec3( 0.62, 0.70, 0.22 ) * BRDF_Lambert( material.diffuseColor );`));
+}
+
 /** Pictures with their own light, lettering or see-through edges. */
 const UNWORN = /^(leaf_cards|rice_seedling|sign_board|shop_front|window_wall|mural_paint|ice_rink)$/;
 /** Swept and polished indoor floors and walls stay clean; the open country gets no rain streaks. */
@@ -348,6 +355,7 @@ export class ModelPainter {
     // Turned over like the pictures themselves: glTF space runs the other way.
     m.normalScale.set(1, -1);
     if (name === 'leaf_cards' || name === 'rice_seedling') { m.alphaTest = 0.45; m.side = DoubleSide; }
+    if (name === 'leaf_cards') { m.roughness = 0.5; m.userData.shaderPatch = shineThrough; }
     // Grass and seedlings are lit from above whichever side is seen.
     if (name === 'rice_seedling') m.userData.shaderPatch = (shader: { fragmentShader: string }) => { shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;'); };
     if (name === 'volcanic_ash') m.normalScale.multiplyScalar(0.38);

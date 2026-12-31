@@ -2,6 +2,7 @@ import { type Bone, BufferAttribute, type BufferGeometry, Group, Matrix4, type M
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import handsUrl from '../assets/hands.glb?url';
+import { clothe, fibrePatch, weatherDefine } from '../world/Surface';
 import type { FingerAngles } from './HandGrips';
 
 const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const;
@@ -23,6 +24,9 @@ export async function loadHands(): Promise<void> {
     mat.aoMap = mat.roughnessMap;
     mat.metalness = 0;
     mat.metalnessMap = null;
+    clothe(mat, 'uv', mat.name === 'sleeve' ? 9 : 14);
+    weatherDefine(mat, true);
+    mat.onBeforeCompile = fibrePatch;
   });
   source = { left, right: mirror(left) };
 }
