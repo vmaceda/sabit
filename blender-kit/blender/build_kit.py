@@ -31,7 +31,10 @@ NEAR, PROP = 25000, 3000
 VEHICLES = {**{k: 24000 for k in ('supply_truck', 'tour_van', 'delivery_truck', 'canal_barge', 'bus')}, 'gas_tank_trailer': 14000, 'buried_car': 9500}
 # Tints go above 1 in Blender. In the game they may not, so the textures are made brighter by this much and the tints darker.
 GAIN = {'adobe_block': 1.25, 'lime_plaster': 1.0, 'dark_timber': 2.6, 'capiz_shell': 1.0, 'clay_roof_tile': 1.35, 'cobble_wet': 1.0, 'rampart_grass': 1.0, 'leaf_cards': 1.0}
-GAINS = {'abo': {'scorched_plaster': 1.6, 'adobe_block': 1.25, 'volcanic_ash': 1.1, 'lava_rock': 1.5, 'dark_timber': 2.6}, 'binondo': {'deco_plaster': 1.3, 'glazed_tile': 1.1}, 'divisoria': {'viaduct_concrete': 1.0}, 'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
+CARDS = (si.LEAF, 'rice_seedling')               # pictures of leaves with holes
+GAINS = {'laot': {'driftwood_plank': 1.2, 'nipa_wall': 1.1}, 'palawan': {'karst_limestone': 1.2, 'driftwood_plank': 1.15, 'nipa_wall': 1.1},
+         'terraces': {'rice_seedling': 1.2, 'driftwood_plank': 1.15, 'thatch_cogon': 1.1, 'leaf_cards': 1.1},
+         'abo': {'scorched_plaster': 1.6, 'adobe_block': 1.25, 'volcanic_ash': 1.1, 'lava_rock': 1.5, 'dark_timber': 2.6}, 'binondo': {'deco_plaster': 1.3, 'glazed_tile': 1.1}, 'divisoria': {'viaduct_concrete': 1.0}, 'vigan': {'narra_wood': 1.7, 'clay_roof_tile': 1.35, 'whitewash_peeling': 1.05}}     # the same for other locations; `survey` prints what they need
 SETS = list(GAIN)
 SIDE = 'NESW'
 SAME = {'capiz_unlit': 'capiz_shell'}         # materials that differ in Blender and share a texture set in the game
@@ -219,7 +222,7 @@ def plain(name):
     if name in LIT:
         b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = (*LIT[name], 1), 1.0
     sv.surface(b, name)
-    m.use_backface_culling = name not in (si.LEAF, si.CLOTH)
+    m.use_backface_culling = name not in (*CARDS, si.CLOTH)
     return m
 
 
@@ -320,7 +323,7 @@ def save(path, up='../'):
         pbr['baseColorFactor'] = [1, 1, 1, 1]
         if s in SETS:
             pbr['baseColorTexture'] = {'index': tex(f'{up}textures/{s}_base.webp')}
-            if s == si.LEAF:
+            if s in CARDS:
                 m.update(alphaMode='MASK', alphaCutoff=0.45, doubleSided=True)
                 pbr.update(roughnessFactor=0.6, metallicFactor=0)
                 continue
@@ -345,7 +348,7 @@ def save(path, up='../'):
 def _named(d, name, level):
     """One level of a block. Some builders look at the block's name, so it keeps that one until it is built."""
     street = None
-    if P is not si and d['role'] == 'edge':                    # the strip in front of the outer houses, level with the street
+    if P is not si and d['role'] == 'edge' and getattr(P, 'STREET', True):                    # the strip in front of the outer houses, level with the street
         x, z = d['size'][0] / 2, d['size'][1] / 2
         m = getattr(P, NAMES[0])()
         m.add(P.COBBLE, [(-x, -0.01, -z), (x, -0.01, -z), (x, -0.01, z), (-x, -0.01, z)], [(3, 2, 1, 0)])
@@ -429,8 +432,13 @@ def simple_pieces(K, folder):
                     a = x0 + 0.25 + (w - 0.5) * i / max(1, round(w / 3.2))
                     m.box(cap, 0.5, h + 0.5, 1.14, (a, (h + 0.5) / 2, -15.5), bevel=0.03)
         return build, [dict(round=False, x=(a + b) / 2, y=h / 2, z=-15.5, hx=(b - a) / 2, hy=h / 2, hz=0.5, yaw=0, rx=0, rz=0, surface='concrete') for a, b in spans]
+    if hasattr(P, 'stopper'):
+        def closing(spans, h=4.6):
+            return (lambda m, k: P.stopper(m, spans, h)), stretch(spans, h)[1]
+    else:
+        closing = stretch
     for name, spans in (('stopper_path', [(-2.3, 2.3)]), ('stopper_road', [(-8.1, 8.1)]), ('narrow_road', [(-8.1, -2.2), (2.2, 8.1)])):
-        made(name, *stretch(spans))
+        made(name, *closing(spans))
 
     def land(m, k):
         """Fields to the foot of a ring of hills."""
@@ -553,12 +561,12 @@ def props(K, folder):
         v = np.array([c[:] for c in o.bound_box])
         lo, hi = v.min(0), v.max(0)
         foot = K['footprint'].get(name)
-        surface = {'bus': 'metal', 'gas_tank_trailer': 'metal', 'buried_car': 'metal', 'water_drum': 'metal', 'concrete_block': 'concrete', 'lava_boulder': 'concrete', 'cannon': 'metal', 'genset': 'metal', 'supply_truck': 'metal', 'lpg': 'metal', 'street_lamp': 'metal', 'well': 'concrete', 'broken_wall': 'concrete', 'barrier': 'concrete', 'planter': 'concrete', 'jar': 'concrete'}.get(name, 'wood')
+        surface = {'fuel_drums': 'metal', 'farm_tractor': 'metal', 'rock': 'concrete', 'boulder': 'concrete', 'stone_wall': 'concrete', 'clay_jar': 'concrete', 'clay_pot': 'concrete', 'bus': 'metal', 'gas_tank_trailer': 'metal', 'buried_car': 'metal', 'water_drum': 'metal', 'concrete_block': 'concrete', 'lava_boulder': 'concrete', 'cannon': 'metal', 'genset': 'metal', 'supply_truck': 'metal', 'lpg': 'metal', 'street_lamp': 'metal', 'well': 'concrete', 'broken_wall': 'concrete', 'barrier': 'concrete', 'planter': 'concrete', 'jar': 'concrete'}.get(name, 'wood')
         s = []
         if name in ('fire_tree', 'street_lamp', 'dead_tree'):
             h, r = {'fire_tree': (3.4, 0.3), 'dead_tree': (3.0, 0.22)}.get(name, (3.8, 0.1))
             s = [dict(round=True, x=0, y=h / 2, z=0, hx=r, hy=h / 2, hz=r, yaw=0, rx=0, rz=0, surface=surface)]
-        elif does != 'hangs' and name != 'potted_flowers':
+        elif does not in ('hangs', 'plant'):
             w, h, d = foot or (hi[0] - lo[0], hi[2], hi[1] - lo[1])
             x, z = (0, 0) if foot else ((hi[0] + lo[0]) / 2, -(hi[1] + lo[1]) / 2)
             s = [dict(round=False, x=x, y=h / 2, z=z, hx=w / 2, hy=h / 2, hz=d / 2, yaw=0, rx=0, rz=0, surface=surface)]
@@ -576,7 +584,7 @@ def textures(folder):
         full = 2048 if s in getattr(P, 'LARGE', ()) else 1024                                    # a sheet of lettering keeps its colours sharp
         src = os.path.join(HERE, '..', 'textures', s, s)
         out = os.path.join(folder, 'textures', s)
-        base = Image.open(f'{src}_basecolor.{"png" if s == si.LEAF else "jpg"}')
+        base = Image.open(f'{src}_basecolor.{"png" if s in CARDS else "jpg"}')
         alpha = base.getchannel('A') if base.mode == 'RGBA' else None
         a = np.asarray(base.convert('RGB').resize((full, full), Image.LANCZOS), np.float32) / 255
         a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4) * GAIN.get(s, 1.0)
@@ -603,7 +611,7 @@ def textures(folder):
         if alpha:
             im.putalpha(alpha.resize(side, Image.LANCZOS))
         im.save(f'{out}_base.webp', quality=62 if s == si.GRASS else 80, method=6)
-        if s != si.LEAF:
+        if s not in CARDS:
             Image.open(f'{src}_normal_gl.png').convert('RGB').resize(side, Image.LANCZOS).save(f'{out}_normal.webp', quality=60 if s == si.GRASS else 76, method=6)
             Image.open(f'{src}_orm.jpg').convert('RGB').resize(side, Image.LANCZOS).save(f'{out}_orm.webp', quality=50 if s == si.GRASS else 68, method=6)
         size = sum(os.path.getsize(f'{out}_{k}.webp') for k in ('base', 'normal', 'orm') if os.path.exists(f'{out}_{k}.webp'))

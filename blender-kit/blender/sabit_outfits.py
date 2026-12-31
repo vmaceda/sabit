@@ -1255,7 +1255,177 @@ def _abo(kind, team):
     return out
 
 
-OUTFITS = {'intramuros': _intramuros, 'vigan': _vigan, 'binondo': _binondo, 'divisoria': _divisoria, 'abo': _abo}
+# Fishers, divers and terrace farmers: the same cut as the others, in what each place has at hand. Bands and stripes are plain ones, no pattern of any people.
+WILD = {
+    'laot': dict(strap='#3a4348', leather='#4a3524', glove='#2f3a3e', rope='#a89468', cloth=dict(enforcer='#5d6f74', marksman='#6d6a58', raider='#39505a'), patch='#8c9a98', band='#d8cfb4',
+                 plate='plank', plates='#8b7a62', edge='#d9d2c0', shell='#6a8590', cape='#7a6f58', streak='#4c4a40', scarf='#b5532f', lash='#a88d5c', pack='#4d6670', dirt='#cfcdc0', much=0.35),
+    'palawan': dict(strap='#4a4a40', leather='#5a4330', glove='#3a4644', rope='#b8a57a', cloth=dict(enforcer='#8a8268', marksman='#7d8468', raider='#3f6664'), patch='#b5ab8a', band='#e6dcc0',
+                    plate='rock', plates='#8f938c', edge='#4a4e4a', shell='#d9d3c2', cape='#77805e', streak='#4e5a40', scarf='#c98a3a', lash='#b29a66', pack='#5a8a86', dirt='#e2d3b0', much=0.45),
+    'terraces': dict(strap='#3b3128', leather='#4a3322', glove='#4d4636', rope='#96804f', cloth=dict(enforcer='#5d5540', marksman='#4d5638', raider='#4f4334'), patch='#7c7354', band='#b7a272',
+                     plate='bamboo', plates='#a08a4e', edge='#5a4526', shell='#5d6448', cape='#6b6a3e', streak='#3b4226', scarf='#7c3b2c', lash='#9a8248', pack='#5b5a42', dirt='#6b5238', much=0.55),
+}
+
+
+def _wild(place):
+    def outfit(kind, team):
+        w = WILD[place]
+        t = f'{kind.title()} {place.title()}'
+        out = {}
+
+        def make(slot, base, rough):
+            return Cloth(f'{t} {slot}', base, rough, team)
+
+        def dirt(k, amount=1.0):
+            """Dried salt, sand or mud: most of it low down and in the folds."""
+            g = k.g
+            low = g.m('ADD', g.m('MULTIPLY', g.smooth(k.z, 0.75, 0.05), 0.22), 0.0)
+            n = g.m('ADD', g.noise(k.p, 8.0, 7.0, 0.66), low)
+            k.lay(w['dirt'], g.m('MULTIPLY', g.smooth(n, 0.56, 0.74), w['much'] * amount), 0.95)
+
+        def cloth(slot, base, weave=700.0, bump=0.6):
+            k = make(slot, base, 0.93)
+            g = k.g
+            k.lay(w['patch'], g.m('MULTIPLY', g.smooth(g.noise(k.p, 8.0, 6.0), 0.46, 0.72), 0.55))
+            k.weave(weave, bump)
+            return k
+
+        k = make('Strap', w['strap'], 0.85)
+        k.shade(0.7, k.stripes(k.flat()[1], 0.006, 0.4, 0.3))
+        k.weave(600.0)
+        k.folds()
+        dirt(k, 0.6)
+        out['Webbing'] = k.done(sheen=0.1)
+        k = make('Leather', w['leather'], 0.62)
+        k.shade(1.45, k.g.smooth(k.g.noise(k.p, 22.0, 6.0), 0.45, 0.7))
+        dirt(k, 0.6)
+        out['Leather'] = k.done(coat=0.05)
+        k = make('Glove', w['glove'], 0.85)
+        k.weave(420.0, 0.8)
+        dirt(k, 0.5)
+        out['Rubber'] = k.done()
+        k = make('Abaca', w['rope'], 0.95)
+        u, v = k.flat()
+        k.shade(0.66, k.g.m('MULTIPLY', k.stripes(u, 0.009, 0.35, 0.4), 0.8))
+        k.weave(260.0, 1.0)
+        k.folds()
+        dirt(k, 0.5)
+        out['Nylon'] = k.done(0.0012, sheen=0.2)
+        out['Steel'] = sf.metal('#7d7f7e', f'{t} Steel', 0.42)
+        out['Gunmetal'] = sf.metal('#33363a', f'{t} Dark Steel', 0.46)
+        out['Visor'] = sf.visor(sf.PALETTE[kind]['visor'], f'{t} Visor')
+
+        k = cloth('Undersuit', w['cloth'][kind], 900.0, 0.5)
+        k.lay(w['band'], k.between(k.s, 0.300, 0.312), 0.7)
+        _armband(k)
+        _piping(k)
+        k.folds()
+        dirt(k)
+        out['Undersuit'] = k.done(sheen=0.15)
+
+        def plate(slot, base, seams=True, stripe=False, band=None, worn=1.0):
+            """What the plates are made of: planks of an old hull, weathered limestone composite, or split bamboo."""
+            k = make(slot, base, 0.6)
+            g = k.g
+            u, v = k.flat()
+            if seams and w['plate'] == 'plank':
+                row = g.m('DIVIDE', v, 0.055)
+                f = g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', row), 0.5))
+                grain = g.noise(g.v('MULTIPLY', k.p, (0.12, 0.12, 1)), 210.0, 5.0, 0.6)
+                k.shade(0.62, g.smooth(grain, 0.42, 0.62))
+                k.shade(0.78, g.smooth(g.m('FRACT', g.m('MULTIPLY', g.m('FLOOR', row), 0.618)), 0.45, 0.55))
+                k.lay('#2a231c', g.smooth(f, 0.462, 0.478), 0.95, -1.4)
+                nail = g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', u, 0.07)), 0.5))
+                k.lay('#6e4a34', g.m('MULTIPLY', g.smooth(nail, 0.05, 0.035), g.smooth(g.m('ABSOLUTE', g.m('SUBTRACT', f, 0.36)), 0.045, 0.03)), 0.6, 0.5)
+                k.lay('team', g.m('MULTIPLY', g.smooth(g.noise(k.p, 13.0, 7.0, 0.68), 0.55, 0.57), 0.75), 0.6, 0.4)      # what is left of the boat's paint
+            elif seams and w['plate'] == 'rock':
+                pits = g.noise(k.p, 60.0, 6.0, 0.62)
+                k.shade(0.62, g.smooth(pits, 0.46, 0.60))
+                run = g.noise(g.v('MULTIPLY', k.p, (1, 1, 0.14)), 30.0, 6.0, 0.62)
+                k.lay(w['edge'], g.m('MULTIPLY', g.smooth(run, 0.52, 0.64), 0.7), 0.9, -0.6)
+                k.lay('#b59a68', g.m('MULTIPLY', g.smooth(g.noise(k.p, 10.0, 5.0), 0.56, 0.70), 0.55), 0.9)
+                k.h = g.m('MULTIPLY', pits, 1.1)
+            elif seams:
+                f = g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', u, 0.030)), 0.5))
+                k.shade(0.45, g.smooth(f, 0.36, 0.49))
+                k.lay('#2b2012', g.smooth(f, 0.470, 0.488), 0.95, -1.5)
+                joint = g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('ADD', g.m('DIVIDE', v, 0.13), g.m('MULTIPLY', g.m('FLOOR', g.m('DIVIDE', u, 0.030)), 0.37))), 0.5))
+                k.lay(w['edge'], g.m('MULTIPLY', g.smooth(joint, 0.028, 0.014), 0.85), 0.7, 0.9)
+                k.lay('#6f7a3a', g.m('MULTIPLY', g.smooth(g.noise(k.p, 12.0, 5.0), 0.54, 0.70), 0.5), 0.6)
+                lash = k.between(g.m('FRACT', g.m('DIVIDE', v, 0.16)), 0.06, 0.16, 0.01)
+                k.lay(w['rope'], g.m('MULTIPLY', lash, 0.95), 0.95, 0.8)
+            else:
+                k.shade(0.72, g.smooth(g.noise(k.p, 11.0, 8.0, 0.68), 0.35, 0.75))
+            if stripe:
+                ax = g.m('ABSOLUTE', k.x)
+                k.lay(w['band'], g.smooth(ax, 0.033, 0.0315), 0.5)
+                k.lay('team', g.smooth(ax, 0.026, 0.0245), 0.45)
+            if band:
+                k.lay('team', k.between(k.s, *band), 0.5)
+            wear = g.m('ADD', g.m('MULTIPLY', sf._edge(g), 0.6), g.m('MULTIPLY', g.noise(k.p, 45.0, 6.0, 0.65), 0.6))
+            k.lay(w['band'], g.m('MULTIPLY', g.smooth(wear, 0.62, 0.71), 0.55 * worn), 0.85)
+            dirt(k, 0.8)
+            return k.done(0.0012, coat=0.05)
+
+        def rope(slot, base, band=None):
+            k = make(slot, base, 0.7)
+            g = k.g
+            a, b, h = k.pattern('cane_weave', g.m('DIVIDE', k.flat()[0], 0.075), g.m('DIVIDE', k.z, 0.075))
+            k.shade(0.45, g.smooth(h, 0.45, 0.15))
+            if band:
+                k.lay('team', k.between(k.s, *band), 0.5)
+            k.h = g.m('MULTIPLY', h, 2.2)
+            dirt(k, 0.7)
+            return k.done(0.0012)
+
+        if kind == 'enforcer':
+            out['Armor'] = plate('Plate', w['plates'])
+            out['Chest Plate'] = out['Back Plate'] = plate('Team Plate', 'team', seams=False)
+            out['Helmet'] = plate('Helmet', 'team', seams=False)
+            out['Pauldron'] = plate('Pauldron', 'team', seams=False)
+            out['Accent'] = rope('Lashing', w['rope'])
+        if kind == 'marksman':
+            def cape(slot, wide):
+                k = make(slot, w['cape'], 0.88)
+                g = k.g
+                run = g.noise(g.v('MULTIPLY', k.p, (1, 1, 0.10)), 38.0, 6.0, 0.62)
+                k.lay(w['streak'], g.m('MULTIPLY', g.smooth(run, 0.48, 0.66), 0.8), 0.9)
+                k.lay(w['patch'], g.m('MULTIPLY', g.smooth(g.noise(k.p, 9.0, 7.0, 0.65), 0.52, 0.68), 0.6), 0.95)
+                k.lay(w['band'], g.smooth(k.hem, wide + 0.024, wide + 0.021), 0.8)
+                k.lay('team', g.smooth(k.hem, wide, wide - 0.002), 0.7)
+                return k
+
+            def finish(k):
+                k.weave(520.0, 0.7)
+                k.folds()
+                dirt(k)
+                return k.done(0.0009)
+            out['Camouflage'] = finish(cape('Cape', 0.055))
+            k = cape('Hood', 0.028)
+            k.lay('team', k.g.m('MULTIPLY', k.g.smooth(k.z, 1.60, 1.62), k.g.smooth(k.g.m('ABSOLUTE', k.x), 0.024, 0.022)), 0.7)
+            out['Cowl'] = finish(k)
+            k = make('Scarf', w['scarf'], 0.95)
+            k.lay('team', k.stripes(k.z, 0.05, 0.3, 0.05))
+            k.weave(420.0, 1.0)
+            k.folds()
+            dirt(k, 0.5)
+            out['Scarf'] = k.done(0.0012, sheen=0.3)
+            out['Armor'] = rope('Rope Plate', w['lash'])
+            out['Mask'] = rope('Mask', w['patch'])
+            out['Shin Guard'] = rope('Shin Guard', w['lash'], (0.62, 0.70))
+            out['Bracer'] = rope('Bracer', w['lash'], (0.36, 0.42))
+            out['Accent'] = rope('Accent', 'team')
+        if kind == 'raider':
+            out['Armor'] = out['Chest Plate'] = out['Thigh Plate'] = plate('Plate', w['plates'])
+            out['Helmet'] = plate('Helmet', w['shell'], seams=False, stripe=True)
+            paint = plate('Team Plate', 'team', seams=False)
+            for n in ('Pauldron', 'Knee Guard', 'Hip Plate', 'Knuckle Guard', 'Accent'):
+                out[n] = paint
+            out['Jump Pack'] = plate('Pack Shell', w['pack'], seams=False)
+        return out
+    return outfit
+
+
+OUTFITS = {'intramuros': _intramuros, 'vigan': _vigan, 'binondo': _binondo, 'divisoria': _divisoria, 'abo': _abo, **{p: _wild(p) for p in WILD}}
 
 
 def _parts(root):
