@@ -213,10 +213,10 @@ class Merge {
 }
 
 /** Flat ground and lit or see-through things throw no shadow worth drawing. Leaves cast their own, with their holes. */
-const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth|lit|glass|mall_shops|terrazzo|terrazzo_brown|marble_inlay|bay_paver|ice_rink|aquarium_floor|fish|tank_water)$/;
+const NO_SHADOW = /^(cobble_dry|rain_asphalt|market_floor_wet|water|canal_mud|glow|glow_red|lava|leaf_cards|rice_seedling|coral_sand|trodden_earth|lit|glass|mall_shops|terrazzo|terrazzo_brown|marble_inlay|bay_paver|ice_rink|aquarium_floor|fish|tank_water|zoo_path|jungle_litter)$/;
 const UP = new Vector3(0, 1, 0);
 /** Hall floors run on from block to block however those are turned, so their pattern is laid out by where a point is. Metres one picture covers. */
-const SPREAD: Record<string, number> = { terrazzo: 3, terrazzo_brown: 3, marble_inlay: 4, bay_paver: 3, aquarium_floor: 4 };
+const SPREAD: Record<string, number> = { terrazzo: 3, terrazzo_brown: 3, marble_inlay: 4, bay_paver: 3, aquarium_floor: 4, zoo_path: 3, jungle_litter: 2 };
 const spread = (tile: number) => (shader: { vertexShader: string }): void => {
   shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
     if (abs((mat3(modelMatrix) * normal).y) > 0.5) {

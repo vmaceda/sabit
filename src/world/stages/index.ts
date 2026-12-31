@@ -15,6 +15,7 @@ import { Kit, type PlacedVehicle, type Solid } from './Kit.ts';
 import { LAOT } from './Laot.ts';
 import { MALL_OF_ASIA } from './MallOfAsia.ts';
 import { MEGAMALL } from './Megamall.ts';
+import { MANILA_ZOO } from './ManilaZoo.ts';
 import { OCEAN_PARK } from './OceanPark.ts';
 import { PALAWAN } from './Palawan.ts';
 import { TERRACES } from './Terraces.ts';
@@ -62,6 +63,7 @@ export const LOCATIONS: Record<string, Location> = {
   treetops: TREETOPS,
   bgc: BGC,
   ocean_park: OCEAN_PARK,
+  manila_zoo: MANILA_ZOO,
 };
 
 export interface StagePlan {
@@ -84,7 +86,7 @@ const hash = (seed: number, salt: number): number => Math.imul((seed ^ (salt * 0
 
 /** Width, height and length of everything that parks. */
 export const VEHICLE_SIZE: Record<PlacedVehicle['kind'], readonly [number, number, number]> = { jeepney: [2, 2.6, 6], tricycle: [1.9, 1.9, 1.9], tour_van: [1.9, 2.1, 4.8], delivery_truck: [2.1, 2.9, 5.6], delivery_trike: [1.3, 1.7, 2.6], canal_barge: [3.4, 1.6, 10],
-  supply_truck: [2.1, 2.6, 5.3], pump_unit: [1.8, 1.7, 2.6], service_cart: [1.5, 1.9, 2.8], genset: [1.7, 1.3, 1], timber_stack: [2.4, 1.05, 1], bus: [2.5, 3.1, 10.5], gas_tank_trailer: [2.4, 3, 8],
+  supply_truck: [2.1, 2.6, 5.3], pump_unit: [1.8, 1.7, 2.6], tram_cart: [1.6, 2.1, 4.6], service_cart: [1.5, 1.9, 2.8], genset: [1.7, 1.3, 1], timber_stack: [2.4, 1.05, 1], bus: [2.5, 3.1, 10.5], gas_tank_trailer: [2.4, 3, 8],
   // Of the sailing boats only the hull: outriggers and sails stop nobody.
   motorboat: [1.5, 1, 6], vinta: [1.3, 1.1, 7.2], bangka: [1.3, 1.1, 7.8], fuel_drums: [1.6, 1, 1.45], farm_tractor: [1.7, 2.2, 3.3],
   display_car: [1.9, 1.5, 4.4], old_sedan: [1.8, 1.4, 4.4], food_cart: [1.6, 1.9, 1.1], food_truck: [2.1, 2.8, 5.4], winch_engine: [1.6, 1.5, 2.2], sedan: [1.9, 1.5, 4.4], city_bus: [2.5, 3.1, 10.5],
