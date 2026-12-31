@@ -566,7 +566,8 @@ class Treetops(Place):
     ground = kerb = 'deck_plank'
     mast = 'bark_giant'
     FLOOR, CROWN = -26.0, 21.0
-    colors = dict(deck_plank='#8c7352', bark_giant='#6a5542', balete_root='#7d6a54', woven_bamboo='#a8925c', thatch='#7f6a40', rope='#a08f68', moss='#5d7a38', leaf='#3f7a35', leaf_dark='#2c5a2a', leaf_light='#6a9a3f', mist='#b9c9c4', timber='#6d5238')
+    half = (16.0, 16.0)
+    colors = dict(deck_plank='#8c7352', bark_giant='#6a5542', balete_root='#7d6a54', woven_bamboo='#a8925c', thatch='#7f6a40', rope='#a08f68', moss='#5d7a38', karst='#8a8c7e', leaf='#3f7a35', leaf_dark='#2c5a2a', leaf_light='#6a9a3f', mist='#b9c9c4', timber='#6d5238')
     footprint = dict(log_barrier=[2.4, 1.1, 0.8], crate_stack=[1.4, 1.5, 1.2], rope_coil_stack=[1.6, 1.1, 1.4], root_knot=[2.0, 1.3, 1.4], orchid_basket=[0.8, 1.0, 0.8], clay_jar=[0.7, 0.9, 0.7], bamboo_screen=[1.8, 1.8, 0.15], lantern_post=[0.4, 2.2, 0.4],
                      fern_clump=[1.2, 0.9, 1.2], hanging_vine=[2.0, 3.0, 0.4], hanging_moss=[1.6, 1.4, 0.3])
     vehicle_size = dict(fuel_drums=[1.6, 1.0, 1.6], winch_engine=[1.8, 1.6, 2.2])
@@ -605,7 +606,7 @@ class Treetops(Place):
         b.post('bark_giant', x, z, r * 1.15, s.FLOOR, -4, r, n=12, solid='wood')
         b.post('bark_giant', x, z, r, -4, s.CROWN, r * 0.72, n=12, solid='wood')
         if crown:
-            m = 16 - max(abs(x), abs(z))
+            m = min(s.half[0] - abs(x), s.half[1] - abs(z))
             b.put('leaves', b.rng.choice(('leaf', 'leaf_dark')), x, s.CROWN + 2, z, min(6.5, m + 3), 3.6, 1, solid=None)
 
     def fill(s, b, rect):
@@ -628,7 +629,7 @@ class Treetops(Place):
             s.deck(b, *q)
             s.giant(b, cx, cz, r)
             y = b.rng.choice((4.4, 5.2, 6.0))                   # a nest round the trunk
-            e = min(r + 1.7, half, deep / 2 if min(w, d) < 7 else 9, 15.95 - abs(cx), 15.95 - abs(cz))
+            e = min(r + 1.7, half, deep / 2 if min(w, d) < 7 else 9, s.half[0] - 0.05 - abs(cx), s.half[1] - 0.05 - abs(cz))
             for sx, sz, hx, hz in ((0, -1, e, (e - r) / 2), (0, 1, e, (e - r) / 2), (-1, 0, (e - r) / 2, r), (1, 0, (e - r) / 2, r)):
                 m = (e + r) / 2
                 b.put('box', 'deck_plank', cx + sx * m, y, cz + sz * m, 2 * hx, 0.16, 2 * hz, solid='wood')
@@ -675,7 +676,7 @@ class Treetops(Place):
             s.giant(b, x, z, 1.3)
             b.hook(x + 1.7, 7.4, z + 1.2)
         b.box('mist', 11, 14, s.FLOOR, 18, -14.6, -14.2, solid=None)
-        b.box('moss', 9.6, 15.6, 14.5, 18, -16, -14.7, solid='concrete')
+        b.box('karst', 9.6, 15.6, s.FLOOR, 18, -16, -14.7, solid='concrete')      # the rock it falls down
         b.hook(12.5, 14.2, -14.2)
 
     def edge(s, b, w):
@@ -713,10 +714,13 @@ class Treetops(Place):
             b.put('leaves', ('leaf', 'leaf_dark', 'leaf_light')[a % 3], cx + math.sin(a * 1.26) * 6, 21.5, math.cos(a * 1.26) * 6, 6.5, 3.4, 1, solid=None)
         for x, z in ((-7.4, 0), (11.4, 0)):
             b.prop('root_knot', x, z - 1.9, 0, True)
+        s.half = (32.0, 16.0)
         for z in (-12.4, 12.4):
             s.giant(b, 21.4, z, 1.5)
+        s.half = (32.0, 16.0)
         s.fill(b, (-32, -22, -16, 16, 'E'))
         s.fill(b, (24.0, 32, -9, 9, 'W'))
+        s.half = (16.0, 16.0)
         s.deck(b, 18.2, 24, -3, 3)
         for x, z in ((-20.4, 9), (-11.8, -9), (-20.2, -4)):
             b.prop('log_barrier', x, z, 1.5, True)

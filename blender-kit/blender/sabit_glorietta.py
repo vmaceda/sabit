@@ -103,7 +103,8 @@ PROPS = {
 }
 EYES = dict(landmark=[((-13.5, 6.0, -9.3), (4, 5.0, 1.5), 18), ((9.5, 1.7, -9.7), (-1, 8, 2), 16)])
 SHEET = dict(title='GLORIETTA', under='Two times of day: a bright noon, and a holiday night.', times=dict(bright_noon='Sun through the dome', holiday_night='Garlands lit, the shops still open'),
-             layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32)], views={}, close_time='bright_noon', close=[])
+             layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32)], views=dict(wide=((-46, -54, 34), (0, 6, 4), 28), street=((-17.5, -22, 1.8), (-7, 14, 4.0), 22), hall=((-14, -2, 1.8), (6, 1, 4.0), 22)), gain=dict(), close_time='bright_noon', close=[
+                 ('The middle of the hall', (-14, -6, 1.7), (4, 2, 2.0), 26), ('Shop fronts', (-12, 24, 1.7), (-24, 30, 2.4), 28), ('Inlaid marble', (-14, 36, 1.7), (-8, 20, 0.6), 30)])
 ml.setup(globals(), 'glorietta')
 block, lights, stopper, prop, horizon = (globals()[k] for k in ('block', 'lights', 'stopper', 'prop', 'horizon'))
 

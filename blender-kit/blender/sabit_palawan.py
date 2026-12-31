@@ -464,7 +464,7 @@ SHEET = dict(
     times=dict(midday='High sun on white sand and turquoise water', sunset='A low red sun, the cliffs in silhouette'),
     layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32), ('crossing-b', -16, 64)],
     views=dict(wide=((-46, -54, 34), (0, 6, 4), 28), street=((-17.5, -22, 1.8), (-7, 14, 4.0), 22), arch=((-14, -8, 1.8), (16, 1, 7.0), 22)),
-    close_time='midday', close=[
+    gain=dict(sunset=0.9), close_time='midday', close=[
         ('Rain-cut limestone and creepers', (-14.5, -2, 1.7), (-23, 3, 3.0), 30), ('The shore of the lagoon', (-10.5, -10, 1.7), (0, -3, 0.0), 28), ('A hut on stilts', (8, 24, 1.7), (12, 19, 2.0), 28)],
 )
 

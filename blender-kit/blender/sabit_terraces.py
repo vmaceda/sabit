@@ -734,7 +734,7 @@ SHEET = dict(
     times=dict(misty_morning='Low sun through valley fog, fields like mirrors', storm='Dark cloud, rain and lightning'),
     layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32), ('crossing-b', -16, 64)],
     views=dict(wide=((-46, -54, 34), (0, 6, 4), 28), street=((-17.5, -22, 1.8), (-7, 14, 4.0), 22), bridge=((-14, -10, 1.8), (6, 1, 7.0), 22)),
-    close_time='misty_morning', close=[
+    gain=dict(storm=0.5), close_time='misty_morning', close=[
         ('Fitted stones, ferns, a lip of grass', (-13.5, 27, 1.7), (-22, 24, 1.4), 30), ('A house on four posts', (-14, 36, 3.0), (-28, 41, 7.5), 30), ('The stream under the bridge', (-6, -8, 1.7), (0, 2, 0.0), 26)],
 )
 

@@ -268,8 +268,9 @@ PROPS = {
     'food_truck': ('explodes', mp.p_food_truck),
 }
 EYES = dict(landmark=[((-13.0, 1.7, -11.0), (3, 6.6, 1), 18), ((14, 6.2, 12), (0, 6, -2), 20)], edge=[((-9, 3, 13), (3, 0, -13), 20)])
-SHEET = dict(title='MALL OF ASIA', under='Two times of day by the bay.', times=dict(bay_sunset='Low sun over the water', fireworks_night='Dark, the globe and the wheel lit'),
-             layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32)], views={}, close_time='bay_sunset', close=[])
+SHEET = dict(title='MALL OF ASIA', under='Two times of day by the bay.', times=dict(bay_sunset='Low sun over the water', neon_night='Dark, the globe and the wheel lit'),
+             layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32)], views=dict(wide=((-46, -54, 34), (0, 6, 4), 28), street=((-17.5, -22, 1.8), (-7, 14, 4.0), 22), hall=((-14, -2, 1.8), (6, 1, 4.0), 22)), gain=dict(neon_night=-1.3), close_time='bay_sunset', close=[
+                 ('The globe', (-14, -6, 1.7), (2, 0, 5.0), 26), ('Shop fronts', (-12, 24, 1.7), (-24, 30, 2.4), 28), ('Paving by the bay', (-14, 36, 1.7), (-8, 20, 0.6), 30)])
 ml.setup(globals(), 'mall_of_asia')
 block, lights, stopper, prop = (globals()[k] for k in ('block', 'lights', 'stopper', 'prop'))
 

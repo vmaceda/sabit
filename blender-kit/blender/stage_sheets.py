@@ -118,9 +118,11 @@ def props(folder, names):
 def look(folder, only):
     import bpy
     import sabit_divisoria as sd
+    import sabit_intramuros as si
     import sabit_look as sl
     import sabit_stage as ss
     sd._clear_scene()
+    si.PLAIN_FAR = 'gain' in P.SHEET
     placed = []
     for n, x, y in P.SHEET['layout']:
         m = ss.module(PLAN, n)
@@ -130,12 +132,13 @@ def look(folder, only):
         far = getattr(P, P.MODEL)()
         P.horizon(far, 0)
         full = {(x, y) for _, x, y in placed} | {(-16, 0), (16, 0)}                    # open ground where no block stands
-        for i in range(-6, 6):
-            for j in range(-6, 7):
+        reach = 2 if 'gain' in P.SHEET else 6                                          # the horizon starts 80 m out: open sea, hills or streets
+        for i in range(-reach - (reach < 6), reach + (reach < 6)):
+            for j in range(-reach, reach + 1):
                 x, z = i * 32 + 16, j * 32
                 if (x, -z) not in full:
-                    v = [(x + a, 0, z + b) for a, b in ((-16, -16), (-16, 16), (16, 16), (16, -16))]
-                    far.add(P.GROUND, v, [(0, 1, 2, 3)], uv=[(p[0] / 3, p[2] / 3) for p in v])
+                    v = [(x + a, P.SHEET.get('ground_y', 0), z + b) for a, b in ((-16, -16), (-16, 16), (16, 16), (16, -16))]
+                    far.add(P.GROUND, v, [(0, 1, 2, 3)], uv=[(p[0] / 3, p[2] / 3) for p in v], tint=P.SHEET.get('ground_tint', (1, 1, 1)))
         far.objects('Far')
     os.makedirs(os.path.join(STAGE, 'renders'), exist_ok=True)
     want, _, one = (only or '').partition(':')
@@ -143,6 +146,7 @@ def look(folder, only):
         if want and time != want:
             continue
         sl.look(PLACE, time)
+        bpy.context.scene.view_settings.exposure += P.SHEET.get('gain', {}).get(time, 0)
         h = bpy.data.objects.get('SABIT Look Horizon')
         if h and hasattr(P, 'horizon'):
             h.hide_render = True
