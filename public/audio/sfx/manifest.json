@@ -664,5 +664,144 @@
     "bullet_ricochet_2.ogg",
     "bullet_ricochet_3.ogg",
     "bullet_ricochet_4.ogg"
+  ],
+  "gun_rpg_close": [
+    "gun_rpg_close_1.ogg",
+    "gun_rpg_close_2.ogg",
+    "gun_rpg_close_3.ogg",
+    "gun_rpg_close_4.ogg"
+  ],
+  "gun_rpg_far": [
+    "gun_rpg_far_1.ogg",
+    "gun_rpg_far_2.ogg",
+    "gun_rpg_far_3.ogg"
+  ],
+  "rpg_flight": [
+    "rpg_flight_1.ogg",
+    "rpg_flight_2.ogg",
+    "rpg_flight_3.ogg"
+  ],
+  "rpg_blast_close": [
+    "rpg_blast_close_1.ogg",
+    "rpg_blast_close_2.ogg",
+    "rpg_blast_close_3.ogg",
+    "rpg_blast_close_4.ogg"
+  ],
+  "rpg_blast_far": [
+    "rpg_blast_far_1.ogg",
+    "rpg_blast_far_2.ogg",
+    "rpg_blast_far_3.ogg"
+  ],
+  "reload_rpg_hand_leaves": [
+    "reload_rpg_hand_leaves_1.ogg",
+    "reload_rpg_hand_leaves_2.ogg"
+  ],
+  "reload_rpg_pouch": [
+    "reload_rpg_pouch_1.ogg",
+    "reload_rpg_pouch_2.ogg",
+    "reload_rpg_pouch_3.ogg"
+  ],
+  "reload_rpg_mag_align": [
+    "reload_rpg_mag_align_1.ogg",
+    "reload_rpg_mag_align_2.ogg",
+    "reload_rpg_mag_align_3.ogg"
+  ],
+  "reload_rpg_mag_in": [
+    "reload_rpg_mag_in_1.ogg",
+    "reload_rpg_mag_in_2.ogg",
+    "reload_rpg_mag_in_3.ogg",
+    "reload_rpg_mag_in_4.ogg"
+  ],
+  "reload_rpg_mag_tap": [
+    "reload_rpg_mag_tap_1.ogg",
+    "reload_rpg_mag_tap_2.ogg",
+    "reload_rpg_mag_tap_3.ogg"
+  ],
+  "reload_rpg_action_home": [
+    "reload_rpg_action_home_1.ogg",
+    "reload_rpg_action_home_2.ogg",
+    "reload_rpg_action_home_3.ogg"
+  ],
+  "reload_rpg_settle": [
+    "reload_rpg_settle_1.ogg",
+    "reload_rpg_settle_2.ogg"
+  ],
+  "building_chunk_close": [
+    "building_chunk_close_1.ogg",
+    "building_chunk_close_2.ogg",
+    "building_chunk_close_3.ogg",
+    "building_chunk_close_4.ogg",
+    "building_chunk_close_5.ogg"
+  ],
+  "building_chunk_far": [
+    "building_chunk_far_1.ogg",
+    "building_chunk_far_2.ogg",
+    "building_chunk_far_3.ogg"
+  ],
+  "building_crack": [
+    "building_crack_1.ogg",
+    "building_crack_2.ogg",
+    "building_crack_3.ogg",
+    "building_crack_4.ogg",
+    "building_crack_5.ogg"
+  ],
+  "building_groan": [
+    "building_groan_1.ogg",
+    "building_groan_2.ogg",
+    "building_groan_3.ogg",
+    "building_groan_4.ogg"
+  ],
+  "building_collapse_close": [
+    "building_collapse_close_1.ogg",
+    "building_collapse_close_2.ogg",
+    "building_collapse_close_3.ogg"
+  ],
+  "building_collapse_far": [
+    "building_collapse_far_1.ogg",
+    "building_collapse_far_2.ogg"
+  ],
+  "building_settle": [
+    "building_settle_1.ogg",
+    "building_settle_2.ogg",
+    "building_settle_3.ogg"
+  ],
+  "rpg_equip": [
+    "rpg_equip_1.ogg",
+    "rpg_equip_2.ogg"
+  ],
+  "rpg_stow": [
+    "rpg_stow_1.ogg",
+    "rpg_stow_2.ogg"
+  ],
+  "rpg_dry_fire": [
+    "rpg_dry_fire_1.ogg",
+    "rpg_dry_fire_2.ogg"
+  ],
+  "rpg_flyby": [
+    "rpg_flyby_1.ogg",
+    "rpg_flyby_2.ogg",
+    "rpg_flyby_3.ogg",
+    "rpg_flyby_4.ogg"
+  ],
+  "ammo_rocket_pickup": [
+    "ammo_rocket_pickup_1.ogg",
+    "ammo_rocket_pickup_2.ogg",
+    "ammo_rocket_pickup_3.ogg"
+  ],
+  "building_glass_front": [
+    "building_glass_front_1.ogg",
+    "building_glass_front_2.ogg",
+    "building_glass_front_3.ogg"
+  ],
+  "building_wood_break": [
+    "building_wood_break_1.ogg",
+    "building_wood_break_2.ogg",
+    "building_wood_break_3.ogg"
+  ],
+  "building_rebar_twang": [
+    "building_rebar_twang_1.ogg",
+    "building_rebar_twang_2.ogg",
+    "building_rebar_twang_3.ogg",
+    "building_rebar_twang_4.ogg"
   ]
 }
