@@ -26,29 +26,69 @@ import sabit_kit as sk
 import sabit_weapons as sw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ACCENT = {'armor': '#8f6bff', 'grenade': '#ff6b3d', 'ammo': '#56c8ff'}
+ACCENT = {'armor': '#d9d5c8', 'grenade': '#ff6b3d', 'ammo': '#56c8ff'}
 DROPS = {'enforcer': 'armor', 'raider': 'grenade', 'marksman': 'ammo'}
 sw.FINISH.update({'copper': ('#9c5a35', '#c98a5e', 1.0, 0.30, 0.6, 'brushed')})
 
 
 # ------------------------------------------------------------------ materials
 def cloth(tint=(1, 1, 1), scale=1.0, name='cordura_weave'):
-    """Pack cloth on UVs, multiplied by a tint."""
+    """Pack cloth on UVs, multiplied by a tint. Folds and seams are darker, raised edges a little faded."""
     key = f'SABIT cloth {name} {tint} {scale:g}'
     old = bpy.data.materials.get(key)
     if old:
         return old
-    m = sg.skin(name, 'UV').copy()
+    m = sg.skin(name, 'UV', weather=0.0).copy()
     m.name = key
     g = sk.Graph(m.node_tree)
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     base = b.inputs['Base Color'].links[0].from_socket
     p = g.node('ShaderNodeNewGeometry').outputs['Position']
-    base = g.mix(base, (*tint, 1), 1.0, 'MULTIPLY')
-    base = g.mix(base, (0.62, 0.56, 0.47, 1), g.smooth(g.noise(p, 26.0, 8.0, 0.66), 0.5, 0.78, 0.0, 0.16))        # dust that ignores the weave
+    # The picture gives the weave; the colour comes from the tint alone, so every part of the vest is dyed alike.
+    grey = g.node('ShaderNodeRGBToBW', Color=base).outputs[0]
+    weave = g.m('MULTIPLY_ADD', grey, 2.2, 0.62, True)
+    base = g.mix((0, 0, 0, 1), (*tint, 1), weave)
+    cav = g.node('ShaderNodeAmbientOcclusion', {'samples': 8}, Distance=0.010).outputs['AO']
+    base = g.mix(base, tuple(c * 0.42 for c in tint) + (1,), g.smooth(cav, 0.80, 0.35, 0.0, 0.8))
+    bev = g.node('ShaderNodeBevel', {'samples': 6}, Radius=0.0016).outputs[0]
+    edge = g.smooth(g.m('SUBTRACT', 1.0, g.v('DOT_PRODUCT', bev, g.node('ShaderNodeNewGeometry').outputs['True Normal'])), 0.02, 0.16)
+    base = g.mix(base, tuple(min(1, c * 1.7 + 0.02) for c in tint) + (1,), g.m('MULTIPLY', edge, 0.45))
+    base = g.mix(base, (0.30, 0.25, 0.18, 1), g.m('MULTIPLY', g.smooth(g.noise(p, 9.0, 6.0, 0.6), 0.5, 0.8, 0.0, 0.10), g.smooth(cav, 0.95, 0.6)))
     g.feed(b, 'Base Color', base)
-    g.feed(b, 'Sheen Weight', 0.25)
+    g.feed(b, 'Roughness', g.m('MULTIPLY_ADD', grey, -0.15, 0.92, True))
+    g.feed(b, 'Sheen Weight', 0.12)
     g.feed(b, 'Sheen Roughness', 0.5)
+    return m
+
+
+def coat():
+    """Sprayed armour coating: matte graphite with a fine pebble, rubbed grey at the edges, scuffed, dust in the low spots."""
+    key = 'SABIT armour coat'
+    old = bpy.data.materials.get(key)
+    if old:
+        return old
+    m, g, b, _ = sk._material(key)
+    p = g.node('ShaderNodeTexCoord').outputs['Object']
+    big, mid, fine = g.noise(p, 14.0, 5.0, 0.55), g.noise(p, 130.0, 5.0, 0.6), g.noise(p, 900.0, 3.0, 0.5)
+    base = g.mix((0.040, 0.041, 0.040, 1), (0.066, 0.066, 0.062, 1), g.smooth(big, 0.3, 0.7))
+    # Rubs from sliding in and out of the pocket run up and down.
+    rub = g.noise(g.v('MULTIPLY', p, (420.0, 420.0, 16.0)), 1.0, 5.0, 0.62)
+    where = g.smooth(g.noise(p, 22.0, 4.0, 0.6), 0.48, 0.66)
+    scuff = g.m('MULTIPLY', g.smooth(rub, 0.60, 0.72), where)
+    base = g.mix(base, (0.20, 0.195, 0.18, 1), g.m('MULTIPLY', scuff, 0.6))
+    base = g.mix(base, (0.15, 0.13, 0.10, 1), g.smooth(g.noise(p, 30.0, 8.0, 0.68), 0.52, 0.74, 0.0, 0.30))     # dried dust, thin
+    nrm = g.node('ShaderNodeNewGeometry').outputs['True Normal']
+    bev = g.node('ShaderNodeBevel', {'samples': 8}, Radius=0.0022).outputs[0]
+    edge = g.smooth(g.m('SUBTRACT', 1.0, g.v('DOT_PRODUCT', bev, nrm)), 0.015, 0.12)
+    worn = g.smooth(g.m('ADD', g.m('MULTIPLY', edge, 0.6), g.m('MULTIPLY', mid, 0.7)), 0.70, 0.80)
+    base = g.mix(base, (0.30, 0.29, 0.27, 1), g.m('MULTIPLY', worn, 0.85))
+    cav = g.node('ShaderNodeAmbientOcclusion', {'samples': 8}, Distance=0.006).outputs['AO']
+    base = g.mix(base, (0.13, 0.115, 0.09, 1), g.smooth(cav, 0.8, 0.35, 0.0, 0.5))
+    g.feed(b, 'Base Color', base)
+    g.feed(b, 'Roughness', g.m('ADD', g.m('MULTIPLY_ADD', big, 0.16, 0.55), g.m('MULTIPLY', scuff, -0.10), True))
+    g.feed(b, 'Metallic', 0.0)
+    h = g.m('ADD', g.m('MULTIPLY', fine, 0.5), g.m('MULTIPLY', mid, 0.7))
+    g.feed(b, 'Normal', g.node('ShaderNodeBump', Height=g.m('SUBTRACT', h, g.m('MULTIPLY', worn, 0.5)), Distance=0.0005, Strength=0.7).outputs[0])
     return m
 
 
@@ -71,7 +111,7 @@ def tone(name, color, rough=0.6, metal=0.0, emit=0.0):
 
 def _hit_material(hits, size):
     """The strike face with impact marks: burnt rim, bare ceramic, torn aramid."""
-    m = sg.skin('plate_ceramic', scale=1.0).copy()
+    m = coat().copy()
     m.name = 'SABIT plate struck'
     g = sk.Graph(m.node_tree)
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
@@ -222,8 +262,43 @@ def _plate_half(z):
     return 0.125
 
 
+def _rim(half, z0, z1, pull=0.0):
+    """Points round the edge of a plate, corners softened, starting at the lower left."""
+    q = [(-half(z) + pull, z) for z in np.linspace(z0 + pull, z1 - pull, 70)] + [(x, z1 - pull) for x in np.linspace(-half(z1) + pull, half(z1) - pull, 30)]
+    q += [(half(z) - pull, z) for z in np.linspace(z1 - pull, z0 + pull, 70)] + [(x, z0 + pull) for x in np.linspace(half(z0) - pull, -half(z0) + pull, 40)]
+    return q
+
+
+def _dash(surf, pts, off, mat, parent, stitch=0.0042, gap=0.0020, r=0.00042):
+    """A sewn line of separate stitches along points on a panel."""
+    p = np.array([tuple(surf.at(x, z, off)) for x, z in pts])
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    parts = []
+    for a in np.arange(0, d[-1] - stitch, stitch + gap):
+        s = np.array([[np.interp(a + stitch * u, d, p[:, i]) for i in range(3)] for u in (0, 0.5, 1)])
+        v, f, uv = sg._tube(s, r, 5)
+        parts.append((v, f, uv, 0))
+    return sg._mesh('bar tacks', parts, [mat], parent)
+
+
+def _card(name, surf, w, h, x, z, off, mat, parent):
+    """A flat printed area that follows a panel."""
+    v = [surf.at(x + w * a, z + h * c, off) for c in np.linspace(-1, 1, 10) for a in np.linspace(-1, 1, 20)]
+    return sg._obj(name, (v, [], [(j * 20 + i, j * 20 + i + 1, (j + 1) * 20 + i + 1, (j + 1) * 20 + i) for j in range(9) for i in range(19)]), mat, parent)
+
+
+def _print(q, text, size, x, z, off, mat, parent, bold=True):
+    """Letters on the body side of the plate, which is seen from behind."""
+    o = text_on(q, text, size, 0, z, off, mat, parent, 0.0002, bold)
+    for v in o.data.vertices:
+        v.co.x *= -1
+        s = q.at(math.asin(max(-1, min(1, v.co.x / q.r))) * q.r - x, v.co.z, off)
+        v.co.x, v.co.y = s.x, s.y
+    return o
+
+
 def plate(hits=0, color=None):
-    """A curved ceramic armour plate, 25 by 30 cm, centred on its middle. The strike face looks along -Y."""
+    """A curved hard armour plate, 25 by 30 cm, centred on its middle. The strike face looks along -Y. Nothing on it glows."""
     r = sg._root('SABIT armour plate')
     r['sabit_loot'] = 'armor'
     s = Surf(0.33, 0.0, -1, bow=1.1)
@@ -238,36 +313,49 @@ def plate(hits=0, color=None):
             u = q / (size * jag)
             d += -0.0075 * max(0.0, 1 - u * u) ** 0.6 + 0.0024 * math.exp(-((u - 1.12) / 0.16) ** 2)
         return d
-    face = _hit_material(spots, size) if spots else sg.skin('plate_ceramic', scale=1.0)
-    n = 150 if spots else 60
-    panel('strike face', s, _plate_half, -0.15, 0.15, 0.017, face, r, off=0.0035, nx=n, nz=n, puff=16, tile=0.12, dent=dent if spots else None)
-    panel('backer', s, lambda z: _plate_half(z) - 0.0012, -0.1488, 0.1488, 0.012, tone('aramid backer', '#1b1c1d', 0.8), r, off=-0.0075, puff=16)
-    ac = tone('armour accent', color or ACCENT['armor'], 0.5)
-    rim = [(-_plate_half(z), z) for z in np.linspace(-0.146, 0.146, 60)] + [(x, 0.150) for x in np.linspace(-0.066, 0.066, 24)] + [(_plate_half(z), z) for z in np.linspace(0.146, -0.146, 60)] + [(x, -0.150) for x in np.linspace(0.105, -0.105, 30)]
-    pts = np.array([tuple(s.at(x, z, -0.003)) for x, z in rim])
-    pts = np.array([np.convolve(np.r_[pts[-4:, i], pts[:, i], pts[:4, i]], np.ones(5) / 5, 'same')[4:-4] for i in range(3)]).T
-    v, f, uv = sg._tube(np.vstack([pts, pts[:2]]), 0.0034, 10)
-    sg._mesh('rim guard', [(v, f, uv, 0)], [ac], r)
-    for z in (0.094, 0.082):                            # two bars mark the top
-        band('bar', [s.at(x, z, 0.0126) for x in np.linspace(-0.058, 0.058, 20)], (0, 0, 1), 0.007, 0.0014, ac, r)
-    white = tone('stencil white', '#cfd0c8', 0.7)
-    text_on(s, 'SABIT', 0.040, 0, 0.012, 0.0124, white, r)
-    text_on(s, 'STRIKE FACE', 0.0125, 0, -0.021, 0.0124, white, r)
-    b = Surf(0.33, 0.0, 1, bow=None)
+    skin = coat()
+    n = 150 if spots else 70
+    panel('strike face', s, _plate_half, -0.15, 0.15, 0.015, _hit_material(spots, size) if spots else skin, r, off=0.0050, nx=n, nz=n, puff=22, tile=0.12, dent=dent if spots else None)
+    # A lighter backer, set in by 2 mm, with a pressed seam between the two.
+    panel('backer', s, lambda z: _plate_half(z) - 0.0020, -0.1480, 0.1480, 0.014, skin, r, off=-0.0075, nx=60, nz=60, puff=22)
+    rim = np.array([tuple(s.at(x, z, -0.0018)) for x, z in _rim(_plate_half, -0.15, 0.15, 0.0014)])
+    v, f, uv = sg._tube(np.vstack([rim, rim[:2]]), 0.0017, 8)
+    sg._mesh('seam', [(v, f, uv, 0)], [tone('seam sealant', '#0e0f10', 0.5)], r)
+    ink = tone('stencil grey', color or '#8d8c84', 0.75)
+    text_on(s, 'STRIKE FACE', 0.0165, 0, 0.098, 0.0127, ink, r, 0.00015)
+    text_on(s, 'SABIT', 0.0300, 0, -0.098, 0.0127, ink, r, 0.00015)
+    text_on(s, 'III+  25 X 30  LOT 0426', 0.0074, 0, -0.121, 0.0127, ink, r, 0.00015, False)
+    # Body side: a sewn pull loop and a big printed label, which is what the player reads in the hand.
+    q = Surf(0.33, 0.0, -1, bow=1.1)
     lab = sg._root('label')
     lab.parent = r
-    q = Surf(0.33, 0.0, -1, bow=1.1)
-    for w, h, z, o, m in ((0.050, 0.030, 0.030, -0.0140, tone('label', '#c9c4b4', 0.75)),):
-        v = [q.at(-w * a, z + h * c, o) for c in np.linspace(-1, 1, 8) for a in np.linspace(-1, 1, 16)]
-        sg._obj('label card', (v, [], [(j * 16 + i, j * 16 + i + 1, (j + 1) * 16 + i + 1, (j + 1) * 16 + i) for j in range(7) for i in range(15)]), m, lab)
-    for z in (0.112, 0.100):
-        band('bar', [q.at(x, z, -0.0139) for x in np.linspace(-0.050, 0.050, 20)], (0, 0, 1), 0.007, 0.0014, ac, lab)
-    ink = tone('ink', '#1b1c1d', 0.8)
-    for t, sz, z in (('BODY SIDE', 0.014, 0.047), ('SIZE M  2.6 KG', 0.0085, 0.030), ('SABIT PROP', 0.0085, 0.015)):
-        o = text_on(q, t, sz, 0, z, -0.0143, ink, lab, 0.0002)
-        for vert in o.data.vertices:
-            vert.co.x *= -1
+    web = cloth((0.105, 0.098, 0.072))
+    for x in (-0.030, 0.030):
+        band('pull tab leg', [q.at(x, z, -0.0156) for z in np.linspace(0.105, 0.146, 12)], (1, 0, 0), 0.022, 0.0016, web, lab)
+        for k in (0.1085, 0.1210):
+            band('bar tacks', [q.at(x + a, k, -0.0167) for a in np.linspace(-0.009, 0.009, 8)], (0, 0, 1), 0.0016, 0.0009, tone('stitch', '#101210', 0.9), lab)
+    band('pull tab', curve([q.at(-0.030, 0.140, -0.0156), q.at(-0.027, 0.158, -0.012), q.at(0, 0.166, -0.008), q.at(0.027, 0.158, -0.012), q.at(0.030, 0.140, -0.0156)], 40), (0, 1, 0.2), 0.020, 0.0022, web, lab)
+    paper, black = tone('label', '#bfc2c4', 0.62), tone('ink', '#17181a', 0.7)
+    _card('label card', q, 0.072, 0.054, 0, 0.018, -0.01475, paper, lab)
+    _card('label head', q, 0.072, 0.0115, 0, 0.0605, -0.01490, black, lab)
+    _print(q, 'BODY SIDE', 0.0150, 0, 0.0602, -0.01590, paper, lab)
+    _print(q, 'SABIT', 0.0200, -0.041, 0.0360, -0.0150, black, lab)
+    for i, line in enumerate(('HARD ARMOUR PLATE', 'SIZE M   250 X 300', 'WEIGHT 2.6 KG', 'LOT 0426-117')):
+        _print(q, line, 0.0062, 0.026, 0.0420 - i * 0.0098, -0.0150, black, lab, False)
+    _card('label rule', q, 0.066, 0.0004, 0, 0.0040, -0.01490, black, lab)
+    rng = random.Random(7)
+    x = -0.064
+    while x < -0.008:                                   # a bar pattern that means nothing
+        w = rng.choice((0.0004, 0.0006, 0.0011))
+        _card('label bar', q, w, 0.0100, -x, -0.0100, -0.01490, black, lab)
+        x += 2 * w + rng.choice((0.0008, 0.0013, 0.0019))
+    _print(q, 'THIS SIDE', 0.0088, 0.034, -0.0050, -0.0150, black, lab)
+    _print(q, 'TO WEARER', 0.0088, 0.034, -0.0160, -0.0150, black, lab)
+    _print(q, 'HANDLE WITH CARE. REPLACE AFTER A HIT.', 0.0045, 0, -0.0290, -0.0150, black, lab, False)
     return r
+
+
+RANGER = (0.058, 0.062, 0.043)                        # dull green-grey, as dyed pack cloth
 
 
 def _front_half(z):
@@ -296,8 +384,8 @@ def carrier(front_plate=False, pouches=True):
     """The plate carrier the player wears. Origin at the middle of the chest, front along -Y. front_plate puts a plate in the pocket."""
     r = sg._root('SABIT plate carrier')
     r['sabit_loot'] = 'carrier'
-    body, tape, dark, pad = cloth((0.44, 0.46, 0.42)), cloth((0.60, 0.63, 0.55)), tone('pocket lining', '#0b0c0b', 0.95), cloth((0.28, 0.29, 0.30))
-    ac = tone('armour accent', ACCENT['armor'], 0.5)
+    body, tape = cloth(RANGER), cloth(tuple(c * 1.16 for c in RANGER), 1.01)
+    dark, pad, loop, thread = tone('pocket lining', '#0b0c0b', 0.95), cloth(tuple(c * 0.62 for c in RANGER)), tone('loop field', '#23261d', 0.98), tone('thread', '#2a2d22', 0.9)
     for side, tag in ((-1, 'front'), (1, 'back')):
         s = Surf(0.25, 0.128, side)
         panel(f'{tag} liner', s, lambda z: _front_half(z) - 0.004, -0.180, 0.168, 0.014, pad, r, off=-0.004, puff=8)
@@ -315,23 +403,40 @@ def carrier(front_plate=False, pouches=True):
         if side > 0:
             band('drag handle', curve([s.at(-0.045, 0.118, 0.036), s.at(-0.036, 0.142, 0.052), s.at(0, 0.152, 0.060), s.at(0.036, 0.142, 0.052), s.at(0.045, 0.118, 0.036)]), (0, 0.3, 1), 0.026, 0.006, tape, r)
         else:
-            panel('name patch', s, 0.052, 0.088, 0.122, 0.003, tone('patch', '#15171a', 0.9), r, off=0.0365, nx=24, nz=12, puff=10)
-            text_on(s, 'SABIT', 0.026, 0, 0.105, 0.0382, ac, r, 0.0008)
+            panel('loop field', s, 0.062, 0.079, 0.131, 0.0022, loop, r, off=0.0358, nx=24, nz=12, puff=14)
+            _dash(s, [(x, z) for x, z in _rim(lambda z: 0.060, 0.081, 0.129)], 0.0374, thread, r)
+            panel('name patch', s, 0.044, 0.090, 0.120, 0.0022, tone('patch', '#4a4d3c', 0.95), r, off=0.0380, nx=24, nz=12, puff=14)
+            text_on(s, 'SABIT', 0.019, 0, 0.105, 0.0392, tone('patch ink', '#131512', 0.9), r, 0.0004)
+        for u in (0.0085, 0.0125):                      # twin seam beside the binding
+            _dash(s, [(-_front_half(z) + 0.008 + u, z) for z in np.linspace(0.140, -0.170, 60)], 0.0352, thread, r)
+            _dash(s, [(_front_half(z) - 0.008 - u, z) for z in np.linspace(0.140, -0.170, 60)], 0.0352, thread, r)
         for x in (-1, 1):                               # adjusters where the straps meet the bag
-            q = s.at(x * 0.074, 0.128, 0.040)
-            sg.box('buckle', (0.046, 0.008, 0.020), q, 'polymer', r, 0.002, Matrix.Rotation(-side * x * 0.0, 3, 'Z'))
-            sg.box('buckle bar', (0.034, 0.011, 0.005), q, 'black', r, 0.001)
+            q = Vector((x * 0.074, side * 0.1660, 0.131))
+            for dz in (-0.0095, 0.0, 0.0095):           # a ladder lock: three bars between two rails, on top of the strap
+                sg.box('buckle bar', (0.048, 0.0050, 0.0042), q + Vector((0, 0, dz)), 'polymer', r, 0.0014)
+            for dx in (-0.0245, 0.0245):
+                sg.box('buckle rail', (0.0046, 0.0066, 0.0245), q + Vector((dx, 0, 0)), 'polymer', r, 0.0016)
     for x in (-1, 1):
         path = curve([(x * 0.074, -0.160, 0.118), (x * 0.078, -0.148, 0.165), (x * 0.086, -0.105, 0.212), (x * 0.092, -0.045, 0.238), (x * 0.092, 0.025, 0.240), (x * 0.086, 0.095, 0.216), (x * 0.078, 0.146, 0.166), (x * 0.074, 0.160, 0.118)], 80)
         u = np.linspace(0, 1, 80)
         band('shoulder strap', path, (1, 0, -x * 0.18), 0.040 + 0.018 * np.sin(np.pi * u) ** 0.5, 0.0045, tape, r)
-        mid = path[17:63] + np.array([0, 0, -0.006])
-        band('shoulder pad', mid, (1, 0, -x * 0.18), 0.068, 0.016, pad, r)
+        mid = path[17:63] + np.array([0, 0, -0.0100])
+        band('shoulder pad', mid, (1, 0, -x * 0.18), 0.066, 0.013, pad, r)
+        tan = np.gradient(path, axis=0)
+        nrm = np.cross(tan, np.array([-1.0, 0, 0]))
+        nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
+        for k in (20, 34, 48):                          # keepers that hold cables on the strap
+            band('strap keeper', [path[k] + np.array([a, 0, 0]) + nrm[k] * (0.0062 - 0.019 * max(0.0, (abs(a) - 0.024) / 0.0115) ** 2) - np.array([0, 0, x * a * 0.18]) for a in np.linspace(-0.0355, 0.0355, 28)], np.gradient(path, axis=0)[k], 0.016, 0.0018, tape, r)
         for z, wd in ((-0.012, 0.030), (-0.062, 0.030), (-0.112, 0.030), (-0.158, 0.026)):
             side_path = curve([(x * 0.120, -0.146, z), (x * 0.158, -0.105, z), (x * 0.176, -0.045, z), (x * 0.180, 0.02, z), (x * 0.172, 0.075, z), (x * 0.152, 0.118, z), (x * 0.118, 0.148, z)], 90)
             arch = 0.0022 * np.abs(np.sin(np.linspace(0, 9 * np.pi, 90)))[:, None] * np.c_[np.full(90, x), np.zeros(90), np.zeros(90)]
             band('cummerbund', side_path + arch, (0, 0, 1), wd, 0.0055, tape, r)
         band('cummerbund stay', curve([(x * 0.1835, -0.005, 0.004), (x * 0.1845, -0.005, -0.08), (x * 0.1835, -0.005, -0.172)], 30), (0, 1, 0), 0.030, 0.004, body, r)
+    radio = curve([(-0.166, -0.070, -0.020), (-0.152, -0.120, 0.005), (-0.128, -0.160, 0.045), (-0.108, -0.178, 0.090), (-0.098, -0.170, 0.140), (-0.100, -0.142, 0.190), (-0.102, -0.095, 0.228), (-0.104, -0.040, 0.252), (-0.104, 0.030, 0.252)], 90)
+    v, f, uv = sg._tube(radio, 0.0024, 10)
+    sg._mesh('shoulder cable', [(v, f, uv, 0)], [tone('cord', '#17191a', 0.6)], r)
+    sg.box('shoulder button', (0.026, 0.016, 0.052), (-0.101, -0.172, 0.118), 'polymer', r, 0.004)
+    sg.box('shoulder button face', (0.016, 0.004, 0.022), (-0.101, -0.181, 0.124), 'black', r, 0.002)
     if pouches:
         s = Surf(0.25, 0.128, -1)
         for x in (-0.088, 0.0, 0.088):
@@ -341,7 +446,7 @@ def carrier(front_plate=False, pouches=True):
             cord = curve([s.at(x - 0.024, -0.075, 0.0675), s.at(x - 0.020, -0.030, 0.0655), s.at(x, -0.010, 0.052), s.at(x + 0.020, -0.030, 0.0655), s.at(x + 0.024, -0.075, 0.0675)], 40)
             v, f, uv = sg._tube(cord, 0.0017, 8, 40)
             sg._mesh('shock cord', [(v, f, uv, 0)], [tone('cord', '#17191a', 0.8)], r)
-            band('pull tab', [s.at(x, z, 0.055 + 0.010 * math.sin((z + 0.012) * 60)) for z in np.linspace(-0.012, 0.014, 8)], (1, 0, 0), 0.012, 0.0022, ac, r)
+            band('pull tab', [s.at(x, z, 0.055 + 0.010 * math.sin((z + 0.012) * 60)) for z in np.linspace(-0.012, 0.014, 8)], (1, 0, 0), 0.012, 0.0022, tape, r)
             tilt = s.out(x)
             sg.box('magazine', (0.062, 0.022, 0.105), s.at(x, -0.078, 0.046), 'polymer', r, 0.003, Matrix.Rotation(math.atan2(tilt.x, -tilt.y), 3, 'Z'))
     if front_plate:
@@ -368,7 +473,7 @@ def bust(parent=None):
     v = [(A[i] * np.sign(c[j]) * abs(c[j]) ** 0.8, B[i] * np.sign(s[j]) * abs(s[j]) ** 0.8 + 0.006, zz[i]) for i in range(90) for j in range(m)]
     f = [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(89) for j in range(m)] + [tuple(range(m))[::-1], tuple(range(89 * m, 90 * m))]
     uv = [(t[j] * 0.14 / 0.05, zz[i] / 0.05) for i in range(90) for j in range(m)]
-    o = _uvmesh('bust', v, f, uv, cloth((0.20, 0.21, 0.24)), parent)
+    o = _uvmesh('bust', v, f, uv, cloth((0.035, 0.038, 0.044)), parent)
     return o
 
 
