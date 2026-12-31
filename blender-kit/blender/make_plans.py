@@ -956,7 +956,7 @@ def check(plan):
                         w, _, d = {**plan['footprint'], **plan['vehicle_size']}[v.get('id') or v['kind']]
                         c, n = math.cos(v['yaw']), math.sin(v['yaw'])
                         a, e = c * (p - v['x']) - n * (q - v['z']), n * (p - v['x']) + c * (q - v['z'])
-                        if abs(a) < w / 2 and abs(e) < d / 2 and v['y'] > -1:
+                        if abs(a) < w / 2 and abs(e) < d / 2 and -1 < v['y'] < 2.3:
                             say(f"{v.get('id') or v['kind']} in the way at {round(p, 1)}, {round(q, 1)}")
         for h in m['hooks']:
             if any(inside(s, h['x'], h['y'], h['z'], -0.02) for s in m['solids']):

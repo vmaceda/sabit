@@ -1,0 +1,7 @@
+{
+ "name": "shop_glass",
+ "tile_m": 4.0,
+ "height_m": 0.002,
+ "mid": 0.0323,
+ "note": "Glass with steel bars every 2 m, faint reflections, finger marks at hand height, dust along the bottom. For far-off fronts."
+}

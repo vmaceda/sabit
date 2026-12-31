@@ -332,8 +332,7 @@ class Shell:
             N.append(n / np.linalg.norm(n, axis=1, keepdims=True))
         F = [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i) for j in range(len(S) - 1) for i in range(k)]
         V, N = np.vstack(V), np.vstack(N)
-        q = F[0]
-        if np.cross(V[q[1]] - V[q[0]], V[q[2]] - V[q[0]])[1] < 0:
+        if sum(np.cross(V[q[1]] - V[q[0]], V[q[2]] - V[q[0]])[1] for q in F) < 0:            # all of them: one alone can be folded
             F = [f[::-1] for f in F]
         m.add(mat, V, F, tint=tint(V) if callable(tint) else tint, normal=N, uv=V[:, [0, 2]])
 

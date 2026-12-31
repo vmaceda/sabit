@@ -61,14 +61,15 @@ class Mall(Place):
         """One shop front per floor: glass, a sign band, and the gallery of the floor above it."""
         x0, x1, z0, z1, f = p
         n = floors or s.floors
-        b.box(s.wall, x0, x1, 0, n * s.storey, z0, z1)
+        b.box(s.wall, x0, x1, 0, n * s.storey + (2.2 if s.roofed and n == s.floors else 0), z0, z1)      # up to the roof: nobody flies behind the shops
         for k in range(n):
             y = k * s.storey
             slab(b, p, s.glass, y + 0.35, y + 3.2, 0.06)
             slab(b, p, 'sign', y + 3.3, y + 4.0, 0.18)
             if k:
                 slab(b, p, 'gallery', y - 0.3, y, 2.2, 'concrete')
-                s.rail(b, p, y)
+                if b.d['role'] != 'dense':                      # in the narrow halls the two galleries meet: one floor, no rails
+                    s.rail(b, p, y)
 
     def rail(s, b, p, y):
         """Glass rail at the outer edge of a gallery, open where an escalator lands."""
@@ -167,14 +168,17 @@ class Megamall(Mall):
     def landmark(s, b):
         s.atrium(b)
         b.box('ice', -7.5, 11.5, 0, 0.04, -7.5, 7.5)
-        for z in (-7.6, 7.6):                                   # the boards, with gates at the corners
-            b.box('rail_glass', -5.5, 9.5, 0, 1.1, z - 0.08, z + 0.08, solid='glass')
+        for z in (-7.6, 7.6):                                   # the boards, with gates at the corners and a wide one in the middle
+            for a, c in ((-5.5, -0.5), (4.5, 9.5)):
+                b.box('rail_glass', a, c, 0, 1.1, z - 0.08, z + 0.08, solid='glass')
         for x in (-7.6, 11.6):
             b.box('rail_glass', x - 0.08, x + 0.08, 0, 1.1, -5.5, 5.5, solid='glass')
         for x, z in ((-3, -3), (2, 3.5), (7, -3.5), (3, -0.5)):
             b.prop('marble_bench' if x == 3 else 'planter_box', x, z, b.rng.uniform(0, PI), True, 0.04)
         for x in (-4, 2, 8):
             b.hook(x, s.top + 1.5, 0)
+        for x, z in ((-11.6, 4.8), (-18.2, -3.0), (18.3, 6.0)):
+            b.prop('planter_box', x, z, PI / 2 if abs(x) > 16 else b.rng.uniform(0, PI), True)
         b.car('display_car', -12.0, 12.5, 0.1)
 
 
@@ -244,6 +248,8 @@ class MallOfAsia(Mall):
         for x, z in ((-7, -12), (11, -12), (-7, 12), (11, 12)):
             b.tree(x, z, 6.5, palm=True)
             b.prop('planter_box', x * 0.8, z * 0.75, 0, True)
+        for x, z in ((-12.8, -4.6), (-18.6, -5.4), (13.4, 4.8), (18.3, -6.0), (18.3, 6.6)):
+            b.prop('stone_bench', x, z, PI / 2 if abs(x) > 16 else 0.3, True)
         b.car('jeepney', -20.5, 8, 0.05)
 
 
@@ -282,8 +288,8 @@ class Glorietta(Mall):
             z0, z1 = sorted((f * 9.0, f * 10.5))
             b.box('gallery', cx - 1.5, cx + 1.5, s.storey - 0.3, s.storey, z0, z1)
         b.put('dome', 'dome', cx, s.top + 2.3, 0, 8.0, 3.0, 8.0, solid=None)
-        for x, z in ((-3, 5.2), (7, -5.2), (7.4, 4.4), (-3.4, -4.4)):
-            b.prop('wood_bench_planter', x, z, b.rng.uniform(0, PI), True)
+        for x, z in ((-3, 5.2), (7, -5.2), (7.4, 4.4), (-3.4, -4.4), (-12.4, 5.6), (-18.6, 5.4), (13.2, -4.8), (18.3, 7.0)):
+            b.prop('wood_bench_planter', x, z, PI / 2 if abs(x) > 16 else b.rng.uniform(0, PI), True)
         beam(b, 'steel', (-20.8, -0.1, -2.6), (-20.8, s.storey - 0.1, -10), 1.4, 0.3, 'metal')
 
 
@@ -318,6 +324,8 @@ class AliMall(Mall):
                 b.hook(cx + math.sin(a) * 8.6, s.storey * k, math.cos(a) * 8.6)
         b.car('old_sedan', -12.2, 12.4, 0.05)
         b.prop('concrete_planter', cx, 0, 0, True)
+        for x, z in ((-11.8, 4.8), (-18.4, -5.4), (18.3, 6.4)):
+            b.prop('concrete_planter', x, z, PI / 2 if abs(x) > 16 else b.rng.uniform(0, PI), True)
         for x, z in ((-8.0, 9), (12.2, -9)):
             b.prop('kiosk', x, z, 0.3, True)
 
@@ -730,11 +738,58 @@ def build(P):
     return s.build()
 
 
+
+def decor(plan, P):
+    """What hangs in a mall: under the galleries, and from the roof beams over the open halls. Nothing here stops anybody."""
+    if not (isinstance(P, type) and issubclass(P, Mall) or isinstance(P, Mall)):
+        return plan
+    size = {**plan['footprint'], **plan['vehicle_size']}
+    for m in plan['modules']:                                       # nothing stands under a bumper
+        for q in m['props']:
+            for v in m['vehicles']:
+                w, _, d = size[v['kind']]
+                r = max(size[q['id']][0], size[q['id']][2]) / 2 + 0.25
+                c, n = math.cos(v['yaw']), math.sin(v['yaw'])
+                a, e = c * (q['x'] - v['x']) - n * (q['z'] - v['z']), n * (q['x'] - v['x']) + c * (q['z'] - v['z'])
+                if not q['cover'] and q['y'] < 1 and abs(a) < w / 2 + r and abs(e) < d / 2 + r:
+                    q['z'] = round(v['z'] + math.copysign(d / 2 + r + 0.1, q['z'] - v['z']), 3)
+    lid = P.storey * P.floors + 2.2
+    low, high = {'megamall': ('hanging_sign', 'sale_banner'), 'ali_mall': ('neon_sign', 'wire_tangle'), 'glorietta': ('hanging_plant', 'holiday_lights'), 'mall_of_asia': ('light_garland', None)}[P.name]
+    for m in plan['modules']:
+        if m['role'] in ('edge', 'dense', 'base'):
+            continue
+        add = lambda id, x, y, z, yaw=0.0: m['props'].append(dict(id=id, x=round(x, 3), y=round(y, 3), z=round(z, 3), yaw=round(yaw, 3), cover=False))
+        floors = [i for i in m['items'] if i['material'] == 'gallery' and abs(i['y'] - P.storey + 0.15) < 0.01 and abs(min(i['w'], i['d']) - 2.2) < 0.01 and max(i['w'], i['d']) > 5 and not i.get('yaw')]
+        for n, i in enumerate(floors):
+            along = i['w'] < i['d']                                 # the shops stand along z
+            if low == 'light_garland':
+                side = 1 if (i['x'] if along else i['z']) < 0 else -1
+                q = i['w' if along else 'd'] / 2 + 0.08
+                add(low, i['x'] + side * q * along, P.storey - 0.33, i['z'] + side * q * (not along), PI / 2 if along else 0)
+                if n % 2 == 0:
+                    e = max(i['w'], i['d']) / 2 - 0.8
+                    add('palm_pot', i['x'] - side * 0.45 * along + e * (not along), 0, i['z'] - side * 0.45 * (not along) + e * along, n)
+            elif n % 2 == 0:
+                add(low, i['x'], P.storey - 0.3, i['z'], 0 if along else PI / 2)
+        if not high:
+            continue
+        S = [i for i in m['items'] if i['material'] == P.wall]
+        free = lambda x, z, a: not any(abs(x - i['x']) < i['w'] / 2 + a and abs(z - i['z']) < i['d'] / 2 + 0.3 for i in S)
+        for z in (-12, 4) if high != 'holiday_lights' else (-12, -4, 4, 12):
+            for x in (0,) if high != 'holiday_lights' else (-3, 3):
+                if free(x, z, 1.3) and not (m['role'] == 'landmark' and P.name in ('ali_mall', 'glorietta')):
+                    add(high, x, lid - 1.0, z)
+        if m['role'] == 'landmark' and high == 'sale_banner':
+            for x in (-6, 10):
+                add(high, x, lid - 1.0, 4)
+    return plan
+
+
 if __name__ == '__main__':
     wrong = 0
     for n in sys.argv[1:] or PLACES:
         P, S = PLACES[n], STAGES[n]
-        plan = tidy(build(P))
+        plan = tidy(decor(build(P), P))
         folder = os.path.join(OUT, n)
         for q in ('blockout', 'sky'):
             os.makedirs(os.path.join(folder, q), exist_ok=True)

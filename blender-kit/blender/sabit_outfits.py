@@ -1263,6 +1263,15 @@ WILD = {
                     plate='rock', plates='#8f938c', edge='#4a4e4a', shell='#d9d3c2', cape='#77805e', streak='#4e5a40', scarf='#c98a3a', lash='#b29a66', pack='#5a8a86', dirt='#e2d3b0', much=0.45),
     'terraces': dict(strap='#3b3128', leather='#4a3322', glove='#4d4636', rope='#96804f', cloth=dict(enforcer='#5d5540', marksman='#4d5638', raider='#4f4334'), patch='#7c7354', band='#b7a272',
                      plate='bamboo', plates='#a08a4e', edge='#5a4526', shell='#5d6448', cape='#6b6a3e', streak='#3b4226', scarf='#7c3b2c', lash='#9a8248', pack='#5b5a42', dirt='#6b5238', much=0.55),
+    # Mall guards gone wrong: tailored cloth, moulded polymer and webbing in the colours of each house. No badge, no name.
+    'megamall': dict(strap='#1d2430', leather='#2a2a2e', glove='#22262c', rope='#3a4658', cloth=dict(enforcer='#2c3b57', marksman='#4a5262', raider='#23304a'), patch='#5d6c88', band='#e6e4dc',
+                     plate='panel', plates='#d6d5cf', edge='#1c2a44', shell='#dcdbd5', cape='#38465f', streak='#25324a', scarf='#b8322c', lash='#2a3850', pack='#c9cacb', dirt='#b9b6ac', much=0.12, web=True),
+    'ali_mall': dict(strap='#3a2a1c', leather='#5a3520', glove='#40301f', rope='#8a5a2c', cloth=dict(enforcer='#7a4a26', marksman='#6b6238', raider='#5a3322'), patch='#a8763c', band='#f0d9a4',
+                     plate='panel', plates='#c89a4a', edge='#4a2a16', shell='#d8b070', cape='#7a5a30', streak='#553a20', scarf='#c8601f', lash='#6b4424', pack='#a86a34', dirt='#8c7a5c', much=0.35, web=True),
+    'glorietta': dict(strap='#2c2f2a', leather='#4c3424', glove='#35362f', rope='#6e6a56', cloth=dict(enforcer='#4a5347', marksman='#8a8268', raider='#38473c'), patch='#8d9078', band='#efe6d0',
+                      plate='panel', plates='#cfc3a8', edge='#5c4326', shell='#e0d8c4', cape='#5f6a55', streak='#445040', scarf='#8a2f3a', lash='#55503c', pack='#b59a6a', dirt='#c4b89c', much=0.12, web=True),
+    'mall_of_asia': dict(strap='#20303a', leather='#5a4030', glove='#2a3a42', rope='#6a8088', cloth=dict(enforcer='#2f5a6e', marksman='#7f8a86', raider='#24485c'), patch='#7fa0a8', band='#f3ead6',
+                         plate='panel', plates='#e0e2dc', edge='#d9803a', shell='#eceae2', cape='#4f7480', streak='#345864', scarf='#e08a34', lash='#35525e', pack='#d9803a', dirt='#d8ccb0', much=0.25, web=True),
 }
 
 
@@ -1344,6 +1353,13 @@ def _wild(place):
                 k.lay(w['edge'], g.m('MULTIPLY', g.smooth(run, 0.52, 0.64), 0.7), 0.9, -0.6)
                 k.lay('#b59a68', g.m('MULTIPLY', g.smooth(g.noise(k.p, 10.0, 5.0), 0.56, 0.70), 0.55), 0.9)
                 k.h = g.m('MULTIPLY', pits, 1.1)
+            elif seams and w['plate'] == 'panel':                               # moulded shells: a groove every hand's width, a screw at each joint
+                fu, fv = (g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', q, d)), 0.5)) for q, d in ((u, 0.105), (v, 0.14)))
+                k.shade(0.86, g.smooth(g.noise(k.p, 16.0, 6.0), 0.42, 0.68))
+                groove = g.m('MAXIMUM', g.smooth(fu, 0.480, 0.490), g.smooth(fv, 0.484, 0.492))
+                k.lay(w['edge'], groove, 0.8, -1.2)
+                screw = g.m('MULTIPLY', g.smooth(g.m('ABSOLUTE', g.m('SUBTRACT', fu, 0.42)), 0.030, 0.022), g.smooth(g.m('ABSOLUTE', g.m('SUBTRACT', fv, 0.44)), 0.022, 0.016))
+                k.lay('#5c5f63', screw, 0.35, -0.5)
             elif seams:
                 f = g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', u, 0.030)), 0.5))
                 k.shade(0.45, g.smooth(f, 0.36, 0.49))
@@ -1369,6 +1385,15 @@ def _wild(place):
         def rope(slot, base, band=None):
             k = make(slot, base, 0.7)
             g = k.g
+            if w.get('web'):                                                     # stitched webbing instead of cane
+                row = g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('DIVIDE', k.z, 0.034)), 0.5))
+                k.shade(0.6, g.smooth(row, 0.42, 0.47))
+                k.shade(1.5, g.m('MULTIPLY', k.between(row, 0.33, 0.36, 0.008), k.stripes(k.flat()[0], 0.007, 0.5, 0.2)))
+                if band:
+                    k.lay('team', k.between(k.s, *band), 0.5)
+                k.weave(420.0, 1.0)
+                dirt(k, 0.7)
+                return k.done(0.0012)
             a, b, h = k.pattern('cane_weave', g.m('DIVIDE', k.flat()[0], 0.075), g.m('DIVIDE', k.z, 0.075))
             k.shade(0.45, g.smooth(h, 0.45, 0.15))
             if band:
