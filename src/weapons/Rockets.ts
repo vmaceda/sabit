@@ -1,3 +1,4 @@
+import type { Flight, Tape } from '../game/Tape';
 import { AdditiveBlending, Color, Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { Layer, type Physics, SOLID } from '../core/Physics';
 import { clamp, smoothstep } from '../core/math';
@@ -23,6 +24,7 @@ const PUFF = 3.4;
 const NOSE = new Vector3(0, 0, -1);
 
 interface Live {
+  taped: Flight | null;
   model: Group;
   flame: Mesh;
   pos: Vector3;
@@ -54,6 +56,8 @@ export class Rockets {
   readonly listener = new Vector3();
   /** Which side a bot is on: a rocket passes its own side by. */
   sideOf: (botId: number) => number = () => 1;
+  tape: Tape | null = null;
+  private readonly ghosts: { model: Group; flame: Mesh }[] = [];
   private readonly live: Live[] = [];
   private readonly geometry = WeaponModelFactory.flyingRocket();
   private readonly paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
@@ -69,8 +73,7 @@ export class Rockets {
   materials(): Material[] { return [this.paint]; }
   get count(): number { return this.live.length; }
 
-  /** `from` is the eye; `muzzle` is where the rocket is seen to leave. */
-  fire(from: Vector3, muzzle: Vector3, dir: Vector3, owner: number, side: number, pace = 1): void {
+  private build(): { model: Group; flame: Mesh } {
     const model = new Group();
     const body = new Mesh(this.geometry, this.paint);
     body.castShadow = true;
@@ -79,7 +82,29 @@ export class Rockets {
     flame.visible = false;
     model.add(body, flame);
     this.group.add(model);
-    this.live.push({ model, flame, pos: from.clone(), dir: dir.clone().normalize(), offset: muzzle.clone().sub(from), seen: muzzle.clone(), age: 0, puff: 0, lit: false, trail: null, owner, side, pace, near: owner === PLAYER ? 0 : Infinity });
+    return { model, flame };
+  }
+
+  /** Draws these besides the real ones. */
+  show(list: { at: Vector3; dir: Vector3; spin: number }[]): void {
+    while (this.ghosts.length < list.length) this.ghosts.push(this.build());
+    this.ghosts.forEach(({ model, flame }, i) => {
+      const r = list[i];
+      model.visible = !!r;
+      if (!r) return;
+      model.position.copy(r.at);
+      model.quaternion.setFromUnitVectors(NOSE, r.dir);
+      model.rotateZ(r.spin);
+      flame.visible = true;
+      const s = 0.05 + Math.random() * 0.02;
+      flame.scale.set(s, s, s * 4.5);
+    });
+  }
+
+  /** `from` is the eye; `muzzle` is where the rocket is seen to leave. */
+  fire(from: Vector3, muzzle: Vector3, dir: Vector3, owner: number, side: number, pace = 1): void {
+    const { model, flame } = this.build();
+    this.live.push({ taped: this.tape?.flight(owner) ?? null, model, flame, pos: from.clone(), dir: dir.clone().normalize(), offset: muzzle.clone().sub(from), seen: muzzle.clone(), age: 0, puff: 0, lit: false, trail: null, owner, side, pace, near: owner === PLAYER ? 0 : Infinity });
     this.render();
   }
 
@@ -107,6 +132,7 @@ export class Rockets {
       r.offset.multiplyScalar(Math.exp(-dt * 7));
       r.seen.copy(this.at(r));
       this.trail(r, before);
+      if (this.tape) r.taped?.path.push({ t: this.tape.t, at: r.seen.clone(), dir: r.dir.clone() });
       r.trail?.to(r.seen);
       if (r.near > 0) {
         const d = r.seen.distanceTo(this.listener);

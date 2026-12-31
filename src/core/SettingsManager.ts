@@ -7,6 +7,8 @@ export interface Settings {
   gore: boolean;
   /** Storms, floods and power cuts in the middle of a match. */
   weather: boolean;
+  /** Show the last kill again when a match is over. */
+  replay: boolean;
   invertY: boolean;
   vibration: boolean;
   touchControls: 'auto' | 'on' | 'off';
@@ -90,6 +92,7 @@ const defaults = (): Settings => ({
   motionBlur: true,
   gore: true,
   weather: true,
+  replay: true,
   invertY: false,
   vibration: true,
   touchControls: 'auto',

@@ -102,6 +102,9 @@ export class Structures {
   private added: RAPIER.Collider[] = [];
   private hidden: Object3D[] = [];
   private broken = false;
+  /** Told when a building starts to go, with the hits that were taken out of it. */
+  onFall: ((building: number, by: number, bites: { at: Vector3; normal: Vector3 }[]) => void) | null = null;
+  private log: { building: number; at: Vector3; normal: Vector3 }[] = [];
   /** Holes made so far. A rocket into one of them counts, but does not dig on until it comes out at the back. */
   private holes: { at: Vector3; r: number; normal: Vector3 }[] = [];
   /** Buildings that are falling, or so far gone that it is wise to leave. Kept until something changes. */
@@ -217,6 +220,8 @@ export class Structures {
     const i = this.owner.get(handle);
     this.bite(at, normal, s);
     if (i === undefined) return null;
+    this.log.push({ building: i, at: at.clone(), normal: normal.clone() });
+    if (this.log.length > 240) this.log.shift();
     const b = this.buildings[i] as Building;
     if ((this.hits[i] as number) >= b.limit || this.spared?.(i, by)) return null;
     const n = this.hits[i] = (this.hits[i] as number) + 1;
@@ -614,10 +619,31 @@ export class Structures {
     this.onCue?.(how > 0.8 ? 'groan' : 'crack', mid, how);
   }
 
+  /** Brings a building down now. */
+  fell(i: number, by: number): void {
+    if (this.buildings[i] && (this.hits[i] as number) < (this.buildings[i] as Building).limit) this.bringDown(i, by);
+  }
+
+  /** Puts the map back to just before these fell: whole, but for the holes they had. */
+  rewind(falls: readonly { building: number; bites: readonly { at: Vector3; normal: Vector3 }[] }[]): void {
+    this.reset();
+    for (const f of falls) {
+      const b = this.buildings[f.building];
+      if (!b) continue;
+      for (const { at, normal } of f.bites.slice(0, -1)) {
+        const hit = this.physics.raycast(at.clone().addScaledVector(normal, 0.4), normal.clone().negate(), 1.6, Layer.STATIC);
+        const s = hit && this.physics.statics.get(hit.handle);
+        if (hit && s && this.owner.get(hit.handle) === f.building) this.bite(hit.point, hit.normal, s);
+      }
+      this.hits[f.building] = b.limit - 1;
+    }
+  }
+
   private bringDown(i: number, by: number): void {
     const b = this.buildings[i] as Building;
     this.hits[i] = b.limit;
     this.broken = true;
+    this.onFall?.(i, by, this.log.filter((l) => l.building === i));
     const { min, max } = b.core;
     const height = max[1] - Math.max(0, min[1]);
     const { mound, top } = this.moundFor(b, height);
@@ -922,6 +948,7 @@ export class Structures {
     this.cut.clear();
     const again = new Map<StaticBox, RAPIER.Collider>();
     for (const s of this.lost.splice(0)) again.set(s, s.round ? this.physics.addStaticCylinder(s.center.x, s.center.y, s.center.z, s.half.x, s.half.y * 2, s.surface) : this.physics.addStaticBox(s.center, s.half, s.surface, s.rotation));
+    this.log = [];
     for (const [s, c] of again) {
       const i = this.owner.get(s.collider.handle);
       if (i !== undefined) this.owner.set(c.handle, i);

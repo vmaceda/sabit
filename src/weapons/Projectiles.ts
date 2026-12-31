@@ -5,6 +5,7 @@ import { Layer, type Physics, type RayHit, SOLID } from '../core/Physics';
 import type { DestructionSystem } from '../world/DestructionSystem';
 import type { Effects } from '../fx/Effects';
 import type { WeaponId } from './WeaponDefs';
+import type { Bullet, Tape } from '../game/Tape';
 
 const MAX = 160;
 
@@ -39,6 +40,7 @@ interface Shot extends ShotSpec {
   offset: Vector3;
   whizzed: boolean;
   rgb: Color;
+  taped: Bullet | null;
 }
 
 export interface ShotHit {
@@ -62,6 +64,7 @@ export class Projectiles {
   onWhiz: ((at: Vector3) => void) | null = null;
   onSurface: ((h: ShotHit) => void) | null = null;
   readonly listener = new Vector3();
+  tape: Tape | null = null;
   private shots: Shot[] = [];
   private readonly a = new Float32Array(MAX * 3);
   private readonly b = new Float32Array(MAX * 3);
@@ -111,9 +114,10 @@ export class Projectiles {
 
   fire(s: ShotSpec): void {
     if (this.shots.length >= MAX) this.shots.shift();
+    const rgb = new Color(s.color);
     this.shots.push({
       ...s, pos: s.origin.clone(), vel: s.direction.clone().multiplyScalar(s.speed), travelled: 0, ignore: new Set(), throughCover: false,
-      offset: s.visualFrom ? s.visualFrom.clone().sub(s.origin) : new Vector3(), whizzed: false, rgb: new Color(s.color),
+      offset: s.visualFrom ? s.visualFrom.clone().sub(s.origin) : new Vector3(), whizzed: false, rgb, taped: this.tape?.bullet(s.owner, s.visualFrom ?? s.origin, rgb, s.width) ?? null,
     });
   }
 
@@ -124,6 +128,13 @@ export class Projectiles {
   fixedUpdate(dt: number): void {
     const dir = new Vector3();
     this.shots = this.shots.filter((s) => {
+      const on = this.advance(s, dir, dt);
+      if (s.taped && this.tape) { s.taped.to.copy(s.pos); s.taped.t1 = this.tape.t; }
+      return on;
+    });
+  }
+
+  private advance(s: Shot, dir: Vector3, dt: number): boolean {
       s.vel.y -= 3.5 * dt;
       let remaining = s.vel.length() * dt;
       dir.copy(s.vel).normalize();
@@ -150,7 +161,17 @@ export class Projectiles {
         s.ignore.add(hit.handle);
       }
       return s.travelled < 320;
+  }
+
+  /** Draws these and no others. */
+  show(list: { head: Vector3; tail: Vector3; rgb: Color; width: number }[]): void {
+    list.slice(0, MAX).forEach((s, i) => {
+      s.tail.toArray(this.a, i * 3);
+      s.head.toArray(this.b, i * 3);
+      this.c.set([s.rgb.r, s.rgb.g, s.rgb.b, s.width], i * 4);
     });
+    this.mesh.geometry.instanceCount = Math.min(MAX, list.length);
+    for (const a of this.attrs) a.needsUpdate = true;
   }
 
   render(dt: number): void {

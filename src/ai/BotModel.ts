@@ -158,6 +158,7 @@ export class BotModel {
   readonly nodes = {} as Record<JointName, Group>;
   readonly weapon: Mesh;
   private readonly gait: BotGait;
+  private readonly toes: [Group, Group];
   private readonly pelvis = new Group();
   /** Every piece that has a rounder version, with its plain geometry. */
   private readonly pieces: { mesh: Mesh; plain: BufferGeometry }[] = [];
@@ -170,10 +171,11 @@ export class BotModel {
   wet = 0;
   readonly from = new Vector3(0, 0, 1);
 
-  constructor(readonly kind: BotKind, look?: TeamLook) {
+  constructor(readonly kind: BotKind, private readonly team?: TeamLook) {
+    const look = team;
     const mat = fighterMaterial(kind, look?.color);
     const { pelvis } = this;
-    const toes: [Group, Group] = [new Group(), new Group()];
+    const toes = this.toes = [new Group(), new Group()] as [Group, Group];
     const solid = (g: BufferGeometry): Mesh => {
       const m = new Mesh(g, mat);
       m.castShadow = m.receiveShadow = true;
@@ -216,6 +218,50 @@ export class BotModel {
     this.weapon.castShadow = true;
     this.nodes.torso.add(this.weapon);
     this.gait = new BotGait(this.root, this.nodes, pelvis, toes, this.weapon, HOLD[kind], rand(0, 6));
+  }
+
+  /** A copy in loose parts, that only goes where `place` puts it. */
+  static ghost(of: BotModel): BotModel {
+    const g = new BotModel(of.kind, of.team);
+    if (of.tube) g.giveLauncher();
+    for (const n of JOINT_NAMES) g.root.add(g.nodes[n]);
+    return g;
+  }
+
+  /** Where every part is now, living or not: the joints in the world, then hips, feet and gun within them. A part that is gone has no number. */
+  capture(): Float32Array {
+    const out = new Float32Array((JOINT_NAMES.length + 4) * 7 + 1);
+    const alive = this.root.parent !== null;
+    if (alive) this.root.updateMatrixWorld();
+    const [pos, quat, size] = [v(0, 0, 0), new Quaternion(), v(1, 1, 1)];
+    JOINT_NAMES.forEach((n, i) => {
+      const node = this.nodes[n];
+      if (!node.parent) { out[i * 7] = NaN; return; }
+      if (alive) node.matrixWorld.decompose(pos, quat, size);
+      else { pos.copy(node.position); quat.copy(node.quaternion); }
+      pos.toArray(out, i * 7);
+      quat.toArray(out, i * 7 + 3);
+    });
+    [this.pelvis, ...this.toes, this.weapon].forEach((o, i) => {
+      o.position.toArray(out, (JOINT_NAMES.length + i) * 7);
+      o.quaternion.toArray(out, (JOINT_NAMES.length + i) * 7 + 3);
+    });
+    out[out.length - 1] = +!!this.tube?.visible;
+    return out;
+  }
+
+  /** Puts a ghost between two captured poses. */
+  place(a: Float32Array, b: Float32Array, k: number): void {
+    const to = new Quaternion();
+    const at = v(0, 0, 0);
+    [...JOINT_NAMES.map((n) => this.nodes[n]), this.pelvis, ...this.toes, this.weapon].forEach((o, i) => {
+      const j = i * 7;
+      o.visible = !Number.isNaN(a[j] as number) && !Number.isNaN(b[j] as number);
+      if (!o.visible) return;
+      o.position.fromArray(a, j).lerp(at.fromArray(b, j), k);
+      o.quaternion.fromArray(a, j + 3).slerp(to.fromArray(b, j + 3), k);
+    });
+    if (this.tube) this.tube.visible = !!a[a.length - 1];
   }
 
   /** Rounder bodies for a fighter near enough to tell, `seen` metres away through whatever the player looks through. */
@@ -303,6 +349,7 @@ interface RagPiece {
 }
 
 interface Rag {
+  model: BotModel;
   pieces: RagPiece[];
   life: number;
   kind: BotKind;
@@ -416,7 +463,7 @@ export class RagdollPool {
         world.createImpulseJoint(RAPIER.JointData.spherical(def.at, { x: 0, y: 0, z: 0 }), bodies[def.parent], bodies[name], true);
       }
     }
-    this.rags.push({ pieces, life: 7, kind: model.kind, torso: bodies.torso ?? pieces[0]!.body, fall: 0, sink: 0, since: 0, hits: 0, wet: burst ? 1 : shatter && gore ? 0.75 : model.wet, from: model.from.clone().applyQuaternion(model.root.quaternion) });
+    this.rags.push({ model, pieces, life: 7, kind: model.kind, torso: bodies.torso ?? pieces[0]!.body, fall: 0, sink: 0, since: 0, hits: 0, wet: burst ? 1 : shatter && gore ? 0.75 : model.wet, from: model.from.clone().applyQuaternion(model.root.quaternion) });
   }
 
   update(dt: number): void {
@@ -435,6 +482,9 @@ export class RagdollPool {
       return true;
     });
   }
+
+  /** Everybody lying about. */
+  get models(): BotModel[] { return this.rags.map((r) => r.model); }
 
   /** Tells the fighters' material where the blood is: on the living first, then on what lies about. */
   soak(living: Iterable<BotModel>): void {

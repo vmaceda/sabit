@@ -27,6 +27,8 @@ import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
 import { ROCKET, Rockets } from '../weapons/Rockets';
 import { Cables } from '../world/Cables';
+import { Replay } from './Replay';
+import { type Cut, type Play, SPAN, Tape, rate } from './Tape';
 import { Demolition, pickTarget } from './Demolition';
 import { Flood } from '../world/Flood';
 import { Mains } from '../world/Mains';
@@ -50,7 +52,7 @@ import { FIXED, type StageChoice, address, fromAddress, newSeed, BUILT, pickStag
 import { Accolades } from './Accolades';
 import { PICKUP_COLOR, type PickupKind, Pickups, isGrenade } from './Pickups';
 
-type State = 'title' | 'playing' | 'paused' | 'results';
+type State = 'title' | 'playing' | 'paused' | 'replay' | 'results';
 
 const MATCH_SECONDS = 300;
 const INTERMISSION = 7;
@@ -106,6 +108,19 @@ export class Game {
   private readonly gust = new Vector3();
   private heading = 0;
   private litter = 0;
+  private readonly tape = new Tape();
+  private readonly replay: Replay;
+  private readonly card: HTMLElement;
+  private readonly told = { title: el('h2'), what: el('b'), skip: el('small') };
+  /** Seconds the world still runs after the last kill, so that there is something to show. */
+  private ending: number | null = null;
+  private closing = '';
+  private crushing = false;
+  private skipped = false;
+  private shownAt = 0;
+  private firedAt = -9;
+  private lastFeat = -9;
+  private feats = 0;
   /** The building of a demolition, by number, and where its marker floats. */
   private target: number | null = null;
   private goal: Vector3 | null = null;
@@ -219,6 +234,10 @@ export class Game {
       const fsBtn = el('button', 'btn', { parent: rotate, text: 'Enter Fullscreen & Landscape', attrs: { type: 'button' } });
       fsBtn.addEventListener('click', () => { this.music.unlock(); this.audio.resume(); void toggleFullscreen(true); });
     }
+    this.card = el('div', 'replay', { parent: ui, attrs: { hidden: '' } }, el('div', 'band', {}, this.told.title, this.told.what), el('div', 'band', {}, el('span'), this.told.skip));
+    this.replay = new Replay({ physics, fx: this.fx, projectiles: this.projectiles, rockets: this.rockets, structures: this.structures, ragdolls: this.bots.ragdolls, camera: this.engine.camera });
+    this.engine.scene.add(this.replay.group);
+    this.record();
     this.wire();
     this.applySettings();
     this.physics.step(1 / 60);
@@ -411,6 +430,11 @@ export class Game {
     if (this.match instanceof Demolition) this.setTarget(pickTarget(this.structures.buildings));
     if (this.match) this.lineUp(this.match);
     else this.respawn(0);
+    this.tape.clear();
+    this.tape.on = true;
+    this.ending = null;
+    this.lastFeat = -9;
+    this.feats = 0;
     this.enterPlay();
     this.events.emit('matchStart', { mode });
   }
@@ -445,6 +469,7 @@ export class Game {
 
   private quit(): void {
     this.state = 'title';
+    this.tape.on = false;
     this.match = null;
     this.setTarget(null);
     this.leavePlay();
@@ -476,7 +501,106 @@ export class Game {
     this.pauseButton.hidden = true;
   }
 
+  /** What has to be remembered to show a moment again. */
+  private record(): void {
+    const { tape, fx, audio } = this;
+    this.projectiles.tape = this.rockets.tape = tape;
+    tape.tap(fx, 'explosion');
+    tape.tap(fx, 'muzzle');
+    tape.tap(fx, 'impact');
+    tape.tap(fx.gore, 'death');
+    tape.tap(fx.gore, 'wound');
+    tape.tap(audio, 'explosion');
+    tape.tap(audio, 'gun');
+    this.structures.onFall = (i, by, bites) => {
+      tape.fall(i, by, bites);
+      if (i !== this.target || !(this.match instanceof Demolition)) return;
+      const b = this.structures.buildings[i]!;
+      this.remember({ by, victim: null, model: null, where: new Vector3((b.min[0] + b.max[0]) / 2, 2, (b.min[2] + b.max[2]) / 2), weapon: 'explosion', headshot: false, fall: true, text: `${this.nameOf(by)} brought it down` });
+    };
+  }
+
+  private nameOf(id: number): string { return id === PLAYER ? 'You' : this.match ? this.match.get(id).name : 'The enemy'; }
+
+  /** One more picture for the tape. */
+  private film(): void {
+    const { player, tape, weapons } = this;
+    tape.shoot({
+      cast: new Map(this.bots.cast.map((m) => [m, { data: m.capture(), gun: m.weapon.geometry }])),
+      me: { at: player.position.clone(), vel: player.velocity.clone(), yaw: player.yaw, pitch: player.pitch, airborne: player.airborne, alive: player.alive, firing: tape.t - this.firedAt < 0.08, weapon: weapons.current, lines: this.zip.hooks.map((h) => (h.state === 'latched' ? h.anchor.clone() : null)) },
+    });
+  }
+
+  /** Somebody went down: is it worth showing again? */
+  private remember(k: { by: number; victim: number | null; model: BotModel | null; where: Vector3; weapon: KillInfo['weapon']; headshot: boolean; fall?: boolean; text?: string }): void {
+    const { tape, player } = this;
+    if (k.by === k.victim || !tape.on) return;
+    const mine = k.by === PLAYER;
+    const killer = mine ? null : this.bots.modelOf(k.by);
+    const from = mine ? player.position : killer?.root.position ?? k.where;
+    this.feats = tape.t - this.lastFeat < 2.2 ? this.feats + 1 : 0;
+    this.lastFeat = tape.t;
+    const how: Play['how'] = k.fall ?? this.crushing ? 'fall' : k.weapon === 'explosion' ? (tape.rocketed(k.by) ? 'rocket' : 'other') : k.weapon === 'melee' ? 'other' : 'shot';
+    const what = how === 'fall' ? 'dropped a building on' : how === 'rocket' ? 'rocketed' : 'got';
+    const whom = k.victim === PLAYER ? 'you' : this.match && k.victim !== null ? this.match.get(k.victim).name : 'an enemy';
+    tape.note({
+      by: k.by, killer, victim: k.model, where: k.where.clone(), how, text: k.text ?? `${this.nameOf(k.by)} ${what} ${whom}`,
+      score: rate({ how, headshot: k.headshot, distance: from.distanceTo(k.where), airborne: mine && player.airborne, player: mine, streak: this.feats }),
+    });
+  }
+
+  /** The match is over: first the last kill, or the best one, then the score. */
+  private close(title: string): void {
+    const { tape } = this;
+    const last = tape.last && tape.t - tape.last.t < 5 && this.ending !== null ? tape.last : null;
+    const cut = last ? tape.cut(last) : tape.best;
+    this.ending = null;
+    if (!this.settings.values.replay || !cut || cut.frames.length < 8) { this.finish(title); return; }
+    this.show(cut, title, last ? (last.how === 'fall' ? 'FINAL BLOW' : 'FINAL KILL') : 'BEST PLAY');
+  }
+
+  private show(cut: Cut, title: string, name: string): void {
+    this.tape.on = false;
+    this.closing = title;
+    this.state = 'replay';
+    this.skipped = false;
+    this.shownAt = performance.now();
+    this.player.protect = Infinity;
+    this.focus.stop();
+    this.armor.stop();
+    this.grenades.stow();
+    this.input.enabled = false;
+    this.input.clear();
+    this.touch.show(false);
+    this.pauseButton.hidden = true;
+    this.hud.root.hidden = true;
+    this.pickups.group.visible = false;
+    this.zip.reset();
+    this.clearField();
+    this.replay.start(cut, !!this.match?.rules.teams);
+    this.told.title.textContent = name;
+    this.told.what.textContent = cut.play.text;
+    this.told.skip.textContent = this.input.device === 'touch' ? 'Tap to skip' : this.input.device === 'gamepad' ? 'Press A to skip' : 'Press any key to skip';
+    this.card.hidden = false;
+    this.engine.cut();
+  }
+
+  private playBack(dt: number, sim: number): void {
+    const { replay, engine } = this;
+    const pad = navigator.getGamepads?.().some((p) => p?.buttons[0]?.pressed);
+    const on = replay.update(dt);
+    this.bots.render(sim, 1);
+    if (replay.jumped) engine.cut();
+    if (on && !this.skipped && !(pad && performance.now() - this.shownAt > 700)) return;
+    replay.stop();
+    this.card.hidden = true;
+    this.pickups.group.visible = true;
+    this.finish(this.closing);
+    engine.cut();
+  }
+
   private finish(title: string): void {
+    this.tape.on = false;
     this.state = 'results';
     // The fight goes on behind the results, but no longer hurts.
     if (this.match) this.player.protect = Infinity;
@@ -621,10 +745,18 @@ export class Game {
       this.physics.step(dt);
       return;
     }
+    if (this.state === 'replay') {
+      const slow = dt * this.replay.rate;
+      this.engine.timeScale = this.replay.rate;
+      for (const part of [this.structures, this.cables, this.fires, this.destruction, this.vehicles]) part.fixedUpdate(slow);
+      this.physics.step(slow);
+      return;
+    }
     const world = dt * this.focus.scale;
     const body = dt * this.focus.playerScale;
     this.engine.timeScale = this.focus.scale;
     if (this.state === 'playing') this.weather.update(world);
+    this.tape.tick(world);
     this.blow(body);
     if (this.player.alive) {
       this.player.fixedUpdate(body);
@@ -718,10 +850,12 @@ export class Game {
       if (this.input.pressed('pause')) this.pause();
       else this.playerFrame(dt);
     }
-    const sim = this.state === 'paused' ? 0 : dt * focus.scale;
+    const again = this.state === 'replay';
+    const sim = this.state === 'paused' ? 0 : dt * (again ? this.replay.rate : focus.scale);
     this.mats.wind.value += sim * (1 + 1.6 * this.weather.storm);
     this.sky(sim);
-    if (this.state !== 'title') {
+    if (again) this.playBack(dt, sim);
+    else if (this.state !== 'title') {
       if (playing) focus.update(dt, player.speed, this.zip.attached > 0, player.airborne);
       const zoom = this.weapons.zoom;
       engine.setFov(damp(engine.camera.fov, player.applyCamera(engine.camera, this.state === 'paused' ? 1 : alpha, this.settings.values.fov, zoom), 16, dt));
@@ -752,7 +886,7 @@ export class Game {
       for (const m of t.meshes) m.visible = near;
     }
     this.district.update?.(engine.camera.position, scoped, sim);
-    this.projectiles.render(sim);
+    if (!again) this.projectiles.render(sim);
     this.rockets.render();
     this.structures.render();
     this.destruction.render(alpha);
@@ -762,8 +896,9 @@ export class Game {
     this.fx.update(sim, engine.atmosphere);
     if (playing) this.pickups.update(dt, player.position, (k) => this.wants(k), (k, at) => this.collect(k, at));
 
-    engine.viewVisible = this.state !== 'title' && this.state !== 'results' && player.alive;
-    if (this.state !== 'paused') this.splash.update(dt * focus.playerScale, this.district.look.rain ? 1 : 0);
+    engine.viewVisible = this.state !== 'title' && this.state !== 'results' && !again && player.alive;
+    if (this.tape.due && playing) this.film();
+    if (this.state !== 'paused') this.splash.update(dt * focus.playerScale, Math.max(this.district.look.rain ? 1 : 0, this.weather.storm));
     engine.splash.set((this.state === 'playing' || this.state === 'paused') && player.alive ? this.splash.view : 0, this.splash.age, this.splash.seed);
     this.hurtFx = Math.max(0, this.hurtFx - dt * 1.6);
     if (this.state !== 'paused') this.dazzle = Math.max(0, this.dazzle - dt / 2.4);
@@ -852,7 +987,7 @@ export class Game {
     if (!player.alive) {
       this.deadFor += real;
       if (!this.match && this.deadFor > RESPAWN) {
-        if (this.mode === 'survival') this.finish('END OF THE LINE');
+        if (this.mode === 'survival') this.close('END OF THE LINE');
         else this.respawn();
       }
       if (this.state !== 'playing') return;
@@ -928,11 +1063,20 @@ export class Game {
       this.lastCountdownSec = sec;
       this.audio.matchCue('tdm_countdown_tick');
     }
+    if (m.over && this.ending !== null) {
+      // The world runs on a moment, or the last kill would have no end.
+      this.ending -= world;
+      if (this.ending <= 0) this.close(m.winner === null ? 'DRAW' : m.winner === 0 ? 'VICTORY' : 'DEFEAT');
+      return;
+    }
     if (m.over) {
       const won = m.winner === 0;
       if (m.winner !== null) this.audio.matchCue(won ? 'tdm_win' : 'tdm_lose');
       this.commentator.cue(m.winner === null ? 'over' : won ? 'victory' : 'defeat');
-      this.finish(m.winner === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT');
+      const { last, t } = this.tape;
+      const final = this.settings.values.replay && last && t - last.t < 0.2 ? last : null;
+      if (final) this.ending = SPAN[final.how][1];
+      else this.close(m.winner === null ? 'DRAW' : won ? 'VICTORY' : 'DEFEAT');
       return;
     }
     // One at a time, so nobody lands on a spot chosen in the same moment.
@@ -1026,7 +1170,7 @@ export class Game {
     this.hud.setObjective(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, 'Score Attack');
     if (this.timeLeft <= 0) {
       this.commentator.cue('over');
-      this.finish('FINAL SCORE');
+      this.close('FINAL SCORE');
       return;
     }
     this.bots.difficulty = 3 + (this.clock / MATCH_SECONDS) * 5;
@@ -1215,7 +1359,7 @@ export class Game {
   private wire(): void {
     const { events, audio, hud, fx, input, player, commentator } = this;
 
-    events.on('weaponFired', ({ weapon }) => { audio.gun(weapon, null); player.protect = 0; });
+    events.on('weaponFired', ({ weapon }) => { audio.gun(weapon, null); player.protect = 0; this.firedAt = this.tape.t; });
     events.on('botDamaged', ({ position, amount, headshot, killed }) => {
       hud.damageNumber(position, amount, headshot);
       hud.hitMarker(headshot, killed);
@@ -1239,6 +1383,7 @@ export class Game {
       this.accolades.death();
       this.focus.stop();
       hud.announce('DOWN!');
+      this.remember({ by: this.attacker.id, victim: PLAYER, model: null, where: player.chest, weapon: this.attacker.weapon, headshot: false });
       if (this.match) this.down(this.attacker.id, PLAYER, this.attacker.weapon, false);
       else hud.killFeed('You', `taken out by ${this.killer}`);
       commentator.cue(run >= 5 ? 'ended' : 'died');
@@ -1294,7 +1439,10 @@ export class Game {
       // Crossfire chips at vehicles, but it is mostly the player who gets to blow them up.
       this.vehicles.damage(id, h.shot.owner < 0 ? amount : amount * 0.3, h.shot.owner);
     };
-    this.bots.onDown = (d) => this.botDown(d);
+    this.bots.onDown = (d) => {
+      this.remember({ by: d.by, victim: d.victim, model: d.model, where: d.position, weapon: d.weapon, headshot: d.headshot });
+      this.botDown(d);
+    };
     this.bots.onHurt = (by, victim, amount) => this.match?.hurt(by, victim, amount);
     this.destruction.onExplosion = ({ position, radius, damage, by }) => {
       this.vehicles.blast(position, radius, damage, by);
@@ -1404,7 +1552,9 @@ export class Game {
     this.structures.onCrush = (min, max, top, by) => {
       const under = (p: Vector3, room: number): boolean => p.x > (min[0] as number) - room && p.x < (max[0] as number) + room && p.z > (min[2] as number) - room && p.z < (max[2] as number) + room && p.y < (max[1] as number) + 3;
       const middle = new Vector3(((min[0] as number) + (max[0] as number)) / 2, 2, ((min[2] as number) + (max[2] as number)) / 2);
+      this.crushing = true;
       this.bots.bury((p) => under(p, 0.8), by);
+      this.crushing = false;
       if (!player.alive || !under(player.position, 0.4)) return;
       const low = player.position.y < top + 0.5;
       player.position.y = Math.max(player.position.y, top + 0.1);
@@ -1480,6 +1630,10 @@ export class Game {
       // Ctrl is slide and W is forward; without this, Ctrl+W would silently end the match.
       if (this.state === 'playing') e.preventDefault();
     });
+    // Whoever was still shooting when the match ended does not mean to skip it.
+    const skip = (): void => { if (this.state === 'replay' && performance.now() - this.shownAt > 700) this.skipped = true; };
+    addEventListener('keydown', skip);
+    addEventListener('pointerdown', skip);
     addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); hud.showFps = !hud.showFps; } });
     this.settings.onChange(() => this.applySettings());
   }

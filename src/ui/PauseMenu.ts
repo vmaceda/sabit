@@ -284,7 +284,7 @@ export class PauseMenu {
       row(label, s);
     };
     const v = this.settings.values;
-    const toggle = (label: string, key: 'motionBlur' | 'gore' | 'weather' | 'padHidesTouch' | 'autoAim' | 'autoFire' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
+    const toggle = (label: string, key: 'motionBlur' | 'gore' | 'weather' | 'replay' | 'padHidesTouch' | 'autoAim' | 'autoFire' | 'invertY' | 'vibration' | 'commentatorMuted' | 'tauntMuted', flip = false): void =>
       seg(label, [['on', 'On'], ['off', 'Off']], v[key] !== flip ? 'on' : 'off', (o) => this.settings.set(key, (o === 'on') !== flip));
     const range = (label: string, key: NumericKey, min: number, max: number, step: number, show: (n: number) => string): void => {
       const out = el('output', '', { text: show(v[key]) });
@@ -304,6 +304,7 @@ export class PauseMenu {
     toggle('Motion blur', 'motionBlur');
     toggle('Blood and gore', 'gore');
     toggle('Storms and power cuts (from the next match)', 'weather');
+    toggle('Replay of the final kill', 'replay');
     toggle('Invert Y-axis', 'invertY');
     toggle('Controller vibration', 'vibration');
     range('Mouse sensitivity', 'mouseSensitivity', 0.1, 4, 0.05, (n) => n.toFixed(2));

@@ -59,6 +59,7 @@ export interface Down {
   headshot: boolean;
   /** Who the victim was shooting at. */
   target: number;
+  model: BotModel;
 }
 
 /** Seconds from the shout to the rocket, the last of them without following the target. */
@@ -495,7 +496,7 @@ export class BotManager {
     if (by === PLAYER) this.events.emit('botKilled', { kind: b.kind, position: b.pos.clone().setY(b.pos.y + 1), headshot: opts.headshot, weapon: opts.weapon, throughCover: opts.throughCover });
     this.dispose(b);
     this.bots = this.bots.filter((x) => x !== b);
-    this.onDown?.({ victim: b.seat, by, kind: b.kind, position: b.pos.clone().setY(b.pos.y + 1), weapon: opts.weapon, headshot: opts.headshot, target: b.unseenFor < 1 ? b.target.id : b.seat });
+    this.onDown?.({ victim: b.seat, by, kind: b.kind, position: b.pos.clone().setY(b.pos.y + 1), weapon: opts.weapon, headshot: opts.headshot, target: b.unseenFor < 1 ? b.target.id : b.seat, model: b.model });
     return true;
   }
 
@@ -521,6 +522,11 @@ export class BotManager {
       if (d < reach && d > 0.2 && this.physics.lineOfSight(c, at)) b.model.splatter(at, most * (0.3 + 0.65 * (1 - d / reach)));
     }
   }
+
+  /** Everybody there is to see, standing or not. */
+  get cast(): BotModel[] { return [...this.bots.map((b) => b.model), ...this.ragdolls.models]; }
+
+  modelOf(seat: number): BotModel | null { return this.bots.find((b) => b.seat === seat)?.model ?? null; }
 
   /** Kills everybody where a building has come down. */
   bury(under: (p: Vector3) => boolean, by: number): void {
