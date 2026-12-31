@@ -1,0 +1,579 @@
+{
+ "location": "ocean_park",
+ "name": "Manila Ocean Park",
+ "branch": "gemini/ocean_park",
+ "module_file": "stages/ocean_park/blockout/modules.json",
+ "look_file": "stages/ocean_park/looks.json",
+ "palette": {
+  "aquarium_floor": "#3f4a55",
+  "aquarium_wall": "#24323f",
+  "tank_glass": "#2f86a8",
+  "glass_roof": "#27414f",
+  "steel": "#5f6f78",
+  "gallery": "#46525c",
+  "rail_glass": "#5f9ab0",
+  "sign": "#58b0c8",
+  "tank_water": "#1c6f96",
+  "planter": "#4d5a50",
+  "coral": "#c07a64",
+  "jelly": "#9a6fd0",
+  "rock": "#5d6a6c"
+ },
+ "avoid": "No real park, hotel or sponsor names. No mermaid shows, no captive mammals. No fish is hurt: they are far shapes that turn away. Tanks crack and leak, but never empty.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "The great tank with a glass tunnel through it",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 8,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Ticket hall",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "River hall",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 11,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Reef hall",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 11,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Corner with a tall tank",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner with ray pool",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee at the ice hall",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing under a whale skeleton",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Jellyfish passage",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Pump rooms",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Four dark galleries",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 8,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Open-air show pool",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 9,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Glass-floor bridges",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 17,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Outer tanks",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Corner tank",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "rock_planter",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    1.2
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "touch_pool",
+   "size_m_w_h_d": [
+    2.4,
+    1.0,
+    1.4
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "concrete_block",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    0.7
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "ticket_desk",
+   "size_m_w_h_d": [
+    2.2,
+    1.15,
+    0.9
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "jelly_tube",
+   "size_m_w_h_d": [
+    1.0,
+    2.6,
+    1.0
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "info_stand",
+   "size_m_w_h_d": [
+    0.9,
+    1.5,
+    0.4
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "gift_shelf",
+   "size_m_w_h_d": [
+    1.6,
+    1.7,
+    0.5
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "dive_rack",
+   "size_m_w_h_d": [
+    1.8,
+    1.6,
+    0.6
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "hanging_ray",
+   "size_m_w_h_d": [
+    3.0,
+    0.8,
+    2.4
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "coral_cluster",
+   "size_m_w_h_d": [
+    1.6,
+    1.0,
+    1.4
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "pump_unit",
+   "size_m_w_h_d": [
+    1.8,
+    1.7,
+    2.6
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "service_cart",
+   "size_m_w_h_d": [
+    1.5,
+    1.9,
+    2.8
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "aquarium_wall",
+   "tile_m": 3.0,
+   "height_m": 0.03,
+   "what": "Dark blue sprayed concrete made to look like a sea cave, soft ridges, glitter of fine sand, damp foot",
+   "colors": [
+    "#24323f",
+    "#121b24",
+    "#4a6070"
+   ],
+   "roughness": [
+    0.55,
+    0.88
+   ]
+  },
+  {
+   "name": "aquarium_floor",
+   "tile_m": 3.0,
+   "height_m": 0.004,
+   "what": "Dark rubber and stone floor with pale dots like plankton, wet footprints, worn guiding line",
+   "colors": [
+    "#3f4a55",
+    "#262e36",
+    "#69767f"
+   ],
+   "roughness": [
+    0.3,
+    0.65
+   ]
+  },
+  {
+   "name": "tank_glass",
+   "tile_m": 6.0,
+   "height_m": 0.003,
+   "what": "Thick acrylic with faint scratches, a green edge, algae film in the corners, smear marks at child height",
+   "colors": [
+    "#2f86a8",
+    "#143f54",
+    "#86c4d6"
+   ],
+   "roughness": [
+    0.04,
+    0.3
+   ]
+  },
+  {
+   "name": "coral_rock",
+   "tile_m": 2.0,
+   "height_m": 0.12,
+   "what": "Reef rock covered in coral crusts: pink, ochre and violet patches, brain patterns, tube holes",
+   "colors": [
+    "#c07a64",
+    "#6d4a5e",
+    "#d9b06a"
+   ],
+   "roughness": [
+    0.65,
+    0.92
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "pump_unit",
+   "different": "Steam and water jets, then sparks and a small fire"
+  },
+  {
+   "target": "service_cart",
+   "different": "Glass panel frosts over with cracks and sprays in thin fans"
+  }
+ ],
+ "times": [
+  "deep_blue",
+  "storm"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -21,
+    -13,
+    9.6
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

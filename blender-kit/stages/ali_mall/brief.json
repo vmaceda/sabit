@@ -1,0 +1,577 @@
+{
+ "location": "ali_mall",
+ "name": "Ali Mall",
+ "branch": "gemini/ali_mall",
+ "module_file": "stages/ali_mall/blockout/modules.json",
+ "look_file": "stages/ali_mall/looks.json",
+ "palette": {
+  "terrazzo_brown": "#a3866a",
+  "mall_wall": "#c9b593",
+  "shop_glass": "#6b7a78",
+  "glass_roof": "#b9c4ba",
+  "steel": "#7c7468",
+  "gallery": "#a8977c",
+  "rail_glass": "#8a6a4a",
+  "sign": "#c0502e",
+  "ramp": "#9a948a",
+  "planter": "#6e7b5a",
+  "tile_orange": "#c8743a"
+ },
+ "avoid": "No boxer, no portrait, no real name on a sign. The glass picture shows only a pair of boxing gloves. No real shop, film or band names.",
+ "modules": [
+  {
+   "name": "landmark",
+   "title": "Spiral car ramp round an open core",
+   "role": "landmark",
+   "size_m": [
+    64,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "hooks": 24,
+   "max_triangles": 50000
+  },
+  {
+   "name": "base",
+   "title": "Car park bay",
+   "role": "base",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-a",
+   "title": "Arcade of shoe shops",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 20,
+   "max_triangles": 25000
+  },
+  {
+   "name": "straight-b",
+   "title": "Arcade with a food row",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "wall",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 20,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-a",
+   "title": "Tiled corner",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "corner-b",
+   "title": "Corner with a barber",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "road",
+    "road",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-a",
+   "title": "Tee",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "tee-b",
+   "title": "Tee with a ticket hall",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 14,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-a",
+   "title": "Crossing",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "crossing-b",
+   "title": "Crossing with a neon mast",
+   "role": "road",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "road",
+    "road",
+    "road"
+   ],
+   "second_half_openings": null,
+   "hooks": 10,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-a",
+   "title": "Passage under the cinema",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "wall",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 16,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-b",
+   "title": "Repair stalls",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "wall",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 18,
+   "max_triangles": 25000
+  },
+  {
+   "name": "dense-c",
+   "title": "Four back corridors",
+   "role": "dense",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "path",
+    "path",
+    "path"
+   ],
+   "second_half_openings": null,
+   "hooks": 16,
+   "max_triangles": 25000
+  },
+  {
+   "name": "plaza",
+   "title": "Events atrium with the glass picture",
+   "role": "plaza",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "path",
+    "road",
+    "path",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 15,
+   "max_triangles": 25000
+  },
+  {
+   "name": "high",
+   "title": "Closed footbridge",
+   "role": "high",
+   "size_m": [
+    32,
+    32
+   ],
+   "openings_NESW": [
+    "road",
+    "path",
+    "road",
+    "wall"
+   ],
+   "second_half_openings": null,
+   "hooks": 26,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge",
+   "title": "Outer shops",
+   "role": "edge",
+   "size_m": [
+    32,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  },
+  {
+   "name": "edge-corner",
+   "title": "Corner shop",
+   "role": "edge",
+   "size_m": [
+    9,
+    9
+   ],
+   "openings_NESW": [],
+   "second_half_openings": null,
+   "hooks": 0,
+   "max_triangles": 25000
+  }
+ ],
+ "props": [
+  {
+   "name": "kiosk",
+   "size_m_w_h_d": [
+    2.4,
+    1.2,
+    1.4
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "concrete_planter",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    1.0
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "ticket_booth",
+   "size_m_w_h_d": [
+    1.6,
+    1.5,
+    1.2
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "concrete_block",
+   "size_m_w_h_d": [
+    2.4,
+    1.1,
+    0.7
+   ],
+   "use": "cover, solid",
+   "max_triangles": 3000
+  },
+  {
+   "name": "phone_booth",
+   "size_m_w_h_d": [
+    0.9,
+    2.1,
+    0.9
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "arcade_cabinet",
+   "size_m_w_h_d": [
+    0.8,
+    1.8,
+    0.9
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "record_bin",
+   "size_m_w_h_d": [
+    1.4,
+    1.0,
+    0.7
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "shoe_rack",
+   "size_m_w_h_d": [
+    1.6,
+    1.6,
+    0.4
+   ],
+   "use": "breaks",
+   "max_triangles": 3000
+  },
+  {
+   "name": "neon_sign",
+   "size_m_w_h_d": [
+    1.8,
+    0.8,
+    0.2
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
+   "name": "wire_tangle",
+   "size_m_w_h_d": [
+    8.0,
+    0.8,
+    0.5
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  }
+ ],
+ "vehicles": [
+  {
+   "name": "old_sedan",
+   "size_m_w_h_d": [
+    1.8,
+    1.4,
+    4.4
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  },
+  {
+   "name": "food_cart",
+   "size_m_w_h_d": [
+    1.6,
+    1.9,
+    1.1
+   ],
+   "use": "can explode",
+   "max_triangles": 6000
+  }
+ ],
+ "textures": [
+  {
+   "name": "terrazzo_brown",
+   "tile_m": 3.0,
+   "height_m": 0.002,
+   "what": "Old terrazzo in brown and cream squares with wide zinc strips, cracked corners, dark wax in the joints, repairs that do not match",
+   "colors": [
+    "#a3866a",
+    "#6e5540",
+    "#cbb596"
+   ],
+   "roughness": [
+    0.2,
+    0.55
+   ]
+  },
+  {
+   "name": "tile_orange",
+   "tile_m": 1.2,
+   "height_m": 0.008,
+   "what": "Glazed 10 cm wall tiles in burnt orange, two shades, crackle, some chipped to red clay, grey grout",
+   "colors": [
+    "#c8743a",
+    "#8f4c22",
+    "#e0a06a"
+   ],
+   "roughness": [
+    0.12,
+    0.35
+   ]
+  },
+  {
+   "name": "ramp_concrete",
+   "tile_m": 4.0,
+   "height_m": 0.012,
+   "what": "Car park ramp: ribbed concrete across the slope, black tyre bands, oil spots, yellow edge line worn away",
+   "colors": [
+    "#9a948a",
+    "#5f5b54",
+    "#bdb7ab"
+   ],
+   "roughness": [
+    0.6,
+    0.9
+   ]
+  },
+  {
+   "name": "wood_veneer",
+   "tile_m": 2.4,
+   "height_m": 0.002,
+   "what": "Seventies wall panels in walnut veneer 60 cm wide with a black joint, edges lifting, sticker marks",
+   "colors": [
+    "#7a5436",
+    "#4c3220",
+    "#a37a54"
+   ],
+   "roughness": [
+    0.35,
+    0.65
+   ]
+  }
+ ],
+ "reuse_textures": [
+  "viaduct_concrete",
+  "rusted_yero",
+  "rain_asphalt",
+  "eroded_mud",
+  "flood_water",
+  "jeepney_paint",
+  "lime_plaster",
+  "dark_timber",
+  "clay_roof_tile",
+  "leaf_cards"
+ ],
+ "explosions": [
+  {
+   "target": "old_sedan",
+   "different": "Rolls burning down the ramp, tiles pop off the walls"
+  },
+  {
+   "target": "food_cart",
+   "different": "Neon tubes burst along the arcade, sparks from the ceiling"
+  }
+ ],
+ "times": [
+  "rainy_noon",
+  "power_cut"
+ ],
+ "cameras_for_landmark_blender_axes": {
+  "wide": {
+   "at": [
+    -44,
+    -52,
+    30
+   ],
+   "to": [
+    0,
+    4,
+    3
+   ],
+   "lens": 30
+  },
+  "street": {
+   "at": [
+    -16,
+    -15,
+    1.7
+   ],
+   "to": [
+    -15,
+    8,
+    4.5
+   ],
+   "lens": 24
+  },
+  "roof": {
+   "at": [
+    -21,
+    -13,
+    9.6
+   ],
+   "to": [
+    6,
+    4,
+    4
+   ],
+   "lens": 26
+  }
+ }
+}

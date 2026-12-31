@@ -67,7 +67,7 @@ Eight more locations for the random stages. Each one follows the same steps, gri
 - **Found:** The giants of Philippine lowland forest are mostly dipterocarps (lauan, apitong, tangile, yakal). The canopy is around 30 m, with single trees of 40 m and more. Large buttress roots. Toog reaches 40 to 60 m on a long, branchless trunk. Fig trees are common. Little old forest is left because of logging.
 - **Landmark:** one immense balete whose hanging roots make a tower you climb inside.
 - **Other blocks:** platform clusters around trunks, rope bridges, giant fallen trunk as a road, fig lattice, ranger lookout, waterfall gap, crown nests, forest wall at the edge.
-- **Design:** the fight is on three levels, at about 12, 20 and 28 m, all higher than any floor so far. Below is a dark floor in mist: falling costs you the life, or a hook saves you. Trees are thicker than real ones, so that platforms and cover fit. Branches hold hook points everywhere, so this stage belongs to the harness.
+- **Design:** the main decks are the ground of the game, height 0. The forest floor lies 26 m below in mist: falling costs you the life, or a hook saves you. Above the decks are nests at 4 to 6 m, limbs with hook points at 8 to 13 m, and floors inside the great balete at 5, 10 and 15 m. Trees are thicker than real ones, so that platforms and cover fit. This stage belongs to the harness.
 - **Looks:** dawn with shafts of light; green noon after rain; moonlit night with fireflies and glowing fungi.
 
 ## What the game needs first

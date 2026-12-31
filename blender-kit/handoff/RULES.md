@@ -10,7 +10,7 @@ Work on the branch `gemini/<location>`, made from `origin/main`. Write only here
 - `blender-kit/textures/<name>/` and `blender-kit/textures/boards/<name>_board.jpg` for the sets in your brief
 - `blender-kit/blender/sabit_<location>.py` and `blender-kit/blender/generate_<location>_textures.py`
 
-Pull before you start a location. On 30 December every plan's `base` block got a wall in its yard and two at its road mouth, so the two teams cannot see each other at the start. If you had begun with an older plan, rebuild only `base`.
+Pull before you start a location.
 
 Change no other file. If a shared module seems wrong, tell me; do not edit it. If a fixed file seems wrong, tell me and wait.
 
@@ -30,6 +30,8 @@ Change no other file. If a shared module seems wrong, tell me; do not edit it. I
 - Churches, mosques and shrines are scenery only: outside the playable blocks, never damaged, no fighting positions inside.
 - Explosions are pictures only. Show nothing about how a device is built.
 - Your brief has an `avoid` line. Follow it.
+- Places that exist are recognised by their shape, never by a logo. No names of real malls, companies, shops or sponsors on anything in the scene, even when the stage is called after a real place.
+- `gemini/NEW_STAGES_PLAN.md` lists what is known about the place. If you know better or I show you a photo, say so before you change a shape: openings and hook points must stay.
 
 ## Measurements
 
@@ -37,6 +39,7 @@ Change no other file. If a shared module seems wrong, tell me; do not edit it. I
 - A block is 32 m square, centred on 0, with walkable ground at 0. The landmark is 64 x 32 m; the road goes through x = -16 and a path through x = 16.
 - Openings are listed north, east, south, west. A road is 12 m wide, a path 4.4 m. **Keep every opening exactly where the plan has it**, clear to 2.2 m high, or blocks will not join.
 - The `title` of each block in the brief says what makes it different, for example a kiln, a fountain or a light mast. The plan does not always show it: add it without closing an opening.
+- Indoors, the glass roof and its beams belong to the block. They must meet the roof of the next block without a gap. Galleries on every floor must meet too.
 - Replace the plain shapes with real ones of the same size and place, within about 30 cm. You may add detail. Do not move hook points, cover or start points.
 
 ## Quality

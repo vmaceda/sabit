@@ -1,0 +1,180 @@
+{
+ "place": "manila_zoo",
+ "note": "Colours are linear light. Angles in degrees, lengths in metres. sun_from is a compass bearing. sun_light and sky_light are the light on a surface facing the sun and on level ground. At night the sun entry is the moon. 'water', 'rain', 'ash', 'lamps' (0 to 1) and 'glow_from' (bearing of the volcano) are notes for the builder: sabit_look.py does not read them. The skies are shared with finished stages. 'indoor' is how much of the light comes from lamps under the roof (0 to 1).",
+ "times": {
+  "humid_morning": {
+   "name": "Humid morning",
+   "sky": {
+    "sun_height": 7,
+    "sun_from": 85,
+    "sun_color": [
+     1,
+     0.6,
+     0.4
+    ],
+    "sun_light": 3.2,
+    "sky_light": 0.8,
+    "air": 1.0,
+    "dust": 1.0,
+    "haze": [
+     1,
+     0.68,
+     0.62
+    ],
+    "haze_height": 7,
+    "haze_mix": 0.6,
+    "haze_length": 12000,
+    "glow": 1.0
+   },
+   "clouds": {
+    "cover": 0.35,
+    "base": 2600,
+    "thickness": 260,
+    "extinction": 0.025,
+    "seed": 83,
+    "shift": [
+     6164,
+     7260
+    ],
+    "ambient": 0.85,
+    "bounce": [
+     0.04,
+     0.045,
+     0.05
+    ],
+    "gain": 3.0
+   },
+   "fog": {
+    "density": 0.016,
+    "height": 14,
+    "toward_sun": 0.72,
+    "color": [
+     1,
+     0.8,
+     0.74
+    ]
+   },
+   "ground": {
+    "wet": 0.6,
+    "waves": 0.002,
+    "wavelength": 0.32,
+    "wind": 0.8
+   },
+   "motion_blur": {
+    "fps": 24,
+    "shutter": 0.5
+   },
+   "grade": {
+    "exposure": 0.7,
+    "contrast": 1.06,
+    "highlights": [
+     1.05,
+     0.99,
+     0.97
+    ],
+    "shadows": [
+     0.95,
+     0.99,
+     1.07
+    ],
+    "saturation": 1.05
+   },
+   "water": {
+    "kind": "lagoon",
+    "waves": 0.02,
+    "wavelength": 0.8,
+    "color": "#5a7a5c",
+    "deep": "#2b4334",
+    "clear_m": 0.5,
+    "foam": 0.0
+   }
+  },
+  "hard_noon": {
+   "name": "Hard noon",
+   "sky": {
+    "sun_height": 62,
+    "sun_from": 200,
+    "sun_color": [
+     1,
+     0.96,
+     0.89
+    ],
+    "sun_light": 6.2,
+    "sky_light": 1.7,
+    "air": 1.0,
+    "dust": 0.5,
+    "haze": [
+     0.72,
+     0.8,
+     0.92
+    ],
+    "haze_height": 4,
+    "haze_mix": 0.35,
+    "haze_length": 24000,
+    "glow": 0.3
+   },
+   "clouds": {
+    "cover": 0.25,
+    "base": 1100,
+    "thickness": 600,
+    "extinction": 0.06,
+    "seed": 51,
+    "shift": [
+     5868,
+     4964
+    ],
+    "ambient": 0.8,
+    "bounce": [
+     0.04,
+     0.045,
+     0.05
+    ],
+    "gain": 2.8
+   },
+   "fog": {
+    "density": 0.003,
+    "height": 18,
+    "toward_sun": 0.55,
+    "color": [
+     0.95,
+     0.97,
+     1
+    ]
+   },
+   "ground": {
+    "wet": 0.0,
+    "waves": 0.0,
+    "wavelength": 0.3,
+    "wind": 0.4
+   },
+   "motion_blur": {
+    "fps": 24,
+    "shutter": 0.5
+   },
+   "grade": {
+    "exposure": -0.2,
+    "contrast": 1.06,
+    "highlights": [
+     1,
+     1,
+     0.98
+    ],
+    "shadows": [
+     1,
+     1,
+     1.02
+    ],
+    "saturation": 0.99
+   },
+   "water": {
+    "kind": "lagoon",
+    "waves": 0.02,
+    "wavelength": 0.8,
+    "color": "#5f8064",
+    "deep": "#2b4334",
+    "clear_m": 0.6,
+    "foam": 0.0
+   }
+  }
+ }
+}

@@ -1,0 +1,165 @@
+{
+ "place": "bgc",
+ "note": "Colours are linear light. Angles in degrees, lengths in metres. sun_from is a compass bearing. sun_light and sky_light are the light on a surface facing the sun and on level ground. At night the sun entry is the moon. 'water', 'rain', 'ash', 'lamps' (0 to 1) and 'glow_from' (bearing of the volcano) are notes for the builder: sabit_look.py does not read them. The skies are shared with finished stages. 'indoor' is how much of the light comes from lamps under the roof (0 to 1).",
+ "times": {
+  "golden_hour": {
+   "name": "Golden hour",
+   "sky": {
+    "sun_height": 13,
+    "sun_from": 262,
+    "sun_color": [
+     1.0,
+     0.6,
+     0.27
+    ],
+    "sun_light": 5.4,
+    "sky_light": 1.0,
+    "air": 1.0,
+    "dust": 1.6,
+    "haze": [
+     0.95,
+     0.66,
+     0.42
+    ],
+    "haze_height": 9.0,
+    "haze_mix": 0.62,
+    "haze_length": 9000,
+    "glow": 0.9
+   },
+   "clouds": {
+    "cover": 0.45,
+    "base": 900,
+    "thickness": 760,
+    "extinction": 0.06,
+    "seed": 11,
+    "shift": [
+     7260,
+     4668
+    ],
+    "ambient": 0.8,
+    "bounce": [
+     0.05,
+     0.035,
+     0.03
+    ],
+    "gain": 3.0
+   },
+   "fog": {
+    "density": 0.005,
+    "height": 16,
+    "toward_sun": 0.72,
+    "color": [
+     1.0,
+     0.8,
+     0.58
+    ]
+   },
+   "ground": {
+    "wet": 0.05,
+    "waves": 0.002,
+    "wavelength": 0.32,
+    "wind": 0.6
+   },
+   "motion_blur": {
+    "fps": 24,
+    "shutter": 0.5
+   },
+   "grade": {
+    "exposure": 0.55,
+    "contrast": 1.1,
+    "highlights": [
+     1.06,
+     1.0,
+     0.9
+    ],
+    "shadows": [
+     0.94,
+     1.01,
+     1.05
+    ],
+    "saturation": 1.04
+   },
+   "lamps": 0.3
+  },
+  "rain_night": {
+   "name": "Rain at night",
+   "sky": {
+    "sun_height": 35,
+    "sun_from": 120,
+    "sun_color": [
+     0.55,
+     0.68,
+     1
+    ],
+    "sun_light": 0.03,
+    "sky_light": 0.035,
+    "air": 1.0,
+    "dust": 0.6,
+    "haze": [
+     0.1,
+     0.11,
+     0.15
+    ],
+    "haze_height": 6,
+    "haze_mix": 0.6,
+    "haze_length": 5000,
+    "glow": 0.1
+   },
+   "clouds": {
+    "cover": 0.9,
+    "base": 500,
+    "thickness": 900,
+    "extinction": 0.07,
+    "seed": 37,
+    "shift": [
+     596,
+     6604
+    ],
+    "ambient": 0.8,
+    "bounce": [
+     0.04,
+     0.045,
+     0.05
+    ],
+    "gain": 1.6
+   },
+   "fog": {
+    "density": 0.01,
+    "height": 14,
+    "toward_sun": 0.55,
+    "color": [
+     0.55,
+     0.68,
+     0.9
+    ]
+   },
+   "ground": {
+    "wet": 1.0,
+    "waves": 0.03,
+    "wavelength": 1.2,
+    "wind": 1.0
+   },
+   "motion_blur": {
+    "fps": 24,
+    "shutter": 0.5
+   },
+   "grade": {
+    "exposure": 2.6,
+    "contrast": 1.06,
+    "highlights": [
+     1.04,
+     1,
+     0.97
+    ],
+    "shadows": [
+     0.97,
+     1.02,
+     1.03
+    ],
+    "saturation": 1.04
+   },
+   "lamps": 1.0,
+   "rain": 0.8
+  }
+ }
+}
