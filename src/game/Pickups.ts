@@ -1,14 +1,14 @@
 import { AdditiveBlending, BoxGeometry, type BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, Vector3 } from 'three';
 import type { SurfaceKind } from '../core/EventBus';
 import type { Physics } from '../core/Physics';
-import { ARMOR_GLOW, GRENADE_KINDS, type GrenadeKind, buildGrenade, buildPlate } from '../fx/BlastAssets';
+import { GRENADE_KINDS, type GrenadeKind, buildGrenade, buildPlate } from '../fx/BlastAssets';
 
 /** Each grenade is its own kind, so the drop shows what you will get. */
 export type PickupKind = 'health' | 'mega' | 'ammo' | 'armor' | GrenadeKind;
 
 const KINDS: PickupKind[] = ['health', 'mega', 'ammo', 'armor', ...GRENADE_KINDS];
 export const PICKUP_COLOR: Record<PickupKind, string> = {
-  health: '#4dff8a', mega: '#ffb02e', ammo: '#56c8ff', armor: ARMOR_GLOW, sabog: '#ff6b3d', usok: '#ff6b3d', kidlat: '#ff6b3d',
+  health: '#4dff8a', mega: '#ffb02e', ammo: '#56c8ff', armor: '#d8d3c4', sabog: '#ff6b3d', usok: '#ff6b3d', kidlat: '#ff6b3d',
 };
 
 export const isGrenade = (k: PickupKind): k is GrenadeKind => (GRENADE_KINDS as readonly PickupKind[]).includes(k);
@@ -75,6 +75,8 @@ export class Pickups {
       // About twice life size, like the other drops, and leaning back a little.
       p.scale.setScalar(2);
       p.rotation.x = -0.16;
+      // A strip of reflective tape on the front, so it can be found on a dark street.
+      p.add(new Mesh(new BoxGeometry(0.1, 0.011, 0.008).translate(0, 0.068, 0.0078), new MeshBasicMaterial({ color: new Color(PICKUP_COLOR.armor).multiplyScalar(1.5) })));
       node.add(p);
     } else {
       const s = kind === 'mega' ? 1.4 : 1;

@@ -71,12 +71,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .vitals.low .bar i { background: var(--danger); }
 .vitals .plate { display: flex; align-items: center; gap: 6px; margin-top: 5px; font: 700 12px/1 var(--body); }
 .vitals .plate .bar { flex: 1; height: 6px; margin: 0; }
-.vitals .plate .bar i { background: #b9a4ff; }
+.vitals .plate .bar i { background: #c3c7c2; }
 .vitals .plate b { min-width: 20px; text-align: right; }
 .vitals .plate .plates { display: flex; gap: 3px; }
-.vitals .plate .plates i { width: 11px; height: 13px; background: #b9a4ff; clip-path: polygon(24% 0, 76% 0, 100% 30%, 100% 88%, 86% 100%, 14% 100%, 0 88%, 0 30%); opacity: .22; }
+.vitals .plate .plates i { width: 11px; height: 13px; background: #c3c7c2; clip-path: polygon(24% 0, 76% 0, 100% 30%, 100% 88%, 86% 100%, 14% 100%, 0 88%, 0 30%); opacity: .22; }
 .vitals .plate .plates i.have { opacity: 1; }
-.vitals .plate em { font-style: normal; color: #cdbdff; }
+.vitals .plate em { font-style: normal; color: #e4e2d8; }
 .vitals .plate.denied .plates i { background: var(--danger); opacity: .8; }
 .vitals.bare .plate > .bar, .vitals.bare .plate > b { opacity: .45; }
 .gas { display: flex; gap: 5px; margin-top: 7px; align-items: center; font: 700 12px/1 var(--body); }
@@ -228,7 +228,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .tb.on { background: rgba(246,198,40,.8); color: #1a1402; border-color: var(--yellow); }
 .tb.fire { width: 84px; height: 84px; border-color: var(--danger); background: rgba(195,32,26,.42); font-size: 15px; }
 .tb.nade { border-color: var(--yellow); }
-.tb.plateb { border-color: #b9a4ff; }
+.tb.plateb { border-color: #c3c7c2; }
 .tb.scoresb { display: none; }
 .versus-on > .scoresb { display: grid; }
 .tb.hookb { width: 72px; height: 72px; border-color: var(--cyan); }

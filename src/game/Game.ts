@@ -20,7 +20,7 @@ import { HUD } from '../ui/HUD';
 import { type GameMode, PauseMenu, type RunSummary, toggleFullscreen } from '../ui/PauseMenu';
 import { TouchOverlay } from '../ui/TouchOverlay';
 import { el } from '../ui/dom';
-import { GRENADE_KINDS, plateMaterials, wear } from '../fx/BlastAssets';
+import { GRENADE_KINDS, plateMaterial, wear } from '../fx/BlastAssets';
 import { ArmorSystem, MAX_PLATES } from '../weapons/ArmorSystem';
 import { GRENADES, GrenadeSystem } from '../weapons/GrenadeSystem';
 import { Projectiles } from '../weapons/Projectiles';
@@ -144,7 +144,7 @@ export class Game {
 
     this.dress();
     this.engine.scene.add(this.district.group, this.vehicles.group, this.grenades.group, this.fx.group, this.projectiles.mesh, this.zip.group, this.bots.group, this.pickups.group);
-    this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), ...plateMaterials('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
+    this.engine.registerMaterial(...BotModel.materials(), ...this.grenades.materials(), plateMaterial('world'), this.pickups.material, mats.rubble, mats.splinter, mats.glassEdge);
     this.engine.registerScene();
     this.engine.initPipeline(mats.puddles, mats.wetness);
     this.engine.atmosphere.marks = this.fx.marks;

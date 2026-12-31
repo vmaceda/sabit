@@ -68,7 +68,7 @@ export interface Wreck { hull: BufferGeometry; pieces: WreckPiece[] }
 interface BlastAssets {
   rig: Group;
   grenades: Group;
-  /** Armor plate, its lit trim, and the front of the vest. */
+  /** Armor plate and the front of the vest. */
   armor: Group;
   fighters: Group;
   /** Baked colour, normal and occlusion-roughness-metal maps. */
@@ -298,30 +298,15 @@ export function buildGrenade(kind: GrenadeKind, layer: Layer): GrenadeModel {
   return { root, pin, lever };
 }
 
-/** Lit edge and bars of an armor plate. */
-export const ARMOR_GLOW = '#a78bff';
-const trims = new Map<Layer, MeshStandardMaterial>();
-
-/** Materials of the armor plate, for the shadow cascades. */
-export function plateMaterials(layer: Layer): MeshStandardMaterial[] {
-  let trim = trims.get(layer);
-  if (!trim) {
-    trim = new MeshStandardMaterial({ color: '#8f6bff', roughness: 0.5, emissive: layer === 'world' ? '#7038ff' : ARMOR_GLOW, emissiveIntensity: layer === 'world' ? 2.6 : 0.3 });
-    trims.set(layer, trim);
-  }
-  return [gearMaterial('armor', layer), trim];
-}
+/** Material of the armor plate, for the shadow cascades. */
+export const plateMaterial = (layer: Layer): MeshStandardMaterial => gearMaterial('armor', layer);
 
 /** An armor plate, 25 by 30 cm, around its middle. The body side, with the label, faces -Z in the world and the player in the hand. */
 export function buildPlate(layer: Layer): Object3D {
   const root = new Object3D();
-  const trim = part('armor', 'plate_trim', layer);
-  trim.traverse((o) => { if (o instanceof Mesh) o.material = plateMaterials(layer)[1] as MeshStandardMaterial; });
   const turned = new Object3D();
   if (layer === 'view') turned.rotation.y = Math.PI;
-  // On the ground the lit edge stands out all round, so the drop can be read from far off.
-  else trim.scale.set(1.09, 1.075, 1.5);
-  turned.add(part('armor', 'plate', layer), trim);
+  turned.add(part('armor', 'plate', layer));
   root.add(turned);
   return root;
 }
