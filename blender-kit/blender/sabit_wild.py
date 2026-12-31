@@ -370,7 +370,7 @@ def board(m, w, h, d, at, turn=I3, tint=(1, 1, 1), row=None, skip=()):
     m.add(PLANK, V, F, at, turn, np.asarray(tint, float) * (0.86 + 0.28 * rnd(at[0], at[2], row)), uv=U)
 
 
-def deck(m, x0, x1, z0, z1, top, seed, along=None, wide=0.235, tint=(1, 1, 1), thick=0.05):
+def deck(m, x0, x1, z0, z1, top, seed, along=None, wide=0.235, tint=(1, 1, 1), thick=0.05, ends=True):
     """A floor of loose boards with gaps the water shows through. From further off one picture of boards does."""
     w, d = x1 - x0, z1 - z0
     along = along or ('x' if w <= d else 'z')                                  # boards lie across the way one walks
@@ -407,9 +407,13 @@ def deck(m, x0, x1, z0, z1, top, seed, along=None, wide=0.235, tint=(1, 1, 1), t
                     U.append((a / 2 + u0, 1 - (row + (0.07 if b == b0 else 0.93) + (0.0 if not dy else 0.0)) / 10))
                     C.append(c * (1 if not dy else 0.35))
             # The long edges between two boards are never seen, only those at the rim.
-            q = [(3, 2, 1, 0)] + [(0, 1, 5, 4)] * (i == 0) + [(2, 3, 7, 6)] * (i == n - 1) + [(1, 2, 6, 5)] * (j == len(cuts) - 2) + [(3, 0, 4, 7)] * (j == 0)
+            q = [(3, 2, 1, 0)] if not ends else [(3, 2, 1, 0)] + [(0, 1, 5, 4)] * (i == 0) + [(2, 3, 7, 6)] * (i == n - 1) + [(1, 2, 6, 5)] * (j == len(cuts) - 2) + [(3, 0, 4, 7)] * (j == 0)
             F += [tuple(k + e for e in (f if along == 'x' else f[::-1])) for f in q]
     m.add(PLANK, V, F, tint=np.array(C), uv=U)
+    if not ends:                                                               # one strip round the rim stands for all their ends
+        lo = top - 0.02 - thick
+        r = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+        m.add(PLANK, [(x, y, z) for y in (top - 0.012, lo) for x, z in r], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], tint=np.asarray(tint, float) * 0.6, uv=[((x + z) / 2, 1 - (row + (0.1 if y > lo else 0.9)) / 10) for y in (top - 0.012, lo) for x, z in r])
     if top > 2:                                                                # somebody walks below
         v = [(x0, top - thick - 0.02, z0), (x1, top - thick - 0.02, z0), (x1, top - thick - 0.02, z1), (x0, top - thick - 0.02, z1)]
         m.add(PLANK, v, [(0, 1, 2, 3)], tint=np.asarray(tint, float) * 0.5, uv=[((p[0] if along == 'x' else p[2]) / 2, (p[2] if along == 'x' else p[0]) / 2) for p in v])
@@ -791,7 +795,7 @@ def screen(m, i):
             top = y1 - 0.12 * rnd(q, s, i['x'])
             c = np.array((0.9, 0.85, 0.76)) * (0.75 + 0.3 * rnd(q, s, 4))
             v = [(a, y0, z), (b, y0, z), (b, top, z), (a, top, z)]
-            mat = SAWALI if rnd(q, i['x']) < 0.75 else NIPA
+            mat = SAWALI if rnd(q, i['x']) < 0.75 or NIPA not in si.TILE else NIPA
             t = si.TILE[mat]
             m.add(mat, v, [(0, 1, 2, 3)[::s]], tint=np.array([c * 0.6, c * 0.6, c, c]), uv=[(p[0] / t + s, p[1] / t) for p in v])
         for y in (y0 + 0.3, (y0 + y1) / 2, y1 - 0.25):

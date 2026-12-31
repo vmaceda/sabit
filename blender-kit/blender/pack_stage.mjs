@@ -182,7 +182,7 @@ for (const p of stage.props) {
 // Coordinates run over many repeats of a texture. Shrunk to -1..1 they fit in 16 bits; the game's textures repeat UV_SPAN times to make up for it.
 const UV_SPAN = 32;
 /** Rounded a little for a location with more loose shapes than the rest: to 16 mm of a 1 m texture. */
-const COARSE = { abo: 16, laot: 16, palawan: 16, terraces: 16, megamall: 16, ali_mall: 16, glorietta: 16, mall_of_asia: 16 }[id] ?? 1;
+const COARSE = { abo: 16, laot: 16, palawan: 16, terraces: 16, treetops: 32, megamall: 16, ali_mall: 16, glorietta: 16, mall_of_asia: 16 }[id] ?? 1;
 for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
   const uv = p.getAttribute('TEXCOORD_0');
   if (!uv) continue;
@@ -209,7 +209,7 @@ for (const a of out.getRoot().listAccessors()) a.setBuffer(buffer);
 for (const b of out.getRoot().listBuffers()) if (b !== buffer) b.dispose();
 await out.transform(prune({ keepAttributes: true }), dedup({ keepUniqueNames: true }), weld());
 /** Drifts are finer than they need to be where they lie smooth. Their rims stay as they are, or the blocks would gape. */
-const SMOOTH = { abo: /^volcanic_ash$/, laot: /^water$/, palawan: /^(coral_sand|water)$/, terraces: /^trodden_earth$/ }[id];
+const SMOOTH = { abo: /^volcanic_ash$/, laot: /^water$/, palawan: /^(coral_sand|water)$/, terraces: /^trodden_earth$/, treetops: /^none$/ }[id];
 if (SMOOTH) {
   await MeshoptSimplifier.ready;
   /** Rock cut by the weather keeps more of its shape. */
@@ -220,7 +220,7 @@ if (SMOOTH) {
     const drift = SMOOTH.test(p.getMaterial().getName());
     if (c) {                                               // shades a little apart become the same: that packs far better
       const top = c.getNormalized() ? (c.getArray() instanceof Uint16Array ? 65535 : 255) : 1;
-      const steps = drift ? 32 : { laot: 17, palawan: 17 }[id] ?? 51;      // fewer shades where there are many loose boards and leaves: each has one of its own
+      const steps = drift ? 32 : { laot: 17, palawan: 17, treetops: 17 }[id] ?? 51;      // fewer shades where there are many loose boards and leaves: each has one of its own
       const shades = c.getArray().map((v) => { const q = Math.min(1, Math.round((v / top) * steps) / steps); return top === 1 ? q : Math.round(q * top); });
       c.setArray(shades);
     }

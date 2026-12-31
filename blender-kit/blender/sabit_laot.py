@@ -550,7 +550,7 @@ SHEET = dict(
     times=dict(sunrise='A low sun over calm water, long shadows of posts', squall='Rain, wind and lamps in the market'),
     layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32), ('crossing-b', -16, 64)],
     views=dict(wide=((-46, -54, 30), (0, 6, 2), 28), street=((-17.5, -22, 1.8), (-7, 14, 4.0), 22), market=((-14, -2, 1.8), (6, 1, 3.6), 22)),
-    close_time='sunrise', close=[
+    gain=dict(squall=1.7), ground_tint=(0.018, 0.10, 0.12), ground_y=SEA, close_time='sunrise', close=[
         ('Piles, weed and barnacles', (-9.0, 13.5, -1.2), (-4, 8, -1.6), 32), ('A house of nipa and woven bamboo', (-20.5, -3, 1.7), (-25, -6, 2.0), 28), ('Stalls below the gallery', (-10, 0, 1.7), (2, 7.5, 1.4), 30)],
 )
 

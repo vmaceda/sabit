@@ -147,7 +147,8 @@ PROPS = {
 }
 EYES = dict(landmark=[((-13.5, 1.7, -9.3), (3, 6.0, 1), 18), ((-1.5, 1.7, 0.5), (6, 7, -5), 16)])
 SHEET = dict(title='ALI MALL', under='Two times of day: a rainy noon, and a power cut.', times=dict(rainy_noon='Rain on the skylights, warm round lamps', power_cut='The lamps are out'),
-             layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32)], views={}, close_time='rainy_noon', close=[])
+             layout=[('landmark', 0, 0), ('straight-a', -16, 32), ('crossing-a', -16, -32), ('dense-b', 16, 32), ('plaza', 16, -32)], views=dict(wide=((-46, -54, 34), (0, 6, 4), 28), street=((-17.5, -22, 1.8), (-7, 14, 4.0), 22), hall=((-14, -2, 1.8), (6, 1, 4.0), 22)), gain=dict(), close_time='rainy_noon', close=[
+                 ('The spiral ramp', (-14, -6, 1.7), (4, 2, 3.0), 26), ('Shop fronts', (-12, 24, 1.7), (-24, 30, 2.4), 28), ('Terrazzo and tile', (-14, 36, 1.7), (-8, 20, 1.0), 30)])
 ml.setup(globals(), 'ali_mall')
 block, lights, stopper, prop, horizon = (globals()[k] for k in ('block', 'lights', 'stopper', 'prop', 'horizon'))
 

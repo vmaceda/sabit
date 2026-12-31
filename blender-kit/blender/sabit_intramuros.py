@@ -25,6 +25,7 @@ LIMIT = 25000                    # triangles in a block, seen from near
 TILE = {'adobe_block': 2.0, 'cobble_wet': 2.0, 'clay_roof_tile': 2.0, 'capiz_shell': 0.64, 'lime_plaster': 2.0, 'dark_timber': 2.0, 'rampart_grass': 2.0, 'leaf_cards': 1.0}
 ADOBE, PLASTER, TIMBER, SHELL, ROOF, COBBLE, GRASS, LEAF = 'adobe_block', 'lime_plaster', 'dark_timber', 'capiz_shell', 'clay_roof_tile', 'cobble_wet', 'rampart_grass', 'leaf_cards'
 METAL, CLOTH, GLOW, DARK, WATER, RUBBER, TOWER = 'metal', 'cloth', 'glow', 'dark', 'water', 'rubber', 'tower'
+PLAIN_FAR = False                                                             # True: what stands far away is hills or has windows of its own
 IRON = (0.022, 0.024, 0.026)
 CREAM = (0.80, 0.72, 0.55)
 I3 = np.eye(3)
@@ -422,7 +423,7 @@ def material(name):
     look = {METAL: (0.42, 1.0), CLOTH: (0.88, 0.0), DARK: (0.25, 0.0), WATER: (0.04, 0.0), RUBBER: (0.75, 0.0)}.get(name)
     if look:
         b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = look
-    if name == TOWER:
+    if name == TOWER and not PLAIN_FAR:
         # The modern city far away: floors and windows from position alone.
         g = sk.Graph(t)
         geo = g.node('ShaderNodeNewGeometry')
