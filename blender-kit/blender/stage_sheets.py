@@ -219,9 +219,10 @@ def sheets(folder):
             d.rectangle((x, 150, x + 34, 170), fill=c)
             d.text((x + 46, 142), k.capitalize(), fill=grey, font=font(28))
             x += 420
+        n = 4 if len(items) <= 12 else 5                                     # three rows fit the page
         for q, i in enumerate(items):
             f = facts(i['name'])
-            card(im, d, (88 + q % 4 * 923, 212 + q // 4 * 632, 895, 606), os.path.join(folder, i['name'] + '.jpg'), i['name'].replace('_', ' ').capitalize(), '{:.2f} x {:.2f} x {:.2f} m, {} triangles'.format(*f['size'], f['triangles']), color[i['use']])
+            card(im, d, (88 + q % n * (3692 // n), 212 + q // n * 632, 3692 // n - 28, 606), os.path.join(folder, i['name'] + '.jpg'), i['name'].replace('_', ' ').capitalize(), '{:.2f} x {:.2f} x {:.2f} m, {} triangles'.format(*f['size'], f['triangles']), color.get(i['use'], color['hanging or plant']))
         im.save(os.path.join(STAGE, 'prop_sheet.jpg'), quality=93, subsampling=0)
     if all(have(f'close_{q}') for q in range(len(S['close']))):
         im, d = page(f"{S['title']}: ENVIRONMENT", S['under'])
