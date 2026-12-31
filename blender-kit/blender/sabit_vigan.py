@@ -477,7 +477,7 @@ def _vigan_roof(m, i, bounds=None, lean=False):
             (sx * wall_end, 0, wall_half),
             (sx * wall_end, h, 0),
         ]
-        face = (0, 1, 2) if sx > 0 else (2, 1, 0)
+        face = (2, 1, 0) if sx > 0 else (0, 1, 2)
         m.add(WHITEWASH, v_tri, [face], at, turn, gable_tint)
         # Narra collar tie-beam & louvered attic vent on gable triangle
         if h > 1.2 and not lean:

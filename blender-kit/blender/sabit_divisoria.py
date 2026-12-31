@@ -647,6 +647,11 @@ def house(m, low, high, front, tarp, name, boxes, limit):
         F = Face(whole, k, limit, away)
         m.push(*F.at, F.yaw)
         panels(m, F, CORRUGATED, 4.0, top, paint, seed=seed)
+        if abs(F.at[0]) > limit[0] - 0.3 and F.n[0] or abs(F.at[2]) > limit[1] - 0.3 and F.n[1]:
+            # The next block starts here. Its houses may be lower, and whoever stands on them would look into a hollow one.
+            B = Face(whole, k, (999, 999), away)
+            panels(m, B, CONCRETE, 0.0, 4.0, wall * 0.8, wide=16, high=4, seed=seed)
+            panels(m, B, CORRUGATED, 4.0, top, paint * 0.9, wide=6, high=9, seed=seed)
         if k == side:
             n = max(1, round(F.w / 2.55))
             bw, pillar = F.w / n, 0.34
