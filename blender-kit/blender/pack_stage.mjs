@@ -97,6 +97,45 @@ function pitched(rows, perches) {
   });
 }
 
+/** Gables of the houses on stilts, as the plan has them: middle, half sizes, yaw. */
+const GABLES = { laot: 1, palawan: 1, terraces: 1 }[id] ? Object.fromEntries(JSON.parse(readFileSync(path.join(kit, 'blockout', 'modules.json'), 'utf8')).modules.map((m) => [m.name, m.items.filter((i) => i.shape === 'prism')])) : {};
+
+/** Their solids are plain boxes in the kit. Here each becomes two slopes over a core, with a lookout astride the best two ridges and something to hook on to at the ends. */
+function gabled(name, rows, marks, low) {
+  const roofs = [];
+  const out = rows.flatMap((row) => {
+    const [surface, , x, y, z, hx, hy, hz, yaw] = row;
+    const g = (GABLES[name] ?? []).find((i) => Math.hypot(i.x - x, i.z - z) < 0.05 && Math.abs(i.y - y) < 0.6 );
+    if (!g || hy < 0.4) return [row];
+    // The ridge runs along the prism's own x.
+    const [half, long, up, base] = [g.d / 2, g.w / 2, g.h, g.y - g.h / 2];
+    const [c, s] = [Math.cos(g.yaw), Math.sin(g.yaw)];
+    /** Along the ridge, up, and down the slope. */
+    const at = (a, h, b) => [r3(g.x + a * c + b * s), r3(base + h), r3(g.z - a * s + b * c)];
+    roofs.push({ at, up, long, size: half * long });
+    const slope = Math.atan2(up, half);
+    return [[surface, 0, ...at(0, up * 0.3, 0), r3(long * 0.94), r3(up * 0.3), r3(half * 0.55), r3(g.yaw), 0, 0],
+      ...[-1, 1].map((k) => [surface, 0, ...at(0, up * 0.5 - 0.02, k * half * 0.5), r3(long), 0.08, r3(Math.hypot(half, up) / 2), r3(g.yaw), r3(k * slope), 0])];
+  });
+  if (low) for (const r of roofs) (marks.HOOK ??= []).push(...[-1, 1].map((k) => r.at(k * r.long * 0.9, r.up + 0.05, 0)));
+  roofs.sort((a, b) => b.size - a.size);
+  return { rows: out, perches: roofs.slice(0, 2).map((r) => r.at(0, r.up + 0.12, 0)) };
+}
+
+/** Something to hook on to near the top of every crag, on the side of the street. */
+function crags(rows, marks) {
+  const inside = ([x, y, z]) => rows.some(([, , a, b, c, hx, hy, hz, yaw]) => {
+    const [dx, dz] = [x - a, z - c];
+    return Math.abs(y - b) < hy && Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < hx && Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < hz;
+  });
+  for (const [surface, , x, y, z, hx, hy, hz, yaw, rx, rz] of rows) {
+    if (surface !== 'concrete' || rx || rz || y + hy < 7 || hx > 7 || hz > 7) continue;
+    const spots = [[1, 0, hx], [-1, 0, hx], [0, 1, hz], [0, -1, hz]].map(([a, b, h]) => [r3(x + (a * Math.cos(yaw) + b * Math.sin(yaw)) * (h + 0.2)), r3(y + hy - 0.4), r3(z + (-a * Math.sin(yaw) + b * Math.cos(yaw)) * (h + 0.2))]);
+    const open = spots.filter((p) => !inside(p) && Math.abs(p[2]) < 15.8 && (Math.abs(p[0]) < 15.8 || Math.abs(x) > 16)).sort((p, q) => Math.hypot(p[0], p[2]) - Math.hypot(q[0], q[2]))[0];
+    if (open) (marks.HOOK ??= []).push(open);
+  }
+}
+
 /** These were blown up lying along x with the nose at -x. In the game a vehicle points along +z. */
 const ALONG_X = ['supply_truck', 'tour_van', 'delivery_truck', 'canal_barge', 'bus', 'gas_tank_trailer'];
 const quarter = (m) => m.map((v, i) => (i % 4 === 0 ? m[i + 2] : i % 4 === 2 ? -m[i - 2] : v));
@@ -122,7 +161,10 @@ const data = { modules: {}, pieces: {}, props: {}, vehicles: (stage.vehicles ?? 
 for (const m of ONLY ? [] : stage.modules) {
   const { solids, marks } = await take(m.file, m.name, m.role === 'edge' ? [1, 2] : [0, 1, 2]);
   const perches = marks.PERCH ?? [];
-  const shapes = pitched(solids, m.role === 'edge' || m.role === 'base' ? [] : perches);
+  const { rows, perches: ridges } = gabled(m.name, solids, marks, id === 'laot' && m.role !== 'edge');
+  if (m.role !== 'edge' && m.role !== 'base') perches.push(...ridges);
+  if (id === 'palawan' && m.role !== 'edge') crags(solids, marks);
+  const shapes = pitched(rows, m.role === 'edge' || m.role === 'base' ? [] : perches);
   data.modules[m.name] = {
     role: m.role, sides: SIDES.map((s) => m.sockets[s]), weight: m.often.weight ?? 1, solids: shapes,
     hooks: marks.HOOK ?? [], perches, covers: marks.COVER ?? [], spawns: marks.SPAWN ?? [], lights: marks.LIGHT ?? [],
@@ -140,7 +182,7 @@ for (const p of stage.props) {
 // Coordinates run over many repeats of a texture. Shrunk to -1..1 they fit in 16 bits; the game's textures repeat UV_SPAN times to make up for it.
 const UV_SPAN = 32;
 /** Rounded a little for a location with more loose shapes than the rest: to 16 mm of a 1 m texture. */
-const COARSE = { abo: 16 }[id] ?? 1;
+const COARSE = { abo: 16, laot: 16, palawan: 16, terraces: 16 }[id] ?? 1;
 for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
   const uv = p.getAttribute('TEXCOORD_0');
   if (!uv) continue;
@@ -159,28 +201,31 @@ for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitiv
   p.setAttribute('TEXCOORD_0', out.createAccessor().setType('VEC2').setArray(b).setNormalized(true).setBuffer(buffer));
 }
 /** Laid on straight from the sides and from above: the game works these out from where a point is (`PLACED` in StageModels.ts). */
-const PLACED = { abo: /^(volcanic_ash|lava_rock|scorched_plaster|adobe_block|viaduct_concrete)$/ }[id];
+const PLACED = { abo: /^(volcanic_ash|lava_rock|scorched_plaster|adobe_block|viaduct_concrete)$/, palawan: /^(karst_limestone|coral_sand)$/, terraces: /^(trodden_earth|karst_limestone)$/ }[id];
 if (PLACED) for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) if (PLACED.test(p.getMaterial().getName())) p.setAttribute('TEXCOORD_0', null);
 for (const e of out.getRoot().listExtensionsUsed()) e.dispose();
 for (const a of out.getRoot().listAccessors()) a.setBuffer(buffer);
 for (const b of out.getRoot().listBuffers()) if (b !== buffer) b.dispose();
 await out.transform(prune({ keepAttributes: true }), dedup({ keepUniqueNames: true }), weld());
 /** Drifts are finer than they need to be where they lie smooth. Their rims stay as they are, or the blocks would gape. */
-const SMOOTH = { abo: /^volcanic_ash$/ }[id];
+const SMOOTH = { abo: /^volcanic_ash$/, laot: /^water$/, palawan: /^(coral_sand|water)$/, terraces: /^trodden_earth$/ }[id];
 if (SMOOTH) {
   await MeshoptSimplifier.ready;
+  /** Rock cut by the weather keeps more of its shape. */
+  const ROCK = { palawan: /^karst_limestone$/ }[id];
   for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
     const c = p.getAttribute('COLOR_0');
+    const rock = ROCK?.test(p.getMaterial().getName());
     const drift = SMOOTH.test(p.getMaterial().getName());
     if (c) {                                               // shades a little apart become the same: that packs far better
       const top = c.getNormalized() ? (c.getArray() instanceof Uint16Array ? 65535 : 255) : 1;
-      const steps = drift ? 32 : 51;
+      const steps = drift ? 32 : { laot: 17, palawan: 17 }[id] ?? 51;      // fewer shades where there are many loose boards and leaves: each has one of its own
       const shades = c.getArray().map((v) => { const q = Math.min(1, Math.round((v / top) * steps) / steps); return top === 1 ? q : Math.round(q * top); });
       c.setArray(shades);
     }
-    if (!drift) continue;
+    if (!drift && !rock) continue;
     const index = p.getIndices();
-    const [few] = MeshoptSimplifier.simplify(Uint32Array.from(index.getArray()), Float32Array.from(p.getAttribute('POSITION').getArray()), 3, Math.floor(index.getCount() * 0.25 / 3) * 3, 0.035, ['LockBorder', 'ErrorAbsolute']);
+    const [few] = MeshoptSimplifier.simplify(Uint32Array.from(index.getArray()), Float32Array.from(p.getAttribute('POSITION').getArray()), 3, Math.floor(index.getCount() * (rock ? 0.5 : 0.25) / 3) * 3, rock ? 0.06 : 0.035, ['LockBorder', 'ErrorAbsolute']);
     index.setArray(few);
   }
 }
