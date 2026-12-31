@@ -98,9 +98,9 @@ Attach `parallax_vehicle_blast/composite.jpg` and `parallax_vehicle_blast/03_fir
 Key out the blue and save it as a PNG with alpha under the same file name.
 
 ### A17. Photoreal armour plate and carrier
-Attach: `loot/armor_sheet.jpg`, `loot/plate_carrier_loading.png`, `textures/boards/plate_ceramic_board.jpg`.
+Attach: `loot/armor_sheet.jpg`, `loot/plate_carrier_loading.png`, `textures/boards/cordura_weave_board.jpg`.
 
-> Product photograph of the plate carrier and ceramic plate in the attached sheet, on a plain cloth torso. Keep the exact shapes: shooter-cut plate, three magazine pouches, four webbing straps at the waist, violet markers on the plate rim and pouch tabs. Coarse nylon weave with dust in the seams, sewn webbing, chipped glaze showing pale ceramic. 85 mm lens, soft key light from the left, warm rim light. Do not add logos, flags or other text.
+> Product photograph of the plate carrier and hard armour plate in the attached sheet, on a plain cloth torso. Keep the exact shapes: shooter-cut plate, three magazine pouches, four webbing straps at the waist, a pull loop and a printed label on the body side. Ranger-green nylon weave, darker in the folds, sewn webbing with visible bar tacks, black ladder-lock buckles. The plate has a matte graphite spray coating with a fine pebble, rubbed grey at the edges. Nothing glows. 85 mm lens, soft key light from the left, warm rim light. Do not add logos, flags or other text.
 
 ### A18. Armour equip, one frame
 Attach: `loot/stages/equip_04.jpg`, `depth/armor_equip_depth.jpg`.
@@ -112,7 +112,7 @@ Use any file in `loot/stages/`. For a sequence, do the first frame, then attach 
 ### A19. Loot on the ground
 Attach: `loot/loot_in_scene.jpg`, `depth/loot_in_scene_depth.jpg`, and one of `loot/armor_drop_close.jpg`, `grenade_drop_close.jpg` or `ammo_drop_close.jpg`.
 
-> Repaint the attached scene as a film still. Keep every object in place. Flood water two centimetres deep with ring waves around the dropped items, low sun through haze, wet reflections. Keep the thin glowing ring around each item: violet for armour, orange for grenades, blue for ammunition. The fallen fighters are fully armoured and lie still. No blood.
+> Repaint the attached scene as a film still. Keep every object in place. Flood water two centimetres deep with ring waves around the dropped items, low sun through haze, wet reflections. Keep the thin glowing ring around each item: off-white for armour, orange for grenades, blue for ammunition. The fallen fighters are fully armoured and lie still. No blood.
 
 ### A20. Loot texture variants
 Attach one board: `plate_ceramic`, `cordura_weave`, `molle_webbing`, `ammo_can_paint` or `cartridge_brass`.
