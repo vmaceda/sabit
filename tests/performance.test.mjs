@@ -255,3 +255,36 @@ test('street surfaces are finished pictures, and weathering is left out on phone
   assert.match(settings, /low: \{[^}]*weathering: false/);
   assert.match(settings, /high: \{[^}]*weathering: true/);
 });
+
+test('surface shaders read picture coordinates only where there is a picture', () => {
+  const code = fs.readFileSync(path.join(root, 'src', 'world', 'Surface.ts'), 'utf8').split('\n');
+  const open = [];
+  code.forEach((line, i) => {
+    if (/#if/.test(line)) open.push(line.trim());
+    else if (/#else/.test(line)) open.push(`not ${open.pop()}`);
+    else if (/#endif/.test(line)) open.pop();
+    else if (/vMapUv/.test(line) && !/^\s*(\/\/|\*)/.test(line)) assert.ok(open.includes('#ifdef USE_MAP') || /#define/.test(line) && open.includes('#ifdef USE_MAP'), `line ${i + 1} uses vMapUv without USE_MAP`);
+  });
+});
+
+test('fighters: a light body for everyone and a full one for close views, part for part', () => {
+  const read = (file) => {
+    const b = fs.readFileSync(path.join(root, 'src', 'assets', file));
+    const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
+    return new Map(j.nodes.filter((n) => n.mesh !== undefined).map((n) => {
+      const p = j.meshes[n.mesh].primitives[0];
+      return [n.name, { tris: j.accessors[p.indices].count / 3, box: j.accessors[p.attributes.POSITION], uv: 'TEXCOORD_0' in p.attributes }];
+    }));
+  };
+  const light = read('fighters.glb'), near = read('fighters_near.glb');
+  for (const kind of ['enforcer', 'marksman', 'raider']) {
+    const parts = ['torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR'].map((j) => `${kind}_${j}`);
+    const sum = (m) => parts.reduce((n, p) => n + m.get(p).tris, 0);
+    assert.ok(sum(light) < 6500, `${kind}: ${sum(light)} triangles is too much for a phone`);
+    assert.ok(sum(near) < 18000 && sum(near) > 2 * sum(light), `${kind}: ${sum(near)} triangles up close`);
+    for (const p of parts) {
+      assert.ok(light.get(p).uv && near.get(p).uv, `${p} has UVs`);
+      for (const end of ['min', 'max']) light.get(p).box[end].forEach((v, i) => assert.ok(Math.abs(v - near.get(p).box[end][i]) < 0.03, `${p} is the same size in both`));
+    }
+  }
+});

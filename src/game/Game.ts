@@ -145,6 +145,7 @@ export class Game {
     this.grenades = new GrenadeSystem(physics, this.engine, this.input, this.player, this.weapons, this.fx);
     this.armor = new ArmorSystem(this.engine, this.input, this.player, this.weapons);
     this.bots = new BotManager(physics, this.events, this.district, this.player, this.projectiles, this.fx);
+    this.bots.shrink = () => (this.settings.preset.weathering ? this.weapons.shrink : Infinity);
     this.pickups = new Pickups(physics);
     this.accolades = new Accolades(this.events);
 

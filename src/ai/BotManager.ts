@@ -176,6 +176,9 @@ export class BotManager {
   private readonly laserMat = new MeshBasicMaterial({ color: new Color(5, 0.25, 0.15), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false });
   private readonly laserGeo: CylinderGeometry;
 
+  /** How many times smaller than life things look to the player. 1 is the bare eye; Infinity asks for no close views at all. */
+  shrink: () => number = () => 1;
+
   constructor(
     private readonly physics: Physics,
     private readonly events: EventBus,
@@ -341,10 +344,12 @@ export class BotManager {
 
   render(dt: number, alpha: number): void {
     const p = new Vector3();
+    const [eye, shrink] = [this.player.eyePosition, this.shrink()];
     for (const b of this.bots) {
       p.lerpVectors(b.prev, b.pos, alpha);
       b.model.root.position.copy(p);
       b.model.root.rotation.y = b.yaw;
+      b.model.look(p.distanceTo(eye) * shrink);
       const s = Math.sin(b.yaw);
       const c = Math.cos(b.yaw);
       const target = b.kind === 'marksman' ? b.aim : b.lastSeen;

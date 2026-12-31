@@ -299,6 +299,13 @@ export class WeaponSystem {
     return p.set(p.x * k, p.y * k, p.z).applyMatrix4(this.engine.camera.matrixWorld);
   }
 
+  /** How much smaller things look than to a wide open eye, through the scope if one is up. */
+  get shrink(): number {
+    // The glass fills about half the height of the screen.
+    const fov = this.model.lens && this.ads > 0.5 ? SCOPE_FOV * 2 : this.engine.camera.fov;
+    return Math.tan((fov * Math.PI) / 360) / Math.tan((75 * Math.PI) / 360);
+  }
+
   private get fovRatio(): number {
     return Math.tan((this.engine.camera.fov * Math.PI) / 360) / Math.tan((this.engine.viewCamera.fov * Math.PI) / 360);
   }

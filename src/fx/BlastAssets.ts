@@ -31,6 +31,7 @@ import fighterRaiderBaseUrl from '../assets/fighter_raider_base.webp?url';
 import fighterRaiderNormalUrl from '../assets/fighter_raider_normal.webp?url';
 import fighterRaiderOrmUrl from '../assets/fighter_raider_orm.webp?url';
 import fightersUrl from '../assets/fighters.glb?url';
+import fightersNearUrl from '../assets/fighters_near.glb?url';
 import grenadesUrl from '../assets/grenades.glb?url';
 import grenadesBaseUrl from '../assets/grenades_base.webp?url';
 import grenadesNormalUrl from '../assets/grenades_normal.webp?url';
@@ -387,6 +388,19 @@ function soiled(g: BufferGeometry, joint: string): BufferGeometry {
 }
 
 const fighterGeos = new Map<string, { body: BufferGeometry; glow: BufferGeometry | null }>();
+let nearFighters: Group | null = null;
+let fetching: Promise<void> | null = null;
+/** Fetches the rounder bodies for close views. Not part of the start: until they are here, the plain ones stand in. */
+export function loadNearFighters(): Promise<void> {
+  return (fetching ??= new GLTFLoader().loadAsync(fightersNearUrl).then((g) => { nearFighters = g.scene; }));
+}
+
+/** The rounder body of one part, made to be worn with the same pictures. Null while it is still on its way. */
+export function fighterNearGeometry(kind: FighterKind, joint: string): BufferGeometry | null {
+  const mesh = nearFighters?.getObjectByName(`${kind}_${joint}`);
+  return mesh instanceof Mesh ? soiled(floats(mesh.geometry as BufferGeometry), joint) : null;
+}
+
 /** Jointed body and optional emissive visor/light geometry from `fighters.glb`. */
 export function fighterJointGeometry(kind: FighterKind, joint: string): { body: BufferGeometry; glow: BufferGeometry | null } {
   const key = `${kind}_${joint}`;

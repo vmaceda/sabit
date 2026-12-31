@@ -3,7 +3,7 @@ import { type BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshStandardMat
 import type { SurfaceKind } from '../core/EventBus';
 import { Layer, type Physics, groups } from '../core/Physics';
 import { clamp, rand } from '../core/math';
-import { fighterJointGeometry, fighterMaterial, gearMaterial, launcherPair } from '../fx/BlastAssets';
+import { fighterJointGeometry, fighterMaterial, fighterNearGeometry, gearMaterial, launcherPair, loadNearFighters } from '../fx/BlastAssets';
 import type { Death, Gore } from '../fx/Gore';
 import { TEAMS } from '../game/Match';
 import { clothe } from '../world/Surface';
@@ -108,28 +108,47 @@ const HOLD: Record<BotKind, { grip: Vector3; fore: Vector3; butt: number }> = {
   raider: { grip: v(0.012, -0.05, 0.02), fore: v(-0.01, -0.03, -0.16), butt: 0.18 },
 };
 
-const split = new Map<string, { upper: BufferGeometry; lower: BufferGeometry }>();
-const balls = new Map<string, BufferGeometry>();
-/** Fills the inside of a bend: hip, knee and ankle. */
-function ball(kind: BotKind, name: JointName, body: BufferGeometry): BufferGeometry | null {
-  if (!name.startsWith('leg') && !name.startsWith('shin')) return null;
+/** One piece of a fighter in one level of detail. `low` is the part below a joint the model came without. */
+interface Piece { body: BufferGeometry; low: BufferGeometry | null; ball: BufferGeometry | null }
+
+/** Splits a part where it has to bend, and fills the inside of the bend: hip, knee and ankle. */
+function piece(name: JointName, body: BufferGeometry): Piece {
+  const ball = name.startsWith('leg') ? filler(body, v(0, -0.2, 0.12), 0.1, 1.45) : name.startsWith('shin') ? filler(body, v(0, -0.12, 0.12), 0.066, 1.1) : null;
+  if (name !== 'torso' && !name.startsWith('shin')) return { body, low: null, ball };
+  const { upper, lower } = name === 'torso' ? cut(body, WAIST, 0.035, (x, z) => Math.abs(x) < 0.235 && z > -0.2 && z < 0.165) : cut(body, ANKLE.y + 0.03, 0.02, () => true);
+  return { body: upper, low: lower, ball };
+}
+
+const plain = new Map<string, Piece>();
+function plainPiece(kind: BotKind, name: JointName): Piece {
   const key = `${kind}${name}`;
-  let hit = balls.get(key);
-  if (!hit) {
-    hit = name.startsWith('leg') ? filler(body, v(0, -0.2, 0.12), 0.1, 1.45) : filler(body, v(0, -0.12, 0.12), 0.066, 1.1);
-    balls.set(key, hit);
-  }
+  let hit = plain.get(key);
+  if (!hit) plain.set(key, (hit = piece(name, fighterJointGeometry(kind, name).body)));
   return hit;
 }
-/** The part above and below a joint the model came without. */
-function parts(kind: BotKind, name: JointName, body: BufferGeometry): { upper: BufferGeometry; lower: BufferGeometry } {
-  const key = `${kind}${name}`;
-  let hit = split.get(key);
-  if (!hit) {
-    hit = name === 'torso' ? cut(body, WAIST, 0.035, (x, z) => Math.abs(x) < 0.235 && z > -0.2 && z < 0.165) : cut(body, ANKLE.y + 0.03, 0.02, () => true);
-    split.set(key, hit);
-  }
-  return hit;
+
+/** The rounder bodies, once they have been fetched and cut. */
+const round = new Map<BufferGeometry, BufferGeometry>();
+let asked = false;
+/** Fetches them and gets them ready one part at a time, so no frame has to wait. */
+function fetchRound(): void {
+  if (asked) return;
+  asked = true;
+  loadNearFighters().then(async () => {
+    for (const kind of KINDS) {
+      const made: [BufferGeometry, BufferGeometry][] = [];
+      for (const name of JOINT_NAMES) {
+        await new Promise((next) => { setTimeout(next, 30); });
+        const near = fighterNearGeometry(kind, name);
+        if (!near) continue;
+        const from = plainPiece(kind, name);
+        const to = piece(name, near);
+        made.push([from.body, to.body]);
+        if (from.low && to.low) made.push([from.low, to.low]);
+      }
+      for (const [from, to] of made) round.set(from, to);
+    }
+  }).catch(() => { /* The plain bodies stay. */ });
 }
 
 export class BotModel {
@@ -138,6 +157,9 @@ export class BotModel {
   readonly weapon: Mesh;
   private readonly gait: BotGait;
   private readonly pelvis = new Group();
+  /** Every piece that has a rounder version, with its plain geometry. */
+  private readonly pieces: { mesh: Mesh; plain: BufferGeometry }[] = [];
+  private near = false;
 
   constructor(readonly kind: BotKind, look?: TeamLook) {
     const mat = fighterMaterial(kind, look?.color);
@@ -146,6 +168,7 @@ export class BotModel {
     const solid = (g: BufferGeometry): Mesh => {
       const m = new Mesh(g, mat);
       m.castShadow = m.receiveShadow = true;
+      this.pieces.push({ mesh: m, plain: g });
       return m;
     };
     for (const name of JOINT_NAMES) {
@@ -154,15 +177,15 @@ export class BotModel {
       node.position.copy(def.at);
       const part = fighterJointGeometry(kind, name);
       const foot = name === 'shinL' ? toes[0] : name === 'shinR' ? toes[1] : null;
-      if (name === 'torso' || foot) {
-        const { upper, lower } = parts(kind, name, part.body);
+      const { body, low: lower, ball: fill } = plainPiece(kind, name);
+      node.add(solid(body));
+      if (lower) {
         const low = solid(lower);
         const joint = foot ?? pelvis;
         if (foot) { joint.position.copy(ANKLE); low.position.copy(ANKLE).negate(); }
         joint.add(low);
-        node.add(solid(upper), joint);
-      } else node.add(solid(part.body));
-      const fill = ball(kind, name, part.body);
+        node.add(joint);
+      }
       if (fill) node.add(solid(fill));
       if (part.glow) node.add(new Mesh(part.glow, visorMaterials[kind]));
       (def.parent ? this.nodes[def.parent] : this.root).add(node);
@@ -183,6 +206,18 @@ export class BotModel {
     this.weapon.castShadow = true;
     this.nodes.torso.add(this.weapon);
     this.gait = new BotGait(this.root, this.nodes, pelvis, toes, this.weapon, HOLD[kind], rand(0, 6));
+  }
+
+  /** Rounder bodies for a fighter near enough to tell, `seen` metres away through whatever the player looks through. */
+  look(seen: number): void {
+    // A little slack, or a fighter on the line would flicker.
+    const near = seen < (this.near ? 17 : 14);
+    if (near) fetchRound();
+    if (near === this.near) return;
+    const torso = this.pieces[0]!.plain;
+    if (near && !round.has(torso)) return;
+    this.near = near;
+    for (const p of this.pieces) p.mesh.geometry = (near && round.get(p.plain)) || p.plain;
   }
 
   static materials(): MeshStandardMaterial[] {
