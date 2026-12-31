@@ -59,7 +59,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 16,
    "max_triangles": 25000
   },
   {
@@ -77,7 +77,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 11,
+   "hooks": 20,
    "max_triangles": 25000
   },
   {
@@ -95,7 +95,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 11,
+   "hooks": 20,
    "max_triangles": 25000
   },
   {
@@ -113,7 +113,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 7,
+   "hooks": 13,
    "max_triangles": 25000
   },
   {
@@ -131,7 +131,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 7,
+   "hooks": 13,
    "max_triangles": 25000
   },
   {
@@ -149,7 +149,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 14,
    "max_triangles": 25000
   },
   {
@@ -167,7 +167,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 14,
    "max_triangles": 25000
   },
   {
@@ -185,7 +185,7 @@
     "road"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 10,
    "max_triangles": 25000
   },
   {
@@ -203,7 +203,7 @@
     "road"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 10,
    "max_triangles": 25000
   },
   {
@@ -221,7 +221,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 10,
+   "hooks": 18,
    "max_triangles": 25000
   },
   {
@@ -239,7 +239,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 9,
+   "hooks": 18,
    "max_triangles": 25000
   },
   {
@@ -257,7 +257,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 16,
    "max_triangles": 25000
   },
   {
@@ -275,7 +275,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 8,
+   "hooks": 14,
    "max_triangles": 25000
   },
   {
@@ -293,7 +293,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 17,
+   "hooks": 26,
    "max_triangles": 25000
   },
   {

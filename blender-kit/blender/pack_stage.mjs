@@ -186,14 +186,14 @@ const COARSE = { abo: 16, laot: 16, palawan: 16, terraces: 16, treetops: 32, meg
 for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
   const uv = p.getAttribute('TEXCOORD_0');
   if (!uv) continue;
-  if (/^(metal|paint|glow|glow_red|lava|dark|rubber|cloth|clay|tower|water|car_paint|chrome|car_glass|lit|glass)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
+  if (/^(metal|paint|glow|glow_red|lava|dark|rubber|cloth|clay|tower|water|car_paint|chrome|car_glass|lit|glass|tank_water)$/.test(p.getMaterial().getName())) { p.setAttribute('TEXCOORD_0', null); continue; }
   const a = uv.getArray();
   // Whole repeats can go: only the fraction shows.
   const low = [Math.floor(uv.getMinNormalized([])[0]), Math.floor(uv.getMinNormalized([])[1])];
   const high = uv.getMaxNormalized([]);
-  const mid = p.getMaterial().getName() === 'laundry' ? [0, 0] : [0, 1].map((k) => Math.round((low[k] + high[k]) / 2));      // washing: numbers for the wind, not a picture
+  const mid = /^(laundry|fish)$/.test(p.getMaterial().getName()) ? [0, 0] : [0, 1].map((k) => Math.round((low[k] + high[k]) / 2));      // washing: numbers for the wind, not a picture
   const b = new Int16Array(a.length);
-  const step = p.getMaterial().getName() === 'mall_shops' || p.getMaterial().getName() === 'laundry' ? 1 : COARSE;       // a picture must not slide
+  const step = /^(mall_shops|laundry|fish)$/.test(p.getMaterial().getName()) ? 1 : COARSE;       // a picture must not slide, nor a fish off its round
   for (let i = 0; i < a.length; i++) {
     const v = (a[i] - mid[i % 2]) / UV_SPAN;
     if (Math.abs(v) > 1) throw new Error(`${mesh.getName()}: texture runs over more than ${UV_SPAN * 2} repeats`);

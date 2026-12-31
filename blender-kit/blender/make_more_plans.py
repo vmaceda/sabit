@@ -36,6 +36,7 @@ def ring(b, mat, cx, cz, r0, r1, y0, y1, n=16, solid='concrete', gaps=()):
 # ------------------------------------------------------------------ malls
 class Mall(Place):
     """Halls 12 m wide between shops on several floors, with galleries over the shop fronts and a glass roof."""
+    wall_hooks, beams = False, 1.5
     storey, floors, roofed = 4.5, 3, True
     ground, kerb, mast = 'terrazzo', 'terrazzo', 'steel'
     wall = 'mall_wall'
@@ -89,6 +90,9 @@ class Mall(Place):
             fx, fz, dx, dz = front(p, 2.4)
             for k in range(1, s.floors):
                 b.hook(fx, k * s.storey - 0.4, fz)
+            if s.wall_hooks:                                    # two floors only: the rest go high on the wall above the gallery
+                fx, fz, dx, dz = front(p, 0.3)
+                b.hook(fx, s.top - 0.4, fz)
             fx, fz, dx, dz = front(p, 1.0)
             b.perch(fx, (s.floors - 1) * s.storey, fz)
 
@@ -102,7 +106,7 @@ class Mall(Place):
     def dress(s, b, sides):
         super().dress(b, sides)
         for x, z in ((0, -9), (0, 9)) if s.roofed else ():
-            b.hook(x, s.top + 1.5, z)
+            b.hook(x, s.top + s.beams, z)
 
     def start(s, b, name):
         if name in ('straight-a', 'straight-b', 'crossing-a', 'crossing-b', 'tee-a', 'tee-b'):
@@ -332,6 +336,7 @@ class AliMall(Mall):
 
 class OceanPark(Mall):
     name, title, floors = 'ocean_park', 'Manila Ocean Park', 2
+    wall_hooks, beams = True, 1.72
     storey = 4.8
     ground, kerb, wall, glass = 'aquarium_floor', 'aquarium_floor', 'aquarium_wall', 'tank_glass'
     colors = dict(aquarium_floor='#3f4a55', aquarium_wall='#24323f', tank_glass='#2f86a8', glass_roof='#27414f', steel='#5f6f78', gallery='#46525c', rail_glass='#5f9ab0', sign='#58b0c8', tank_water='#1c6f96', planter='#4d5a50', coral='#c07a64', jelly='#9a6fd0', rock='#5d6a6c')
