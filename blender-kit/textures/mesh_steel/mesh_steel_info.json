@@ -1,0 +1,7 @@
+{
+ "name": "mesh_steel",
+ "tile_m": 1.0,
+ "height_m": 0.006,
+ "mid": 0.2416,
+ "note": "Diamond steel enclosure mesh"
+}
