@@ -84,6 +84,7 @@ export class WeaponSystem {
   private kickRot = 0;
   private cycle = 0;
   private readonly sway = new Vector2();
+  private flyPose = 0;
   private flourish = 0;
   private melee = 0;
   private meleeHit = false;
@@ -448,6 +449,10 @@ export class WeaponSystem {
     const speed = Math.hypot(player.velocity.x, player.velocity.z);
     const running = player.sprinting && player.grounded && !input.held('fire') && this.reloading <= 0 && this.ads < 0.1;
     this.sprintPose = damp(this.sprintPose, running ? 1 : 0, 9, dt);
+    // On the lines the gun trails low beside the hip; firing or aiming brings it straight back up.
+    const calm = !input.held('fire') && this.reloading <= 0 && !this.swapTo && this.ads < 0.1 && !this.offhand;
+    const flying = calm ? player.hang * clamp((player.speed - 6) / 12, 0, 1) : 0;
+    this.flyPose = damp(this.flyPose, flying, flying < this.flyPose && !calm ? 24 : 7, dt);
 
     const a = smoothstep(0, 1, this.ads);
     const free = 1 - a * 0.92;
@@ -468,6 +473,14 @@ export class WeaponSystem {
     ry += 0.62 * this.sprintPose;
     rx -= 0.18 * this.sprintPose;
     rz += 0.12 * this.sprintPose;
+
+    const f = this.flyPose;
+    p.x += 0.035 * f - player.bank * 0.03 * free;
+    p.y -= 0.05 * f + player.tug * 0.03 * free;
+    p.z += 0.05 * f + player.tug * 0.045 * free;
+    rx -= 0.2 * f - Math.sin(t * 9) * 0.006 * f;
+    ry += 0.3 * f;
+    rz -= 0.42 * f - player.bank * 0.22 * free;
 
     if (this.swapTo) {
       const k = 1 - Math.abs(this.swapT * 2 - 1);

@@ -525,6 +525,7 @@ export class Game {
       engine.camera.updateMatrixWorld();
       this.launchers.update(playing ? dt : 0, this.weapons.ads);
       if (playing) this.zip.update(dt, player, engine.camera);
+      if (playing) this.flight(dt * focus.playerScale);
       if (this.state !== 'paused') {
         if (playing) {
           this.armor.update(dt * focus.playerScale);
@@ -866,6 +867,22 @@ export class Game {
     let roll = Math.random() * table.reduce((n, [, w]) => n + w, 0);
     for (const [k, w] of table) if ((roll -= w) < 0) return k;
     return 'ammo';
+  }
+
+  /** What flying on the lines leaves in the air: gas behind the hips and the rush of wind ahead. */
+  private flight(dt: number): void {
+    const { player, fx } = this;
+    if (player.grounded || !player.alive) return;
+    const v = player.velocity;
+    const speed = player.speed;
+    if (speed > 18) fx.rush(player.eyePosition, v, dt * Math.min(70, (speed - 18) * 3.5));
+    if (this.zip.attached === 0 || player.moveY <= -0.5 || speed < 4) return;
+    const back = v.clone().multiplyScalar(-1 / speed);
+    let n = dt * (player.tug > 0.15 ? 110 : 55);
+    n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    const right = new Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    // Behind the back, so it is seen on looking round and never fogs the view.
+    while (n-- > 0) fx.gas(player.position.clone().setY(player.position.y + 0.95).addScaledVector(back, 0.7 + Math.random() * speed * dt).addScaledVector(right, rand(-0.2, 0.2)), back, player.tug > 0.15 ? 1.6 : 1);
   }
 
   private onKill(k: KillInfo): void {

@@ -403,9 +403,29 @@ export class Effects {
     }
   }
 
-  jet(at: Vector3, dir: Vector3): void {
-    this.particles.add({ pos: at.clone(), vel: dir.clone().multiplyScalar(rand(4, 8)), color: C.fire, size: 0.13, grow: -0.25, life: rand(0.1, 0.22), glow: 1, stretch: 0.03, alpha: 0.7 });
-    if (Math.random() < 0.3) this.particles.add({ pos: at.clone(), vel: dir.clone().multiplyScalar(3), color: C.dark, size: 0.14, grow: 0.9, life: 0.55, drag: 2, alpha: 0.25 });
+  /** Gas from a harness: a white thread that widens and thins where it was let out. */
+  gas(at: Vector3, dir: Vector3, power: number): void {
+    this.particles.add({
+      pos: at.clone(), vel: dir.clone().multiplyScalar(rand(2, 5) * power).add(new Vector3(rand(-0.3, 0.3), rand(-0.3, 0.3), rand(-0.3, 0.3))),
+      color: C.steam, size: rand(0.16, 0.26) * power, grow: rand(0.8, 1.4) * power, life: rand(0.4, 0.85), drag: 3.5, gravity: -0.25, alpha: 0.24,
+    });
+  }
+
+  /** Air tearing past a fast flight: thin lines round the edge of the view. */
+  rush(eye: Vector3, velocity: Vector3, amount: number): void {
+    const speed = velocity.length();
+    const along = velocity.clone().divideScalar(speed);
+    const side = new Vector3(-along.z, 0, along.x).normalize();
+    const over = new Vector3().crossVectors(side, along);
+    let n = Math.floor(amount) + (Math.random() < amount % 1 ? 1 : 0);
+    while (n-- > 0) {
+      const a = rand(0, 6.283);
+      const r = rand(2.2, 4.5);
+      this.particles.add({
+        pos: eye.clone().addScaledVector(along, rand(7, 14)).addScaledVector(side, Math.cos(a) * r).addScaledVector(over, Math.sin(a) * r),
+        vel: velocity.clone().multiplyScalar(-0.35), color: C.steam, size: 0.012, life: 0.3, stretch: 0.09, alpha: 0.4,
+      });
+    }
   }
 
   /** Fire, light, sparks, dust, a pressure ring and a burn on the ground. `kind` sets the character. */

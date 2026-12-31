@@ -1,17 +1,18 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { AdditiveBlending, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Sprite, Vector3 } from 'three';
+import { AdditiveBlending, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, Sprite, Vector3 } from 'three';
 import type { EventBus, KillInfo } from '../core/EventBus';
 import { CharacterBody, Layer, type Physics, SOLID, groups } from '../core/Physics';
 import { angleDelta, clamp, damp, jitterDirection, lerp, pick, rand, smoothstep } from '../core/math';
 import type { Effects } from '../fx/Effects';
 import type { Death } from '../fx/Gore';
 import type { PlayerController } from '../player/PlayerController';
-import { Cable } from '../player/ZipLineSystem';
 import { PLAYER } from '../game/Match';
 import type { Projectiles } from '../weapons/Projectiles';
 import type { WeaponId } from '../weapons/WeaponDefs';
 import type { CoverSpot, District } from '../world/ManilaDistrictBuilder';
+import { TUMBLE_TIME, type Tumble } from './BotGait';
 import { BotModel, RagdollPool, type TeamLook, badgeMaterial } from './BotModel';
+import { SwingLines } from './SwingLines';
 
 export type BotKind = 'enforcer' | 'marksman' | 'raider';
 
@@ -22,6 +23,10 @@ const HEIGHT = 1.8;
 const RADIUS = 0.36;
 const CROUCH_HALF = 0.2;
 const STAND_HALF = HEIGHT / 2 - RADIUS;
+const UP = new Vector3(0, 1, 0);
+/** Where the two harness lines look for a hold: sideways from the way to go, and upwards. */
+const HOLDS: [number, number][] = [[0.35, 0.3], [0.6, 0.5], [0.2, 0.65], [0.9, 0.35], [0.5, 0.08], [1.25, 0.6], [0.4, -0.16], [0.75, -0.3], [1.3, -0.12]];
+const LINE_RANGE = 48;
 
 /** Anybody a bot can shoot at. */
 interface Mark {
@@ -94,6 +99,8 @@ interface Bot {
   yaw: number;
   body: CharacterBody;
   head: RAPIER.Collider;
+  /** Trunk and legs of a body lying in the air; off while it is upright. */
+  trunk: RAPIER.Collider | null;
   model: BotModel;
   crouched: boolean;
   /** Line of sight to the target, refreshed on `think`. */
@@ -121,7 +128,7 @@ interface Bot {
   locked: boolean;
   shots: number;
   perch: number;
-  hop: { from: Vector3; to: Vector3; t: number; time: number } | null;
+  hop: { from: Vector3; to: Vector3; t: number; time: number; tumble: Tumble | null; held: boolean } | null;
   laser: Mesh | null;
   // Raider
   orbit: number;
@@ -131,7 +138,12 @@ interface Bot {
   /** Seconds a raider has been pushing without getting anywhere. */
   jam: number;
   anchor: Vector3 | null;
-  cable: Cable | null;
+  lines: SwingLines | null;
+  /** Length of the present pull, seconds since the last one, and what is left of a turn in the air. */
+  pull: number;
+  coast: number;
+  tumble: number;
+  brake: number;
   /** Seconds left blinded by a flash. */
   stun: number;
 }
@@ -245,10 +257,12 @@ export class BotManager {
       this.group.add(laser);
       if (perch >= 0) this.claimed.add(perch);
     }
-    let cable: Cable | null = null;
-    if (kind !== 'enforcer') {
-      cable = new Cable();
-      this.group.add(cable.mesh);
+    const lines = kind === 'enforcer' ? null : new SwingLines(this.group);
+    let trunk: RAPIER.Collider | null = null;
+    if (lines) {
+      trunk = this.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.5, 0.2).setCollisionGroups(groups(Layer.BOT, 0xffff)), body.body);
+      trunk.setEnabled(false);
+      this.physics.tags.set(trunk.handle, { type: 'bot', botId: id, head: false });
     }
     const hp = HEALTH[kind] * (1 + this.difficulty * 0.05);
     let badge: Sprite | null = null;
@@ -267,12 +281,12 @@ export class BotManager {
         id: seat, side, position: pos, velocity: vel, get chest() { return new Vector3(pos.x, pos.y + (bot.crouched ? 0.75 : 1.1), pos.z); }, get speed() { return vel.length(); },
         get alive() { return bot.hp > 0; }, get safe() { return bot.protect > 0; },
       },
-      kind, hp, maxHp: hp, pos, prev: at.clone(), vel, yaw: rand(-3, 3), body, head, model, crouched: false, sees: false,
+      kind, hp, maxHp: hp, pos, prev: at.clone(), vel, yaw: rand(-3, 3), body, head, trunk, model, crouched: false, sees: false,
       // A marksman who starts on the street takes a line to a roof at once.
       seenFor: 0, unseenFor: entry ? 10 : 0, lastSeen: this.player.position.clone(), think: rand(0, 0.2), spotted: false,
       weapon: kind === 'marksman' ? 'summit' : kind === 'raider' ? 'volk' : Math.random() < 0.5 ? 'ar15' : 'volk',
       burst: 0, burstGap: rand(0.6, 1.4), shotTimer: 0, firing: 0, state: 'move', timer: 0, path: [], repath: 0, coverProp: null, stuck: 0, charge: -rand(0.4, 1.4), aim: at.clone(),
-      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(2, 5), jam: 0, anchor: null, cable, stun: 0,
+      locked: false, shots: 0, perch, hop: null, laser, orbit: rand(0, 6.28), orbitDir: Math.random() < 0.5 ? 1 : -1, dash: 0, dashAt: rand(0.5, 1.5), jam: 0, anchor: null, lines, pull: 0, coast: 9, tumble: 0, brake: 0, stun: 0,
     };
     this.bots.push(bot);
     if (entry) this.retarget(bot);
@@ -336,24 +350,56 @@ export class BotManager {
       const target = b.kind === 'marksman' ? b.aim : b.lastSeen;
       const eyeY = p.y + 1.5;
       const flat = Math.hypot(target.x - p.x, target.z - p.z);
+      const reeling = b.hop ? b.hop.held : b.dash > 0;
       b.model.animate(dt, {
         speed: Math.hypot(b.vel.x, b.vel.z), strafe: b.vel.x * c - b.vel.z * s, forward: -(b.vel.x * s + b.vel.z * c), crouch: b.crouched ? 1 : 0,
         pitch: clamp(Math.atan2(target.y + 1.1 - eyeY, Math.max(flat, 1)), -1.1, 1.15), airborne: b.kind === 'raider' || b.hop !== null, firing: b.firing, climb: b.vel.y,
-        aim: b.stun <= 0 && (b.sees || b.unseenFor < 2.4 || b.firing > 0 || b.burst > 0) ? 1 : 0,
+        aim: b.stun <= 0 && (b.sees || b.unseenFor < 2.4 || b.firing > 0 || b.burst > 0) && b.tumble <= 0 && (!reeling || b.burst > 0) ? 1 : 0,
+        zip: reeling ? 1 : 0, brake: b.brake,
       });
       if (b.badge) this.drawBadge(b, p);
       if (b.laser) this.drawLaser(b);
-      if (b.cable) {
-        const end = b.hop ? b.hop.to : b.anchor;
-        b.cable.mesh.visible = end !== null;
-        if (end) b.cable.update(b.model.lineStart(), end.clone().setY(end.y + (b.hop ? 1 : 0)), this.player.eyePosition, 0.1, 0.02, performance.now() / 1000);
-      }
-      if (b.kind === 'raider') {
+      if (b.lines) {
         b.model.root.updateMatrixWorld();
-        for (const x of [-0.15, 0.15]) this.fx.jet(b.model.nodes.torso.localToWorld(new Vector3(x, 0.02, 0.23)), new Vector3(-b.vel.x * 0.05, -1, -b.vel.z * 0.05));
+        b.lines.update(dt, (side, out) => b.model.lineStart(side, out), this.player.eyePosition, performance.now() / 1000);
+        this.fitShapes(b, p);
+        if (reeling || b.kind === 'raider') this.vent(b, dt, reeling);
       }
     }
     this.ragdolls.update(dt);
+  }
+
+  /** Gas from the small of the back: a hard burst as the lines bite, then a thin trail that hangs along the way flown. */
+  private vent(b: Bot, dt: number, reeling: boolean): void {
+    const since = b.hop ? b.hop.t * b.hop.time : b.pull - b.dash;
+    const burst = reeling && since < 0.32;
+    let n = dt * (burst ? 120 : reeling ? 62 : 12);
+    n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    const back = b.vel.clone().multiplyScalar(-1 / Math.max(b.vel.length(), 1));
+    if (!reeling) back.multiplyScalar(0.3).y -= 0.9;
+    for (let i = 0; i < n; i++) {
+      // Spread over the way of this frame, or a fast body leaves separate balls of smoke.
+      const at = b.model.vent(rand(-0.16, 0.16)).addScaledVector(b.vel, -Math.random() * dt);
+      this.fx.gas(at, back, burst ? 1.6 : 1);
+    }
+  }
+
+  /** The shapes that take the hits follow the body when it lies in the air. */
+  private fitShapes(b: Bot, at: Vector3): void {
+    const { trunk, model } = b;
+    if (!trunk) return;
+    const q = model.attitude;
+    const lying = Math.abs(q.w) < 0.99;
+    if (!lying && !trunk.isEnabled()) return;
+    trunk.setEnabled(lying);
+    if (!lying) { b.head.setTranslationWrtParent({ x: 0, y: 1.66 - HEIGHT / 2, z: 0 }); return; }
+    const head = model.nodes.head.localToWorld(new Vector3(0, 0.14, 0)).sub(at);
+    b.head.setTranslationWrtParent({ x: head.x, y: head.y - HEIGHT / 2, z: head.z });
+    const turn = new Quaternion().setFromAxisAngle(UP, b.yaw);
+    const hip = model.hip.clone().applyQuaternion(turn);
+    turn.multiply(q);
+    trunk.setTranslationWrtParent({ x: hip.x, y: hip.y - HEIGHT / 2, z: hip.z });
+    trunk.setRotationWrtParent({ x: turn.x, y: turn.y, z: turn.z, w: turn.w });
   }
 
   // ------------------------------------------------------------------ damage
@@ -745,14 +791,23 @@ export class BotManager {
     if (b.hop) {
       const h = b.hop;
       h.t += dt / h.time;
-      const t = Math.min(1, h.t);
+      const s = Math.min(1, h.t);
+      // The lines snatch it off the roof; it lets go on the way down and swings its feet under it.
+      const t = lerp(s, s * s * (3 - 2 * s), 0.45);
       const old = b.pos.clone();
+      if (h.held && s > 0.62) {
+        h.held = false;
+        b.lines?.release();
+        if (h.tumble) { b.model.turnOver(h.tumble); b.tumble = TUMBLE_TIME[h.tumble]; }
+      }
+      b.tumble -= dt;
+      b.brake = smoothstep(0.8, 0.93, s);
       b.pos.lerpVectors(h.from, h.to, t);
       b.pos.y += Math.sin(t * Math.PI) * (5 + Math.abs(h.to.y - h.from.y) * 0.15);
       b.vel.subVectors(b.pos, old).divideScalar(dt);
       b.body.body.setNextKinematicTranslation({ x: b.pos.x, y: b.pos.y + HEIGHT / 2, z: b.pos.z });
       this.face(b, h.to.x, h.to.z, dt);
-      if (h.t >= 1) { b.hop = null; b.charge = -rand(0.5, 1); b.shots = 0; b.vel.set(0, 0, 0); }
+      if (h.t >= 1) { b.hop = null; b.brake = 0; b.tumble = 0; b.charge = -rand(0.5, 1); b.shots = 0; b.vel.set(0, 0, 0); }
       return;
     }
     // Stand on whatever is under the perch.
@@ -787,7 +842,16 @@ export class BotManager {
         this.claimed.add(next);
         b.perch = next;
         const to = (this.district.perches[next] as Vector3).clone();
-        b.hop = { from: b.pos.clone(), to, t: 0, time: clamp(b.pos.distanceTo(to) / 24, 0.7, 2.6) };
+        const time = clamp(b.pos.distanceTo(to) / 24, 0.7, 2.6);
+        // Room for a turn between letting go and the landing.
+        b.hop = { from: b.pos.clone(), to, t: 0, time, held: true, tumble: time > 2.1 && Math.random() < 0.6 ? 'roll' : null };
+        const across = to.clone().sub(b.pos).setY(0).normalize().cross(UP).multiplyScalar(1.5);
+        const hold = (side: number): Vector3 => {
+          const at = to.clone().addScaledVector(across, side);
+          return this.physics.groundBelow(at.x, at.y + 1.5, at.z, 3)?.point ?? to.clone();
+        };
+        b.lines?.fire([hold(-1), hold(1)]);
+        this.onJet?.(b.pos.clone());
         b.unseenFor = 0;
         b.charge = -1;
       }
@@ -845,11 +909,19 @@ export class BotManager {
     const dist = to.length();
     const max = dist > 30 ? 22 : 13 + this.difficulty * 0.3;
     to.multiplyScalar(Math.min(max, dist * 1.6) / Math.max(dist, 0.01));
+    b.tumble -= dt;
+    b.coast += dt;
     if (b.dash > 0) {
       b.dash -= dt;
-      if (b.anchor) to.copy(b.anchor).sub(b.pos).setLength(30);
-      if (b.dash <= 0 || (b.anchor && b.anchor.distanceTo(b.pos) < 4)) { b.anchor = null; b.dash = 0; }
+      if (b.anchor) {
+        to.copy(b.anchor).sub(b.pos).setLength(30);
+        // A swing: down into the arc first, then up and out of it.
+        if (b.pull > 0) to.y -= 9 * Math.cos(Math.PI * clamp(1 - b.dash / b.pull, 0, 1));
+      }
+      if (b.dash <= 0 || (b.anchor && b.anchor.distanceTo(b.pos) < 4)) this.letGo(b);
     } else {
+      // Thrown clear by the swing: it rises, hangs, and drops until the next line.
+      if (b.coast < 1.1) to.y += 7 - 13 * b.coast;
       b.dashAt -= dt;
       if (b.dashAt <= 0) this.raiderDash(b);
     }
@@ -857,6 +929,8 @@ export class BotManager {
     const heading = b.vel.lengthSq() > 1 ? b.vel.clone().normalize() : to.clone().normalize();
     const chest = new Vector3(b.pos.x, b.pos.y + 1, b.pos.z);
     const hit = this.physics.raycast(chest, heading, 7, SOLID | Layer.BOUNDS);
+    // A wall coming up fast is met with the feet.
+    b.brake = damp(b.brake, hit && b.tumble <= 0 && b.vel.lengthSq() > 40 && Math.abs(hit.normal.y) < 0.5 ? smoothstep(6, 2.5, hit.distance) : 0, 12, dt);
     if (hit && b.dash <= 0) {
       const k = 1 - hit.distance / 7;
       to.addScaledVector(hit.normal, 22 * k);
@@ -874,8 +948,12 @@ export class BotManager {
     b.body.move(b.pos, b.vel, dt);
     b.jam = b.pos.distanceTo(before) < 1.2 * dt && b.vel.length() > 3 ? b.jam + dt : 0;
     if (b.jam > 0.8) this.raiderFree(b);
-    this.face(b, p.position.x, p.position.z, dt, 7);
-    this.tryBurst(b, dt, Math.max(0.018, 0.042 - this.difficulty * 0.002), 5 + this.difficulty * 0.3);
+    // On the lines it looks where it flies; between them it turns to shoot.
+    const onLines = b.dash > 0 && b.pull > 0 && b.burst === 0;
+    if ((onLines || b.tumble > 0) && b.vel.x ** 2 + b.vel.z ** 2 > 9) this.face(b, b.pos.x + b.vel.x, b.pos.z + b.vel.z, dt, 8);
+    else this.face(b, p.position.x, p.position.z, dt, 7);
+    if (onLines || b.tumble > 0) b.burstGap -= dt;
+    else this.tryBurst(b, dt, Math.max(0.018, 0.042 - this.difficulty * 0.002), 5 + this.difficulty * 0.3);
   }
 
   /** Caught under eaves or in a corner: leave by the most open way out. */
@@ -892,21 +970,53 @@ export class BotManager {
       b.anchor = chest.clone().addScaledVector(dir, open);
     }
     b.dash = clamp(best / 30, 0.25, 0.6);
-    b.dashAt = rand(3, 6);
+    b.pull = 0;
+    b.lines?.release();
+    b.dashAt = rand(1, 2);
   }
 
+  /** Lets both lines go and keeps the speed, often with a turn in the air. */
+  private letGo(b: Bot): void {
+    b.anchor = null;
+    b.dash = 0;
+    if (b.pull <= 0) return;
+    b.pull = 0;
+    b.coast = 0;
+    b.lines?.release();
+    if (b.vel.length() < 14 || b.burst > 0 || Math.random() > 0.55) return;
+    const kind = Math.random() < 0.5 ? 'flip' : 'roll';
+    b.tumble = TUMBLE_TIME[kind];
+    b.model.turnOver(kind);
+  }
+
+  /** Shoots a line from each hip at whatever stands to the left and right of the way it wants to go. */
   private raiderDash(b: Bot): void {
-    b.dashAt = rand(3, 6);
+    b.dashAt = rand(1.2, 2.4);
     const chest = new Vector3(b.pos.x, b.pos.y + 1, b.pos.z);
-    for (let i = 0; i < 6; i++) {
-      const dir = b.target.chest.sub(chest).normalize().add(new Vector3(rand(-1, 1), rand(-0.1, 0.8), rand(-1, 1))).normalize();
-      const hit = this.physics.raycast(chest, dir, 50, SOLID);
-      if (!hit || hit.distance < 12) continue;
-      b.anchor = hit.point;
-      b.dash = clamp(hit.distance / 32, 0.4, 1.1);
-      this.onJet?.(b.pos.clone());
-      return;
-    }
+    const way = b.target.chest.sub(chest).normalize().add(new Vector3(rand(-1.2, 1.2), 0, rand(-1.2, 1.2))).setY(0).normalize();
+    if (way.lengthSq() < 0.5) return;
+    const hold = (side: number): { at: Vector3; normal: Vector3; far: number } | null => {
+      for (const [out, up] of HOLDS) {
+        const dir = way.clone().applyAxisAngle(UP, out * side).setY(up + rand(-0.08, 0.08)).normalize();
+        const hit = this.physics.raycast(chest, dir, LINE_RANGE, SOLID);
+        if (hit && hit.distance > 9 && (dir.y > 0 || hit.normal.y < 0.5)) return { at: hit.point, normal: hit.normal, far: hit.distance };
+      }
+      return null;
+    };
+    const left = hold(1);
+    const right = hold(-1);
+    if (!left && !right) { b.dashAt = 0.3; return; }
+    b.lines?.fire([left?.at ?? null, right?.at ?? null]);
+    const one = left ?? right;
+    if (!one) return;
+    // Between two holds, or wide of a single one.
+    b.anchor = left && right ? left.at.clone().add(right.at).multiplyScalar(0.5) : one.at.clone().addScaledVector(one.normal, 4);
+    // Holds below it still throw it forward, not into the street.
+    b.anchor.y = Math.max(b.anchor.y, Math.min(b.pos.y, b.target.position.y + 9));
+    const far = b.anchor.distanceTo(b.pos);
+    if (far < 6) { b.anchor = null; b.lines?.release(); return; }
+    b.dash = b.pull = clamp((far * 0.8) / 27, 0.45, 1.5);
+    this.onJet?.(b.pos.clone());
   }
 
   // ------------------------------------------------------------------ bookkeeping
@@ -928,7 +1038,8 @@ export class BotManager {
     b.body.dispose();
     b.model.root.removeFromParent();
     if (b.laser) { b.laser.removeFromParent(); (b.laser.material as MeshBasicMaterial).dispose(); }
-    b.cable?.dispose();
+    b.lines?.dispose();
+    if (b.trunk) this.physics.tags.delete(b.trunk.handle);
     if (b.perch >= 0) this.claimed.delete(b.perch);
   }
 }

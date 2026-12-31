@@ -19,7 +19,17 @@ export interface GaitPose {
   firing: number;
   /** 1 with the weapon up on somebody, 0 carrying it. */
   aim: number;
+  /** 0..1, how hard the harness lines pull. */
+  zip?: number;
+  /** 0..1, swinging the feet to the front for a wall or a landing. */
+  brake?: number;
 }
+
+/** A turn in the air after letting go of the lines: over the shoulder, or round the way it flies. */
+export type Tumble = 'flip' | 'roll';
+export const TUMBLE_TIME: Record<Tumble, number> = { flip: 0.72, roll: 0.55 };
+/** Most a body lies down along its flight. */
+const LYING = 1.24;
 
 const { PI, sin, cos, abs, sqrt, min, max } = Math;
 const V = (x = 0, y = 0, z = 0): Vector3 => new Vector3(x, y, z);
@@ -169,10 +179,67 @@ export class BotGait {
   private stand: number | null = null;
   private step = 1;
   private readonly feet: [Foot, Foot] = [foot(), foot()];
+  /** In the harness: pull of the lines, feet to the front, sideways lean, rise, and the turn it is making. */
+  private zip = 0;
+  private brake = 0;
+  private bank = 0;
+  private climb = 0;
+  private tumble: { kind: Tumble; t: number; way: number } | null = null;
+  private readonly world = V();
+  /** The leg that is drawn up in flight. */
+  private readonly tucked: 0 | 1;
+  /** How the whole body lies in the air, about the hips. Upright is no turn. */
+  readonly attitude = new Quaternion();
+  readonly hip = V(0, HIP, 0);
 
   constructor(private readonly root: Object3D, private readonly n: GaitNodes, private readonly pelvis: Object3D, private readonly toes: [Object3D, Object3D], private readonly weapon: Object3D, private readonly hold: { grip: Vector3; fore: Vector3; butt: number }, seed: number) {
     this.phase = seed % 1;
     this.breath = seed * 7;
+    this.tucked = seed * 10 % 2 < 1 ? 0 : 1;
+  }
+
+  turnOver(kind: Tumble): void {
+    this.tumble = { kind, t: 0, way: this.bank < 0 ? -1 : 1 };
+  }
+
+  /** How the body lies while the lines carry it: hips first, along the flight, leaning into the bend. */
+  private fly(dt: number, pose: GaitPose): { lying: number; ball: number } {
+    this.zip = damp(this.zip, pose.zip ?? 0, 9, dt);
+    this.brake = damp(this.brake, pose.brake ?? 0, 9, dt);
+    this.climb = damp(this.climb, pose.climb, 9, dt);
+    const { x, z } = this.vel;
+    const flat = Math.hypot(x, z);
+    const speed = Math.hypot(flat, this.climb);
+    const q = this.attitude.identity();
+    // Sideways push in the world, since the fighter turns with the bend.
+    const yaw = this.root.rotation.y;
+    const wx = x * cos(yaw) + z * sin(yaw), wz = z * cos(yaw) - x * sin(yaw);
+    let side = 0;
+    if (dt > 0 && flat > 2) side = ((wx - this.world.x) * -wz + (wz - this.world.z) * wx) / (flat * dt);
+    this.world.set(wx, 0, wz);
+    this.bank = damp(this.bank, clamp(side * 0.045, -0.85, 0.85) * smooth(5, 14, speed), 5, dt);
+    let ball = 0;
+    let turned = 0;
+    if (this.tumble) {
+      const d = this.tumble;
+      d.t += dt / TUMBLE_TIME[d.kind];
+      if (d.t >= 1 || !pose.airborne) this.tumble = null;
+      else { ball = sin(PI * d.t) ** 0.7; turned = 2 * PI * smooth(0, 1, d.t) * d.way; }
+    }
+    if (this.air < 0.01) return { lying: 0, ball: 0 };
+    let lying = 0;
+    if (flat > 0.5) {
+      const dx = x / flat, dz = z / flat;
+      const steep = Math.atan2(flat, this.climb);
+      lying = min(steep * 0.95, LYING * smooth(3, 15, speed) * lerp(0.42, 1, this.zip) * (1 - 0.5 * this.aim)) * this.air;
+      const tilt = lerp(lying, -0.5 * this.air, this.brake);
+      q.setFromAxisAngle(ax.set(dz, 0, -dx), tilt);
+      const along = ay.set(x, this.climb, z).divideScalar(speed);
+      q.premultiply(q1.setFromAxisAngle(along, this.bank * this.air * (1 - this.brake)));
+      if (this.tumble) q.premultiply(this.tumble.kind === 'flip' ? q1.setFromAxisAngle(ax.set(dz, 0, -dx), abs(turned)) : q1.setFromAxisAngle(along, turned));
+      lying *= 1 - this.brake;
+    }
+    return { lying: lying / LYING, ball };
   }
 
   hit(): void {
@@ -201,6 +268,8 @@ export class BotGait {
       this.push.x = damp(this.push.x, clamp((this.vel.x - was.x) / dt, -14, 14), 7, dt);
       this.push.z = damp(this.push.z, clamp((this.vel.z - was.z) / dt, -14, 14), 7, dt);
     }
+    const { lying, ball } = this.fly(dt, pose);
+    const upright = 1 - max(lying, ball, this.brake * air);
     const speed = Math.hypot(this.vel.x, this.vel.z);
     const move = smooth(0.25, 1.1, speed) * (1 - air);
     const run = smooth(1.8, 4.6, speed);
@@ -241,22 +310,22 @@ export class BotGait {
     const legYaw = clamp(this.legs * 0.72, -1.2, 1.2) * move;
     const hipYaw = clamp(this.legs * 0.46, -0.72, 0.72) * move + (0.09 + 0.03 * run) * -stride * move * (this.back ? -1 : 1) + twist * 0.55 * still * (1 - 0.9 * min(1, this.step % 1));
     const lean = (0.03 + 0.15 * run) * (this.back ? 0.35 : 1) * move;
-    const airLean = 0.05 * air;
-    const lx = clamp(dx * lean + this.push.x * 0.014 + this.vel.x * airLean, -0.42, 0.42);
-    const lz = clamp(dz * lean + this.push.z * 0.014 + this.vel.z * airLean, -0.42, 0.42);
+    const airLean = 0.05 * air * upright;
+    const lx = clamp(dx * lean + this.push.x * 0.014 + this.vel.x * airLean, -0.42, 0.42) * (1 - air * (1 - upright));
+    const lz = clamp(dz * lean + this.push.z * 0.014 + this.vel.z * airLean, -0.42, 0.42) * (1 - air * (1 - upright));
     const drop = 0.045 + 0.03 * run * move + 0.44 * kneel + 0.2 * crouch * move + 0.17 * sin(this.land * PI) * this.land;
     const hip = p1.set(
       lerp(0.012 * sin(t * 0.7) * still, 0.024 * -stride * (1 - run), move),
       HIP - drop + lerp(0.018, -0.036, run) * cos(beat) * move,
       -0.09 * pitch * (1 - air) - lz * 0.12,
     );
-    const hipTurn = turn(q0, lz * 0.55 - 0.05 * crouch + pitch * 0.05, hipYaw, -lx * 0.55 + 0.045 * stride * (1 - 0.5 * run) * move);
+    const hipTurn = turn(q0, lz * 0.55 - 0.05 * crouch + pitch * 0.05 + 0.16 * lying - 0.35 * ball, hipYaw, -lx * 0.55 + 0.045 * stride * (1 - 0.5 * run) * move);
 
     // The chest stays on the target. It leans with the run, bends a little with the look, and turns against the hips.
     const chestYaw = -0.2 * aim - 0.06 + hipYaw * 0.2 + 0.1 * stride * run * move * (1 - 0.6 * aim);
     const chestTurn = turn(
       q1,
-      lz * 1.05 + pitch * lerp(0.3, 0.2, run * move) - 0.17 * kneel - 0.05 - 0.06 * aim * (1 - max(0, pitch)) + 0.013 * sin(t * 1.7) + this.flinch * 0.24 + pose.firing * 0.022,
+      lz * 1.05 + pitch * lerp(0.3, 0.2, run * move) * upright + 0.4 * lying * (1 - ball) - 0.85 * ball - 0.3 * this.brake * air - 0.17 * kneel - 0.05 - 0.06 * aim * (1 - max(0, pitch)) + 0.013 * sin(t * 1.7) + this.flinch * 0.24 + pose.firing * 0.022,
       chestYaw,
       -lx * 0.95 - 0.02 * stride * move + this.flinch * 0.08,
     );
@@ -319,6 +388,16 @@ export class BotGait {
         f.yaw = lerp(f.yaw, -side * 0.12, air);
         f.pitch = lerp(f.pitch, 0.55, air);
         f.pole.lerp(p5.set(side * 0.15, 0.1, -1), air);
+        // On the lines the hips lead: one leg streams out behind, the other is drawn up.
+        const drawn = i === this.tucked;
+        f.at.lerp(p4.set(side * (drawn ? 0.15 : 0.09), hip.y - (drawn ? 0.5 : 0.79), (drawn ? 0.36 : 0.27) + sway * 1.6), lying);
+        f.pole.lerp(p5.set(side * (drawn ? 0.4 : 0.1), -0.1, -1), lying);
+        f.pitch = lerp(f.pitch, 0.95, lying);
+        const set = this.brake * air;
+        f.at.lerp(p4.set(side * 0.17, hip.y - (drawn ? 0.52 : 0.66), drawn ? -0.42 : -0.5), set);
+        f.pitch = lerp(f.pitch, -0.12, set);
+        f.at.lerp(p4.set(side * 0.13, hip.y - 0.34, -0.1), ball);
+        f.pole.lerp(p5.set(side * 0.2, 0.5, -1), ball);
       }
 
       const joint = p4.set(side * 0.11, 0.02, 0).applyQuaternion(hipTurn).add(hip).clone();
@@ -336,9 +415,17 @@ export class BotGait {
     const carry = 1 - aim;
     const kick = pose.firing * 0.03;
     const gun = turn(q2, lerp(-0.62 + 0.1 * run, pitch + 0.004 * sin(t * 1.3), aim) + pose.firing * 0.012, (0.75 - 0.15 * run) * carry + 0.004 * sin(t * 0.9) + 0.05 * stride * run * move * carry, 0.25 * carry).clone();
+    // The body lies in the air, the sights do not.
+    const level = this.attitude.clone().invert();
+    const loose = max(lying, ball, this.brake * air) * carry;
+    gun.premultiply(level);
+    if (chestTurn.angleTo(gun) > 1.5) gun.copy(chestTurn.clone().rotateTowards(gun, 1.5));
+    // Not aiming, it trails at arm's length beside the hip and the other arm steadies the flight.
+    gun.slerp(turn(q2, -2.0 + 0.5 * this.brake, -0.12, 0.2), loose);
     const pocket = p4.set(lerp(0.17, 0.125, aim), lerp(0.4, 0.515, aim) + 0.012 * sin(beat) * run * move, lerp(-0.13, -0.1, aim)).applyQuaternion(chestTurn).add(trunk);
     const grip = pocket.clone().add(p5.set(0, 0, -this.hold.butt + kick).applyQuaternion(gun));
     grip.y += 0.02 * aim;
+    grip.lerp(p5.set(lerp(0.43, 0.3, ball), 0.06 + 0.1 * this.brake, lerp(0.17, -0.12, max(ball, this.brake * 0.8))).applyQuaternion(chestTurn).add(trunk), loose);
     this.weapon.quaternion.copy(chestInv).multiply(gun);
     this.weapon.position.copy(grip);
     local(this.weapon.position);
@@ -347,7 +434,8 @@ export class BotGait {
       const side = i ? 1 : -1;
       const shoulder = V(side * 0.25, 0.48, 0).applyQuaternion(chestTurn).add(trunk);
       const hand = (i ? this.hold.grip : this.hold.fore).clone().applyQuaternion(gun).add(grip);
-      const pole = V(side * (i ? 0.75 : 0.45), -1, i ? 0.35 : 0.1).applyQuaternion(chestTurn);
+      if (!i) hand.lerp(p5.set(lerp(-0.6, -0.28, ball), 0.2 + 0.12 * this.brake + 0.03 * sin(t * 2.3), lerp(0.2, -0.22, max(ball, this.brake * 0.7))).applyQuaternion(chestTurn).add(trunk), loose);
+      const pole = V(side * (i ? 0.75 : 0.45), -1 + loose, lerp(i ? 0.35 : 0.1, 1, loose)).applyQuaternion(chestTurn);
       const upper = new Quaternion(), lower = new Quaternion();
       limb(shoulder, hand, pole, UPPER, LOWER, -1, upper, lower);
       const [arm, fore] = i ? [n.armR, n.foreR] : [n.armL, n.foreL];
@@ -357,6 +445,14 @@ export class BotGait {
 
     // Eyes on the target, cheek on the stock. The neck does what the back leaves over.
     const look = lerp(clamp(pitch, -0.5, 0.35), pitch * 0.94, aim);
-    n.head.quaternion.copy(chestInv).multiply(turn(q2, look - 0.09 * aim + this.flinch * 0.15, 0.05 * sin(t * 0.43) * carry, -0.11 * aim - lx * 0.3));
+    const ahead = lerp(look, clamp(Math.atan2(this.climb, max(speed, 2)) * 0.7, -0.6, 0.6), lying * carry);
+    const eyes = turn(q2, ahead - 0.09 * aim + this.flinch * 0.15, 0.05 * sin(t * 0.43) * carry, -0.11 * aim - lx * 0.3).premultiply(level);
+    if (chestTurn.angleTo(eyes) > 1.1) eyes.copy(chestTurn.clone().rotateTowards(eyes, 1.1));
+    n.head.quaternion.copy(chestInv).multiply(eyes.slerp(chestTurn, ball));
+
+    // Everything hangs from the trunk, so turning that about the hips lays the whole body down.
+    this.hip.copy(hip);
+    n.torso.position.sub(hip).applyQuaternion(this.attitude).add(hip);
+    n.torso.quaternion.premultiply(this.attitude);
   }
 }

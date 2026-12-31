@@ -7,7 +7,7 @@ import { fighterJointGeometry, fighterMaterial, gearMaterial, launcherPair } fro
 import type { Death, Gore } from '../fx/Gore';
 import { TEAMS } from '../game/Match';
 import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
-import { ANKLE, BotGait, type GaitPose, WAIST, cut, filler } from './BotGait';
+import { ANKLE, BotGait, type GaitPose, type Tumble, WAIST, cut, filler } from './BotGait';
 import type { BotKind } from './BotManager';
 
 interface Palette {
@@ -125,10 +125,11 @@ export class BotModel {
   readonly nodes = {} as Record<JointName, Group>;
   readonly weapon: Mesh;
   private readonly gait: BotGait;
+  private readonly pelvis = new Group();
 
   constructor(readonly kind: BotKind, look?: TeamLook) {
     const mat = fighterMaterial(kind, look?.color);
-    const pelvis = new Group();
+    const { pelvis } = this;
     const toes: [Group, Group] = [new Group(), new Group()];
     const solid = (g: BufferGeometry): Mesh => {
       const m = new Mesh(g, mat);
@@ -180,10 +181,23 @@ export class BotModel {
     this.gait.hit();
   }
 
-  /** Where a line leaves the right-hand launcher. */
-  lineStart(out = new Vector3()): Vector3 {
-    return this.nodes.torso.localToWorld(out.set(0.22, 0.05, -0.2));
+  /** Where a line leaves the launcher on the left (0) or right (1) hip. */
+  lineStart(side: 0 | 1, out = new Vector3()): Vector3 {
+    return this.pelvis.localToWorld(out.set(side ? 0.22 : -0.22, 0.05, -0.2));
   }
+
+  /** Where the gas leaves, at the small of the back. */
+  vent(x: number, out = new Vector3()): Vector3 {
+    return this.pelvis.localToWorld(out.set(x, 0.06, 0.24));
+  }
+
+  turnOver(kind: Tumble): void {
+    this.gait.turnOver(kind);
+  }
+
+  /** How the body lies in the air, about `hip`, before the heading. */
+  get attitude(): Quaternion { return this.gait.attitude; }
+  get hip(): Vector3 { return this.gait.hip; }
 
   muzzle(out = new Vector3()): Vector3 {
     return this.weapon.localToWorld(out.set(0, 0.045, this.kind === 'marksman' ? -0.95 : -0.5));

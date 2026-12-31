@@ -184,6 +184,8 @@ export class PlayerController {
     this.shake = Math.max(0, this.shake - dt * 1.7);
     this.landImpact = damp(this.landImpact, 0, 9, dt);
     this.fovKick = damp(this.fovKick, 0, 4, dt);
+    this.tug = damp(this.tug, 0, 6, dt);
+    this.hang = damp(this.hang, this.zip.attached > 0 ? 1 : 0, this.zip.attached > 0 ? 9 : 4, dt);
     this.eye = damp(this.eye, !this.alive ? 0.4 : this.sliding ? 0.92 : 1.62, 13, dt);
   }
 
@@ -201,7 +203,10 @@ export class PlayerController {
     // Slow recovery to half health, so a lucky escape is worth something.
     if (this.alive && this.lastHurt > 6 && this.health < 50) this.heal(5 * dt, 50);
 
+    const [wasX, wasZ] = [v.x, v.z];
     this.zip.fixedUpdate(dt, this);
+    if (this.zip.attached > this.wasHung) this.tug = 1;
+    this.wasHung = this.zip.attached;
 
     if (this.slideBuffer > 0) {
       this.slideBuffer = 0;
@@ -258,6 +263,11 @@ export class PlayerController {
       v.y -= GRAVITY * (zipping ? 0.5 : 1) * dt;
     }
 
+    // Bend of the flight, for the lean: the push across the way it is going.
+    const flat = Math.hypot(v.x, v.z);
+    const bend = !wasGrounded && flat > 6 && dt > 0 ? ((v.x - wasX) * -v.z + (v.z - wasZ) * v.x) / (flat * dt) : 0;
+    this.bank = damp(this.bank, clamp(bend / 26, -1, 1), 5, dt);
+
     const speed = v.length();
     if (speed > MAX_SPEED) v.multiplyScalar(lerp(1, MAX_SPEED / speed, Math.min(1, dt * 6)));
 
@@ -290,9 +300,9 @@ export class PlayerController {
     const s = this.shake * this.shake;
     const t = performance.now() / 1000;
     const swing = this.zip.attached === 1 ? (this.zip.hooks[0].state === 'latched' ? 1 : -1) * 0.055 : 0;
-    this.roll = damp(this.roll, -this.lean * 0.018 + swing + (this.sliding ? 0.05 : 0) + (this.alive ? 0 : 0.6), 7, 1 / 60);
+    this.roll = damp(this.roll, -this.lean * 0.018 + swing - this.bank * (this.aiming ? 0.05 : 0.2) + (this.sliding ? 0.05 : 0) + (this.alive ? 0 : 0.6), 7, 1 / 60);
     camera.rotation.set(
-      this.pitch + this.recoil.pitch + s * 0.05 * Math.sin(t * 47),
+      this.pitch + this.recoil.pitch - Math.sin(this.tug * Math.PI) * 0.028 + s * 0.05 * Math.sin(t * 47),
       this.yaw + this.recoil.yaw + s * 0.05 * Math.sin(t * 53 + 1),
       this.roll + s * 0.05 * Math.sin(t * 41 + 2),
       'YXZ',
@@ -301,6 +311,11 @@ export class PlayerController {
     return Math.min(125, (baseFov + rush * 15 + this.fovKick * 14) * zoom);
   }
   private roll = 0;
+  /** -1..1, leaning into the bend of a flight; 0..1 hanging in the lines; 1 as they bite, fading. */
+  bank = 0;
+  hang = 0;
+  tug = 0;
+  private wasHung = 0;
 
   private accelerate(wishSpeed: number, accel: number, dt: number): void {
     const m = Math.hypot(this.wishX, this.wishZ);
