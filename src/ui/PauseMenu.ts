@@ -33,6 +33,9 @@ export interface MenuActions {
   quit: () => void;
   /** What the browser draws with, and how fast it goes. */
   machine: () => { gpu: string; software: boolean; fps: number };
+  announcers: () => Settings['announcer'][];
+  /** Lets the chosen announcer say something. */
+  sample: () => void;
 }
 
 const MEDAL_NAMES: Record<string, string> = {
@@ -320,6 +323,8 @@ export class PauseMenu {
     range('Master volume', 'masterVolume', 0, 1, 0.05, pct);
     range('Music volume', 'musicVolume', 0, 1, 0.05, pct);
     toggle('Commentator', 'commentatorMuted', true);
+    const voices = this.actions.announcers();
+    if (voices.length > 1) seg('Announcer voice', ([['stadium', 'Stadium'], ['titan', 'Titan'], ['siren', 'Siren']] as [Settings['announcer'], string][]).filter(([a]) => voices.includes(a)), v.announcer, (a) => { this.settings.set('announcer', a); this.actions.sample(); });
     range('Commentator volume', 'commentatorVolume', 0, 1, 0.05, pct);
     toggle('Taunts', 'tauntMuted', true);
     range('Taunt volume', 'tauntVolume', 0, 1, 0.05, pct);

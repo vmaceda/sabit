@@ -225,6 +225,8 @@ export class Game {
       start: (m) => this.start(m), resume: () => this.resume(), restart: () => this.start(this.mode, false), next: () => this.start(this.mode), quit: () => this.quit(),
       stage: () => ({ name: this.stage.name, link: address(`${location.origin}${location.pathname}`, this.stage) }),
       machine: () => ({ gpu: this.engine.gpu, software: this.engine.software, fps: this.engine.fps }),
+      announcers: () => this.commentator.announcers,
+      sample: () => { this.commentator.stop(); this.commentator.cue('headshot'); },
     });
     this.travelScreen = el('div', 'travel', { parent: ui, attrs: { role: 'status', hidden: '' } });
     const rotate = el('div', 'rotate-prompt', { parent: ui, attrs: { role: 'status', 'aria-live': 'polite' } },

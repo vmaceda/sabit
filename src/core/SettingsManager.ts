@@ -26,6 +26,7 @@ export interface Settings {
   musicVolume: number;
   commentatorVolume: number;
   commentatorMuted: boolean;
+  announcer: 'stadium' | 'titan' | 'siren';
   tauntVolume: number;
   tauntMuted: boolean;
 }
@@ -105,6 +106,7 @@ const defaults = (): Settings => ({
   musicVolume: 0.7,
   commentatorVolume: 0.9,
   commentatorMuted: false,
+  announcer: 'stadium',
   tauntVolume: 0.8,
   tauntMuted: false,
 });
@@ -177,6 +179,7 @@ export class SettingsManager {
         if (k in base && typeof v === typeof base[k]) clean[k] = v;
       }
       if (!(String(clean.quality) in QUALITY_PRESETS)) delete clean.quality;
+      if (!['stadium', 'titan', 'siren'].includes(String(clean.announcer))) delete clean.announcer;
       if ((raw as { saved?: unknown }).saved !== SAVED && clean.quality === 'medium' && isTouchDevice()) delete clean.quality;
       return clean as Partial<Settings>;
     } catch {

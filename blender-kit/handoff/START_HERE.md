@@ -6,6 +6,8 @@ Two packages are ready: the announcer's voice, and eight new stages. They do not
 
 Paste `prompts/announcer_voices.md`. It makes 92 new lines: names for the new stages, new calls such as headshots and comebacks, and more takes of the old ones so that they repeat less. The list to read or change is `voices/LINES.md`.
 
+Two more announcers in the style of old arena shooters, deep Titan and cold Siren, are in `prompts/arena_announcers.md`: 116 short lines each. The words are in `voices/arena/LINES.md`. Their voice appears in the game settings once the recordings are in.
+
 You need Voicebox open on the PC. Add its server to Antigravity: Manage MCP Servers, View raw config, then the `voicebox` entry from `handoff/mcp_config.json`. If Antigravity does not accept `url`, try `serverUrl`; if that fails too, use the `voicebox-mcp` program that comes with Voicebox (Settings, MCP shows its path).
 
 ## 2. New stages (Blender MCP)

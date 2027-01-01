@@ -1,0 +1,1162 @@
+[
+ {
+  "id": "firstBlood_0",
+  "file": "first_blood_1.ogg",
+  "cue": "firstBlood",
+  "group": "Kills",
+  "when": "The first kill of a match",
+  "how": "Slow, tasting the words",
+  "most_seconds": 3.4,
+  "text": "First blood."
+ },
+ {
+  "id": "firstBlood_1",
+  "file": "first_blood_2.ogg",
+  "cue": "firstBlood",
+  "group": "Kills",
+  "when": "The first kill of a match",
+  "how": "Slow, tasting the words",
+  "most_seconds": 3.4,
+  "text": "The floor is red. Begin."
+ },
+ {
+  "id": "double_0",
+  "file": "double_1.ogg",
+  "cue": "double",
+  "group": "Kills",
+  "when": "Two kills quickly",
+  "how": "Flat and heavy, two equal beats",
+  "most_seconds": 2.0,
+  "text": "Double kill."
+ },
+ {
+  "id": "double_1",
+  "file": "double_2.ogg",
+  "cue": "double",
+  "group": "Kills",
+  "when": "Two kills quickly",
+  "how": "Flat and heavy, two equal beats",
+  "most_seconds": 2.0,
+  "text": "Two."
+ },
+ {
+  "id": "triple_0",
+  "file": "triple_1.ogg",
+  "cue": "triple",
+  "group": "Kills",
+  "when": "Three kills quickly",
+  "how": "One step lower than double",
+  "most_seconds": 2.0,
+  "text": "Triple kill."
+ },
+ {
+  "id": "triple_1",
+  "file": "triple_2.ogg",
+  "cue": "triple",
+  "group": "Kills",
+  "when": "Three kills quickly",
+  "how": "One step lower than double",
+  "most_seconds": 2.0,
+  "text": "Three. Do not stop."
+ },
+ {
+  "id": "multi_0",
+  "file": "multi_1.ogg",
+  "cue": "multi",
+  "group": "Kills",
+  "when": "Four or more kills quickly",
+  "how": "The biggest line of all: long vowels",
+  "most_seconds": 3.4,
+  "text": "Slaughter!"
+ },
+ {
+  "id": "multi_1",
+  "file": "multi_2.ogg",
+  "cue": "multi",
+  "group": "Kills",
+  "when": "Four or more kills quickly",
+  "how": "The biggest line of all: long vowels",
+  "most_seconds": 3.4,
+  "text": "Street cleaner!"
+ },
+ {
+  "id": "multi_2",
+  "file": "multi_3.ogg",
+  "cue": "multi",
+  "group": "Kills",
+  "when": "Four or more kills quickly",
+  "how": "The biggest line of all: long vowels",
+  "most_seconds": 3.4,
+  "text": "Total ruin!"
+ },
+ {
+  "id": "streak_0",
+  "file": "streak_1.ogg",
+  "cue": "streak",
+  "group": "Kills",
+  "when": "Five kills without falling",
+  "how": "Growing respect",
+  "most_seconds": 3.4,
+  "text": "Five down. Still standing."
+ },
+ {
+  "id": "streak_1",
+  "file": "streak_2.ogg",
+  "cue": "streak",
+  "group": "Kills",
+  "when": "Five kills without falling",
+  "how": "Growing respect",
+  "most_seconds": 3.4,
+  "text": "Blood in the water."
+ },
+ {
+  "id": "untouched_0",
+  "file": "untouched_1.ogg",
+  "cue": "untouched",
+  "group": "Kills",
+  "when": "Eight kills without falling",
+  "how": "Low awe",
+  "most_seconds": 3.4,
+  "text": "Eight. Nothing touches you."
+ },
+ {
+  "id": "untouched_1",
+  "file": "untouched_2.ogg",
+  "cue": "untouched",
+  "group": "Kills",
+  "when": "Eight kills without falling",
+  "how": "Low awe",
+  "most_seconds": 3.4,
+  "text": "Untouchable."
+ },
+ {
+  "id": "legend_0",
+  "file": "legend_1.ogg",
+  "cue": "legend",
+  "group": "Kills",
+  "when": "Twelve kills without falling",
+  "how": "Full weight, as if carved in stone",
+  "most_seconds": 3.4,
+  "text": "Twelve. Kneel before this one."
+ },
+ {
+  "id": "legend_1",
+  "file": "legend_2.ogg",
+  "cue": "legend",
+  "group": "Kills",
+  "when": "Twelve kills without falling",
+  "how": "Full weight, as if carved in stone",
+  "most_seconds": 3.4,
+  "text": "A legend is born."
+ },
+ {
+  "id": "ended_0",
+  "file": "ended_1.ogg",
+  "cue": "ended",
+  "group": "Kills",
+  "when": "A long run is stopped",
+  "how": "A verdict",
+  "most_seconds": 3.4,
+  "text": "Your reign is over."
+ },
+ {
+  "id": "ended_1",
+  "file": "ended_2.ogg",
+  "cue": "ended",
+  "group": "Kills",
+  "when": "A long run is stopped",
+  "how": "A verdict",
+  "most_seconds": 3.4,
+  "text": "Even legends fall."
+ },
+ {
+  "id": "headshot_0",
+  "file": "headshot_1.ogg",
+  "cue": "headshot",
+  "group": "Kills",
+  "when": "A kill by a hit on the head",
+  "how": "One hard blow",
+  "most_seconds": 2.0,
+  "text": "Headshot."
+ },
+ {
+  "id": "headshot_1",
+  "file": "headshot_2.ogg",
+  "cue": "headshot",
+  "group": "Kills",
+  "when": "A kill by a hit on the head",
+  "how": "One hard blow",
+  "most_seconds": 2.0,
+  "text": "Head. Gone."
+ },
+ {
+  "id": "longshot_0",
+  "file": "longshot_1.ogg",
+  "cue": "longshot",
+  "group": "Kills",
+  "when": "A kill from more than 60 m",
+  "how": "Slow, impressed",
+  "most_seconds": 2.0,
+  "text": "Long shot."
+ },
+ {
+  "id": "longshot_1",
+  "file": "longshot_2.ogg",
+  "cue": "longshot",
+  "group": "Kills",
+  "when": "A kill from more than 60 m",
+  "how": "Slow, impressed",
+  "most_seconds": 2.0,
+  "text": "Death from afar."
+ },
+ {
+  "id": "melee_0",
+  "file": "melee_1.ogg",
+  "cue": "melee",
+  "group": "Kills",
+  "when": "A kill hand to hand",
+  "how": "Close, almost a whisper",
+  "most_seconds": 2.0,
+  "text": "Face to face."
+ },
+ {
+  "id": "melee_1",
+  "file": "melee_2.ogg",
+  "cue": "melee",
+  "group": "Kills",
+  "when": "A kill hand to hand",
+  "how": "Close, almost a whisper",
+  "most_seconds": 2.0,
+  "text": "By hand."
+ },
+ {
+  "id": "grenade_0",
+  "file": "grenade_1.ogg",
+  "cue": "grenade",
+  "group": "Kills",
+  "when": "A kill with a grenade",
+  "how": "Dry",
+  "most_seconds": 2.0,
+  "text": "Delivered."
+ },
+ {
+  "id": "grenade_1",
+  "file": "grenade_2.ogg",
+  "cue": "grenade",
+  "group": "Kills",
+  "when": "A kill with a grenade",
+  "how": "Dry",
+  "most_seconds": 2.0,
+  "text": "Torn apart."
+ },
+ {
+  "id": "wrecked_0",
+  "file": "wrecked_1.ogg",
+  "cue": "wrecked",
+  "group": "Kills",
+  "when": "A kill by an exploding vehicle",
+  "how": "Dry",
+  "most_seconds": 2.0,
+  "text": "Scrap metal."
+ },
+ {
+  "id": "wrecked_1",
+  "file": "wrecked_2.ogg",
+  "cue": "wrecked",
+  "group": "Kills",
+  "when": "A kill by an exploding vehicle",
+  "how": "Dry",
+  "most_seconds": 2.0,
+  "text": "Wreckage."
+ },
+ {
+  "id": "doubleBlast_0",
+  "file": "double_blast_1.ogg",
+  "cue": "doubleBlast",
+  "group": "Kills",
+  "when": "Two or more fall to one blast",
+  "how": "Each word alone",
+  "most_seconds": 3.4,
+  "text": "One blast. Two graves."
+ },
+ {
+  "id": "aerial_0",
+  "file": "aerial_1.ogg",
+  "cue": "aerial",
+  "group": "Kills",
+  "when": "A kill in mid-air",
+  "how": "Rising, then landing on the last word",
+  "most_seconds": 2.0,
+  "text": "Air strike."
+ },
+ {
+  "id": "aerial_1",
+  "file": "aerial_2.ogg",
+  "cue": "aerial",
+  "group": "Kills",
+  "when": "A kill in mid-air",
+  "how": "Rising, then landing on the last word",
+  "most_seconds": 2.0,
+  "text": "Death from the wires."
+ },
+ {
+  "id": "time_0",
+  "file": "time_1.ogg",
+  "cue": "time",
+  "group": "Kills",
+  "when": "A kill in bullet time",
+  "how": "Slower than everything else",
+  "most_seconds": 3.4,
+  "text": "Time obeys you."
+ },
+ {
+  "id": "time_1",
+  "file": "time_2.ogg",
+  "cue": "time",
+  "group": "Kills",
+  "when": "A kill in bullet time",
+  "how": "Slower than everything else",
+  "most_seconds": 3.4,
+  "text": "Too slow."
+ },
+ {
+  "id": "focusStreak_0",
+  "file": "focus_streak_1.ogg",
+  "cue": "focusStreak",
+  "group": "Kills",
+  "when": "Several kills in bullet time",
+  "how": "Slower than everything else",
+  "most_seconds": 3.4,
+  "text": "Time kneels."
+ },
+ {
+  "id": "demolition_0",
+  "file": "demolition_1.ogg",
+  "cue": "demolition",
+  "group": "Kills",
+  "when": "A kill through cover",
+  "how": "A short cold laugh before it, if the voice can",
+  "most_seconds": 2.0,
+  "text": "No cover."
+ },
+ {
+  "id": "demolition_1",
+  "file": "demolition_2.ogg",
+  "cue": "demolition",
+  "group": "Kills",
+  "when": "A kill through cover",
+  "how": "A short cold laugh before it, if the voice can",
+  "most_seconds": 2.0,
+  "text": "Walls mean nothing."
+ },
+ {
+  "id": "lastBullet_0",
+  "file": "last_bullet_1.ogg",
+  "cue": "lastBullet",
+  "group": "Kills",
+  "when": "A kill with the last round in the magazine",
+  "how": "A pause in the middle",
+  "most_seconds": 3.4,
+  "text": "Last round. Last breath."
+ },
+ {
+  "id": "revenge_0",
+  "file": "revenge_1.ogg",
+  "cue": "revenge",
+  "group": "Kills",
+  "when": "You drop the one who dropped you",
+  "how": "Satisfied",
+  "most_seconds": 2.0,
+  "text": "Revenge."
+ },
+ {
+  "id": "revenge_1",
+  "file": "revenge_2.ogg",
+  "cue": "revenge",
+  "group": "Kills",
+  "when": "You drop the one who dropped you",
+  "how": "Satisfied",
+  "most_seconds": 2.0,
+  "text": "Debt paid."
+ },
+ {
+  "id": "fell_0",
+  "file": "fell_1.ogg",
+  "cue": "fell",
+  "group": "Kills",
+  "when": "Somebody drops out of the treetops",
+  "how": "Falling in pitch",
+  "most_seconds": 2.0,
+  "text": "Gravity wins."
+ },
+ {
+  "id": "teamWipe_0",
+  "file": "team_wipe_1.ogg",
+  "cue": "teamWipe",
+  "group": "Kills",
+  "when": "A whole team is down at once",
+  "how": "Full weight",
+  "most_seconds": 3.4,
+  "text": "All of them. Dead."
+ },
+ {
+  "id": "teamWipe_1",
+  "file": "team_wipe_2.ogg",
+  "cue": "teamWipe",
+  "group": "Kills",
+  "when": "A whole team is down at once",
+  "how": "Full weight",
+  "most_seconds": 3.4,
+  "text": "Annihilated."
+ },
+ {
+  "id": "savedMate_0",
+  "file": "saved_mate_1.ogg",
+  "cue": "savedMate",
+  "group": "Kills",
+  "when": "You save a teammate",
+  "how": "Grudging",
+  "most_seconds": 3.4,
+  "text": "Saved. Once."
+ },
+ {
+  "id": "matchStart_0",
+  "file": "match_start_1.ogg",
+  "cue": "matchStart",
+  "group": "Match",
+  "when": "A survival run starts",
+  "how": "A gate opening",
+  "most_seconds": 3.4,
+  "text": "Enter the city."
+ },
+ {
+  "id": "matchStart_1",
+  "file": "match_start_2.ogg",
+  "cue": "matchStart",
+  "group": "Match",
+  "when": "A survival run starts",
+  "how": "A gate opening",
+  "most_seconds": 3.4,
+  "text": "Hooks ready. Survive."
+ },
+ {
+  "id": "dmStart_0",
+  "file": "dm_start_1.ogg",
+  "cue": "dmStart",
+  "group": "Match",
+  "when": "A deathmatch starts",
+  "how": "A gate opening",
+  "most_seconds": 3.4,
+  "text": "Deathmatch. Trust no one."
+ },
+ {
+  "id": "dmStart_1",
+  "file": "dm_start_2.ogg",
+  "cue": "dmStart",
+  "group": "Match",
+  "when": "A deathmatch starts",
+  "how": "A gate opening",
+  "most_seconds": 3.4,
+  "text": "Eight enter. Fight."
+ },
+ {
+  "id": "tdmStart_0",
+  "file": "tdm_start_1.ogg",
+  "cue": "tdmStart",
+  "group": "Match",
+  "when": "A team deathmatch starts",
+  "how": "A gate opening",
+  "most_seconds": 3.4,
+  "text": "Team deathmatch. Eagles. Crocs. Fight."
+ },
+ {
+  "id": "tdmStart_1",
+  "file": "tdm_start_2.ogg",
+  "cue": "tdmStart",
+  "group": "Match",
+  "when": "A team deathmatch starts",
+  "how": "A gate opening",
+  "most_seconds": 3.4,
+  "text": "Two teams. One street. Begin."
+ },
+ {
+  "id": "demoAttack_0",
+  "file": "demo_attack_1.ogg",
+  "cue": "demoAttack",
+  "group": "Match",
+  "when": "Your team has to bring a building down",
+  "how": "An order",
+  "most_seconds": 3.4,
+  "text": "Bring it down."
+ },
+ {
+  "id": "demoAttack_1",
+  "file": "demo_attack_2.ogg",
+  "cue": "demoAttack",
+  "group": "Match",
+  "when": "Your team has to bring a building down",
+  "how": "An order",
+  "most_seconds": 3.4,
+  "text": "Your target stands. Change that."
+ },
+ {
+  "id": "demoDefend_0",
+  "file": "demo_defend_1.ogg",
+  "cue": "demoDefend",
+  "group": "Match",
+  "when": "Your team has to protect a building",
+  "how": "An order",
+  "most_seconds": 3.4,
+  "text": "Defend it with your life."
+ },
+ {
+  "id": "demoDefend_1",
+  "file": "demo_defend_2.ogg",
+  "cue": "demoDefend",
+  "group": "Match",
+  "when": "Your team has to protect a building",
+  "how": "An order",
+  "most_seconds": 3.4,
+  "text": "Hold the building."
+ },
+ {
+  "id": "demoHalf_0",
+  "file": "demo_half_1.ogg",
+  "cue": "demoHalf",
+  "group": "Match",
+  "when": "Half the damage is done",
+  "how": "Warning",
+  "most_seconds": 3.4,
+  "text": "It is breaking."
+ },
+ {
+  "id": "demoHalf_1",
+  "file": "demo_half_2.ogg",
+  "cue": "demoHalf",
+  "group": "Match",
+  "when": "Half the damage is done",
+  "how": "Warning",
+  "most_seconds": 3.4,
+  "text": "Half remains."
+ },
+ {
+  "id": "demoFelled_0",
+  "file": "demo_felled_1.ogg",
+  "cue": "demoFelled",
+  "group": "Match",
+  "when": "The building falls",
+  "how": "Full weight, long vowels",
+  "most_seconds": 3.4,
+  "text": "Demolished!"
+ },
+ {
+  "id": "demoFelled_1",
+  "file": "demo_felled_2.ogg",
+  "cue": "demoFelled",
+  "group": "Match",
+  "when": "The building falls",
+  "how": "Full weight, long vowels",
+  "most_seconds": 3.4,
+  "text": "Dust to dust."
+ },
+ {
+  "id": "demoHeld_0",
+  "file": "demo_held_1.ogg",
+  "cue": "demoHeld",
+  "group": "Match",
+  "when": "Time runs out and it stands",
+  "how": "Respect",
+  "most_seconds": 3.4,
+  "text": "It stands."
+ },
+ {
+  "id": "demoHeld_1",
+  "file": "demo_held_2.ogg",
+  "cue": "demoHeld",
+  "group": "Match",
+  "when": "Time runs out and it stands",
+  "how": "Respect",
+  "most_seconds": 3.4,
+  "text": "The wall holds."
+ },
+ {
+  "id": "leadTaken_0",
+  "file": "lead_taken_1.ogg",
+  "cue": "leadTaken",
+  "group": "Match",
+  "when": "Your side takes the lead",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "You have the lead."
+ },
+ {
+  "id": "leadTaken_1",
+  "file": "lead_taken_2.ogg",
+  "cue": "leadTaken",
+  "group": "Match",
+  "when": "Your side takes the lead",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "You lead."
+ },
+ {
+  "id": "leadLost_0",
+  "file": "lead_lost_1.ogg",
+  "cue": "leadLost",
+  "group": "Match",
+  "when": "Your side loses the lead",
+  "how": "Cold",
+  "most_seconds": 2.0,
+  "text": "You have lost the lead."
+ },
+ {
+  "id": "leadLost_1",
+  "file": "lead_lost_2.ogg",
+  "cue": "leadLost",
+  "group": "Match",
+  "when": "Your side loses the lead",
+  "how": "Cold",
+  "most_seconds": 2.0,
+  "text": "They lead. Shameful."
+ },
+ {
+  "id": "tied_0",
+  "file": "tied_1.ogg",
+  "cue": "tied",
+  "group": "Match",
+  "when": "The score is level",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "The score is tied."
+ },
+ {
+  "id": "halfway_0",
+  "file": "halfway_1.ogg",
+  "cue": "halfway",
+  "group": "Match",
+  "when": "Half the kills are made",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "Halfway."
+ },
+ {
+  "id": "tenToGo_0",
+  "file": "ten_to_go_1.ogg",
+  "cue": "tenToGo",
+  "group": "Match",
+  "when": "Ten kills from the end",
+  "how": "Warning",
+  "most_seconds": 2.0,
+  "text": "Ten kills remain."
+ },
+ {
+  "id": "comeback_0",
+  "file": "comeback_1.ogg",
+  "cue": "comeback",
+  "group": "Match",
+  "when": "Your side closes a gap of ten kills",
+  "how": "Surprised, against its will",
+  "most_seconds": 3.4,
+  "text": "They rise again."
+ },
+ {
+  "id": "lastMinute_0",
+  "file": "last_minute_1.ogg",
+  "cue": "lastMinute",
+  "group": "Match",
+  "when": "One minute left",
+  "how": "Warning",
+  "most_seconds": 2.0,
+  "text": "One minute remains."
+ },
+ {
+  "id": "lastMinute_1",
+  "file": "last_minute_2.ogg",
+  "cue": "lastMinute",
+  "group": "Match",
+  "when": "One minute left",
+  "how": "Warning",
+  "most_seconds": 2.0,
+  "text": "Sixty seconds."
+ },
+ {
+  "id": "tenSeconds_0",
+  "file": "ten_seconds_1.ogg",
+  "cue": "tenSeconds",
+  "group": "Match",
+  "when": "Ten seconds left",
+  "how": "Faster than the rest",
+  "most_seconds": 2.0,
+  "text": "Ten seconds."
+ },
+ {
+  "id": "suddenDeath_0",
+  "file": "sudden_death_1.ogg",
+  "cue": "suddenDeath",
+  "group": "Match",
+  "when": "The tie-break starts",
+  "how": "Two beats, a long pause between them",
+  "most_seconds": 3.4,
+  "text": "Sudden. Death."
+ },
+ {
+  "id": "suddenDeath_1",
+  "file": "sudden_death_2.ogg",
+  "cue": "suddenDeath",
+  "group": "Match",
+  "when": "The tie-break starts",
+  "how": "Two beats, a long pause between them",
+  "most_seconds": 3.4,
+  "text": "Next blood wins."
+ },
+ {
+  "id": "victory_0",
+  "file": "victory_1.ogg",
+  "cue": "victory",
+  "group": "Match",
+  "when": "You win",
+  "how": "Full weight",
+  "most_seconds": 3.4,
+  "text": "Victory."
+ },
+ {
+  "id": "victory_1",
+  "file": "victory_2.ogg",
+  "cue": "victory",
+  "group": "Match",
+  "when": "You win",
+  "how": "Full weight",
+  "most_seconds": 3.4,
+  "text": "You are the winner."
+ },
+ {
+  "id": "victory_2",
+  "file": "victory_3.ogg",
+  "cue": "victory",
+  "group": "Match",
+  "when": "You win",
+  "how": "Full weight",
+  "most_seconds": 3.4,
+  "text": "The arena is yours."
+ },
+ {
+  "id": "defeat_0",
+  "file": "defeat_1.ogg",
+  "cue": "defeat",
+  "group": "Match",
+  "when": "You lose",
+  "how": "Without pity",
+  "most_seconds": 3.4,
+  "text": "Defeat."
+ },
+ {
+  "id": "defeat_1",
+  "file": "defeat_2.ogg",
+  "cue": "defeat",
+  "group": "Match",
+  "when": "You lose",
+  "how": "Without pity",
+  "most_seconds": 3.4,
+  "text": "You have lost."
+ },
+ {
+  "id": "defeat_2",
+  "file": "defeat_3.ogg",
+  "cue": "defeat",
+  "group": "Match",
+  "when": "You lose",
+  "how": "Without pity",
+  "most_seconds": 3.4,
+  "text": "The arena forgets you."
+ },
+ {
+  "id": "over_0",
+  "file": "over_1.ogg",
+  "cue": "over",
+  "group": "Match",
+  "when": "The run or a draw ends",
+  "how": "Final",
+  "most_seconds": 2.0,
+  "text": "It is over."
+ },
+ {
+  "id": "over_1",
+  "file": "over_2.ogg",
+  "cue": "over",
+  "group": "Match",
+  "when": "The run or a draw ends",
+  "how": "Final",
+  "most_seconds": 2.0,
+  "text": "Time."
+ },
+ {
+  "id": "nextMatch_0",
+  "file": "next_match_1.ogg",
+  "cue": "nextMatch",
+  "group": "Match",
+  "when": "The next stage is being picked",
+  "how": "Patient",
+  "most_seconds": 3.4,
+  "text": "Another arena awaits."
+ },
+ {
+  "id": "nextMatch_1",
+  "file": "next_match_2.ogg",
+  "cue": "nextMatch",
+  "group": "Match",
+  "when": "The next stage is being picked",
+  "how": "Patient",
+  "most_seconds": 3.4,
+  "text": "Next arena."
+ },
+ {
+  "id": "comeOn_0",
+  "file": "come_on_1.ogg",
+  "cue": "comeOn",
+  "group": "Match",
+  "when": "Nobody has scored for 40 seconds",
+  "how": "Bored",
+  "most_seconds": 3.4,
+  "text": "I am waiting."
+ },
+ {
+  "id": "comeOn_1",
+  "file": "come_on_2.ogg",
+  "cue": "comeOn",
+  "group": "Match",
+  "when": "Nobody has scored for 40 seconds",
+  "how": "Bored",
+  "most_seconds": 3.4,
+  "text": "Fight. Or be forgotten."
+ },
+ {
+  "id": "waveStart_0",
+  "file": "wave_start_1.ogg",
+  "cue": "waveStart",
+  "group": "Survival",
+  "when": "A new wave comes",
+  "how": "Warning",
+  "most_seconds": 3.4,
+  "text": "More are coming."
+ },
+ {
+  "id": "waveStart_1",
+  "file": "wave_start_2.ogg",
+  "cue": "waveStart",
+  "group": "Survival",
+  "when": "A new wave comes",
+  "how": "Warning",
+  "most_seconds": 3.4,
+  "text": "The next wave. Stand."
+ },
+ {
+  "id": "waveClear_0",
+  "file": "wave_clear_1.ogg",
+  "cue": "waveClear",
+  "group": "Survival",
+  "when": "A wave is beaten",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "Wave destroyed."
+ },
+ {
+  "id": "waveClear_1",
+  "file": "wave_clear_2.ogg",
+  "cue": "waveClear",
+  "group": "Survival",
+  "when": "A wave is beaten",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "Silence. For now."
+ },
+ {
+  "id": "low_0",
+  "file": "low_1.ogg",
+  "cue": "low",
+  "group": "Survival",
+  "when": "Your health is low",
+  "how": "Close, quiet",
+  "most_seconds": 2.0,
+  "text": "You are dying."
+ },
+ {
+  "id": "low_1",
+  "file": "low_2.ogg",
+  "cue": "low",
+  "group": "Survival",
+  "when": "Your health is low",
+  "how": "Close, quiet",
+  "most_seconds": 2.0,
+  "text": "Find cover."
+ },
+ {
+  "id": "died_0",
+  "file": "died_1.ogg",
+  "cue": "died",
+  "group": "Survival",
+  "when": "You fall",
+  "how": "Without pity",
+  "most_seconds": 2.0,
+  "text": "You are dead."
+ },
+ {
+  "id": "died_1",
+  "file": "died_2.ogg",
+  "cue": "died",
+  "group": "Survival",
+  "when": "You fall",
+  "how": "Without pity",
+  "most_seconds": 2.0,
+  "text": "Pathetic."
+ },
+ {
+  "id": "died_2",
+  "file": "died_3.ogg",
+  "cue": "died",
+  "group": "Survival",
+  "when": "You fall",
+  "how": "Without pity",
+  "most_seconds": 2.0,
+  "text": "Get up."
+ },
+ {
+  "id": "marksman_0",
+  "file": "marksman_1.ogg",
+  "cue": "marksman",
+  "group": "Survival",
+  "when": "A marksman aims from a roof",
+  "how": "Warning",
+  "most_seconds": 3.4,
+  "text": "Sniper on the roof."
+ },
+ {
+  "id": "typhoon_0",
+  "file": "typhoon_1.ogg",
+  "cue": "typhoon",
+  "group": "Weather",
+  "when": "The storm starts",
+  "how": "Pleased",
+  "most_seconds": 3.4,
+  "text": "The storm is here."
+ },
+ {
+  "id": "typhoon_1",
+  "file": "typhoon_2.ogg",
+  "cue": "typhoon",
+  "group": "Weather",
+  "when": "The storm starts",
+  "how": "Pleased",
+  "most_seconds": 3.4,
+  "text": "Typhoon. Hold on."
+ },
+ {
+  "id": "flood_0",
+  "file": "flood_1.ogg",
+  "cue": "flood",
+  "group": "Weather",
+  "when": "The streets fill with water",
+  "how": "Pleased",
+  "most_seconds": 2.0,
+  "text": "The water rises."
+ },
+ {
+  "id": "brownout_0",
+  "file": "brownout_1.ogg",
+  "cue": "brownout",
+  "group": "Weather",
+  "when": "The power fails",
+  "how": "Pleased",
+  "most_seconds": 3.4,
+  "text": "Lights out."
+ },
+ {
+  "id": "brownout_1",
+  "file": "brownout_2.ogg",
+  "cue": "brownout",
+  "group": "Weather",
+  "when": "The power fails",
+  "how": "Pleased",
+  "most_seconds": 3.4,
+  "text": "Darkness."
+ },
+ {
+  "id": "powerBack_0",
+  "file": "power_back_1.ogg",
+  "cue": "powerBack",
+  "group": "Weather",
+  "when": "The lights return",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "Power restored."
+ },
+ {
+  "id": "stormOver_0",
+  "file": "storm_over_1.ogg",
+  "cue": "stormOver",
+  "group": "Weather",
+  "when": "The storm ends",
+  "how": "Flat fact",
+  "most_seconds": 3.4,
+  "text": "The storm has passed. You have not."
+ },
+ {
+  "id": "stage_intramuros_0",
+  "file": "stage_intramuros_1.ogg",
+  "cue": "stage_intramuros",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Old walls. Fresh graves. Intramuros."
+ },
+ {
+  "id": "stage_binondo_0",
+  "file": "stage_binondo_1.ogg",
+  "cue": "stage_binondo",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Lanterns and blood. Binondo."
+ },
+ {
+  "id": "stage_divisoria_0",
+  "file": "stage_divisoria_1.ogg",
+  "cue": "stage_divisoria",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Everything has a price. Divisoria."
+ },
+ {
+  "id": "stage_vigan_0",
+  "file": "stage_vigan_1.ogg",
+  "cue": "stage_vigan",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Stones that remember. Vigan."
+ },
+ {
+  "id": "stage_terraces_0",
+  "file": "stage_terraces_1.ogg",
+  "cue": "stage_terraces",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Steps to the sky. The rice terraces."
+ },
+ {
+  "id": "stage_palawan_0",
+  "file": "stage_palawan_1.ogg",
+  "cue": "stage_palawan",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Paradise. Lost. Palawan."
+ },
+ {
+  "id": "stage_laot_0",
+  "file": "stage_laot_1.ogg",
+  "cue": "stage_laot",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Deep water. Thin planks. The stilt village."
+ },
+ {
+  "id": "stage_abo_0",
+  "file": "stage_abo_1.ogg",
+  "cue": "stage_abo",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "The mountain burns. Abo."
+ },
+ {
+  "id": "stage_mall_of_asia_0",
+  "file": "stage_mall_of_asia_1.ogg",
+  "cue": "stage_mall_of_asia",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "By the bay, they fall. Mall of Asia."
+ },
+ {
+  "id": "stage_megamall_0",
+  "file": "stage_megamall_1.ogg",
+  "cue": "stage_megamall",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "No refunds. Megamall."
+ },
+ {
+  "id": "stage_glorietta_0",
+  "file": "stage_glorietta_1.ogg",
+  "cue": "stage_glorietta",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "No way out. Glorietta."
+ },
+ {
+  "id": "stage_ali_mall_0",
+  "file": "stage_ali_mall_1.ogg",
+  "cue": "stage_ali_mall",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Step into the ring. Ali Mall."
+ },
+ {
+  "id": "stage_treetops_0",
+  "file": "stage_treetops_1.ogg",
+  "cue": "stage_treetops",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Do not look down. The treetops."
+ },
+ {
+  "id": "stage_bgc_0",
+  "file": "stage_bgc_1.ogg",
+  "cue": "stage_bgc",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Glass breaks. B. G. C."
+ },
+ {
+  "id": "stage_manila_zoo_0",
+  "file": "stage_manila_zoo_1.ogg",
+  "cue": "stage_manila_zoo",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "The cages are open. Manila Zoo."
+ },
+ {
+  "id": "stage_ocean_park_0",
+  "file": "stage_ocean_park_1.ogg",
+  "cue": "stage_ocean_park",
+  "group": "Stages",
+  "when": "The stage appears",
+  "how": "The name last, alone and heavy",
+  "most_seconds": 5.0,
+  "text": "Breathe while you can. Ocean Park."
+ }
+]

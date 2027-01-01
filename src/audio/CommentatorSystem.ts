@@ -1,7 +1,11 @@
 import type { EventBus } from '../core/EventBus';
 import type { SettingsManager } from '../core/SettingsManager';
 import { pick } from '../core/math';
+import { ARENA_LINES } from './ArenaLines';
 import type { ProceduralAudio } from './ProceduralAudio';
+
+/** Who calls the match: the stadium commentator, or one of the two arena voices once they are recorded. */
+export type Announcer = 'stadium' | 'titan' | 'siren';
 
 export type Speaker = 'announcer' | 'enemy' | 'player';
 
@@ -171,6 +175,7 @@ export class CommentatorSystem {
   private readonly cooldown = new Map<string, number>();
   private readonly synth: SpeechSynthesis | null = 'speechSynthesis' in window ? window.speechSynthesis : null;
   private manifest: Record<string, string> = {};
+  private readonly arena: Record<Exclude<Announcer, 'stadium'>, Record<string, string>> = { titan: {}, siren: {} };
   private tauntManifest: Record<string, string> = {};
   private readonly voiceEl = new Audio();
 
@@ -205,11 +210,31 @@ export class CommentatorSystem {
   }
 
   cue(name: Cue): void {
+    const ttl = name.startsWith('stage_') || name === 'tdmStart' || name === 'dmStart' ? 5.5 : 2.6;
+    const { announcer } = this.settings.values;
+    if (announcer !== 'stadium') {
+      const clips = this.arena[announcer];
+      const ready = (ARENA_LINES[name] ?? []).map((text, i) => ({ text, key: `${name}_${i}` })).filter((l) => clips[l.key]);
+      if (ready.length) {
+        const { text, key } = pick(ready);
+        this.say(text, 'announcer', PRIORITY[name] ?? 5, ttl, `${announcer}/${key}`);
+        return;
+      }
+    }
     const options = LINES[name];
     const idx = Math.floor(Math.random() * options.length);
     const text = options[idx] as string;
-    const ttl = name.startsWith('stage_') || name === 'tdmStart' || name === 'dmStart' ? 5.5 : 2.6;
     this.say(text, 'announcer', PRIORITY[name] ?? 5, ttl, `${name}_${idx}`);
+  }
+
+  /** Whose recordings are there to choose from. */
+  get announcers(): Announcer[] { return ['stadium', ...(['titan', 'siren'] as const).filter((a) => Object.keys(this.arena[a]).length)]; }
+
+  private clipOf(key: string): string | undefined {
+    const [who, line] = key.split('/') as [string, string | undefined];
+    if (!line) return this.manifest[key];
+    const file = this.arena[who as 'titan' | 'siren'][line];
+    return file && `${who}/${file}`;
   }
 
   /** Announces a stage by ID when a matching stage_* cue exists. */
@@ -285,7 +310,7 @@ export class CommentatorSystem {
 
     const clip = line.clipKey
       ? line.who === 'announcer'
-        ? this.manifest[line.clipKey]
+        ? this.clipOf(line.clipKey)
         : this.tauntManifest[line.clipKey]
       : undefined;
     if (clip) {
@@ -375,12 +400,15 @@ export class CommentatorSystem {
   }
 
   private async loadManifests(): Promise<void> {
-    const [announcer, taunts] = await Promise.all([
+    const [announcer, taunts, titan, siren] = await Promise.all([
       this.fetchManifest('./audio/announcer/manifest.json'),
       this.fetchManifest('./audio/taunts/manifest.json'),
+      this.fetchManifest('./audio/announcer/titan/manifest.json'),
+      this.fetchManifest('./audio/announcer/siren/manifest.json'),
     ]);
     this.manifest = announcer;
     this.tauntManifest = taunts;
+    Object.assign(this.arena, { titan, siren });
   }
 
   private async fetchManifest(url: string): Promise<Record<string, string>> {
