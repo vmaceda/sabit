@@ -110,6 +110,7 @@ const FINISH_SHADER = {
 
 /** Draws the world and the first-person layer into their own multisampled targets. */
 class ScenePass extends Pass {
+  private readonly nothing = new Scene();
   constructor(private readonly engine: Engine) {
     super();
     this.needsSwap = false;
@@ -122,11 +123,10 @@ class ScenePass extends Pass {
     renderer.setRenderTarget(e.viewTarget);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
-    if (e.viewVisible) {
-      renderer.shadowMap.autoUpdate = false;
-      renderer.render(e.viewScene, e.viewCamera);
-      renderer.shadowMap.autoUpdate = true;
-    }
+    // Something is drawn even when nothing is held: a multisampled target only reaches its texture after a draw, so a bare clear would leave the last weapon on screen.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.render(e.viewVisible ? e.viewScene : this.nothing, e.viewCamera);
+    renderer.shadowMap.autoUpdate = true;
   }
 }
 
