@@ -29,5 +29,5 @@ const LOOKS: Look[] = [
   },
 ];
 
-export const LAOT = premade({ id: 'laot', name: 'Laot', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { dust: '#8d7f69', chips: '#a08a66' }, water: -1.2, hookHeight: 4.6,
+export const LAOT = premade({ id: 'laot', limit: 80, name: 'Laot', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { dust: '#8d7f69', chips: '#a08a66' }, water: -1.2, hookHeight: 4.6,
   gaps: { boats: ['motorboat', 'vinta'], most: 7, sea: -2.4 } });

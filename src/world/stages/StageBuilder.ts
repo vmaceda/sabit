@@ -60,10 +60,11 @@ export class StageBuilder {
     const { physics, destruction } = this;
     this.table = { ...this.table, ...stageMaterials(this.mats, models?.pictures) };
     for (const s of kit.solids) {
-      if (s.round) physics.addStaticCylinder(s.x, s.y, s.z, s.hx, s.hy * 2, s.surface);
+      if (s.cone) physics.addStaticCone(s.x, s.y, s.z, s.hx, s.hy * 2, s.surface);
+      else if (s.round) physics.addStaticCylinder(s.x, s.y, s.z, s.hx, s.hy * 2, s.surface);
       else physics.addStaticBox(s, { x: s.hx, y: s.hy, z: s.hz }, s.surface, turn(s));
     }
-    this.bounds();
+    this.bounds(plan.location.limit);
     for (const i of kit.items) this.draw(i);
     for (const w of kit.wires) this.wire(w);
     for (const s of kit.signs) this.sign(s);
@@ -209,8 +210,7 @@ export class StageBuilder {
     this.group.add(m);
   }
 
-  private bounds(): void {
-    const L = 80;
+  private bounds(L = 80): void {
     const H = 60;
     for (const s of [-1, 1]) {
       this.physics.addStaticBox({ x: 0, y: H / 2, z: s * (L + 1) }, { x: L + 2, y: H, z: 1 }, 'concrete', undefined, Layer.BOUNDS);

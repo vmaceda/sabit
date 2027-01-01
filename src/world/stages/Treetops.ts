@@ -30,5 +30,5 @@ const LOOKS: Look[] = [
 ];
 
 /** The deck is height 0 and the forest floor 26 m below. There is time to hook a trunk on the way down; past twelve metres it counts as a fall. */
-export const TREETOPS = premade({ id: 'treetops', name: 'Treetops', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { dust: '#7d6c50', chips: '#8a7354' }, water: -12, drop: true, hookHeight: 4.6,
+export const TREETOPS = premade({ id: 'treetops', limit: 80, name: 'Treetops', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], masonry: { dust: '#7d6c50', chips: '#8a7354' }, water: -12, drop: true, hookHeight: 4.6,
   gaps: { boats: [], most: 0, sea: -30 } });

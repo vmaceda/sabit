@@ -86,9 +86,18 @@ export class Physics {
     return c;
   }
 
+  /** A pointed roof. */
+  addStaticCone(x: number, y: number, z: number, radius: number, height: number, surface: SurfaceKind): RAPIER.Collider {
+    return this.addRound(RAPIER.ColliderDesc.cone(height / 2, radius), x, y, z, radius, height, surface);
+  }
+
   addStaticCylinder(x: number, y: number, z: number, radius: number, height: number, surface: SurfaceKind): RAPIER.Collider {
+    return this.addRound(RAPIER.ColliderDesc.cylinder(height / 2, radius), x, y, z, radius, height, surface);
+  }
+
+  private addRound(shape: RAPIER.ColliderDesc, x: number, y: number, z: number, radius: number, height: number, surface: SurfaceKind): RAPIER.Collider {
     const c = this.world.createCollider(
-      RAPIER.ColliderDesc.cylinder(height / 2, radius).setTranslation(x, y, z).setCollisionGroups(groups(Layer.STATIC, 0xffff)),
+      shape.setTranslation(x, y, z).setCollisionGroups(groups(Layer.STATIC, 0xffff)),
     );
     this.tags.set(c.handle, { type: 'static', surface });
     this.statics.set(c.handle, { collider: c, center: new Vector3(x, y, z), half: new Vector3(radius, height / 2, radius), rotation: { x: 0, y: 0, z: 0, w: 1 }, surface, round: true });

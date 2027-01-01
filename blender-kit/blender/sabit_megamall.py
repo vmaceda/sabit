@@ -46,16 +46,28 @@ def own(m, data, items, plan):
     i, L = ice[0], coarse(m)
     boards = [b for b in items if b['material'] == 'rail_glass' and min(b['w'], b['d']) > 0.1]
     x0, x1, z0, z1, y = i['x'] - i['w'] / 2, i['x'] + i['w'] / 2, i['z'] - i['d'] / 2, i['z'] + i['d'] / 2, i['y'] + i['h'] / 2 + 0.004
-    ml.flat(m, 'ice_rink', x0, x1, z0, z1, y, (1, 1, 1))
-    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-    for x, w, c in ((cx, 0.14, '#b8322c'), (cx - 5.2, 0.14, '#2c5a9a'), (cx + 5.2, 0.14, '#2c5a9a')):
-        ml.flat(m, PAINT, x - w / 2, x + w / 2, z0 + 0.3, z1 - 0.3, y + 0.004, lin(c) * 0.7 + 0.15)
-    ml.annulus(m, PAINT, cx, cz, 2.0, 2.08, y + 0.005, (48, 24, 12)[L], lin('#2c5a9a') * 0.7 + 0.15)
+    cx, cz, r = (x0 + x1) / 2, (z0 + z1) / 2, 5.0
+    n = (8, 4, 2)[L]
+    rim = [(qx + r * math.sin(a), y, qz + r * math.cos(a)) for qx, qz, turn in ((x1 - r, z1 - r, 0), (x1 - r, z0 + r, 1), (x0 + r, z0 + r, 2), (x0 + r, z1 - r, 3))
+           for a in ((turn + k / n) * math.pi / 2 for k in range(n + 1))]
+    m.add('ice_rink', [(cx, y, cz)] + rim, [(0, k + 1, (k + 1) % len(rim) + 1) for k in range(len(rim))], tint=(1, 1, 1))
+    red, blue = lin('#b8322c') * 0.7 + 0.15, lin('#2c5a9a') * 0.7 + 0.15
+    third = (x1 - x0) / 6
+    for x, w, c in ((cx, 0.3, red), (cx - third, 0.3, blue), (cx + third, 0.3, blue)):
+        ml.flat(m, PAINT, x - w / 2, x + w / 2, z0 + 0.1, z1 - 0.1, y + 0.004, c)
+    for x in (x0 + 3.0, x1 - 3.0):                                          # goal lines stop at the curve of the boards
+        e = (z1 - z0) / 2 - r + math.sqrt(r * r - 4) - 0.1
+        ml.flat(m, PAINT, x - 0.03, x + 0.03, cz - e, cz + e, y + 0.004, red)
+    ml.annulus(m, PAINT, cx, cz, 2.9, 2.98, y + 0.005, (48, 24, 12)[L], blue)
+    for x in (x0 + 7.0, x1 - 7.0):
+        for z in (cz - 5.0, cz + 5.0):
+            ml.annulus(m, PAINT, x, z, 2.9, 2.98, y + 0.005, (48, 24, 12)[L], red)
+            ml.annulus(m, PAINT, x, z, 0.0, 0.3, y + 0.005, (16, 10, 6)[L], red)
     colours = [lin(c) for c in ('#d8392f', '#e8a02c', '#2f8a5a', '#24539a', '#7a3f8f')]
     for b in boards:                                                         # white boards with a yellow kick strip, glass on top
         long_x = b['w'] > b['d']
         n = max(b['w'], b['d'])
-        m.push(b['x'], 0, b['z'], 0 if long_x else math.pi / 2)
+        m.push(b['x'], 0, b['z'], b['yaw'] if long_x else math.pi / 2)
         block3(m, PAINT, -n / 2, n / 2, 0, 0.78, -0.08, 0.08, WHITE * 1.05, bevel=0.012 if L == 0 else 0)
         block3(m, PAINT, -n / 2 - 0.004, n / 2 + 0.004, 0.02, 0.16, -0.085, 0.085, lin('#e0b02c'))
         block3(m, PAINT, -n / 2, n / 2, 0.78, 0.83, -0.10, 0.10, lin('#24539a'), bevel=0.01 if L == 0 else 0)

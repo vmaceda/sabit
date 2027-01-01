@@ -29,7 +29,10 @@ function angles([x, y, z, w]) {
   const m13 = 2 * (x * z + w * y); const m33 = 1 - 2 * (x * x + y * y); const m23 = 2 * (y * z - w * x);
   const m21 = 2 * (x * y + w * z); const m22 = 1 - 2 * (x * x + z * z);
   const half = (a) => { const b = a - Math.PI * Math.round(a / Math.PI); return Math.abs(b) < 1e-3 ? 0 : r3(b); };
-  return [half(Math.atan2(m13, m33)), half(Math.asin(Math.max(-1, Math.min(1, -m23)))), half(Math.atan2(m21, m22))];
+  // A box looks the same after half a turn, but then it leans the other way.
+  const yaw = Math.atan2(m13, m33);
+  const lean = Math.round(yaw / Math.PI) % 2 ? -1 : 1;
+  return [half(yaw), lean * half(Math.asin(Math.max(-1, Math.min(1, -m23)))) || 0, lean * half(Math.atan2(m21, m22)) || 0];
 }
 const heading = ([x, y, z, w]) => r3(Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y)));
 
@@ -164,6 +167,8 @@ for (const m of ONLY ? [] : stage.modules) {
   const { rows, perches: ridges } = gabled(m.name, solids, marks, id === 'laot' && m.role !== 'edge');
   if (m.role !== 'edge' && m.role !== 'base') perches.push(...ridges);
   if (id === 'palawan' && m.role !== 'edge') crags(solids, marks);
+  // Upland thatch runs to a point; a drum round it would stop people in clear air.
+  if (id === 'terraces') for (const r of rows) if (r[1] === 1 && r[5] > 2) { r[1] = 2; r[5] = r[7] = r3(r[5] * 0.92); }
   const shapes = pitched(rows, m.role === 'edge' || m.role === 'base' ? [] : perches);
   data.modules[m.name] = {
     role: m.role, sides: SIDES.map((s) => m.sockets[s]), weight: m.often.weight ?? 1, solids: shapes,

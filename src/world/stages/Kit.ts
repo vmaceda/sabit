@@ -22,6 +22,8 @@ export interface Item {
 
 export interface Solid {
   round: boolean;
+  /** Round, and running to a point at the top: thatch. */
+  cone?: boolean;
   x: number;
   y: number;
   z: number;
@@ -166,8 +168,8 @@ export class Kit {
   }
 
   /** An upright round solid, given by its middle. */
-  pillar(x: number, y: number, z: number, r: number, h: number, surface: SurfaceKind): void {
-    this.solids.push({ round: true, ...this.point(x, y, z), hx: tidy(r), hy: tidy(h / 2), hz: tidy(r), yaw: 0, rx: 0, rz: 0, surface });
+  pillar(x: number, y: number, z: number, r: number, h: number, surface: SurfaceKind, cone = false): void {
+    this.solids.push({ round: true, ...(cone ? { cone } : {}), ...this.point(x, y, z), hx: tidy(r), hy: tidy(h / 2), hz: tidy(r), yaw: 0, rx: 0, rz: 0, surface });
   }
 
   /** Ground nobody can walk on, such as a canal. */

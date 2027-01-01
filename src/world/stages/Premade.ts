@@ -5,7 +5,7 @@ import type { Kit, PlacedVehicle } from './Kit.ts';
 import type { Location } from './index.ts';
 
 type Triple = [number, number, number];
-/** Surface, whether it is round, middle, half sizes, then yaw, rx and rz. */
+/** Surface, whether it is round (2: a pointed roof), middle, half sizes, then yaw, rx and rz. */
 type SolidRow = [string, number, number, number, number, number, number, number, number, number, number];
 
 interface ModuleData {
@@ -69,6 +69,8 @@ export interface PremadeOptions {
   water?: number;
   /** That height is a long drop, not a surface. */
   drop?: boolean;
+  /** How far out one can walk; left out: up to the wall the last row of blocks ends at. */
+  limit?: number;
   /** There is water wherever a block has no floor: nobody can walk there, and up to this many boats of these kinds lie in it. */
   gaps?: { boats: PlacedVehicle['kind'][]; most: number; sea: number };
   hookHeight?: number;
@@ -94,6 +96,7 @@ export function premade(o: PremadeOptions): Location {
     footprint: Object.fromEntries(Object.entries(data.props).map(([k, p]) => [k, p.size])),
     ...(o.water === undefined ? {} : { water: o.water }),
     ...(o.drop ? { drop: true } : {}),
+    limit: o.limit ?? LIMIT,
     ...(o.hookHeight === undefined ? {} : { hookHeight: o.hookHeight }),
     ...(o.gaps || o.pocket ? { pocket: o.pocket ?? 16 } : {}),
     models: true,
@@ -101,13 +104,28 @@ export function premade(o: PremadeOptions): Location {
   };
 }
 
+/** The far side of the last row of blocks. Their own walls stop people long before. */
+const LIMIT = 89;
+/** Half the height of an escalator's sides. */
+const RAIL = 0.5;
+/** The slope of an escalator, among the solids of a mall. */
+const escalator = (surface: string, hx: number, hz: number, rx: number): boolean => surface === 'metal' && Math.abs(hx - 0.7) < 0.01 && hz > 4 && Math.abs(rx) > 0.4 && Math.abs(rx) < 0.6;
+
 function solids(k: Kit, rows: readonly SolidRow[], at: { x: number; y: number; z: number; yaw: number } = { x: 0, y: 0, z: 0, yaw: 0 }): void {
   const c = Math.cos(at.yaw);
   const s = Math.sin(at.yaw);
   for (const [surface, round, x, y, z, hx, hy, hz, yaw, rx, rz] of rows) {
     const place = [at.x + x * c + z * s, at.y + y, at.z - x * s + z * c] as const;
-    if (round && !rx && !rz) k.pillar(...place, hx, hy * 2, surface as SurfaceKind);
+    if (round && !rx && !rz) k.pillar(...place, hx, hy * 2, surface as SurfaceKind, round === 2);
     else k.solid(...place, hx * 2, hy * 2, hz * 2, surface as SurfaceKind, { yaw: yaw + at.yaw, rx, rz });
+    if (escalator(surface, hx, hz, rx)) {
+      // The glass sides: without them everybody slides off the edge on the way up.
+      const [lift, half] = [hy + RAIL, yaw + at.yaw];
+      for (const e of [-1, 1]) {
+        const [a, b] = [e * (hx - 0.04), lift * Math.sin(rx)];
+        k.solid(place[0] + a * Math.cos(half) + b * Math.sin(half), place[1] + lift * Math.cos(rx), place[2] - a * Math.sin(half) + b * Math.cos(half), 0.08, RAIL * 2, hz * 2, 'glass', { yaw: half, rx });
+      }
+    }
   }
 }
 

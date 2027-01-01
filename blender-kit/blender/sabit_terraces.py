@@ -195,16 +195,17 @@ def paddy(m, i, upper, seed, rice):
 
 
 # ------------------------------------------------------------------ houses
-def house(m, b, posts, r, seed):
+def house(m, b, posts, r, seed, under=lambda x, z: 0.0):
     """A granary house: four posts with wooden collars against rats, a box of heavy planks, a thatched pyramid over it."""
     k = coarse(m)
     x, z, hw, hd = b['x'], b['z'], b['w'] / 2, b['d'] / 2
     y0, y1 = b['y'] - b['h'] / 2, b['y'] + b['h'] / 2
-    foot = min(p['y'] - p['h'] / 2 for p in posts)
+    foot = max(p['y'] - p['h'] / 2 for p in posts)
     old = np.array((0.60, 0.52, 0.45)) * (0.85 + 0.3 * rnd(seed, 2))
     for p in posts:
-        w.boulder(m, (p['x'], foot + 0.06, p['z']), 0.34, p['x'], KARST, 0.45, (0.8, 0.8, 0.75), 1)
-        stick(m, (p['x'], foot + 0.1, p['z']), (p['x'], y0 - 0.1, p['z']), 0.17, 0.15, old * 1.05, 9)
+        low = p['y'] - p['h'] / 2
+        w.boulder(m, (p['x'], low + 0.06, p['z']), 0.34, p['x'], KARST, 0.45, (0.8, 0.8, 0.75), 1)
+        stick(m, (p['x'], low + 0.1, p['z']), (p['x'], y0 - 0.1, p['z']), 0.17, 0.15, old * 1.05, 9)
         if k < 2:
             m.lathe(PLANK, [(0.17, 0), (0.40, 0.03), (0.42, 0.11), (0.17, 0.16)], 14, (p['x'], y0 - 0.55, p['z']), tint=old * 0.9, caps=(False, False))
     for s in (1, -1):                                                                # girders and joists
@@ -233,11 +234,17 @@ def house(m, b, posts, r, seed):
             board(m, b['w'] + 0.16, 0.12, 0.08, (0, y0 + 0.95, hw - 0.02), tint=old * 0.9)
         if door and k == 0:
             board(m, 0.44, 1.05, 0.05, (0.52, y0 + 0.78, hw + 0.04), tint=old * 1.1)
-            for s in (-0.17, 0.17):                                                  # its ladder, let down
-                stick(m, (s, foot + 0.05, hw + 0.75), (s, y0 + 0.3, hw + 0.02), 0.03, sides=5, tint=old * 1.2)
-            for e in range(5):
-                t = (e + 0.5) / 5
-                stick(m, (-0.22, foot + 0.05 + (y0 + 0.25 - foot) * t, hw + 0.75 - 0.73 * t), (0.22, foot + 0.05 + (y0 + 0.25 - foot) * t, hw + 0.75 - 0.73 * t), 0.022, sides=4, tint=old * 1.2)
+            out = hw + 0.75
+            a = q * math.pi / 2
+            low = under(x + math.sin(a) * out, z + math.cos(a) * out)
+            if low > foot + 0.05:
+                low = foot
+            for s in (-0.17, 0.17):                                                  # its ladder, let down to the step below
+                stick(m, (s, low + 0.05, out), (s, y0 + 0.3, hw + 0.02), 0.03, sides=5, tint=old * 1.2)
+            rungs = round((y0 + 0.25 - low) / 0.43)
+            for e in range(rungs):
+                t = (e + 0.5) / rungs
+                stick(m, (-0.22, low + 0.05 + (y0 + 0.25 - low) * t, out - 0.73 * t), (0.22, low + 0.05 + (y0 + 0.25 - low) * t, out - 0.73 * t), 0.022, sides=4, tint=old * 1.2)
         m.pop()
     w.pyramid(m, r['w'], r['h'], (r['x'], r['y'] - r['h'] / 2, r['z']), 0.0, seed, COGON, np.array((0.98, 0.92, 0.82)) * (0.8 + 0.3 * rnd(seed, 6)), eave=0.62)
 
@@ -585,10 +592,11 @@ def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=
     boxes, cones = [i for i in of('timber') if i['shape'] == 'box' and i['h'] > 1.2 and i['w'] < 5], [i for i in of(COGON) if i['shape'] != 'prism']
     posts = [i for i in of('timber') if i['shape'] == 'cylinder']
     used = set()
+    under = lambda x, z: max([i['y'] + i['h'] / 2 for i in steps if abs(x - i['x']) < i['w'] / 2 and abs(z - i['z']) < i['d'] / 2], default=0.0)
     for b in boxes:
         mine = [p for p in posts if abs(p['x'] - b['x']) < b['w'] / 2 and abs(p['z'] - b['z']) < b['d'] / 2 and p['y'] < b['y']]
         used.update(id(p) for p in mine)
-        house(m, b, mine, min(cones, key=lambda c: abs(c['x'] - b['x']) + abs(c['z'] - b['z'])), round(rnd(b['x'], b['z'], seed), 3))
+        house(m, b, mine, min(cones, key=lambda c: abs(c['x'] - b['x']) + abs(c['z'] - b['z'])), round(rnd(b['x'], b['z'], seed), 3), under)
     for i in of(COGON):
         if i['shape'] == 'prism':
             w.gable(m, i['w'], i['d'], i['h'], (i['x'], i['y'] - i['h'] / 2, i['z']), i['yaw'], round(rnd(i['x']), 3), COGON, (1.0, 0.93, 0.82), end=SAWALI, wall=0.35)

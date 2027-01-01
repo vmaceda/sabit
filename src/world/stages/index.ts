@@ -45,6 +45,8 @@ export interface Location {
   water?: number;
   /** There is no water below, only a long drop. */
   drop?: boolean;
+  /** How far from the middle the stage can be walked; left out: 80 m. Something has to be seen there. */
+  limit?: number;
 }
 
 export const LOCATIONS: Record<string, Location> = {

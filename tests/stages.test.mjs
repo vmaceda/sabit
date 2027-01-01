@@ -148,3 +148,34 @@ test('a place does not come up again within two matches once there are enough of
   assert.ok(two.every((id, i) => id !== FIXED || two[i - 1] !== FIXED));
   assert.ok(two.includes(FIXED) && two.includes('intramuros'));
 });
+
+test('what is solid leans the way it is drawn: stairs, bridges, steps', () => {
+  const at = (yaw, rx, rz) => {
+    const [cy, sy, cx, sx, cz, sz] = [Math.cos(yaw), Math.sin(yaw), Math.cos(rx), Math.sin(rx), Math.cos(rz), Math.sin(rz)];
+    return [[cy * cz + sy * sx * sz, cx * sz, -sy * cz + cy * sx * sz], [-cy * sz + sy * sx * cz, cx * cz, sy * sz + cy * sx * cz], [sy * cx, -sx, cy * cx]];
+  };
+  let seen = 0;
+  for (const id of Object.keys(LOCATIONS).filter((n) => n !== 'intramuros')) {
+    const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
+    const data = read(`../src/world/stages/data/${id}.json`).modules;
+    for (const m of read(`../blender-kit/stages/${id}/blockout/modules.json`).modules) for (const s of m.solids) {
+      if (s.round || !(s.rx || s.rz) || !data[m.name]) continue;
+      const want = at(s.yaw, s.rx, s.rz);
+      const near = data[m.name].solids.filter((r) => Math.hypot(r[2] - s.x, r[3] - s.y, r[4] - s.z) < 0.03 && Math.hypot(r[5] - s.hx, r[6] - s.hy, r[7] - s.hz) < 0.03);
+      if (!near.length) continue;
+      seen++;
+      assert.ok(near.some((r) => at(r[8], r[9], r[10]).every((axis, k) => Math.abs(axis.reduce((a, v, i) => a + v * want[k][i], 0)) > 0.99)), `${id} ${m.name} at ${[s.x, s.y, s.z]}`);
+    }
+  }
+  assert.ok(seen > 300, `${seen} leaning pieces compared`);
+});
+
+test('an escalator has sides, and the rink has nothing but ice on it', () => {
+  const { kit } = plan(LOCATIONS.megamall, 1);
+  const slopes = kit.solids.filter((s) => s.surface === 'metal' && Math.abs(s.hx - 0.7) < 0.01 && Math.abs(s.rx) > 0.4);
+  const sides = kit.solids.filter((s) => s.surface === 'glass' && Math.abs(s.hx - 0.04) < 0.001 && Math.abs(s.rx) > 0.4);
+  assert.ok(slopes.length > 3);
+  assert.equal(sides.length, slopes.length * 2);
+  const landmark = JSON.parse(readFileSync(new URL('../src/world/stages/data/megamall.json', import.meta.url), 'utf8')).modules.landmark;
+  for (const [id, x, y, z] of landmark.props) assert.ok(y > 3 || x < -20 || x > 15 || Math.abs(z) > 10.5, `${id} stands on the ice`);
+});

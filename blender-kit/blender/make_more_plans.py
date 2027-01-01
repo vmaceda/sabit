@@ -41,6 +41,7 @@ class Mall(Place):
     ground, kerb, mast = 'terrazzo', 'terrazzo', 'steel'
     wall = 'mall_wall'
     glass = 'shop_glass'
+    posts = False                                           # posts under the outer edge of the galleries
 
     @property
     def top(s):
@@ -83,10 +84,24 @@ class Mall(Place):
             return
         slab(b, p, 'rail_glass', y, y + 1.05, 0.06, 'glass', off=2.1)
 
+    def stand(s, b, p, last=False):
+        """A post from the hall floor to the top gallery where a shop front begins, and one where the last of a row ends."""
+        x0, x1, z0, z1, f = p
+        if not s.posts or b.d['role'] == 'dense':
+            return
+        for t in (0, 1) if last else (0,):
+            x = {'E': x1 + 1.95, 'W': x0 - 1.95}.get(f, (x0 + 0.25, x1 - 0.25)[t])
+            z = {'S': z1 + 1.95, 'N': z0 - 1.95}.get(f, (z0 + 0.25, z1 - 0.25)[t])
+            cut = getattr(b, 'cut', None)
+            if cut and f == 'E' and cut[1] - 0.5 < z < cut[2] + 0.5:
+                z = cut[2] + 0.6
+            b.post('steel', x, z, 0.13, 0, (s.floors - 1) * s.storey - 0.3, n=12, solid='metal')
+
     def fill(s, b, rect):
         x0, x1, z0, z1, f = rect
         for p in strips(rect, 8.0, b.rng):
             s.shop(b, p)
+            s.stand(b, p, p[3] == z1 if f in 'EW' else p[1] == x1)
             fx, fz, dx, dz = front(p, 2.4)
             for k in range(1, s.floors):
                 b.hook(fx, k * s.storey - 0.4, fz)
@@ -117,7 +132,8 @@ class Mall(Place):
         """A glass bridge between the galleries."""
         y = s.storey
         b.box('gallery', -6.0, 6.0, y - 0.3, y, -4.4, -2.4)
-        b.box('gallery', -6.0, 6.0, 2 * y - 0.3, 2 * y, 3.2, 5.2)
+        w = 6.0 if s.floors > 2 else 8.3                     # no gallery up there on two floors: it runs to the walls
+        b.box('gallery', -w, w, 2 * y - 0.3, 2 * y, 3.2, 5.2)
         for z in (-4.35, -2.45):
             b.box('rail_glass', -5.9, 5.9, y, y + 1.05, z - 0.03, z + 0.03, solid='glass')
         for z in (3.25, 5.15):
@@ -146,12 +162,14 @@ class Mall(Place):
         for r in ((-32, -24.2, -16, 16, 'E'), (20.4, 32, -16, 16, 'W')):
             for p in strips(r, 8.0, b.rng):
                 s.shop(b, p)
+                s.stand(b, p, p[3] == 16)
             for k in range(1, s.floors):
                 for q in (-8, 8):
                     b.hook(-21.8 if r[4] == 'E' else 18.0, k * s.storey - 0.4, q)
         for f in (-1, 1):
             a, c = sorted((f * 12.6, f * 16))
             s.shop(b, (x0, x1, a, c, 'S' if f < 0 else 'N'))
+            s.stand(b, (x0, x1, a, c, 'S' if f < 0 else 'N'), True)
             for k in range(1, s.floors):
                 for x in (x0 + 4, x1 - 4):
                     b.hook(x, k * s.storey - 0.4, f * (z - 0.4))
@@ -159,7 +177,7 @@ class Mall(Place):
 
 
 class Megamall(Mall):
-    name, title = 'megamall', 'Megamall'
+    name, title, posts = 'megamall', 'Megamall', True
     colors = dict(terrazzo='#c9c6bf', mall_wall='#dcdad4', shop_glass='#6f8a94', glass_roof='#bcd3dc', steel='#8b9298', gallery='#b9b6ae', rail_glass='#8fb0b8', sign='#3f6f9c', ice='#d6ebf2', planter='#6e7b5a', stripe='#aeb4b8')
     footprint = dict(kiosk=[2.4, 1.2, 1.4], marble_bench=[2.4, 1.05, 0.9], planter_box=[2.2, 1.1, 1.0], sale_bin=[1.6, 1.0, 1.2], mannequin_group=[1.4, 1.9, 0.8], perfume_case=[1.2, 1.4, 0.6], arcade_cabinet=[0.8, 1.8, 0.9], popcorn_cart=[1.2, 1.7, 0.8],
                      sale_banner=[2.4, 3.0, 0.1], hanging_sign=[2.0, 0.8, 0.2])
@@ -171,19 +189,28 @@ class Megamall(Mall):
 
     def landmark(s, b):
         s.atrium(b)
-        b.box('ice', -7.5, 11.5, 0, 0.04, -7.5, 7.5)
-        for z in (-7.6, 7.6):                                   # the boards, with gates at the corners and a wide one in the middle
-            for a, c in ((-5.5, -0.5), (4.5, 9.5)):
-                b.box('rail_glass', a, c, 0, 1.1, z - 0.08, z + 0.08, solid='glass')
-        for x in (-7.6, 11.6):
-            b.box('rail_glass', x - 0.08, x + 0.08, 0, 1.1, -5.5, 5.5, solid='glass')
-        for x, z in ((-3, -3), (2, 3.5), (7, -3.5), (3, -0.5)):
-            b.prop('marble_bench' if x == 3 else 'planter_box', x, z, b.rng.uniform(0, PI), True, 0.04)
+        # As long and wide as the hall has room for, round at the corners, and nothing on it but lines.
+        x0, x1, z1, r, board = -19.5, 14.5, 10.2, 5.0, dict(solid='glass')
+        b.box('ice', x0, x1, 0, 0.04, -z1, z1)
+        for z in (-z1, z1):                                     # the boards, with a gate in each long side, at each end, and in the western curves where the way from hall to hall crosses
+            for a, c in ((x0 + r, 1.5), (5.5, x1 - r)):
+                b.box('rail_glass', a, c, 0, 1.1, z - 0.08, z + 0.08, **board)
+        for x in (x0, x1):
+            for a, c in ((-z1 + r, -2.0), (2.0, z1 - r)):
+                b.box('rail_glass', x - 0.08, x + 0.08, 0, 1.1, a, c, **board)
+        for z in (-1, 1):                                       # the boards are chest high: cover
+            b.d['covers'] += [dict(x=x, y=0., z=z * c) for x, c in ((x0, 3.6), (x1, 3.6), (-10.0, z1), (-1.0, z1), (7.5, z1))]
+        for cx, cz, turn in ((x1 - r, z1 - r, 0), (x1 - r, r - z1, 1), (x0 + r, r - z1, 2), (x0 + r, z1 - r, 3)):
+            for k in range(5):
+                a = (turn + (k + 0.5) / 5) * PI / 2
+                if abs(cx + r * math.sin(a) + 16) < 1.7:
+                    continue
+                b.put('box', 'rail_glass', cx + r * math.sin(a), 0.55, cz + r * math.cos(a), 2 * r * math.tan(PI / 20) + 0.02, 1.1, 0.16, yaw=a, **board)
         for x in (-4, 2, 8):
             b.hook(x, s.top + 1.5, 0)
-        for x, z in ((-11.6, 4.8), (-18.2, -3.0), (18.3, 6.0)):
+        for x, z in ((-21.4, 5.5), (-21.4, -5.5)):
             b.prop('planter_box', x, z, PI / 2 if abs(x) > 16 else b.rng.uniform(0, PI), True)
-        b.car('display_car', -12.0, 12.5, 0.1)
+        b.car('display_car', -19.4, 13.3, 0.1)
 
 
 class MallOfAsia(Mall):
@@ -815,6 +842,43 @@ def build(P):
 
 
 
+def meet(plan):
+    """No rail stands where the floor goes on behind it: two galleries that meet, or a deck between them."""
+    for m in plan['modules']:
+        F = [i for i in m['items'] if i['material'] == 'gallery' and not i['yaw']]
+        on = lambda x, z, y: any(abs(i['y'] + i['h'] / 2 - y) < 0.05 and abs(x - i['x']) < i['w'] / 2 and abs(z - i['z']) < i['d'] / 2 for i in F)
+        for kind in ('items', 'solids'):
+            out = []
+            for i in m[kind]:
+                w, h, d = (i['w'], i['h'], i['d']) if kind == 'items' else (i['hx'] * 2, i['hy'] * 2, i['hz'] * 2)
+                y = i['y'] - h / 2
+                if (i.get('material') or i['surface']) not in ('rail_glass', 'glass') or i['yaw'] or i['rx'] or abs(h - 1.05) > 0.01 or min(w, d) > 0.07 or y < 1:
+                    out.append(i)
+                    continue
+                along, n = ('x', w) if w > d else ('z', d)
+                q = max(1, round(n / 0.2))
+                keep = []
+                for k in range(q):
+                    a, e = i[along] - n / 2 + n * k / q, i[along] - n / 2 + n * (k + 1) / q
+                    at = (a + e) / 2
+                    if all(on(*((at, i['z'] + o) if along == 'x' else (i['x'] + o, at)), y) for o in (-0.45, 0.45)):
+                        continue
+                    if keep and abs(keep[-1][1] - a) < 1e-6:
+                        keep[-1][1] = e
+                    else:
+                        keep.append([a, e])
+                if keep == [[i[along] - n / 2, i[along] - n / 2 + n]] or len(keep) == 1 and abs(keep[0][1] - keep[0][0] - n) < 1e-6:
+                    out.append(i)
+                    continue
+                for a, e in keep:
+                    if e - a > 0.3:
+                        new = {**i, along: (a + e) / 2}
+                        new[{'x': 'w', 'z': 'd'}[along] if kind == 'items' else 'h' + along] = (e - a) if kind == 'items' else (e - a) / 2
+                        out.append(new)
+            m[kind] = out
+    return plan
+
+
 def decor(plan, P):
     """What hangs in a mall: under the galleries, and from the roof beams over the open halls. Nothing here stops anybody."""
     if not (isinstance(P, type) and issubclass(P, Mall) or isinstance(P, Mall)):
@@ -865,7 +929,8 @@ if __name__ == '__main__':
     wrong = 0
     for n in sys.argv[1:] or PLACES:
         P, S = PLACES[n], STAGES[n]
-        plan = tidy(decor(build(P), P))
+        plan = build(P)
+        plan = tidy(decor(meet(plan) if issubclass(P, Mall) else plan, P))
         folder = os.path.join(OUT, n)
         for q in ('blockout', 'sky'):
             os.makedirs(os.path.join(folder, q), exist_ok=True)

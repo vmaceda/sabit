@@ -29,4 +29,4 @@ const LOOKS: Look[] = [
   },
 ];
 
-export const MALL_OF_ASIA = premade({ id: 'mall_of_asia', name: 'Mall of Asia', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], pocket: 16, masonry: { dust: '#c4b89f', chips: '#cfc0a2' }, water: -1 });
+export const MALL_OF_ASIA = premade({ id: 'mall_of_asia', limit: 83.2, name: 'Mall of Asia', data: data as unknown as StageData, looks: LOOKS, proven: [1, 2, 3], pocket: 16, masonry: { dust: '#c4b89f', chips: '#cfc0a2' }, water: -1 });

@@ -498,11 +498,21 @@ class Terraces(Place):
     def hut(s, b, x, z, y, w=4.2):
         for sx in (-1, 1):
             for sz in (-1, 1):
-                b.post('timber', x + sx * w * 0.36, z + sz * w * 0.36, 0.16, y, y + 1.9, solid='wood')
+                px, pz = x + sx * w * 0.36, z + sz * w * 0.36     # every post goes down to the step under it
+                foot = max([i['y'] + i['h'] / 2 for i in b.d['items'] if i['material'] == s.wall and i['y'] + i['h'] / 2 < y + 0.01
+                            and all(abs(p - i[a]) < i[e] / 2 + 0.02 for p, a, e in ((px - 0.16, 'x', 'w'), (px + 0.16, 'x', 'w'), (pz - 0.16, 'z', 'd'), (pz + 0.16, 'z', 'd')))], default=0)
+                b.post('timber', px, pz, 0.16, foot, y + 1.9, solid='wood')
         b.box('timber', x - w / 2, x + w / 2, y + 1.9, y + 3.5, z - w / 2, z + w / 2, solid='wood')
         b.put('cylinder', 'thatch_cogon', x, y + 5.1, z, w * 0.86, 3.4, w * 0.86, yaw=PI / 4, sides=6, top=0.15, solid='wood')
         b.hook(x + w * 0.62, y + 3.2, z)
         b.hook(x - w * 0.62, y + 3.2, z)
+
+    def edge(s, b, w):
+        """Behind the last houses a wall too high to climb: that is where the stage ends."""
+        super().edge(b, w)
+        b.box(s.wall, -w / 2, w / 2 + (1.2 if w < 20 else 0), 0, 7.0, -5.7, -4.5)
+        if w < 20:
+            b.box(s.wall, w / 2, w / 2 + 1.2, 0, 7.0, -4.5, w / 2)
 
     def fill(s, b, rect):
         x0, x1, z0, z1, f = rect
@@ -929,7 +939,7 @@ def check(plan):
         say = lambda t: bad.append(f"{plan['location']}/{m['name']}: {t}")
         W, D = m['size'][0] / 2, m['size'][1] / 2
         for i in m['items']:
-            if i['shape'] == 'box' and not i['rx'] and not i['rz'] and not i['yaw'] and (abs(i['x']) + i['w'] / 2 > W + 0.02 or abs(i['z']) + i['d'] / 2 > D + 0.02):
+            if i['shape'] == 'box' and not i['rx'] and not i['rz'] and not i['yaw'] and (abs(i['x']) + i['w'] / 2 > W + 0.02 or abs(i['z']) + i['d'] / 2 > D + 0.02) and not (m['role'] == 'edge' and i['h'] > 6):
                 say(f"{i['material']} box leaves the block at {round(i['x'], 1)}, {round(i['z'], 1)}")
         walks = []
         if m['role'] == 'landmark':
