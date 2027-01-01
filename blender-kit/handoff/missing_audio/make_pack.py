@@ -11,7 +11,7 @@ AUDIO = os.path.join(ROOT, 'public', 'audio')
 STYLE = 'Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.'
 
 # Which Voicebox profile speaks. The ids and folders keep the names the game knows.
-PROFILE = {'stadium': 'Unreal Voice', 'titan': 'Fighting Announcer', 'siren': 'Unreal Voice', 'A': 'Ghost Face', 'B': 'Dwarf Voice'}
+PROFILE = {'stadium': 'Main Announcer', 'titan': 'Fighting Announcer', 'siren': 'Main Announcer', 'A': 'SABIT Stalker', 'B': 'Dwarf Voice'}
 
 # cue: (when it plays, how to say it, longest in seconds)
 STADIUM = {
