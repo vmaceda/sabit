@@ -315,7 +315,7 @@ test('player and enemy taunts use pre-generated audio bank with clean player pla
   assert.match(commSrc, /this\.stopVoiceEl\(\)/, 'interrupting enemy chatter must stop active voice element');
   assert.match(botSrc, /reason:\s*'taunt'/, 'BotManager must emit periodic enemy auto-taunt botAlert');
   assert.match(botSrc, /b\.side !== 0 && b\.target === this\.you/, 'auto-taunt must only trigger from enemy bots targeting the player');
-  assert.equal(Object.keys(tauntManifest).length, 54, 'taunt manifest must contain 54 entries');
+  assert.equal(Object.keys(tauntManifest).length, 61, 'taunt manifest must contain 61 entries');
   for (let i = 14; i <= 23; i++) {
     assert.ok(`enemy_taunt_${i}` in tauntManifest, `taunt manifest must contain enemy_taunt_${i}`);
   }

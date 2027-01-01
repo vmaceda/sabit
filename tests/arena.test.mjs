@@ -25,3 +25,17 @@ test('every arena recording that is listed is there', () => {
     }
   }
 });
+
+test('nobody is left to the robot voice: every line anybody can say has a recording', () => {
+  const words = (from, src = main) => { const t = src.slice(src.indexOf(from)); return t.slice(0, t.search(/\n[}\]]( as const)?;/)); };
+  const count = (list) => [...list.replace(/\/\*.*?\*\//g, '').matchAll(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g)].length;
+  const cues = (block) => [...block.matchAll(/^ {2}(\w+): \[([\s\S]*?)\],?$/gm)].map((m) => [m[1], count(m[2])]);
+  const has = (dir, id) => { const f = json(`public/audio/${dir}/manifest.json`)[id]; assert.ok(f && existsSync(`public/audio/${dir}/${f}`), `${dir}: ${id}`); };
+  let n = 0;
+  const all = (dir, list, start = '') => { for (const [c, k] of list) for (let i = 0; i < k; i++, n++) has(dir, `${start}${c}_${i}`); };
+  all('announcer', cues(words('const LINES = {')));
+  all('taunts', cues(words('const ENEMY_TAUNTS = {')), 'enemy_');
+  all('taunts', [['player', count(words('const PLAYER_TAUNTS = ['))]]);
+  for (const voice of ['titan', 'siren']) all(`announcer/${voice}`, cues(words('ARENA_LINES', table)));
+  assert.ok(n >= 181 + 61 + 2 * 116, `only ${n} lines found`);
+});

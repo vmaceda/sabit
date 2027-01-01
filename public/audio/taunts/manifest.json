@@ -52,5 +52,12 @@
   "enemy_taunt_20": "taunt_enemy_taunt_21.ogg",
   "enemy_taunt_21": "taunt_enemy_taunt_22.ogg",
   "enemy_taunt_22": "taunt_enemy_taunt_23.ogg",
-  "enemy_taunt_23": "taunt_enemy_taunt_24.ogg"
+  "enemy_taunt_23": "taunt_enemy_taunt_24.ogg",
+  "enemy_rocket_0": "taunt_enemy_rocket_1.ogg",
+  "enemy_rocket_1": "taunt_enemy_rocket_2.ogg",
+  "enemy_rocket_2": "taunt_enemy_rocket_3.ogg",
+  "enemy_rocket_3": "taunt_enemy_rocket_4.ogg",
+  "enemy_flee_0": "taunt_enemy_flee_1.ogg",
+  "enemy_flee_1": "taunt_enemy_flee_2.ogg",
+  "enemy_flee_2": "taunt_enemy_flee_3.ogg"
 }
