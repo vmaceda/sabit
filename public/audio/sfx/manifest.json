@@ -803,5 +803,33 @@
     "building_rebar_twang_2.ogg",
     "building_rebar_twang_3.ogg",
     "building_rebar_twang_4.ogg"
+  ],
+  "power_line_snap": [
+    "power_line_snap_1.ogg",
+    "power_line_snap_2.ogg",
+    "power_line_snap_3.ogg"
+  ],
+  "power_line_spark": [
+    "power_line_spark_1.ogg",
+    "power_line_spark_2.ogg",
+    "power_line_spark_3.ogg",
+    "power_line_spark_4.ogg",
+    "power_line_spark_5.ogg"
+  ],
+  "step_water": [
+    "step_water_1.ogg",
+    "step_water_2.ogg",
+    "step_water_3.ogg",
+    "step_water_4.ogg",
+    "step_water_5.ogg",
+    "step_water_6.ogg"
+  ],
+  "power_cut": [
+    "power_cut_1.ogg",
+    "power_cut_2.ogg"
+  ],
+  "power_back": [
+    "power_back_1.ogg",
+    "power_back_2.ogg"
   ]
 }

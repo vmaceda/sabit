@@ -1,0 +1,332 @@
+[
+ {
+  "id": "stadium/stage_ali_mall_1",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_stage_ali_mall_3.ogg",
+  "when": "The Ali Mall stage appears",
+  "how": "Old boxing ring announcer, long vowels",
+  "most_seconds": 6.0,
+  "text": "In this corner, seventies neon. In the other, you! Ali Mall!"
+ },
+ {
+  "id": "stadium/sharks_0",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_sharks_1.ogg",
+  "when": "A shark tank breaks and the sharks are out",
+  "how": "Real alarm that turns into delight",
+  "most_seconds": 4.0,
+  "text": "Sharks on the loose! Everybody out of the water!"
+ },
+ {
+  "id": "stadium/sharks_1",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_sharks_2.ogg",
+  "when": "A shark tank breaks and the sharks are out",
+  "how": "Real alarm that turns into delight",
+  "most_seconds": 4.0,
+  "text": "The glass is gone, and lunch is walking around! Sharks!"
+ },
+ {
+  "id": "stadium/tankBurst_0",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_tank_burst_1.ogg",
+  "when": "An aquarium bursts near you",
+  "how": "Shouted over rushing water",
+  "most_seconds": 4.0,
+  "text": "There goes the aquarium! Hold on to something!"
+ },
+ {
+  "id": "stadium/tankBurst_1",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_tank_burst_2.ogg",
+  "when": "An aquarium bursts near you",
+  "how": "Shouted over rushing water",
+  "most_seconds": 4.0,
+  "text": "Somebody broke the big fish tank! Mind the wave!"
+ },
+ {
+  "id": "stadium/buildingDown_0",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_building_down_1.ogg",
+  "when": "You bring a building down",
+  "how": "Full roar",
+  "most_seconds": 4.0,
+  "text": "Look out below! The whole thing is coming down!"
+ },
+ {
+  "id": "stadium/buildingDown_1",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_building_down_2.ogg",
+  "when": "You bring a building down",
+  "how": "Full roar",
+  "most_seconds": 4.0,
+  "text": "One less building on the skyline! Run!"
+ },
+ {
+  "id": "stadium/swim_0",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_swim_1.ogg",
+  "when": "You are pulled out of the water",
+  "how": "Amused, shaking his head",
+  "most_seconds": 4.0,
+  "text": "Out of the water! This is not a beach holiday!"
+ },
+ {
+  "id": "stadium/swim_1",
+  "voice": "stadium",
+  "folder": "announcer",
+  "file": "announcer_swim_2.ogg",
+  "when": "You are pulled out of the water",
+  "how": "Amused, shaking his head",
+  "most_seconds": 4.0,
+  "text": "Wet boots, warm gun. Back in the fight!"
+ },
+ {
+  "id": "enemy/enemy_taunt_24",
+  "voice": "enemy A",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_25.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "That crate will not stop a bullet!"
+ },
+ {
+  "id": "enemy/enemy_taunt_25",
+  "voice": "enemy B",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_26.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "Nice hiding place! I can shoot straight through it!"
+ },
+ {
+  "id": "enemy/enemy_taunt_26",
+  "voice": "enemy A",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_27.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "Wood is not armor, my friend!"
+ },
+ {
+  "id": "enemy/enemy_taunt_27",
+  "voice": "enemy B",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_28.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "Stay behind that stall! Makes it easy for me!"
+ },
+ {
+  "id": "enemy/enemy_taunt_28",
+  "voice": "enemy A",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_29.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "One rocket and that wall comes down on you!"
+ },
+ {
+  "id": "enemy/enemy_taunt_29",
+  "voice": "enemy B",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_30.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "Your fortress is falling apart! So are you!"
+ },
+ {
+  "id": "enemy/enemy_taunt_30",
+  "voice": "enemy A",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_31.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "I will level this whole block to get you!"
+ },
+ {
+  "id": "enemy/enemy_taunt_31",
+  "voice": "enemy B",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_32.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "Hear that? That is the sound of you losing!"
+ },
+ {
+  "id": "enemy/enemy_taunt_32",
+  "voice": "enemy A",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_33.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "Cut the cable! Watch them drop!"
+ },
+ {
+  "id": "enemy/enemy_taunt_33",
+  "voice": "enemy B",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_34.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "You are loud, you are slow, and you are next!"
+ },
+ {
+  "id": "enemy/enemy_taunt_34",
+  "voice": "enemy A",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_35.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "I saw your boots! Bad place to hide!"
+ },
+ {
+  "id": "enemy/enemy_taunt_35",
+  "voice": "enemy B",
+  "folder": "taunts",
+  "file": "taunt_enemy_taunt_36.ogg",
+  "when": "An enemy shouts at you over the radio",
+  "how": "Rough and fast, out of breath, in the middle of a fight",
+  "most_seconds": 3.5,
+  "text": "Go on, peek again! I dare you!"
+ },
+ {
+  "id": "titan/sharks_0",
+  "voice": "titan",
+  "folder": "announcer/titan",
+  "file": "sharks_1.ogg",
+  "when": "A shark tank breaks and the sharks are out",
+  "how": "Delighted, slow",
+  "most_seconds": 3.4,
+  "text": "Sharks. Feed them."
+ },
+ {
+  "id": "titan/tankBurst_0",
+  "voice": "titan",
+  "folder": "announcer/titan",
+  "file": "tank_burst_1.ogg",
+  "when": "An aquarium bursts",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "The sea is free."
+ },
+ {
+  "id": "titan/buildingDown_0",
+  "voice": "titan",
+  "folder": "announcer/titan",
+  "file": "building_down_1.ogg",
+  "when": "You bring a building down",
+  "how": "Full weight",
+  "most_seconds": 3.4,
+  "text": "It falls. All of it."
+ },
+ {
+  "id": "titan/swim_0",
+  "voice": "titan",
+  "folder": "announcer/titan",
+  "file": "swim_1.ogg",
+  "when": "You are pulled out of the water",
+  "how": "Disappointed",
+  "most_seconds": 3.4,
+  "text": "The water does not want you."
+ },
+ {
+  "id": "siren/multi_0",
+  "voice": "siren",
+  "folder": "announcer/siren",
+  "file": "multi_1.ogg",
+  "when": "Four or more kills quickly",
+  "how": "The biggest line of all: long vowels. AGAIN: The long vowel was swallowed, so speak it very clearly",
+  "most_seconds": 3.4,
+  "text": "Slaughter!"
+ },
+ {
+  "id": "siren/sharks_0",
+  "voice": "siren",
+  "folder": "announcer/siren",
+  "file": "sharks_1.ogg",
+  "when": "A shark tank breaks and the sharks are out",
+  "how": "Delighted, slow",
+  "most_seconds": 3.4,
+  "text": "Sharks. Feed them."
+ },
+ {
+  "id": "siren/tankBurst_0",
+  "voice": "siren",
+  "folder": "announcer/siren",
+  "file": "tank_burst_1.ogg",
+  "when": "An aquarium bursts",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "The sea is free."
+ },
+ {
+  "id": "siren/buildingDown_0",
+  "voice": "siren",
+  "folder": "announcer/siren",
+  "file": "building_down_1.ogg",
+  "when": "You bring a building down",
+  "how": "Full weight",
+  "most_seconds": 3.4,
+  "text": "It falls. All of it."
+ },
+ {
+  "id": "siren/swim_0",
+  "voice": "siren",
+  "folder": "announcer/siren",
+  "file": "swim_1.ogg",
+  "when": "You are pulled out of the water",
+  "how": "Disappointed",
+  "most_seconds": 3.4,
+  "text": "The water does not want you."
+ },
+ {
+  "id": "siren/demoHeld_1",
+  "voice": "siren",
+  "folder": "announcer/siren",
+  "file": "demo_held_2.ogg",
+  "when": "Time runs out and it stands",
+  "how": "Respect. AGAIN: Heard as \"The war hates\", so speak it very clearly",
+  "most_seconds": 3.4,
+  "text": "The wall holds."
+ },
+ {
+  "id": "siren/victory_0",
+  "voice": "siren",
+  "folder": "announcer/siren",
+  "file": "victory_1.ogg",
+  "when": "You win",
+  "how": "Full weight. AGAIN: The middle of the word was lost, so speak it very clearly",
+  "most_seconds": 3.4,
+  "text": "Victory."
+ },
+ {
+  "id": "siren/died_1",
+  "voice": "siren",
+  "folder": "announcer/siren",
+  "file": "died_2.ogg",
+  "when": "You fall",
+  "how": "Without pity. AGAIN: Heard as \"Has started\", so speak it very clearly",
+  "most_seconds": 2.0,
+  "text": "Pathetic."
+ }
+]

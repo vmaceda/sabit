@@ -1,6 +1,6 @@
 # The arena announcers' lines
 
-116 lines, said by each of the two voices. `lines.json` holds the same list. Change `make_arena.py`, not this file.
+120 lines, said by each of the two voices. `lines.json` holds the same list. Change `make_arena.py`, not this file.
 
 ## Kills
 
@@ -48,6 +48,15 @@
 | `teamWipe_0` | A whole team is down at once | All of them. Dead. | Full weight | 3.4 s |
 | `teamWipe_1` | A whole team is down at once | Annihilated. | Full weight | 3.4 s |
 | `savedMate_0` | You save a teammate | Saved. Once. | Grudging | 3.4 s |
+
+## Events
+
+| Id | When it plays | Line | How to say it | At most |
+| --- | --- | --- | --- | --- |
+| `sharks_0` | A shark tank breaks and the sharks are out | Sharks. Feed them. | Delighted, slow | 3.4 s |
+| `tankBurst_0` | An aquarium bursts | The sea is free. | Flat fact | 2.0 s |
+| `buildingDown_0` | You bring a building down | It falls. All of it. | Full weight | 3.4 s |
+| `swim_0` | You are pulled out of the water | The water does not want you. | Disappointed | 3.4 s |
 
 ## Match
 

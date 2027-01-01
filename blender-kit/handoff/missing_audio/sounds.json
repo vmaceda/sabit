@@ -1,0 +1,365 @@
+{
+ "style": "Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.",
+ "sounds": [
+  {
+   "key": "tank_burst_large",
+   "group": "Aquarium",
+   "seconds": 6.0,
+   "loop": false,
+   "takes": 2,
+   "when": "A tank the size of a house breaks",
+   "prompt": "A public aquarium tank of 1000 cubic metres bursting, heard from about 12 m inside a hall. At 0 s one thick, deep acrylic crack like a cannon. Until 0.8 s heavy shards break and fall. From 0.3 s a huge wall of water roars out, deepest at 1.5 s, hits walls and floor, then thins into a rushing, sucking drain until the end. No voices."
+  },
+  {
+   "key": "tank_burst_small",
+   "group": "Aquarium",
+   "seconds": 2.5,
+   "loop": false,
+   "takes": 3,
+   "when": "A small tank breaks",
+   "prompt": "A wall aquarium of two cubic metres bursting, from 6 m. At 0 s a sharp glass crack, shards raining on tile until 0.6 s, and one heavy slap of water on the floor at 0.3 s that spreads and runs off."
+  },
+  {
+   "key": "tank_leak",
+   "group": "Aquarium",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 4,
+   "when": "A bullet makes a hole in a tank",
+   "prompt": "One bullet through thick aquarium glass. At 0 s a hard tick with a tiny crunch, then a thin jet of water hissing out under pressure, steady until it fades at the end."
+  },
+  {
+   "key": "water_drip",
+   "group": "Aquarium",
+   "seconds": 0.5,
+   "loop": false,
+   "takes": 6,
+   "when": "The jet from a leak lands on the floor",
+   "prompt": "A short splatter of a thin water jet hitting a wet tile floor: a few quick patters and one rounder drop."
+  },
+  {
+   "key": "shark_snap",
+   "group": "Aquarium",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "when": "A shark bites and misses",
+   "prompt": "A great white shark lunging in knee-deep water and snapping at nothing. At 0 s a heavy push of water, at 0.25 s the jaws clap shut with a dull, wooden knock, then water falls back. No growl: sharks have no voice."
+  },
+  {
+   "key": "shark_bite",
+   "group": "Aquarium",
+   "seconds": 1.1,
+   "loop": false,
+   "takes": 3,
+   "when": "A shark catches somebody",
+   "prompt": "A great white shark catching a fighter in armor in shallow water. At 0 s a violent thrash of water, at 0.15 s jaws close on cloth and hard plates with a deep crunch and two cracks, then one shake and a heavy splash. No scream, no growl."
+  },
+  {
+   "key": "animal_tiger",
+   "group": "Zoo",
+   "seconds": 2.2,
+   "loop": false,
+   "takes": 3,
+   "when": "A tiger calls",
+   "prompt": "One adult tiger, 15 m away in the open: a low rasping moan that opens into a short roar and ends in a breath. Natural, no echo effect."
+  },
+  {
+   "key": "animal_lion",
+   "group": "Zoo",
+   "seconds": 2.6,
+   "loop": false,
+   "takes": 3,
+   "when": "A lion calls",
+   "prompt": "One male lion, 15 m away in the open: one full chesty roar, then two shorter grunts that die away."
+  },
+  {
+   "key": "animal_zebra",
+   "group": "Zoo",
+   "seconds": 1.4,
+   "loop": false,
+   "takes": 3,
+   "when": "A zebra calls",
+   "prompt": "One plains zebra, 12 m away: its high, barking, two-tone bray, three or four quick calls with an audible breath in between."
+  },
+  {
+   "key": "animal_deer",
+   "group": "Zoo",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 3,
+   "when": "A deer takes fright",
+   "prompt": "One small spotted deer, 12 m away: a single sharp alarm bark with a whistle in it, and one hoof stamp."
+  },
+  {
+   "key": "animal_capybara",
+   "group": "Zoo",
+   "seconds": 0.9,
+   "loop": false,
+   "takes": 3,
+   "when": "A capybara calls",
+   "prompt": "One capybara, 8 m away: a few soft purring clicks and a short high whistle, then a low cough-like bark."
+  },
+  {
+   "key": "animal_macaque",
+   "group": "Zoo",
+   "seconds": 1.2,
+   "loop": false,
+   "takes": 4,
+   "when": "Macaques quarrel",
+   "prompt": "Two or three long-tailed macaques, 10 m away: short angry chatter, one shrill screech, a bark."
+  },
+  {
+   "key": "animal_ostrich",
+   "group": "Zoo",
+   "seconds": 1.6,
+   "loop": false,
+   "takes": 2,
+   "when": "An ostrich booms",
+   "prompt": "One male ostrich, 12 m away: its deep boom from the throat, two short notes and a long one, almost like a distant lion."
+  },
+  {
+   "key": "animal_peacock",
+   "group": "Zoo",
+   "seconds": 1.5,
+   "loop": false,
+   "takes": 3,
+   "when": "A peacock calls",
+   "prompt": "One peacock, 20 m away in the open: its loud rising and falling cry, twice, piercing."
+  },
+  {
+   "key": "animal_crocodile",
+   "group": "Zoo",
+   "seconds": 1.5,
+   "loop": false,
+   "takes": 2,
+   "when": "A crocodile hisses",
+   "prompt": "One large saltwater crocodile, 8 m away: a long low hiss that grows into a rattling growl, then jaws clap once and water laps."
+  },
+  {
+   "key": "fountain_loop",
+   "group": "Zoo",
+   "seconds": 12.0,
+   "loop": true,
+   "takes": 1,
+   "when": "Beside a fountain",
+   "prompt": "Close beside a round stone park fountain three metres high: steady falling water with a soft splash in the basin, a few heavier drops. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "fire_crackle",
+   "group": "Fire and blood",
+   "seconds": 0.7,
+   "loop": false,
+   "takes": 8,
+   "when": "A fire burns near you, played again and again",
+   "prompt": "A short piece of a burning wood and fabric fire, from 3 m: two to five dry pops over a soft breath of flame. Starts and ends softly enough to be laid over another take."
+  },
+  {
+   "key": "gore_splat",
+   "group": "Fire and blood",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 6,
+   "when": "Something wet hits a wall or the floor",
+   "prompt": "A wet handful of raw meat slapped on concrete: one dull, soft smack, a tiny squelch, two or three drops after it. No voice, no bone."
+  },
+  {
+   "key": "impact_wood",
+   "group": "Bullets and steps",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 5,
+   "when": "A bullet hits or leaves wood",
+   "prompt": "Single rifle bullet going through a wooden crate board, from 4 m: a hard dry knock with a splintering crack, two small chips falling."
+  },
+  {
+   "key": "impact_concrete",
+   "group": "Bullets and steps",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 5,
+   "when": "A bullet hits concrete",
+   "prompt": "Single rifle bullet hitting a concrete wall, from 4 m: a hard spat with a puff of grit, a few crumbs falling."
+  },
+  {
+   "key": "impact_metal",
+   "group": "Bullets and steps",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 5,
+   "when": "A bullet hits or leaves metal",
+   "prompt": "Single rifle bullet punching through sheet steel such as a car door, from 4 m: a short flat bang with a tinny ring that stops quickly. No ricochet whine."
+  },
+  {
+   "key": "impact_glass",
+   "group": "Bullets and steps",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 5,
+   "when": "A bullet goes through a shop window that stays standing",
+   "prompt": "Single rifle bullet through thick laminated shop glass, from 4 m: a sharp tick, a short crunch of cracks spreading, a few crumbs of glass falling."
+  },
+  {
+   "key": "step_wood",
+   "group": "Bullets and steps",
+   "seconds": 0.3,
+   "loop": false,
+   "takes": 6,
+   "when": "A step on planks",
+   "prompt": "Combat boot running on a hollow plank walkway: a dull knock with a faint creak and a little grit."
+  },
+  {
+   "key": "step_metal",
+   "group": "Bullets and steps",
+   "seconds": 0.25,
+   "loop": false,
+   "takes": 6,
+   "when": "A step on steel",
+   "prompt": "Combat boot running on a steel grating: a short hollow ring under a rubber thud."
+  },
+  {
+   "key": "loot_armor_release",
+   "group": "Loot",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 3,
+   "when": "A falling fighter loses an armor plate",
+   "prompt": "An armor plate torn out of a vest by an impact. Hook-and-loop tape ripping for 0.12 s, a strap popping free, then a low short whoosh as the plate leaves."
+  },
+  {
+   "key": "loot_grenades_release",
+   "group": "Loot",
+   "seconds": 0.4,
+   "loop": false,
+   "takes": 3,
+   "when": "A falling fighter loses grenades",
+   "prompt": "A grenade pouch bursting open on a falling body. Two press studs popping 40 ms apart, stiff nylon flapping, three metal objects knocking together once as they come free."
+  },
+  {
+   "key": "loot_ammo_release",
+   "group": "Loot",
+   "seconds": 0.35,
+   "loop": false,
+   "takes": 3,
+   "when": "A falling fighter loses ammunition",
+   "prompt": "A loaded ammunition can torn off a belt. A metal clip pinging open, a web strap sliding through a ring, cartridges shifting inside the can."
+  },
+  {
+   "key": "amb_binondo",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Binondo",
+   "prompt": "Narrow Chinatown street in light rain at night. Drips from awnings onto canvas, a small canal slapping its walls, neon buzz near 120 Hz, a metal shutter rattling far off. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_divisoria",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Divisoria",
+   "prompt": "Large covered night market, emptied in a hurry. Loose tarps flapping, a generator humming near 100 Hz, a grill still sizzling, hangers ticking on a rail. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_vigan",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Vigan",
+   "prompt": "Hot, still colonial street at noon. Cicadas far away, a wooden shutter creaking, dry leaves scraping across cobbles, one distant rooster. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_terraces",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in The rice terraces",
+   "prompt": "Mountain rice terraces in morning mist. Water trickling from level to level, frogs, a few birds with a long natural echo across the valley, soft wind in grass. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_palawan",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Palawan",
+   "prompt": "Sheltered limestone lagoon. Small waves on coral sand, water knocking in rock hollows, palms rustling, swiftlets chirping high on the cliff. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_laot",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in The stilt village",
+   "prompt": "Stilt village above the sea. Swell washing round wooden posts, planks creaking slowly, sails flapping, boats knocking together, a few gulls. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_abo",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Abo",
+   "prompt": "Town under a restless volcano. Very low rumble near 30 Hz that comes and goes, fine ash hissing on tin roofs, muffled air, a loose sheet of metal tapping. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_treetops",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in The treetops",
+   "prompt": "High in the crown of a giant rainforest tree, 26 m up. Wind moving through large leaves, rope and timber creaking, insects, a hornbill calling far off now and then. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_mall",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Megamall, Glorietta and Ali Mall",
+   "prompt": "Inside a very large shopping mall that has just been emptied. Broad hum of air conditioning, an escalator still running with a soft tick, a shop shutter knocking once, high empty echo. No people, no music. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_mall_of_asia",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Mall of Asia",
+   "prompt": "Open-air seaside promenade beside a large mall in the evening. Small waves against a stone sea wall, warm wind, palm leaves, a halyard ticking on a pole, a slow creak of a big wheel far off. No people, no music. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_bgc",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in BGC",
+   "prompt": "Modern business district between glass towers, emptied of people. Wind whistling softly round high corners, hum of roof fans, a pedestrian signal ticking, traffic very far away. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_manila_zoo",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Manila Zoo",
+   "prompt": "Old city zoo full of trees at midday. Cicadas, many small birds, a lagoon lapping, leaves in light wind, city traffic faint behind the wall. No roars and no peacocks: those are separate sounds. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  },
+  {
+   "key": "amb_ocean_park",
+   "group": "Places",
+   "seconds": 30.0,
+   "loop": true,
+   "takes": 1,
+   "when": "All the time in Ocean Park",
+   "prompt": "Inside a dark public aquarium without visitors. Deep hum of pumps near 60 Hz, water circulating behind thick glass, slow bubbles, a cool hollow echo. No words, no music, no single loud event that would give the loop away. Even from start to end. Seamless loop."
+  }
+ ]
+}

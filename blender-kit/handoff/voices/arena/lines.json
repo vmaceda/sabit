@@ -420,6 +420,46 @@
   "text": "Saved. Once."
  },
  {
+  "id": "sharks_0",
+  "file": "sharks_1.ogg",
+  "cue": "sharks",
+  "group": "Events",
+  "when": "A shark tank breaks and the sharks are out",
+  "how": "Delighted, slow",
+  "most_seconds": 3.4,
+  "text": "Sharks. Feed them."
+ },
+ {
+  "id": "tankBurst_0",
+  "file": "tank_burst_1.ogg",
+  "cue": "tankBurst",
+  "group": "Events",
+  "when": "An aquarium bursts",
+  "how": "Flat fact",
+  "most_seconds": 2.0,
+  "text": "The sea is free."
+ },
+ {
+  "id": "buildingDown_0",
+  "file": "building_down_1.ogg",
+  "cue": "buildingDown",
+  "group": "Events",
+  "when": "You bring a building down",
+  "how": "Full weight",
+  "most_seconds": 3.4,
+  "text": "It falls. All of it."
+ },
+ {
+  "id": "swim_0",
+  "file": "swim_1.ogg",
+  "cue": "swim",
+  "group": "Events",
+  "when": "You are pulled out of the water",
+  "how": "Disappointed",
+  "most_seconds": 3.4,
+  "text": "The water does not want you."
+ },
+ {
   "id": "matchStart_0",
   "file": "match_start_1.ogg",
   "cue": "matchStart",

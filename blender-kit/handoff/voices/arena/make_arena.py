@@ -39,6 +39,11 @@ CUES = {
     'teamWipe': ('Kills', 'A whole team is down at once', 'Full weight', M, ['All of them. Dead.', 'Annihilated.']),
     'savedMate': ('Kills', 'You save a teammate', 'Grudging', M, ['Saved. Once.']),
 
+    'sharks': ('Events', 'A shark tank breaks and the sharks are out', 'Delighted, slow', M, ['Sharks. Feed them.']),
+    'tankBurst': ('Events', 'An aquarium bursts', 'Flat fact', S, ['The sea is free.']),
+    'buildingDown': ('Events', 'You bring a building down', 'Full weight', M, ['It falls. All of it.']),
+    'swim': ('Events', 'You are pulled out of the water', 'Disappointed', M, ['The water does not want you.']),
+
     'matchStart': ('Match', 'A survival run starts', 'A gate opening', M, ['Enter the city.', 'Hooks ready. Survive.']),
     'dmStart': ('Match', 'A deathmatch starts', 'A gate opening', M, ['Deathmatch. Trust no one.', 'Eight enter. Fight.']),
     'tdmStart': ('Match', 'A team deathmatch starts', 'A gate opening', M, ['Team deathmatch. Eagles. Crocs. Fight.', 'Two teams. One street. Begin.']),

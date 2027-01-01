@@ -310,7 +310,7 @@ test('player and enemy taunts use pre-generated audio bank with clean player pla
 
   assert.ok(commSrc.includes('./audio/taunts/manifest.json'), 'CommentatorSystem must load ./audio/taunts/manifest.json');
   assert.match(commSrc, /`player_\$\{chosen\.idx\}`/, 'playerTaunt must pass player_<idx> clipKey');
-  assert.match(commSrc, /`enemy_\$\{reason\}_\$\{chosen\.idx\}`/, 'botAlert must pass enemy_<reason>_<idx> clipKey');
+  assert.match(commSrc, /`enemy_\$\{reason\}_\$\{idx\}`/, 'botAlert must pass enemy_<reason>_<idx> clipKey');
   assert.match(commSrc, /const radio = line\.who === 'enemy';/, 'radio clicks/bed should apply only to enemy taunts');
   assert.match(commSrc, /this\.stopVoiceEl\(\)/, 'interrupting enemy chatter must stop active voice element');
   assert.match(botSrc, /reason:\s*'taunt'/, 'BotManager must emit periodic enemy auto-taunt botAlert');

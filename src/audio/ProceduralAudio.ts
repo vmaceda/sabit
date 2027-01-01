@@ -45,6 +45,9 @@ const MATCH_SOUND_GAIN: Record<MatchSound, number> = {
   stage_reveal: 0.65,
 };
 
+/** Places that share the sound of another. The rest have their own: amb_<place>. Until it is recorded, the city is heard. */
+const AMBIENCE: Record<string, string> = { manila: 'amb_city', megamall: 'amb_mall', glorietta: 'amb_mall', ali_mall: 'amb_mall' };
+
 interface GunVoice {
   crack: number;
   body: number;
@@ -109,6 +112,8 @@ export class ProceduralAudio {
   private wind!: { gain: GainNode; filter: BiquadFilterNode };
   private whirr!: { gain: GainNode; osc: OscillatorNode; osc2: OscillatorNode; filter: BiquadFilterNode };
   private ambience!: GainNode;
+  /** Which map the ears are on. */
+  place = 'manila';
   private ambTraffic!: GainNode;
   /** How hard it rains on the current map, 0..1. */
   rain = 0;
@@ -275,7 +280,9 @@ export class ProceduralAudio {
     // Exponential sweep: the ear hears frequency in octaves.
     this.deaf = Math.max(0, this.deaf - dt / 2.8);
     this.lowpass.frequency.setTargetAtTime(20000 * Math.pow(620 / 20000, Math.max(s.focusDepth, this.deaf)), t, 0.03);
-    this.waters.gain.setTargetAtTime(s.playing ? 0.16 * this.water : 0, t, 0.25);
+    const fountain = this.ensureLoop('fountain_loop', this.sfx);
+    this.waters.gain.setTargetAtTime(s.playing && !fountain ? 0.16 * this.water : 0, t, 0.25);
+    fountain?.gain.gain.setTargetAtTime(s.playing ? 0.5 * this.water : 0, t, 0.25);
     const rush = s.playing ? clamp((s.speed - 7) / 36, 0, 1) : 0;
     const wLight = this.ensureLoop('wind_light', this.sfx);
     const wMed = this.ensureLoop('wind_medium', this.sfx);
@@ -315,11 +322,18 @@ export class ProceduralAudio {
       this.whirr.osc2.frequency.setTargetAtTime(f * 1.51, t, 0.05);
       this.whirr.filter.frequency.setTargetAtTime(900 + s.speed * 50, t, 0.05);
     }
+    const home = AMBIENCE[this.place] ?? `amb_${this.place}`;
+    this.bank.want(ctx, home);
+    const here = this.ensureLoop(home, this.ambience);
+    for (const [key, l] of this.sampleLoops) {
+      if (!key.startsWith('amb_') || key === 'amb_drizzle') continue;
+      const on = here ? l === here : key === 'amb_city';
+      l.gain.gain.setTargetAtTime(on ? 0.65 : 0, t, 0.4);
+    }
     const ambCity = this.ensureLoop('amb_city', this.ambience);
     const ambDriz = this.ensureLoop('amb_drizzle', this.ambience);
     if (ambCity) {
       this.ambTraffic.gain.setTargetAtTime(0, t, 0.4);
-      ambCity.gain.gain.setTargetAtTime(0.65, t, 0.4);
     }
     if (ambDriz) {
       this.ambDrizzle.gain.setTargetAtTime(0, t, 0.4);
@@ -461,10 +475,12 @@ export class ProceduralAudio {
   /** One pop of a fire, and the breath of it. Called for as long as it burns. */
   crackle(at: Vector3, heat: number): void {
     const now = performance.now() / 1000;
-    if (now - this.lastCrackle < 0.09) return;
+    const real = this.bank.has('fire_crackle');
+    if (now - this.lastCrackle < (real ? 0.4 : 0.09)) return;
     this.lastCrackle = now;
     const out = this.spot(at, 34);
     if (!out) return;
+    if (real && this.sample('fire_crackle', out, 0.7 * heat, 150)) return;
     if (Math.random() < 0.55) this.burst(out, 'bandpass', rand(900, 4200), 3, rand(0.006, 0.03), rand(0.15, 0.6) * heat);
     if (Math.random() < 0.3) this.burst(out, 'lowpass', rand(260, 420), 0.4, 0.75, 0.2 * heat, { attack: 0.3 });
   }
@@ -614,6 +630,30 @@ export class ProceduralAudio {
     this.burst(out, 'bandpass', 3200, 5, 0.14, gain * 0.5, { to: 1200 });
   }
 
+  private lastImpact = 0;
+  /** A bullet meets something, or comes out of it. Only where there is a recording. */
+  impact(at: Vector3, surface: SurfaceKind): void {
+    const now = performance.now();
+    if (now - this.lastImpact < 45) return;
+    const key = `impact_${surface === 'asphalt' ? 'concrete' : surface}`;
+    if (!this.bank.has(key)) return;
+    this.lastImpact = now;
+    const out = this.spot(at, 38);
+    if (out) this.sample(key, out, 0.55, 90);
+  }
+
+  private lastCry = 0;
+  /** An animal calls, or takes fright. */
+  cry(species: string, at: Vector3, fright: boolean): void {
+    const now = performance.now();
+    if (now - this.lastCry < (fright ? 900 : 4000)) return;
+    const key = `animal_${species === 'white_tiger' ? 'tiger' : species}`;
+    if (!this.bank.has(key)) return;
+    this.lastCry = now;
+    const out = this.spot(at, 60);
+    if (out) this.sample(key, out, fright ? 0.9 : 0.55, 120);
+  }
+
   laserLock(at: Vector3): void {
     const out = this.spot(at, 200);
     if (!out) return;
@@ -667,9 +707,10 @@ export class ProceduralAudio {
     this.burst(out, 'bandpass', 800, 0.6, 0.6, 0.9, { to: 2400, attack: 0.05 });
   }
 
-  step(): void {
+  step(ground: SurfaceKind = 'concrete'): void {
     const out = this.spot(null);
     if (!out) return;
+    if ((ground === 'wood' || ground === 'metal') && this.sample(`step_${ground}`, out, 0.45, 60)) return;
     if (this.ctx && this.bank.play(this.ctx, 'step_concrete', out, { gain: 0.45, rate: this.pitch, detuneRange: 60 })) return;
     this.burst(out, 'lowpass', rand(420, 640), 0.8, 0.06, 0.22);
     this.burst(out, 'highpass', 4600, 0.6, 0.05, 0.035, { delay: 0.012 });
@@ -842,6 +883,7 @@ export class ProceduralAudio {
     const out = this.spot(at, 130);
     if (!out) return;
     const k = clamp(Math.log10(Math.max(10, volume)) / 3.6, 0.3, 1);
+    if (this.sample(volume > 150 ? 'tank_burst_large' : 'tank_burst_small', out, 1.2, 40)) return;
     this.tone(70, 0.5, { to: 28, gain: 1.2 * k, out });
     this.burst(out, 'highpass', 3000, 0.6, 0.7, 1);
     for (let i = 0; i < 16; i++) this.tone(rand(1900, 7200), rand(0.05, 0.25), { gain: 0.08, delay: rand(0.05, 1.3), out });
@@ -854,6 +896,7 @@ export class ProceduralAudio {
   leak(at: Vector3): void {
     const out = this.spot(at, 45);
     if (!out) return;
+    if (this.sample('tank_leak', out, 0.8, 80)) return;
     this.tone(rand(2600, 3600), 0.06, { gain: 0.14, out });
     this.burst(out, 'bandpass', 3200, 0.9, 0.8, 0.3, { to: 1900, attack: 0.02 });
   }
@@ -862,6 +905,7 @@ export class ProceduralAudio {
   drip(at: Vector3): void {
     const out = this.spot(at, 22);
     if (!out) return;
+    if (this.sample('water_drip', out, 0.4, 150)) return;
     this.burst(out, 'bandpass', rand(1100, 2000), 0.7, 0.36, 0.13, { to: rand(700, 1300), attack: 0.1 });
     this.tone(rand(700, 1700), 0.03, { to: rand(1300, 2600), gain: 0.02, out });
   }
@@ -870,6 +914,7 @@ export class ProceduralAudio {
   jaws(at: Vector3, caught: boolean): void {
     const out = this.spot(at, 60);
     if (!out) return;
+    if (this.sample(caught ? 'shark_bite' : 'shark_snap', out, 1, 60)) return;
     if (!caught) {
       this.burst(out, 'lowpass', 420, 0.8, 0.3, 0.8, { to: 120, attack: 0.03 });
       this.burst(out, 'bandpass', 900, 0.6, 0.35, 0.3, { to: 2000, attack: 0.05 });
@@ -891,6 +936,7 @@ export class ProceduralAudio {
     const out = this.spot(at, 26);
     if (!out) return;
     const g = clamp(size, 0.3, 1.3);
+    if (this.sample('gore_splat', out, 0.6 * g, 150)) return;
     this.burst(out, 'lowpass', 900, 1.4, 0.07, 0.5 * g, { to: 260 });
     this.burst(out, 'bandpass', 2100, 1.1, 0.05, 0.16 * g, { delay: 0.012, to: 700, attack: 0.008 });
     this.burst(out, 'bandpass', 620, 3, 0.09, 0.2 * g, { delay: 0.035, to: 300, attack: 0.02 });

@@ -10,6 +10,8 @@ Two more announcers in the style of old arena shooters, deep Titan and cold Sire
 
 You need Voicebox open on the PC. Add its server to Antigravity: Manage MCP Servers, View raw config, then the `voicebox` entry from `handoff/mcp_config.json`. If Antigravity does not accept `url`, try `serverUrl`; if that fails too, use the `voicebox-mcp` program that comes with Voicebox (Settings, MCP shows its path).
 
+**What is still missing** is in `missing_audio/PROMPT.md`: 33 lines and 40 sounds in one prompt, for Voicebox and audio-studio.
+
 ## 2. New stages (Blender MCP)
 
 Each has a block plan, a brief, look settings, skies and its own prompt. Gemini builds the models, textures and pictures on your PC. Claude checks the result and puts it in the game.

@@ -343,6 +343,7 @@ export class Game {
       const { pens, jets, falls } = district.zoo;
       const detail = this.settings.preset.detail;
       this.animals = new Animals(pens, detail);
+      this.animals.onCry = (species, at, fright) => this.audio.cry(species, at, fright);
       this.fountains = new Fountains(jets, falls, detail);
       this.fountains.lit(new Color(district.look.sun.color).multiplyScalar(0.16 * district.look.sun.power));
       engine.scene.add(this.animals.group, this.fountains.group);
@@ -425,7 +426,7 @@ export class Game {
     this.vehicles.restoreAll();
     const versus = mode === 'teams' || mode === 'deathmatch' || mode === 'demolition';
     if (versus) this.history.push(this.stage.id);
-    this.commentator.place = this.stage.id;
+    this.commentator.place = this.audio.place = this.stage.id;
     this.engine.cut();
     this.accolades.reset();
     this.focus.reset();
@@ -1399,7 +1400,7 @@ export class Game {
     this.input.rumble(0.7, 0.6, 220);
     player.hurt(Math.min(WATER_DAMAGE, Math.max(0, player.health - 1)), from, drop ? 'the fall' : 'the water');
     this.hud.announce(drop ? 'BACK ON THE DECK' : 'OUT OF THE WATER');
-    if (drop) this.commentator.cue('fell');
+    this.commentator.cue(drop ? 'fell' : 'swim');
     player.position.y = Math.max(player.position.y, physics.groundBelow(shore.x, 2.4, shore.z, 4)?.point.y ?? 0);
   }
 
@@ -1508,8 +1509,8 @@ export class Game {
       audio.tankBurst(at, volume);
       const far = player.position.distanceTo(at);
       if (far < 60) player.addShake(clamp((volume / 1500) * (1 - far / 60) + 0.1, 0, 0.7));
-      if (sharks) hud.announce('SHARKS ON THE LOOSE!');
-      else if (far < 40) hud.announce('TANK BURST!');
+      if (sharks) { hud.announce('SHARKS ON THE LOOSE!'); commentator.cue('sharks'); }
+      else if (far < 40) { hud.announce('TANK BURST!'); commentator.cue('tankBurst'); }
     };
     this.projectiles.onWhiz = (at) => audio.whiz(at);
     this.projectiles.onSurface = (h) => {
@@ -1517,6 +1518,7 @@ export class Game {
       const surf = tag.type === 'vehicle' ? 'metal' : (tag.type === 'static' || tag.type === 'prop') ? tag.surface : null;
       if (!surf) return;
       const dir = h.hit.point.clone().sub(h.shot.origin).normalize();
+      audio.impact(h.hit.point, surf);
       const grazing = Math.abs(dir.dot(h.hit.normal)) < 0.72;
       if (grazing || Math.random() < 0.38) audio.ricochet(h.hit.point, surf);
     };
@@ -1684,7 +1686,7 @@ export class Game {
       fx.steam(player.chest, dir.clone().negate(), 26);
     };
     player.onStep = () => {
-      if (player.wade >= 1) { audio.step(); return; }
+      if (player.wade >= 1) { audio.step(this.physics.groundBelow(player.position.x, player.position.y + 0.3, player.position.z, 1.6)?.surface); return; }
       audio.wade();
       fx.slosh(player.position.clone().setY(this.flood.level), 1);
     };
@@ -1737,6 +1739,7 @@ export class Game {
     const gone = this.structures.rocket(point, normal, handle, by);
     if (gone !== null && gone >= 1 && by !== PLAYER && this.structures.dangers.some((d) => d.falling && this.player.position.x > (d.min[0] as number) - 12 && this.player.position.x < (d.max[0] as number) + 12 && this.player.position.z > (d.min[2] as number) - 12 && this.player.position.z < (d.max[2] as number) + 12)) this.hud.announce('RUN! IT IS COMING DOWN!');
     if (gone !== null && by === PLAYER) this.hud.announce(gone >= 1 ? 'IT IS COMING DOWN!' : `BUILDING DAMAGE ${Math.floor(gone * 100)}%`);
+    if (gone !== null && gone >= 1 && by === PLAYER && this.mode !== 'demolition') this.commentator.cue('buildingDown');
   }
 
   /** What every explosion does to people, the camera and the ears. Props and vehicles are handled by their own systems. */

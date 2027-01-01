@@ -76,7 +76,7 @@ const LINES = {
   stage_mall_of_asia: ['Sunset on the bay, trouble on the boardwalk. Mall of Asia!', 'Grab a hook, skip the queue. We are by the bay!'],
   stage_megamall: ['Three floors, one ice rink, zero refunds. Megamall!', 'Attention, shoppers! The rink is open, and so is the season!'],
   stage_glorietta: ['Easy to walk in, hard to find the way out. Glorietta!', 'All walks lead to the middle. Good luck in Glorietta!'],
-  stage_ali_mall: ['In this corner, a spiral ramp. In the other, you! Ali Mall!', 'Round one, straight from the seventies. Ali Mall!'],
+  stage_ali_mall: ['Round one, straight from the seventies. Ali Mall!', 'In this corner, seventies neon. In the other, you! Ali Mall!'],
   stage_treetops: ['Thirty metres up, and nothing but rope. The treetops!', 'Do not look down. Tonight we fight in the giants!'],
   stage_bgc: ['Glass towers, clean streets. Not for long. B, G, C!', 'High street, higher hooks. Welcome to the Global City!'],
   stage_manila_zoo: ['The animals are out. The wild ones just walked in. Manila Zoo!', 'Mind the lagoon, mind the lions\' rocks. The zoo is open!'],
@@ -107,6 +107,10 @@ const LINES = {
   demoHalf: ['Half of it is gone! Keep hitting it!', 'It is leaning! Can it take much more?'],
   demoFelled: ['Timber! Down it goes!', 'That building has left the conversation!'],
   demoHeld: ['It still stands! What a defence!', 'Time! And the roof is still on!'],
+  sharks: ['Sharks on the loose! Everybody out of the water!', 'The glass is gone, and lunch is walking around! Sharks!'],
+  tankBurst: ['There goes the aquarium! Hold on to something!', 'Somebody broke the big fish tank! Mind the wave!'],
+  buildingDown: ['Look out below! The whole thing is coming down!', 'One less building on the skyline! Run!'],
+  swim: ['Out of the water! This is not a beach holiday!', 'Wet boots, warm gun. Back in the fight!'],
   nextMatch: ['New stage coming up. Check your ropes!', 'Same fighters, new address. Stay close!'],
 } as const;
 
@@ -115,7 +119,7 @@ export type Cue = keyof typeof LINES;
 const PRIORITY: Partial<Record<Cue, number>> = { matchStart: 9, died: 10, over: 10, firstBlood: 7, waveClear: 8, waveStart: 7, low: 8, multi: 7, triple: 6, focusStreak: 7,
   dmStart: 9, tdmStart: 9, leadTaken: 7, leadLost: 7, tied: 6, tenToGo: 8, lastMinute: 9, suddenDeath: 10, victory: 10, defeat: 10, teamWipe: 8, savedMate: 6,
   stage_intramuros: 9, stage_binondo: 9, stage_divisoria: 9, stage_vigan: 9, stage_terraces: 9, stage_palawan: 9, stage_laot: 9, stage_abo: 9, stage_megamall: 9, stage_ali_mall: 9, stage_glorietta: 9, stage_mall_of_asia: 9, stage_treetops: 9, stage_bgc: 9, stage_manila_zoo: 9, stage_ocean_park: 9,
-  fell: 7, headshot: 5, longshot: 6, melee: 5, grenade: 5, wrecked: 6, doubleBlast: 7, lastBullet: 6, revenge: 7, comeback: 7, halfway: 6, tenSeconds: 9, untouched: 8, legend: 9, ended: 10, comeOn: 5, nextMatch: 8, demoAttack: 9, demoDefend: 9, demoHalf: 8, demoFelled: 10, demoHeld: 10, typhoon: 8, flood: 7, brownout: 8, powerBack: 6, stormOver: 6,
+  fell: 7, headshot: 5, longshot: 6, melee: 5, grenade: 5, wrecked: 6, doubleBlast: 7, lastBullet: 6, revenge: 7, comeback: 7, halfway: 6, tenSeconds: 9, untouched: 8, legend: 9, ended: 10, comeOn: 5, nextMatch: 8, demoAttack: 9, demoDefend: 9, demoHalf: 8, demoFelled: 10, demoHeld: 10, typhoon: 8, flood: 7, brownout: 8, powerBack: 6, stormOver: 6, sharks: 9, tankBurst: 7, buildingDown: 8, swim: 6,
 };
 
 const PLAYER_TAUNTS = [
@@ -156,6 +160,18 @@ const ENEMY_TAUNTS = {
     'Every bullet I put in you is going to hurt!',
     'Hide behind that wall! I will blast right through it and bury you!',
     'You are trapped! Tonight, I paint these streets red with you!',
+    'That crate will not stop a bullet!',
+    'Nice hiding place! I can shoot straight through it!',
+    'Wood is not armor, my friend!',
+    'Stay behind that stall! Makes it easy for me!',
+    'One rocket and that wall comes down on you!',
+    'Your fortress is falling apart! So are you!',
+    'I will level this whole block to get you!',
+    'Hear that? That is the sound of you losing!',
+    'Cut the cable! Watch them drop!',
+    'You are loud, you are slow, and you are next!',
+    'I saw your boots! Bad place to hide!',
+    'Go on, peek again! I dare you!',
   ],
 } as const;
 
@@ -201,10 +217,10 @@ export class CommentatorSystem {
       if (reason === 'spot' && kind === 'marksman' && this.ready('marksman', 40)) { this.cue('marksman'); return; }
       if (this.ready(`enemy-${reason}`, reason === 'kill' ? 0 : reason === 'taunt' ? 6 : reason === 'rocket' ? 3 : 9) && (reason === 'rocket' || reason === 'flee' || this.ready('enemy', 4.2))) {
         const pool = ENEMY_TAUNTS[reason]
-          .map((text, idx) => ({ text, idx }))
+          .map((text, idx) => ({ text, key: `enemy_${reason}_${idx}` }))
           .filter((entry) => this.place === 'manila' || !entry.text.includes('viaduct'));
-        const chosen = pick(pool);
-        this.say(chosen.text, 'enemy', reason === 'kill' || reason === 'rocket' || reason === 'flee' ? 5 : 2, reason === 'rocket' ? 0.9 : 1.6, `enemy_${reason}_${chosen.idx}`);
+        const chosen = this.recorded(pool, this.tauntManifest);
+        if (chosen) this.say(chosen.text, 'enemy', reason === 'kill' || reason === 'rocket' || reason === 'flee' ? 5 : 2, reason === 'rocket' ? 0.9 : 1.6, chosen.key);
       }
     });
   }
@@ -221,10 +237,15 @@ export class CommentatorSystem {
         return;
       }
     }
-    const options = LINES[name];
-    const idx = Math.floor(Math.random() * options.length);
-    const text = options[idx] as string;
-    this.say(text, 'announcer', PRIORITY[name] ?? 5, ttl, `${name}_${idx}`);
+    const all = LINES[name].map((text, i) => ({ text, key: `${name}_${i}` }));
+    const line = this.recorded(all, this.manifest);
+    if (line) this.say(line.text, 'announcer', PRIORITY[name] ?? 5, ttl, line.key);
+  }
+
+  /** One of the lines there is a recording of. Nothing if none has been recorded yet; any of them if the list of recordings is missing altogether. */
+  private recorded<T extends { key: string }>(all: readonly T[], clips: Record<string, string>): T | null {
+    const ready = Object.keys(clips).length ? all.filter((l) => clips[l.key]) : all;
+    return ready.length ? pick(ready as T[]) : null;
   }
 
   /** Whose recordings are there to choose from. */

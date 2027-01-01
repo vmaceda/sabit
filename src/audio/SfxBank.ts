@@ -18,11 +18,20 @@ export class SfxBank {
   private readonly lastIndex = new Map<string, number>();
   private readonly peaks = new WeakMap<AudioBuffer, number>();
   private started = false;
+  private late: Record<string, string[]> = {};
 
   load(ctx: AudioContext): void {
     if (this.started) return;
     this.started = true;
     void this.fetchAll(ctx);
+  }
+
+  /** The sound of one place is long and only loaded once somebody is there. */
+  want(ctx: AudioContext, key: string): void {
+    const files = this.late[key];
+    if (!files) return;
+    delete this.late[key];
+    for (const f of files) void this.loadOne(ctx, key, f);
   }
 
   has(key: string): boolean {
@@ -96,6 +105,7 @@ export class SfxBank {
     const jobs: Promise<void>[] = [];
     for (const [key, files] of Object.entries(manifest)) {
       if (!Array.isArray(files) || files.length === 0) continue;
+      if (key.startsWith('amb_') && key !== 'amb_city' && key !== 'amb_drizzle') { this.late[key] = files.filter((f) => typeof f === 'string' && f && !f.includes('..')); continue; }
       for (const file of files) {
         if (typeof file !== 'string' || !file || file.includes('..')) continue;
         jobs.push(this.loadOne(ctx, key, file));

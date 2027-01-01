@@ -1,4 +1,4 @@
-import { type Bone, Group, MeshStandardMaterial, type Object3D, Quaternion, SkinnedMesh, type Sphere, type Vector3 } from 'three';
+import { type Bone, Group, MeshStandardMaterial, type Object3D, Quaternion, SkinnedMesh, type Sphere, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -108,6 +108,7 @@ let bodies: Group | null = null;
 /** Reads the models once. */
 export const fetchAnimals = (): Promise<Group> => (library ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(animalsUrl).then((g) => (bodies = g.scene)).catch((e: unknown) => { library = null; throw e; }));
 
+const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)] as T;
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const TURN = new Quaternion();
@@ -319,13 +320,29 @@ export class Animals {
   species(i: number): Species { return (this.homes[i] as Home).beasts[0]!.species; }
   get pens(): readonly PlacedPen[] { return this.homes.map((h) => h.pen); }
 
+  /** One of them calls: now and then, or because it is frightened. */
+  onCry: ((species: Species, at: Vector3, fright: boolean) => void) | null = null;
+  private quiet = 4;
+
   /** A shot or worse. */
   alarm(at: Vector3, reach: number): void {
+    const hears = this.homes.filter((h) => h.beasts[0] && Math.hypot(h.pen.x - at.x, h.pen.z - at.z) < reach);
+    if (hears.length && Math.random() < 0.3) this.call(pick(hears), true);
     for (const h of this.homes) if (Math.hypot(h.pen.x - at.x, h.pen.z - at.z) < reach) for (const b of h.beasts) b.fright = Math.max(b.fright, rand(2, 5));
+  }
+
+  private call(h: Home, fright: boolean): void {
+    this.onCry?.(h.beasts[0]!.species, new Vector3(h.pen.x, h.pen.y + 0.8, h.pen.z), fright);
   }
 
   update(eye: Vector3, dt: number): void {
     if (dt <= 0) return;
+    this.quiet -= dt;
+    if (this.quiet < 0) {
+      this.quiet = rand(5, 14);
+      const near = this.homes.filter((h) => h.beasts[0] && Math.hypot(h.pen.x - eye.x, h.pen.z - eye.z) < 45);
+      if (near.length) this.call(pick(near), false);
+    }
     this.turn++;
     const reach = this.detail < 1 ? 42 : 85;
     this.homes.forEach((h, i) => {
