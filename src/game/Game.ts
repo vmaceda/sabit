@@ -344,7 +344,7 @@ export class Game {
     this.physics.step(1 / 60);
     const { group, stains, wires } = dress(this.stage.id, this.physics, this.district.nav, this.mats.table(), this.stage.seed, this.district.clean);
     this.district.group.add(group);
-    this.cables.enter([...(this.district.wires ?? []), ...wires], this.mats.rubber);
+    this.cables.enter([...(this.district.wires ?? []), ...wires], this.mats.rubber, this.district.group);
     this.fires.clear();
     this.mains.enter(this.district.group);
     this.skies.storm = null;

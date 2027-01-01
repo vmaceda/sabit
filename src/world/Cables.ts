@@ -1,9 +1,17 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, type Material, Mesh, Vector3 } from 'three';
 import { type Physics, SOLID } from '../core/Physics';
 import { rand } from '../core/math';
+import { type Cut, follow, type Skin, strip } from './Strings';
 
 /** A wire that hangs between two points. Its middle is `sag` metres below the straight line. */
-export interface Wire { a: Vector3; b: Vector3; sag: number; r: number }
+export interface Wire {
+  a: Vector3;
+  b: Vector3;
+  sag: number;
+  r: number;
+  /** A string of flags, lanterns or washing. The map draws it; only a torn one is drawn here, with all that hangs on it. */
+  dressed?: boolean;
+}
 
 const SIDES = 4;
 const STEPS = 12;
@@ -29,6 +37,7 @@ interface End {
   next: number;
   /** Seconds until it hangs still and costs nothing. */
   moving: number;
+  skins?: { list: Skin[]; w: Wire; side: 0 | 1; cut: number };
 }
 
 /** The power lines of a map. A blast tears them: the ends whip round, hang down and spit sparks until the current goes. */
@@ -42,6 +51,10 @@ export class Cables {
   private loose: Mesh | null = null;
   private ends: End[] = [];
   private next = 0;
+  private map: Group | null = null;
+  private cuts: Cut[] = [];
+  /** Strings that tore and are still to be taken out of the map: one a step, so that many at once do not stall it. */
+  private waiting: { w: Wire; cut: number; from?: Vector3 }[] = [];
   private readonly scrap = new Vector3();
 
   constructor(private readonly physics: Physics) {
@@ -50,13 +63,14 @@ export class Cables {
   }
 
   /** A new map. */
-  enter(wires: Wire[], material: Material | null): void {
+  enter(wires: Wire[], material: Material | null, map: Group | null = null): void {
     this.leave();
+    this.map = map;
     this.wires = wires;
     if (!wires.length || !material) return;
     this.whole = this.tubes(wires.length, STEPS + 1, material);
     const p = new Vector3();
-    wires.forEach((w, i) => this.draw(this.whole as Mesh, i, STEPS + 1, (k) => along(w, k / STEPS, p), w.r));
+    wires.forEach((w, i) => !w.dressed && this.draw(this.whole as Mesh, i, STEPS + 1, (k) => along(w, k / STEPS, p), w.r));
     (this.whole.geometry as BufferGeometry).computeBoundingSphere();
     this.loose = this.tubes(ENDS, JOINTS, material);
     this.loose.frustumCulled = false;
@@ -69,6 +83,10 @@ export class Cables {
     for (const m of [this.whole, this.loose]) { m?.removeFromParent(); (m?.geometry as BufferGeometry | undefined)?.dispose(); }
     this.whole = this.loose = null;
     this.wires = [];
+    this.map = null;
+    this.cuts = [];
+    this.waiting = [];
+    this.ends.forEach((e) => this.strike(e));
     this.ends = [];
     this.torn.clear();
     this.next = 0;
@@ -99,25 +117,31 @@ export class Cables {
 
   private tear(where: (w: Wire) => number, from?: Vector3): number {
     let n = 0;
+    let lines = 0;
     this.wires.forEach((w, i) => {
       if (this.torn.has(i)) return;
       const f = where(w);
       if (f < 0) return;
       this.torn.add(i);
-      this.flatten(this.whole as Mesh, i, STEPS + 1);
-      const live = n < SPITTING ? rand(...LIVE) : 0;
       // Torn off at one end, the whole length hangs from the other.
       const cut = f < 0.06 ? 0 : f > 0.94 ? 1 : f + rand(-0.03, 0.03);
-      if (cut > 0) this.let(w, 0, cut, live, from);
-      if (cut < 1) this.let(w, 1, cut, cut > 0 && n ? 0 : live, from);
       n++;
+      if (w.dressed) {
+        this.waiting.push({ w, cut, ...(from ? { from: from.clone() } : {}) });
+        return;
+      }
+      this.flatten(this.whole as Mesh, i, STEPS + 1);
+      const live = lines < SPITTING ? rand(...LIVE) : 0;
+      if (cut > 0) this.let(w, 0, cut, live, from);
+      if (cut < 1) this.let(w, 1, cut, cut > 0 && lines ? 0 : live, from);
+      lines++;
     });
     if (n && this.whole) for (const name of ['position', 'normal']) (this.whole.geometry as BufferGeometry).getAttribute(name).needsUpdate = true;
     return n;
   }
 
   /** A loose end, tied at `side` and free at `cut`. */
-  private let(w: Wire, side: 0 | 1, cut: number, live: number, from?: Vector3): void {
+  private let(w: Wire, side: 0 | 1, cut: number, live: number, from?: Vector3, skins?: Skin[]): void {
     const points = Array.from({ length: JOINTS }, (_, k) => along(w, side + ((cut - side) * k) / (JOINTS - 1)));
     const kick = new Vector3(rand(-1, 1), rand(-0.3, 1), rand(-1, 1));
     const last = points.map((p, k) => {
@@ -127,10 +151,16 @@ export class Cables {
     const tip = points[JOINTS - 1] as Vector3;
     const link = points.reduce((s, p, k) => s + (k ? p.distanceTo(points[k - 1] as Vector3) : 0), 0) / (JOINTS - 1);
     const under = this.physics.raycast(new Vector3().lerpVectors(points[0] as Vector3, tip, 0.12).setY(tip.y), new Vector3(0, -1, 0), 60, SOLID);
+    const floor = (under?.point.y ?? -50) + w.r;
+    if (skins) {
+      for (const s of skins) this.group.add(s.mesh);
+      this.ends.push({ slot: -1, points, last, link, r: w.r, floor, live: 0, next: 0, moving: 10 + rand(0, 4), skins: { list: skins, w, side, cut } });
+      return;
+    }
     const slot = this.next;
     this.next = (this.next + 1) % ENDS;
     this.ends = this.ends.filter((e) => e.slot !== slot);
-    this.ends.push({ slot, points, last, link, r: w.r, floor: (under?.point.y ?? -50) + w.r, live, next: live ? 0.02 : 0, moving: 9 + rand(0, 4) });
+    this.ends.push({ slot, points, last, link, r: w.r, floor, live, next: live ? 0.02 : 0, moving: 9 + rand(0, 4) });
     if (this.loose) this.loose.visible = true;
   }
 
@@ -143,6 +173,14 @@ export class Cables {
   fixedUpdate(dt: number): void {
     if (dt <= 0) return;
     let drawn = false;
+    const torn = this.waiting.shift();
+    if (torn && this.map) {
+      const { w, cut, from } = torn;
+      const { skins, cuts } = strip(this.map, w, cut);
+      this.cuts.push(...cuts);
+      if (cut > 0) this.let(w, 0, cut, 0, from, skins[0]);
+      if (cut < 1) this.let(w, 1, cut, 0, from, skins[1]);
+    }
     for (const e of this.ends) {
       const tip = e.points[JOINTS - 1] as Vector3;
       if (e.live > 0) {
@@ -159,6 +197,7 @@ export class Cables {
       if (e.moving <= 0) continue;
       e.moving -= dt;
       this.swing(e, dt);
+      if (e.skins) { const { list, w, side, cut } = e.skins; for (const s of list) follow(s, w, side, cut, e.points, e.floor); continue; }
       this.draw(this.loose as Mesh, e.slot, JOINTS, (k) => e.points[k] as Vector3, e.r);
       drawn = true;
     }
@@ -240,13 +279,18 @@ export class Cables {
     pos.fill(0, slot * rings * SIDES * 3, (slot + 1) * rings * SIDES * 3);
   }
 
+  private strike(e: End): void { for (const s of e.skins?.list ?? []) { s.mesh.removeFromParent(); s.mesh.geometry.dispose(); } }
+
   /** Every line hangs again. */
   reset(): void {
     if (!this.torn.size || !this.whole) return;
     const p = new Vector3();
-    for (const i of this.torn) { const w = this.wires[i] as Wire; this.draw(this.whole, i, STEPS + 1, (k) => along(w, k / STEPS, p), w.r); }
+    for (const i of this.torn) { const w = this.wires[i] as Wire; if (!w.dressed) this.draw(this.whole, i, STEPS + 1, (k) => along(w, k / STEPS, p), w.r); }
     for (const name of ['position', 'normal']) (this.whole.geometry as BufferGeometry).getAttribute(name).needsUpdate = true;
+    for (const { index, t, was } of this.cuts.splice(0).reverse()) { index.array.set(was, t); index.needsUpdate = true; }
+    this.waiting = [];
     this.torn.clear();
+    this.ends.forEach((e) => this.strike(e));
     this.ends = [];
     this.next = 0;
     if (this.loose) {

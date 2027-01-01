@@ -179,6 +179,7 @@ export class StageBuilder {
   private wire(w: PlacedWire): void {
     const a = new Vector3(w.a.x, w.a.y, w.a.z);
     const b = new Vector3(w.b.x, w.b.y, w.b.z);
+    if (w.flags !== 'none') this.wires.push({ a, b, sag: w.sag, r: 0.013, dressed: true });
     if (w.flags === 'washing') { hangWashing(this.batch, a, b, w.sag, this.random); return; }
     if (w.flags === 'none') { this.wires.push({ a, b, sag: w.sag, r: 0.013 }); return; }
     const at = (f: number): Vector3 => { const p = new Vector3().lerpVectors(a, b, f); p.y -= w.sag * 4 * f * (1 - f); return p; };

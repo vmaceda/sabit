@@ -925,6 +925,7 @@ export class ManilaDistrictBuilder {
       const b = new Vector3(z > 0 ? 16.8 : 15.8, 9.4 + this.rnd() * 0.8, z + (this.rnd() - 0.5) * 6);
       const sag = 1.7;
       wire(a, b, sag, 0.012);
+      this.wires.push({ a, b, sag, r: 0.012, dressed: true });
       for (let i = 1; i < 44; i++) {
         const f = i / 44;
         const p = new Vector3().lerpVectors(a, b, f);

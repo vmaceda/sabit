@@ -126,6 +126,7 @@ export class Batcher {
       if (!mat) throw new Error(`No material for batch "${name}"`);
       const merged = mergeGeometries(list, false);
       const mesh = new Mesh(merged, mat);
+      mesh.name = name;
       mesh.castShadow = flag === undefined;
       mesh.userData.detail = flag === 'detail';
       mesh.receiveShadow = true;
