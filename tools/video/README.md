@@ -25,3 +25,14 @@ Size, speed and quality: `W=3840 H=2160 FPS=60 QUALITY=ultra`. With a graphics c
 A free camera: set `window.CAM=(t,dt,camera)=>{ camera.position.set(...); camera.lookAt(...); return 35 }` in a scene. It returns the field of view, and hides the weapon; hide the HUD with the scene's `css`.
 
 Two runs with the same seed can differ a little. Look at every clip before using it.
+
+## The long trailer
+
+`trailer.cjs` holds its scenes, `hero.js` the outside view of the player, the cameras and slow motion (`window.RATE=t=>0.2` slows the game while the camera keeps its speed), `trailer_shots.txt` what to film (scene, from, to), `trailer.json` the cut in bars of the music.
+
+```
+W=1920 H=1080 SCENES=tools/video/trailer.cjs node tools/video/film.cjs dawn rec 0 11     # and so on for each line
+W=1920 node tools/video/trailer_titles.cjs
+python tools/video/trailer_edit.py draft      # out/draft.mp4, small and quick
+python tools/video/trailer_edit.py            # out/sabit_trailer.mp4
+```
