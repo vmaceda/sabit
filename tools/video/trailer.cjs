@@ -22,7 +22,7 @@ module.exports={...B,
  chase1:hero('manila',3,4,`return HERO.follow(c,dt,{back:4.4,side:1.2,high:.7,fov:70})`),
  chase2:hero('manila',3,12,`return HERO.follow(c,dt,{back:-4.6,side:1.5,high:.2,fov:58,ahead:0,roll:.2})`),
  chase3:hero('bgc',3,6,`return HERO.follow(c,dt,{back:5.4,side:-1.4,high:1.6,fov:74})`),
- orbit:hero('manila',3,7,`return HERO.follow(c,dt,{back:4.2,side:0,high:.5,fov:52,k:9,roll:0,spin:t*1.5})`,{rate:`t>1&&t<2.2?.22:1`}),
+ orbit:hero('manila',3,8,`return HERO.follow(c,dt,{back:4.2,side:0,high:.5,fov:52,k:9,roll:0,spin:t*1.5})`,{rate:`t>1&&t<2.2?.22:1`}),
  chaseN:hero('binondo',3,5,`return HERO.follow(c,dt,{back:4.2,side:1.1,high:.6,fov:68})`),
  chaseT:hero('treetops',3,5,`return HERO.follow(c,dt,{back:4.6,side:-1.1,high:.8,fov:68})`),
  chaseL:hero('laot',3,5,`return HERO.follow(c,dt,{back:5.2,side:1.3,high:1,fov:68})`),
@@ -31,7 +31,7 @@ module.exports={...B,
  // 2. Drones over a battle.
  ...Object.fromEntries([['binondo',3],['divisoria',3],['vigan',4],['intramuros',3],['palawan',3],['terraces',3],['laot',3],['abo',3],['treetops',3],['megamall',3],['mall_of_asia',3],['manila_zoo',3],['bgc',3],['glorietta',3],['ali_mall',3],['manila',3],['ocean_park',5]].map(([s,n])=>['drone_'+s,drone(s,n,5)])),
  // 3. The guns, each with its own street, and the hands on them close up.
- ak:gun('Digit1','glorietta',3,4),ak2:gun('Digit1','megamall',3,5),ak3:gun('Digit1','abo',3,8),volk:gun('Digit2','bgc',3,9),summit:{...B.final,stage:'palawan',stageSeed:3,stageNow:B.final.stageNow.replace('m.scores[0]=49;m.scores[1]=48;','')},summit2:{...B.final,stage:'terraces',stageSeed:3,seed:6,stageNow:B.final.stageNow.replace('m.scores[0]=49;m.scores[1]=48;','')},kestrel:gun('Digit4','vigan',4,8),
+ ak:gun('Digit1','glorietta',3,4),ak2:gun('Digit1','megamall',3,7),ak3:gun('Digit1','abo',3,8),volk:gun('Digit2','bgc',3,9),summit:{...B.final,stage:'palawan',stageSeed:3,stageNow:B.final.stageNow.replace('m.scores[0]=49;m.scores[1]=48;','')},summit2:{...B.final,stage:'terraces',stageSeed:3,seed:6,stageNow:B.final.stageNow.replace('m.scores[0]=49;m.scores[1]=48;','')},kestrel:gun('Digit4','vigan',4,8),
  ...Object.fromEntries([['r1','Digit1','vigan',4],['r2','Digit2','binondo',3],['r3','Digit3','terraces',3],['r4','Digit4','mall_of_asia',3],['r5','Digit5','abo',3]].map(([n,d,s,k])=>[n,{stage:s,stageSeed:k,seed:3,lead:5,css:clean,setup:begin(`P.mode='none';${out}P.tap('${d}');`),
   stageNow:`window.S=P.street(30,70);P.me(S.x,.05,S.z,S.yaw,.03);P.mode='none'`,step:`(t,dt)=>{const g=sabit;P.look(S.yaw+Math.sin(t)*.03,.03,dt,4);g.input.mouse[t>.1&&t<.5?'add':'delete']('fire');if(t>.55&&t<.6)P.tap('KeyR')}`}])),
  // 4. Bullet time from outside: the camera goes round while the fight all but stops.

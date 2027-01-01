@@ -50,10 +50,13 @@ def glyph(ch):
 
 def letters(m, words, size, at, turn=I3, down=False, step=1.12, tint=(0.92, 0.60, 0.17)):
     """Raised letters in gold leaf looking along the frame's +z. Leaf is laid on matt, so it stays bright when nothing shines on it."""
+    was = getattr(m, 'dear', False)
+    m.dear = was or getattr(m, 'level', 0) < 2                   # thinned out last: a sign without its words is a blank board
     for n, ch in enumerate(words):
         v, f = glyph(ch)
         o = (n - (len(words) - 1) / 2) * step * size
         m.add(PAINT, [(x * size + (0 if down else o), y * size - (o if down else 0), 0) for x, y in v], [tuple(q) for q in f], at, turn, tint)
+    m.dear = was
 
 
 FACES = (((0, 1, 2), 1), ((0, 1, 2), -1), ((0, 2, 1), 1), ((0, 2, 1), -1), ((2, 1, 0), 1), ((2, 1, 0), -1))      # along, across, out
