@@ -50,6 +50,14 @@ export interface Gap { x: number; z: number; hx: number; hz: number }
 export interface PlacedModel extends Point { name: string; yaw: number }
 /** A tank of water: its corners, the way its pane looks, and whether it is a great one that stands free. */
 export interface PlacedTank { min: Point; max: Point; nx: number; nz: number; great: boolean }
+/** An animal's pen: the middle of its glass at ground height, the way into it, how wide it is, how far in the ground is free, and the bays of the deck over its front (0 for none). */
+export interface PlacedPen extends Point { nx: number; nz: number; wide: number; free: number; kind: string; bays: number }
+/** A sheet of water over a lip: the middle of the lip, the way it looks, its width, and how far down the water is. */
+export interface PlacedFall extends Point { nx: number; nz: number; wide: number; drop: number }
+/** What lives and plays in a zoo. */
+export interface PlacedZoo { pens: PlacedPen[]; jets: PlacedJet[]; falls: PlacedFall[] }
+/** One nozzle: where it is, which way it throws (1 is straight up in y), how high, and where in the dance it comes. */
+export interface PlacedJet extends Point { vx: number; vz: number; high: number; part: number; turn: number }
 export interface PlacedProp extends Point { id: string; yaw: number; cover: boolean }
 export interface PlacedVehicle extends Point { kind: 'jeepney' | 'tricycle' | ModelVehicle; yaw: number; style: number }
 export interface PlacedSign extends Point { lines: string[]; sub?: string; w: number; h: number; yaw: number; bg: string; fg: string }
@@ -75,6 +83,7 @@ export class Kit {
   readonly models: PlacedModel[] = [];
   readonly holes: Gap[] = [];
   readonly tanks: PlacedTank[] = [];
+  readonly zoo: PlacedZoo = { pens: [], jets: [], falls: [] };
   readonly signs: PlacedSign[] = [];
   readonly wires: PlacedWire[] = [];
   readonly lights: (Point & { color: string; power: number; reach: number })[] = [];
@@ -177,6 +186,22 @@ export class Kit {
       min: { x: Math.min(a.x, b.x), y: a.y, z: Math.min(a.z, b.z) }, max: { x: Math.max(a.x, b.x), y: b.y, z: Math.max(a.z, b.z) },
       nx: Math.round(n.x - o.x), nz: Math.round(n.z - o.z), great: !!great,
     });
+  }
+
+  /** Runs from the block's own frame: a pen, and a nozzle. */
+  pen([x, y, z, nx, nz, wide, free, kind, bays = 0]: readonly (number | string)[]): void {
+    const [o, n] = [this.point(0, 0, 0), this.point(nx as number, 0, nz as number)];
+    this.zoo.pens.push({ ...this.point(x as number, y as number, z as number), nx: Math.round(n.x - o.x), nz: Math.round(n.z - o.z), wide: wide as number, free: free as number, kind: kind as string, bays: bays as number });
+  }
+
+  fall([x, y, z, nx, nz, wide, drop]: readonly number[]): void {
+    const [o, n] = [this.point(0, 0, 0), this.point(nx as number, 0, nz as number)];
+    this.zoo.falls.push({ ...this.point(x as number, y as number, z as number), nx: Math.round(n.x - o.x), nz: Math.round(n.z - o.z), wide: wide as number, drop: drop as number });
+  }
+
+  jet([x, y, z, vx, vz, high, part, turn]: readonly number[]): void {
+    const [o, n] = [this.point(0, 0, 0), this.point(vx as number, 0, vz as number)];
+    this.zoo.jets.push({ ...this.point(x as number, y as number, z as number), vx: n.x - o.x, vz: n.z - o.z, high: high as number, part: part as number, turn: turn as number });
   }
 
   /** An upright round solid, given by its middle. */

@@ -171,8 +171,8 @@ STAGES = dict(
          'Trees stand in rows, with lamps shining up into them at night.'],
         'At golden hour the towers should throw warm squares of light down onto a street that is already in shadow.'),
     manila_zoo=Stage(
-        'an old zoo made new: empty rock enclosures, viewing decks, a lagoon and a botanical garden.',
-        'No animals in the pens, none hurt and none lying about. Birds only, high in the trees. No real zoo name or logo, and no picture of a known animal of that zoo.',
+        'an old zoo made new: glass-fronted rock enclosures with animals, viewing decks, a lagoon with fountains and a botanical garden.',
+        'Animals walk, rest and graze behind the glass and run from gunfire: none is hurt and none lies about. No logo of the real zoo. The elephant is a statue at the entrance, not a likeness of a known animal.',
         [tex('zoo_path', 3.0, 0.01, 'Stamped concrete path in sandy tones with leaf prints, wet patches, fallen leaves and roots lifting the edge', ['#a5957c', '#74664f', '#c6b89c'], [0.6, 0.9]),
          tex('rockwork', 4.0, 0.2, 'Artificial rock: sprayed concrete carved into ledges and cracks, stained in ochre and grey, green algae below drips', ['#8d8473', '#5a5346', '#b0a68e'], [0.7, 0.93]),
          tex('mesh_steel', 1.0, 0.006, 'Woven steel mesh in diamonds 5 cm wide, dull green paint flaking to grey, with an alpha mask', ['#6f7a70', '#3f463f', '#99a398'], [0.4, 0.7], alpha=True),

@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { fetchAnimals } from '../Animals';
 import { mulberry32 } from '../../core/math';
 import { retry } from '../../core/retry';
 import type { WreckPiece } from '../../fx/BlastAssets';
@@ -71,6 +72,7 @@ export async function loadStageModels(id: string, smallMaps = false): Promise<St
   const pictures = new Map<string, Texture>();
   const [gltf] = await Promise.all([
     retry(() => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)),
+    ...(id === 'manila_zoo' ? [retry(fetchAnimals)] : []),
     ...Object.entries(PICTURES).filter(([path]) => path.includes(`/${id}/`)).map(async ([path, at]) => {
       const name = path.slice(path.lastIndexOf('/') + 1, -5);
       const t = await retry(() => loader.loadAsync(at));
@@ -330,6 +332,8 @@ export class ModelPainter {
     if (name === 'glass') {
       const m = new MeshStandardMaterial({ roughness: 0.04, metalness: 0, vertexColors: true, transparent: true, opacity: 0.13, depthWrite: false, side: DoubleSide, forceSinglePass: true });
       m.envMapIntensity = 2.2;
+      // The fronts of the pens are for looking in, and the sun stands on them.
+      if (this.pack.pictures.has('zoo_path_base')) { m.color.setScalar(0.10); m.opacity = 0.09; m.envMapIntensity = 1.6; }
       return m;
     }
     if (name === 'lava') {

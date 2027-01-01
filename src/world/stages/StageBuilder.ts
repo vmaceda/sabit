@@ -112,6 +112,7 @@ export class StageBuilder {
       ...(plan.location.water === undefined ? {} : { water: plan.location.water }),
       ...(plan.location.drop ? { drop: true } : {}),
       ...(kit.tanks.length ? { tanks: kit.tanks } : {}),
+      ...(kit.zoo.pens.length ? { zoo: kit.zoo } : {}),
       ...(painted && this.painter ? { update: this.painter.update.bind(this.painter, painted) } : {}),
       playerSpawns: kit.spawns.flatMap((list, side) => list.map((p) => ({ position: at(p), yaw: side === 0 ? 0 : Math.PI }))),
       streetSpawns: rim,

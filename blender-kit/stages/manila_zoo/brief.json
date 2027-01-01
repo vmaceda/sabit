@@ -10,6 +10,8 @@
   "rockwork": "#8d8473",
   "mesh_steel": "#6f7a70",
   "viewing_glass": "#7fa6a4",
+  "bamboo": "#b79a5c",
+  "statue": "#77736c",
   "timber": "#7a5b3c",
   "thatch": "#a08a5a",
   "lagoon": "#4f7f72",
@@ -19,7 +21,7 @@
   "sign": "#3f7a4c",
   "plaster": "#d3c6a5"
  },
- "avoid": "No animals in the pens, none hurt and none lying about. Birds only, high in the trees. No real zoo name or logo, and no picture of a known animal of that zoo.",
+ "avoid": "Animals walk, rest and graze behind the glass and run from gunfire: none is hurt and none lies about. No logo of the real zoo. The elephant is a statue at the entrance, not a likeness of a known animal.",
  "modules": [
   {
    "name": "landmark",
@@ -41,7 +43,7 @@
     "path",
     "wall"
    ],
-   "hooks": 13,
+   "hooks": 17,
    "max_triangles": 50000
   },
   {

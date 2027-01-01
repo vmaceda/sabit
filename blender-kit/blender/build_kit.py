@@ -141,7 +141,8 @@ def lod_class(Base):
                 self.log = []
             size = np.sort(np.ptp(w, axis=0))
             # What matters from afar: how large it looks, and that walls and roofs stay whole.
-            self.log.append((area / max(tris, 1) * (1 + 3 * min(1, size[1] / 2)), tris, mat, n3, len(p.f3), n4, len(p.f4)))
+            # `dear`: lettering and what people come to see is not for thinning.
+            self.log.append((1e9 if getattr(self, 'dear', False) else area / max(tris, 1) * (1 + 3 * min(1, size[1] / 2)), tris, mat, n3, len(p.f3), n4, len(p.f4)))
 
         def box(self, mat, w, h, d, at=(0, 0, 0), turn=si.I3, tint=(1, 1, 1), bevel=0.0, uv=None, skip=()):
             super().box(mat, w, h, d, at, turn, tint, 0.0 if self.level else bevel, uv, skip)

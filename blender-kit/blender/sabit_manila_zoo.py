@@ -24,10 +24,10 @@ import sabit_treetops as tt  # noqa: E402
 import sabit_wild as w  # noqa: E402
 from sabit_wild import PLANK, COGON, LEAF, RICE, METAL, PAINT, CLOTH, DARK, RUBBER, GLOW, WATER, I3, STEEL, BLACK, lin, rnd, coarse, board, stick  # noqa: E402
 
-PATH, LITTER, ROCK, LIME, BARK, GLASS = 'zoo_path', 'jungle_litter', 'rockwork', 'lime_plaster', 'bark_giant', 'glass'
-w.TILES.update({PATH: 3.0, LITTER: 2.0, ROCK: 4.0, LIME: 3.0, BARK: 2.0})
-LIMIT, BIG, MOST_SETS = 48000, 64000, 9
-TILE = w.tiles(PATH, LITTER, ROCK, LIME, BARK, PLANK, COGON, LEAF, RICE)
+PATH, LITTER, ROCK, LIME, BARK, GLASS, LAWN = 'zoo_path', 'jungle_litter', 'rockwork', 'lime_plaster', 'bark_giant', 'glass', 'promenade_lawn'
+w.TILES.update({PATH: 3.0, LITTER: 2.0, ROCK: 4.0, LIME: 3.0, BARK: 2.0, LAWN: 2.0})
+LIMIT, BIG, MOST_SETS = 44500, 66000, 10
+TILE = w.tiles(PATH, LITTER, LAWN, ROCK, LIME, BARK, PLANK, COGON, LEAF, RICE)
 SMALL = ()
 COBBLE = 'none'
 KEEP_LIME = True                        # its houses are plastered, and it brings no wall of its own
@@ -43,10 +43,13 @@ SIGN = lin('#24492f')
 CREAM = np.array((1.0, 0.93, 0.80))
 FRAME = np.array((0.055, 0.075, 0.06))
 
-PENS = ('BIG CAT ROCKS', 'RIVER BANK', 'DEER LAWN', 'OTTER POOL', 'BEAR LEDGE', 'HORNBILL GROVE', 'MONKEY HILL', 'BOAR HOLLOW', 'CROCODILE BANK', 'WILD CATTLE')
-HOUSES = {'dense-a': ('REPTILE HOUSE', 'NIGHT HOUSE', 'FROG ROOM', 'INSECT HALL'), 'dense-b': ('BUTTERFLY HOUSE', 'ORCHID ROOM', 'COCOON ROOM', 'NECTAR BAR'), 'dense-c': ('FERN HOUSE', 'PALM HOUSE', 'HERB ROOM', 'SEED ROOM'),
-          'base': ('KEEPERS', 'FEED STORE', 'NURSERY', 'WORKSHOP')}
-NOTES = ('GONE TO THE SHELTER', 'PEN IS EMPTY', 'BACK SOON')
+CANE = np.array((1.30, 1.02, 0.58))                                    # seasoned bamboo, laid over the plank picture
+PALE = np.array((0.98, 0.97, 0.94))                                    # fair-faced concrete
+PENS = {'tiger': ('BENGAL TIGER', 'Panthera tigris'), 'white_tiger': ('WHITE TIGER', 'Panthera tigris'), 'lion': ('AFRICAN LION', 'Panthera leo'), 'zebra': ('ZEBRA', 'Equus quagga'),
+        'crocodile': ('CROCODILE', 'Crocodylus porosus'), 'deer': ('PHILIPPINE DEER', 'Rusa marianna'), 'ostrich': ('OSTRICH', 'Struthio camelus'), 'macaque': ('MACAQUE', 'Macaca fascicularis'),
+        'capybara': ('CAPYBARA', 'Hydrochoerus hydrochaeris'), 'peacock': ('PEAFOWL', 'Pavo cristatus')}
+HOUSES = {'dense-a': ('REPTILE HOUSE', 'ANIMAL MUSEUM', 'SNAKES', 'LIZARDS'), 'dense-b': ('BUTTERFLY GARDEN', 'ORCHID ROOM', 'COCOON ROOM', 'NECTAR BAR'), 'dense-c': ('FERN HOUSE', 'PALM HOUSE', 'HERB ROOM', 'SEED ROOM'),
+          'base': ('KINDER ZOO', 'FEED STORE', 'ANIMAL CLINIC', 'NURSERY')}
 
 
 def manila_zoo_material(name):
@@ -70,7 +73,9 @@ def block3(m, mat, x0, x1, y0, y1, z0, z1, tint, **k):
 
 def words(m, text, x, y, z, wide, tall, tint=WHITE):
     if coarse(m) < 2:
+        m.dear = True
         mp.words(m, text, x, y, z + 0.012, wide, tall, tint)          # clear of its board: a file's coordinates are rounded to a few millimetres
+        m.dear = False
 
 
 # ------------------------------------------------------------------ ground
@@ -87,7 +92,7 @@ def ground(m, i, soil, wet=()):
         a0, a1, b0, b1 = rect(q)
         d = np.hypot(np.maximum(0, np.maximum(a0 - v[:, 0], v[:, 0] - a1)), np.maximum(0, np.maximum(b0 - v[:, 2], v[:, 2] - b1)))
         c *= 1 - 0.28 * np.exp(-d / 0.8)
-    m.add(PATH, v, [(b * (n + 1) + a, (b + 1) * (n + 1) + a, (b + 1) * (n + 1) + a + 1, b * (n + 1) + a + 1) for b in range(k) for a in range(n)], tint=c[:, None] * np.array((1.0, 0.97, 0.92)), normal=(0, 1, 0))
+    m.add(PATH, v, [(b * (n + 1) + a, (b + 1) * (n + 1) + a, (b + 1) * (n + 1) + a + 1, b * (n + 1) + a + 1) for b in range(k) for a in range(n)], tint=c[:, None] * np.array((1.16, 1.19, 1.20)), normal=(0, 1, 0))
 
 
 def bed(m, i, half, rock=()):
@@ -121,7 +126,7 @@ def gateway(m, i, names, seed):
     if coarse(m) < 2:
         for e in (-1, 1):
             stick(m, (e * w_, 5.7, 0), (e * (w_ - 0.9), i['y'] - 0.05, 0), 0.07, sides=6, tint=WOOD * 0.8, seed=e)
-        name = 'WELCOME' if w_ > 4 else ('THIS WAY', 'WALK SLOWLY', 'KEEP CLEAN')[int(seed * 7) % 3]
+        name = 'MANILA ZOO' if w_ > 4 else ('AVIARY', 'LAGOON', 'GARDENS')[int(seed * 7) % 3]
         half_b = 1.9 if w_ > 4 else 1.15
         board(m, 2 * half_b, 0.5, 0.06, (0, 6.02, 0), tint=(0.60, 0.54, 0.46))
         for e in (-1, 1):
@@ -148,12 +153,26 @@ def growth(m, half, beds, solid, seed, count):
             continue
         done += 1
         near = any(inside(q, x, z, 0.9) for q in solid)
+        if done % 11 == 5:
+            blossom(m, x, 0.1, z, g.uniform(0.55, 0.95), done * 0.37 + seed)
+            continue
         if done % 9 == 0 and near and L == 0:
             m.push(x, 0.12, z, g.uniform(0, 6))
             broad(m, g.uniform(0.5, 0.95), done + seed)
             m.pop()
         else:
             w.fern(m, x, 0.12, z, g.uniform(0.26, 0.5) * (1.15 if near else 0.75), done * 0.7 + seed, np.array((0.74, 0.95, 0.5)) * g.uniform(0.65, 1.1))
+
+
+def blossom(m, x, y, z, h, seed):
+    """A bush in flower: bougainvillea or hibiscus."""
+    hue = np.array(((0.62, 0.05, 0.26), (0.70, 0.10, 0.05), (0.78, 0.42, 0.06), (0.72, 0.62, 0.60))[int(seed * 7) % 4])
+    m.leaves(x, y + h * 0.55, z, h * 0.62, h * 0.45, (20, 9)[min(1, coarse(m))], np.array(GREENS['leaf']) * 0.9, seed, size=0.55)
+    for q in range((22, 8)[min(1, coarse(m))]):
+        a, e = q * 2.4 + seed, 0.25 + 1.1 * rnd(q, seed)
+        p = np.array((x + math.sin(a) * math.cos(e * 0.8) * h * 0.66, y + h * 0.5 + math.sin(e) * h * 0.55, z + math.cos(a) * math.cos(e * 0.8) * h * 0.66))
+        u, v, s = np.array((math.cos(a), 0.2, -math.sin(a))), np.array((math.sin(a) * 0.5, 0.8, math.cos(a) * 0.5)), 0.05 + 0.03 * rnd(q, 4)
+        m.add(PAINT, [p + u * s, p + v * s, p - u * s, p - v * s], [(0, 1, 2, 3), (3, 2, 1, 0)], tint=hue * (0.7 + 0.6 * rnd(q, seed, 2)))
 
 
 def broad(m, h, seed):
@@ -224,30 +243,72 @@ def tree(m, x, z, h, r, hue, seed, trunk=0.24, y=0.0):
         if L < 2:
             b = np.array(P[3]) + (0, h * 0.05 * (q % 3), 0)
             tt.skin(m, BARK, tt.curve(b, tip, (5, 3)[L], sag=-0.25), np.linspace(trunk * 0.42, trunk * 0.12, (5, 3)[L]), (6, 4)[L], (0.9, 0.86, 0.78), 0.0, 3, round(seed + q, 2))
-        m.leaves(*tip, r * 0.52, r * 0.26, (34, 24, 14)[L], hue * (0.72 + 0.5 * rnd(seed, q, 5)), seed + q, size=(0.72, 0.95, 1.3)[L])
-    m.leaves(x, y + h * 1.08, z, r * 0.72, r * 0.3, (44, 26, 14)[L], hue * 1.1, seed + 0.7, size=(0.75, 1.0, 1.4)[L])
+        m.leaves(*tip, r * 0.52, r * 0.26, (46, 28, 14)[L], hue * (0.72 + 0.5 * rnd(seed, q, 5)), seed + q, size=(0.72, 0.95, 1.3)[L])
+    m.leaves(x, y + h * 1.08, z, r * 0.72, r * 0.3, (60, 32, 14)[L], hue * 1.1, seed + 0.7, size=(0.75, 1.0, 1.4)[L])
 
 
 # ------------------------------------------------------------------ pens
-def glazing(m, i, seed, name):
-    """Thick glass between steel posts on top of the wall, a rail on it, and the plate with the name of the pen."""
+def cane(m, a, b, r, tint=1.0, seed=0.0, sides=7):
+    """A pole of bamboo with its joints."""
+    L = coarse(m)
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    stick(m, a, b, r, tint=CANE * tint * (0.86 + 0.28 * rnd(seed, a[0], a[2])), sides=sides, seed=seed)
+    long = np.linalg.norm(b - a)
+    if L == 0 and r > 0.045 and abs((b - a)[1]) > 0.9 * long:
+        for y in np.arange(0.35, long - 0.1, 0.42):
+            p = a + (b - a) * y / long
+            m.lathe(PLANK, [(r * 1.0, -0.022), (r * 1.13, 0), (r * 1.0, 0.022)], sides, tuple(p), tint=CANE * tint * 0.62, caps=(False, False))
+
+
+def glazing(m, i, seed, kind):
+    """Clear sheets as high as a storey between slim posts, on a low kerb, and the board that says who lives here."""
     L = coarse(m)
     long, y0, y1 = max(i['w'], i['d']), i['y'] - i['h'] / 2, i['y'] + i['h'] / 2
     out = (0 if i['z'] < 0 else PI) if i['w'] > i['d'] else (PI / 2 if i['x'] < 0 else -PI / 2)
     m.push(i['x'], 0, i['z'], out)
-    m.add(GLASS, [(-long / 2, y0, 0), (long / 2, y0, 0), (long / 2, y1, 0), (-long / 2, y1, 0)], [(0, 1, 2, 3), (3, 2, 1, 0)], tint=(0.72, 0.88, 0.84))
-    n = max(1, round(long / 2.2))
+    m.add(GLASS, [(-long / 2, y0, 0), (long / 2, y0, 0), (long / 2, y1, 0), (-long / 2, y1, 0)], [(0, 1, 2, 3), (3, 2, 1, 0)], tint=(0.80, 0.92, 0.90))
+    n = max(1, round(long / 2.6))
     for q in range(n + 1):
         x = -long / 2 + long * q / n
-        block3(m, METAL, x - 0.035, x + 0.035, y0 - 0.1, y1, -0.05, 0.05, FRAME, skip=('-y',))
-    for y in (y0, y1):
-        block3(m, METAL, -long / 2, long / 2, y - 0.03, y + 0.03, -0.055, 0.055, FRAME, skip=('-x', '+x'))
-    if L < 2:
+        block3(m, METAL, x - 0.03, x + 0.03, y0 - 0.1, y1, -0.05, 0.05, FRAME * 1.6, skip=('-y',))
+    for y, h in ((y0, 0.04), (y1, 0.05)):
+        block3(m, METAL, -long / 2, long / 2, y - h, y + h, -0.06, 0.06, FRAME * 1.6, skip=('-x', '+x'))
+    if L < 2:                                                                 # a steel rail to lean on, and the board on two legs before the kerb
+        m.tube(METAL, [(-long / 2 + 0.1, 1.02, 0.30), (long / 2 - 0.1, 1.02, 0.30)], 0.022, 6, STEEL * 1.1)
+        for x in np.linspace(-long / 2 + 0.1, long / 2 - 0.1, n + 1):
+            m.tube(METAL, [(x, 0.3, 0.30), (x, 1.02, 0.30)], 0.018, 5, STEEL)
+        name, latin = PENS[kind]
         x = -long / 2 + long * (0.5 / n + math.floor(n * rnd(seed, 3)) / n)
-        block3(m, PLANK, x - 0.72, x + 0.72, 0.28, 0.92, 0.14, 0.24, (0.62, 0.56, 0.48), skip=('-z',))
-        block3(m, PAINT, x - 0.66, x + 0.66, 0.34, 0.86, 0.24, 0.255, SIGN, skip=('-z',))
-        words(m, name, x, 0.68, 0.258, 1.2, 0.15)
-        words(m, NOTES[int(rnd(seed, 5) * 3)], x, 0.46, 0.258, 1.0, 0.075, lin('#e0b45a'))
+        for e in (-0.6, 0.6):
+            cane(m, (x + e, 0.1, 0.52), (x + e, 1.50, 0.42), 0.035, seed=e)
+        m.push(x, 1.16, 0.50, 0, )
+        block3(m, PLANK, -0.80, 0.80, -0.30, 0.30, -0.04, 0.0, CANE * 0.7)
+        block3(m, PAINT, -0.75, 0.75, -0.26, 0.26, 0.0, 0.012, SIGN, skip=('-z',))
+        words(m, name, 0, 0.08, 0.014, 1.36, 0.17)
+        words(m, latin, 0, -0.12, 0.014, 0.95, 0.075, lin('#e0b45a'))
+        m.pop()
+    m.pop()
+
+
+def banner(m, i, kind, seed):
+    """The cross pole between two tall canes, with a cloth that bears the name."""
+    along = i['w'] > i['d']
+    long = max(i['w'], i['d'])
+    m.push(i['x'], 0, i['z'], 0 if along else PI / 2)
+    for y in (i['y'] + 0.04, i['y'] - 0.07):
+        cane(m, (-long / 2, y, 0), (long / 2, y, 0), 0.05, seed=seed)
+    if coarse(m) < 2:
+        V, k = [], 9
+        for r in range(4):
+            for q in range(k):
+                x = -1.25 + 2.5 * q / (k - 1)
+                V.append((x, i['y'] - 0.12 - 1.0 * r / 3, 0.05 * math.sin(x * 3 + r + seed * 9) * r / 3))
+        F = [(r * k + q, (r + 1) * k + q, (r + 1) * k + q + 1, r * k + q + 1) for r in range(3) for q in range(k - 1)]
+        m.add(CLOTH, V, F + [f[::-1] for f in F], tint=np.array(((0.055, 0.20, 0.10), (0.10, 0.28, 0.34), (0.42, 0.20, 0.05))[int(seed * 30) % 3]))
+        for yaw in (0, PI):
+            m.push(0, 0, 0, yaw)
+            words(m, PENS[kind][0], 0, i['y'] - 0.52, 0.075, 2.2, 0.30)
+            m.pop()
     m.pop()
 
 
@@ -256,25 +317,42 @@ def lookout(m, plate, posts, rails, roof, seed):
     L = coarse(m)
     x0, x1, z0, z1 = rect(plate)
     top, along = plate['y'] + plate['h'] / 2, plate['d'] > plate['w']
-    w.deck(m, x0, x1, z0, z1, top, seed, 'x' if along else 'z', tint=(0.96, 0.90, 0.82), wide=0.26)
-    for e in (-1, 1):
+    block3(m, PATH, x0, x1, top - 0.04, top, z0, z1, np.array((1.25, 1.28, 1.30)), skip=('-y',))
+    block3(m, LIME, x0 + 0.02, x1 - 0.02, top - 0.20, top - 0.04, z0 + 0.02, z1 - 0.02, PALE * 0.86, skip=('+y',))
+    for e in (-1, 1):                                                         # two beams below, and a cane along each edge
         u = 0.95 * e
-        a, b = ((plate['x'] + u, top - 0.17, z0), (plate['x'] + u, top - 0.17, z1)) if along else ((x0, top - 0.17, plate['z'] + u), (x1, top - 0.17, plate['z'] + u))
-        stick(m, a, b, 0.11, sides=7, tint=WOOD * 0.85, seed=seed)
-        stick(m, (a[0], 6.52, a[2]), (b[0], 6.52, b[2]), 0.10, sides=6, tint=WOOD * 0.8, seed=seed + 1)
+        if along:
+            block3(m, LIME, plate['x'] + u - 0.1, plate['x'] + u + 0.1, top - 0.42, top - 0.2, z0 + 0.03, z1 - 0.03, PALE * 0.8, skip=('+y',))
+        else:
+            block3(m, LIME, x0 + 0.03, x1 - 0.03, top - 0.42, top - 0.2, plate['z'] + u - 0.1, plate['z'] + u + 0.1, PALE * 0.8, skip=('+y',))
     for p in posts:
-        stick(m, (p['x'], 0, p['z']), (p['x'], p['y'] + p['h'] / 2, p['z']), p['w'], p['w'] * 0.85, WOOD * 0.95, (9, 6, 4)[L], seed=round(p['z'] + p['x'], 2))
-        if L == 0:
-            m.lathe(ROCK, [(0.30, 0.0), (0.29, 0.28), (0.20, 0.36)], 9, (p['x'], 0.1, p['z']), tint=(0.8, 0.78, 0.74), caps=(False, False))
-            for e in (-1, 1):
-                d = (0, 0, e * 0.75) if along else (e * 0.75, 0, 0)
-                q = (p['x'] + d[0], top - 0.25, p['z'] + d[2])
-                if x0 < q[0] < x1 and z0 < q[2] < z1:
-                    stick(m, (p['x'], top - 1.0, p['z']), q, 0.05, sides=5, tint=WOOD * 0.8, seed=1.0)
+        m.lathe(LIME, [(0.17, 0.0), (0.155, 0.15), (0.155, top - 0.42)], (12, 8, 5)[L], (p['x'], 0, p['z']), tint=PALE * 0.82, caps=(False, False))
+        if L < 2:                                                             # above the deck three canes tied together
+            for q in range(3):
+                a = q * 2.09 + 0.5
+                cane(m, (p['x'] + 0.06 * math.sin(a), top, p['z'] + 0.06 * math.cos(a)), (p['x'] + 0.10 * math.sin(a), 6.62, p['z'] + 0.10 * math.cos(a)), 0.050, seed=q + p['x'], sides=6)
+            for y in (top + 0.9, 5.9):
+                m.lathe(CLOTH, [(0.125, -0.06), (0.13, 0.06)], 8, (p['x'], y, p['z']), tint=(0.10, 0.07, 0.04), caps=(False, False))
+        else:
+            stick(m, (p['x'], top, p['z']), (p['x'], 6.62, p['z']), 0.11, tint=CANE * 0.9, sides=4)
     for i in rails:
         balustrade(m, i)
-    if roof:
-        w.gable(m, roof['w'], roof['d'], roof['h'], (roof['x'], roof['y'] - roof['h'] / 2, roof['z']), roof['yaw'], seed, COGON, (1.0, 0.93, 0.80), thick=0.16, end=COGON, end_tint=(0.7, 0.62, 0.5), wall=0.1)
+    if roof:                                                                  # the shade: canes side by side on two bearers
+        a0, a1, b0, b1 = rect(roof)
+        y, long = roof['y'], max(roof['w'], roof['d'])
+        for e in (-0.95, 0.95):
+            a, b = ((roof['x'] + e, y - 0.05, b0), (roof['x'] + e, y - 0.05, b1)) if along else ((a0, y - 0.05, roof['z'] + e), (a1, y - 0.05, roof['z'] + e))
+            cane(m, a, b, 0.065, 0.85, seed=e)
+        n = round(long / (0.19, 0.42, 1.6)[L])
+        for q in range(n):
+            u = (q + 0.5) / n
+            over = 0.10 + 0.10 * rnd(q, seed)
+            a, b = ((a0 - over, y + 0.05, b0 + long * u), (a1 + over, y + 0.05, b0 + long * u)) if along else ((a0 + long * u, y + 0.05, b0 - over), (a0 + long * u, y + 0.05, b1 + over))
+            if L < 2:
+                m.tube(PLANK, [a, b], (0.066, 0.12)[L], 4, CANE * (0.75 + 0.4 * rnd(q, seed, 2)))
+            else:
+                c, h = long / n * 0.48, 0.03
+                m.box(PLANK, *((a1 - a0, h, 2 * c) if along else (2 * c, h, b1 - b0)), (((a0 + a1) / 2, y + 0.05, a[2]) if along else (a[0], y + 0.05, (b0 + b1) / 2)), tint=CANE * 0.85)
 
 
 def balustrade(m, i):
@@ -283,7 +361,7 @@ def balustrade(m, i):
     x0, x1, z0, z1 = rect(i)
     y0, y1, long, along = i['y'] - i['h'] / 2, i['y'] + i['h'] / 2, max(i['w'], i['d']), i['w'] >= i['d']
     m.push(i['x'], 0, i['z'], 0 if along else PI / 2)
-    board(m, long, 0.05, 0.12, (0, y1 - 0.025, 0), tint=WOOD)
+    board(m, long, 0.05, 0.12, (0, y1 - 0.025, 0), tint=CANE)
     board(m, long, 0.07, 0.05, (0, y0 + 0.14, 0), tint=WOOD * 0.85)
     if L == 2:
         board(m, long, 0.7, 0.02, (0, (y0 + y1) / 2, 0), tint=WOOD * 0.55)
@@ -294,27 +372,137 @@ def balustrade(m, i):
         n = round(long / (0.20, 0.55)[L])
         for q in range(n):
             t = -long / 2 + long * (q + 0.5) / n
-            m.box(PAINT, 0.035 * (1, 2)[L], y1 - y0 - 0.22, 0.025, (t, (y0 + y1) / 2 + 0.04, 0), tint=np.array((0.155, 0.110, 0.070)) * (0.8 + 0.4 * rnd(q, t)), skip=('-y', '+y'))
+            m.box(PLANK, 0.045 * (1, 2)[L], y1 - y0 - 0.22, 0.035, (t, (y0 + y1) / 2 + 0.04, 0), tint=CANE * (0.75 + 0.4 * rnd(q, t)), skip=('-y', '+y'))
     m.pop()
 
 
-def inhabit(m, x0, x1, z0, z1, seed):
-    """What is left in a pen without its animals: a trough, a log to climb, a ball, a shelter hatch."""
-    if coarse(m) == 2:
-        return
-    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-    k = int(seed * 7)
-    m.push(cx + (0.3 if k % 2 else -0.4), 0.13, cz, seed * 6)
-    if k % 3 == 0:
-        m.lathe(ROCK, [(0.75, 0), (0.7, 0.22), (0.58, 0.24), (0.5, 0.10), (0, 0.09)], 12, (1.4, 0, 0.6), tint=(0.85, 0.84, 0.8), caps=(False, False))
-        m.lathe(WATER, [(0.56, 0.17), (0, 0.171)], 12, (1.4, 0, 0.6), tint=(0.05, 0.08, 0.06), caps=(False, False))
-    if k % 3 != 1:
-        P = tt.curve((-1.6, 0.2, -0.5), (1.3, 0.75, 0.6), 6, sag=0.1, side=0.12)
-        tt.skin(m, BARK, P, np.linspace(0.20, 0.13, 6), 8, (1.0, 0.95, 0.86), 0.06, 4, 0.3, cap=True)
-        tt.skin(m, BARK, tt.curve(P[3], P[3] + (0.4, 0.8, -0.5), 3), (0.08, 0.06, 0.03), 5, (0.95, 0.9, 0.82), 0, 3, 0.1)
-    if k % 2:
-        sd.ball(m, PAINT, 0.32, (0.9, 0.32, -1.0), lin('#c84a30') * 0.8, 12)
+def inhabit(m, pen, seed):
+    """Lawn, water and what its lodger likes. Across the pen is x, into it is z."""
+    x, y, z, nx, nz, wide, free, kind, _ = pen
+    L = coarse(m)
+    m.push(x, 0, z, math.atan2(nx, nz))
+    deep = free + 2.6
+    dry, bare = {'lion': (0.85, 0.5), 'zebra': (0.7, 0.45), 'ostrich': (0.9, 0.6), 'crocodile': (0.3, 0.75), 'macaque': (0.2, 0.35)}.get(kind, (0.15, 0.25))
+    g = (0.75, 1.6, 5.0)[L]
+    n, k = max(2, round((wide + 0.5) / g)), max(2, round(deep / g))
+    X, Z = np.meshgrid(np.linspace(-wide / 2 - 0.25, wide / 2 + 0.25, n + 1), np.linspace(0.05, deep, k + 1))
+    f = w.noise(X * 0.55 + seed * 9, 2.0, Z * 0.55).reshape(-1)
+    Y = np.full_like(X, y - 0.005)
+    V = np.stack([X, Y, Z], -1).reshape(-1, 3)
+    green = np.array((1.0, 1.05, 0.85)) * (1 - dry) + np.array((1.9, 1.35, 0.62)) * dry
+    C = (0.62 + 0.55 * f)[:, None] * green
+    worn = np.exp(-((Z - 0.9) / 0.5) ** 2).reshape(-1) * 0.7 + bare * np.clip((f - 0.55) * 4, 0, 1)     # a beaten track along the glass
+    C = C * (1 - 0.65 * worn[:, None]) + np.array((0.95, 0.62, 0.36)) * 0.65 * worn[:, None]
+    m.add(LAWN, V, [(b * (n + 1) + a, (b + 1) * (n + 1) + a, (b + 1) * (n + 1) + a + 1, b * (n + 1) + a + 1) for b in range(k) for a in range(n)], tint=C)
+    e = 1 if seed > 0.5 else -1
+    if kind in ('crocodile', 'capybara', 'tiger', 'white_tiger'):             # a pool with a stone rim, level with the lawn
+        a, b = (wide * 0.34, free * 0.40) if kind == 'crocodile' else (min(2.0, wide * 0.24), free * 0.28)
+        cx, cz = -e * (wide / 2 - a - 0.4), 0.9 + b
+        q = np.arange((28, 16, 8)[L]) / (28, 16, 8)[L] * 2 * PI
+        r = 1 + 0.10 * np.sin(q * 3 + seed * 6)
+        edge = [(cx + a * u * math.sin(v), y + 0.012, cz + b * u * math.cos(v)) for u, v in zip(r, q)]
+        m.add(WATER, edge + [(cx, y + 0.012, cz)], [(i, (i + 1) % len(q), len(q)) for i in range(len(q))], tint=(0.045, 0.085, 0.070), normal=(0, 1, 0))
+        if L < 2:
+            keep, m.level = L, 2
+            for i, p in enumerate(edge[::(2, 2)[L]]):
+                s = 0.20 + 0.14 * rnd(i, seed)
+                sl.rock(m, (cx + (p[0] - cx) * 1.05, y - 0.06, cz + (p[2] - cz) * 1.06), (s * 1.3, s * 0.75, s), i, ROCK, (0.95, 0.92, 0.84))
+            m.level = keep
+    if L < 2:
+        m.push(e * min(wide / 2 - 1.5, 3.2), y - 0.02, free + 0.2, 0.3 * e)
+        if kind in ('tiger', 'white_tiger', 'lion', 'macaque', 'peacock'):    # a fallen trunk to climb
+            P = tt.curve((-1.4, 0.2, 0), (1.2, 0.85, 0.3), 6, sag=0.1, side=0.12)
+            tt.skin(m, BARK, P, np.linspace(0.20, 0.13, 6), 8, (1.0, 0.95, 0.86), 0.06, 4, 0.3, cap=True)
+            tt.skin(m, BARK, tt.curve(P[3], P[3] + (0.3, 0.8, 0.1), 3), (0.08, 0.06, 0.03), 5, (0.95, 0.9, 0.82), 0, 3, 0.1)
+        if kind == 'macaque':                                                 # a frame of canes with ropes
+            for q in (-1.2, 1.2):
+                cane(m, (q, 0, 0.5), (q, 3.1, 0.5), 0.06, seed=q)
+            for h in (1.5, 2.9):
+                cane(m, (-1.5, h, 0.5), (1.5, h, 0.5), 0.05, seed=h)
+            m.tube(CLOTH, [(-0.5, 2.9, 0.5), (-0.42, 2.0, 0.46), (-0.5, 1.0, 0.5)], 0.022, 5, (0.42, 0.33, 0.20))
+            m.tube(RUBBER, [(0.5 + 0.32 * math.sin(q * 0.7854), 2.2 + 0.32 * math.cos(q * 0.7854), 0.5) for q in range(9)], 0.085, 6, BLACK * 1.6)
+        if kind in ('zebra', 'deer', 'ostrich'):                              # a hay rack
+            for q in (-0.7, 0.7):
+                for s in (-1, 1):
+                    stick(m, (q, 0, 0.35 * s), (q, 1.15, -0.25 * s), 0.035, tint=WOOD, sides=5)
+            for s in (-1, 1):
+                stick(m, (-0.8, 1.05, 0.22 * s), (0.8, 1.05, 0.22 * s), 0.03, tint=WOOD, sides=5)
+            sl.rock(m, (0, 0.5, 0), (0.72, 0.52, 0.26), 5, COGON, (1.25, 1.10, 0.55))
+        m.pop()
+        for q in range((18, 7)[L]):                                           # tufts along the walls
+            a = rnd(q, seed, 7)
+            u, v = ((a - 0.5) * (wide - 0.4), deep - 0.25 - 0.9 * rnd(q, seed, 8)) if q % 2 else (((q // 2) % 2 * 2 - 1) * (wide / 2 - 0.1 - 0.35 * rnd(q, seed, 5)), 0.4 + (deep - 0.6) * a)
+            w.fern(m, u, y - 0.02, v, 0.24 + 0.26 * rnd(q, seed, 9), q * 0.7 + seed, np.array((0.74, 0.95, 0.5)) * (0.7 + 0.5 * rnd(q, 3)) * (1 - 0.0 * dry))
     m.pop()
+
+
+def entrance(m, items, seed):
+    """The way in: a tall front of standing canes that rises to a crest, the name across it, piers on rock."""
+    L = coarse(m)
+    B = [i for i in items if i['material'] == 'bamboo' and i['shape'] == 'box' and i['h'] > 2]
+    beam, piers = next(i for i in B if i['y'] > 5), [i for i in B if i['y'] < 5]
+    x0, x1 = min(rect(p)[0] for p in piers), max(rect(p)[1] for p in piers)
+    mid, z, y0 = (x0 + x1) / 2, beam['z'], beam['y'] - beam['h'] / 2
+    crest = lambda x: 7.7 + 1.25 * math.cos((x - mid) / (x1 - x0) * PI) ** 1.5 + 0.10 * math.sin(x * 9)
+    for p in piers:                                                           # piers: a core, canes all round
+        a0, a1, b0, b1 = rect(p)
+        block3(m, LIME, a0 + 0.1, a1 - 0.1, 0, 7.5, b0 + 0.1, b1 - 0.1, CREAM * 0.35, skip=('-y',))
+        ring = [(u, b0) for u in np.arange(a0, a1, 0.15)] + [(a1, v) for v in np.arange(b0, b1, 0.15)] + [(u, b1) for u in np.arange(a1, a0, -0.15)] + [(a0, v) for v in np.arange(b1, b0, -0.15)]
+        for q, (u, v) in enumerate(ring[::(1, 2, 5)[L]]):
+            stick(m, (u, 0.5, v), (u, crest(u) - 0.1 * rnd(q, 1), v), (0.07, 0.14, 0.36)[L], tint=CANE * (0.72 + 0.42 * rnd(q, seed)), sides=6, seed=q * 0.31)
+        rockwall(m, dict(x=p['x'], y=0.45, z=p['z'], w=p['w'] + 0.45, h=0.9, d=p['d'] + 0.45), 0.4)
+    block3(m, PAINT, beam['x'] - beam['w'] / 2, beam['x'] + beam['w'] / 2, y0 + 0.1, 7.6, z - 0.30, z + 0.30, (0.030, 0.050, 0.030))
+    n = round(beam['w'] / (0.15, 0.30, 0.9)[L])
+    for s in (-1, 1):
+        for q in range(n):
+            x = beam['x'] - beam['w'] / 2 + beam['w'] * (q + 0.5) / n
+            stick(m, (x, y0 - 0.05 - 0.28 * abs(math.sin(x * 1.1)), z + s * 0.36), (x, crest(x), z + s * 0.36), (0.07, 0.145, 0.45)[L], tint=CANE * (0.72 + 0.42 * rnd(q, s, seed)), sides=6, seed=q * 0.31 + s)
+        for y in (y0 + 0.25, 7.45):
+            stick(m, (x0 - 0.3, y, z + s * 0.47), (x1 + 0.3, y, z + s * 0.47), 0.09, tint=CANE * 0.62, sides=6, seed=y)
+        m.push(mid, 0, z + s * 0.47, 0 if s > 0 else PI)
+        block3(m, PAINT, -4.9, 4.9, 5.92, 7.25, -0.02, 0.07, SIGN * 0.9, skip=('-z',))
+        m.dear = True
+        mp.words(m, 'MANILA ZOO', 0, 6.58, 0.10, 9.2, 0.98, (0.95, 0.90, 0.74))
+        m.dear = False
+        m.pop()
+
+
+def elephant(m, items):
+    """A cast elephant on a plinth, in memory of the old one."""
+    L = coarse(m)
+    low, body = sorted((i for i in items if i['material'] == 'statue'), key=lambda i: i['y'])
+    x0, x1, z0, z1 = rect(low)
+    block3(m, LIME, x0, x1, 0, low['h'] - 0.10, z0, z1, PALE * 0.72, skip=('-y',))
+    block3(m, LIME, x0 - 0.08, x1 + 0.08, low['h'] - 0.12, low['h'], z0 - 0.08, z1 + 0.08, PALE * 0.9)
+    d = np.load(os.path.join(_HERE, '..', 'stages', 'manila_zoo', 'animals', 'elephant.npz'))
+    P, N, F = (d[f'{k}{L}'] for k in 'PNF')
+    s = 0.86
+    V = P * s + (low['x'], low['h'], low['z'] - 0.35)
+    c = np.array((0.30, 0.285, 0.265)) * (0.62 + 0.5 * np.clip(0.5 + 0.5 * N[:, 1:2], 0, 1)) * (0.85 + 0.3 * w.noise(P[:, 0] * 3, P[:, 1] * 3, P[:, 2] * 3).reshape(-1, 1))
+    m.dear = L < 2
+    m.add(PAINT, V, [tuple(f) for f in F], tint=c, smooth=True)
+    m.dear = False
+    if L < 2:
+        for e in (-1, 1):
+            m.push(x1 + 0.005 if e > 0 else x0 - 0.005, 0, low['z'], e * PI / 2)
+            block3(m, METAL, -0.8, 0.8, 0.22, 0.66, 0, 0.02, lin('#6b4f28'), skip=('-z',))
+            words(m, 'OUR GENTLE GIANT', 0, 0.44, 0.022, 1.45, 0.16, lin('#e8cf94'))
+            m.pop()
+
+
+def falls(m, i):
+    """A cliff of made rock in the water, with a lip that the falls come over."""
+    L = coarse(m)
+    x0, x1, z0, z1 = rect(i)
+    for q in range((9, 6, 3)[L]):
+        k = (9, 6, 3)[L]
+        z = z0 + 0.5 + (z1 - z0 - 1.0) * q / (k - 1)
+        mid = abs(z - i['z']) < 1.7
+        sl.rock(m, ((x0 + x1) / 2 + 0.15, -1.6, z), (0.80, (4.25 if mid else 3.6) + 0.5 * rnd(q, 2) * (not mid), 0.95), q + 3, ROCK, (0.92, 0.89, 0.80))
+    block3(m, ROCK, x0 + 0.02, x1, -1.6, 2.66, z0 + 0.6, z1 - 0.6, (0.70, 0.70, 0.62), skip=('-y',))
+    if L < 2:
+        for q in range(14):
+            w.fern(m, x1 - 0.3 - 0.5 * rnd(q, 1), 2.6, z0 + 0.3 + (z1 - z0 - 0.6) * rnd(q, 2), 0.3 + 0.2 * rnd(q, 3), q, np.array((0.7, 0.95, 0.45)))
 
 
 # ------------------------------------------------------------------ houses
@@ -568,26 +756,14 @@ def lagoon(m, items, seed):
         | {id(i) for i in of('timber', 'box') if i['y'] < 1.5} | {id(i) for i in items if i['shape'] == 'leaves' and abs(i['x'] - cx) < 0.1 and abs(i['z']) < 0.1}
 
 
-def fountain(m, items):
+def fountain(m, items, jets):
     L = coarse(m)
-    n = (36, 18, 9)[L]
-    m.lathe(ROCK, [(3.0, 0), (2.98, 0.42), (3.0, 0.5), (2.62, 0.5), (2.6, 0.1)], n, tint=(0.95, 0.92, 0.85), caps=(False, False), smooth=False)
+    n = (44, 20, 10)[L]
+    m.lathe(LIME, [(3.4, 0), (3.38, 0.42), (3.46, 0.44), (3.46, 0.52), (3.0, 0.52), (2.98, 0.1)], n, tint=PALE * 0.9, caps=(False, False), smooth=False)
     a = np.arange(n) / n * 2 * PI
-    m.add(WATER, [(math.sin(t) * 2.62, 0.42, math.cos(t) * 2.62) for t in a] + [(0, 0.42, 0)], [(q, (q + 1) % n, n) for q in range(n)], tint=(0.06, 0.13, 0.12), normal=(0, 1, 0))
-    dome = next(i for i in items if i['shape'] == 'dome' and abs(i['x']) < 0.1)
-    sl.rock(m, (0, 0.3, 0), (dome['w'], dome['h'] + 0.2, dome['w']), 17, ROCK, (0.9, 0.88, 0.8))
-    if L == 2:
-        return
-    foam = np.array((0.62, 0.70, 0.72))
-    for q in range((16, 8)[L]):                                              # arcs from the rim to the rock
-        t = q / (16, 8)[L] * 2 * PI
-        P = [(math.sin(t) * (2.45 - 1.2 * s), 0.45 + 5.6 * s * (1 - s) + 0.4 * s, math.cos(t) * (2.45 - 1.2 * s)) for s in np.linspace(0, 1, 8)]
-        m.tube(GLASS, P, 0.022, 4, foam)
-        for e in range(3):
-            m.add(PAINT, [(P[-1][0] + 0.09 * math.sin(e * 2 + q), 0.435, P[-1][2] + 0.09 * math.cos(e * 2 + q)), (P[0][0] + 0.1 * math.sin(e), 0.436, P[0][2]), (P[0][0], 0.436, P[0][2] + 0.1 * math.cos(e))], [(0, 1, 2)] if False else [], tint=foam)
-    for q in range(5):
-        x, z = 0.35 * math.sin(q * 1.26), 0.35 * math.cos(q * 1.26)
-        m.tube(GLASS, [(x, dome['h'] + 0.4, z), (x * 1.6, dome['h'] + 1.5, z * 1.6), (x * 3.2, dome['h'] + 1.1, z * 3.2), (x * 4.4, 0.45, z * 4.4)], 0.025, 4, foam)
+    m.add(WATER, [(math.sin(t) * 3.0, 0.42, math.cos(t) * 3.0) for t in a] + [(0, 0.42, 0)], [(q, (q + 1) % n, n) for q in range(n)], tint=(0.05, 0.14, 0.15), normal=(0, 1, 0))
+    for x, y, z, vx, vz, high, part, turn in jets if L < 2 else ():
+        m.lathe(METAL, [(0.06, -0.12), (0.05, 0.0), (0.03, 0.05)], 7, (x, y, z), tint=STEEL, caps=(False, True))
 
 
 # ------------------------------------------------------------------ props
@@ -819,7 +995,7 @@ def lights(data):
     for i in data['items']:
         if i['material'] == 'timber' and i['shape'] == 'box' and abs(i['y'] - 3.4) < 0.02:
             out.append((i['x'], 3.05, i['z']))
-        if i['material'] == 'viewing_glass' and abs(i['y'] - 1.85) < 0.01 and i['h'] > 2:
+        if i['material'] == 'viewing_glass' and abs(i['y'] - 1.85) < 0.01 and 2 < i['h'] < 2.5:
             d = (0.7 * np.sign(i['x'] - 0) * -1, 0) if i['w'] < i['d'] else (0, 0.7 if i['z'] < 0 else -0.7)
             out.append((round(i['x'] + d[0], 2), 4.25, round(i['z'] + d[1], 2)))
     return [dict(x=x, y=y, z=z, color=[1.0, 0.80, 0.50], power=34, reach=11) for x, y, z in out[:5 * data.get('cells', 1)]]
@@ -850,8 +1026,13 @@ def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=
         ground(m, i, soil)
     if plan == 'landmark':
         done |= lagoon(m, items, seed)
+        entrance(m, items, seed)
+        elephant(m, items)
+        cliff = next(i for i in of(ROCK, 'box') if abs(i['w'] - 1.6) < 0.01 and i['h'] > 4)
+        falls(m, cliff)
+        done |= {id(cliff), *(id(i) for i in of('bamboo', 'box') if i['h'] > 2)}
     if plan == 'plaza':
-        fountain(m, items)
+        fountain(m, items, data.get('jets', []))
         done |= {id(i) for i in items if math.hypot(i['x'], i['z']) < 0.1 and i['material'] in (ROCK, 'lagoon')}
     for i in soil:
         if data['role'] == 'edge':
@@ -860,7 +1041,7 @@ def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=
     # houses
     names = HOUSES.get(plan, HOUSES['base'])
     homes = [i for i in of('plaster') if i['y'] - i['h'] / 2 < 0.1 and min(i['w'], i['d']) > 1]
-    glass = [i for i in of('viewing_glass') if i['h'] > 2]
+    glass = [i for i in of('viewing_glass') if 2 < i['h'] < 2.5]
     for q, b in enumerate(homes):
         g = min(glass, key=lambda i: max(abs(i['x'] - b['x']) - b['w'] / 2, abs(i['z'] - b['z']) - b['d'] / 2, 0) * 9 + math.hypot(i['x'] - b['x'], i['z'] - b['z']))
         roof = min(of('thatch', 'prism'), key=lambda i: math.hypot(i['x'] - b['x'], i['z'] - b['z']))
@@ -890,21 +1071,26 @@ def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=
         canopy_net(m, half)
     # pens
     decks = [i for i in of('timber', 'box') if abs(i['y'] - 3.4) < 0.02 and abs(i['h'] - 0.2) < 0.01]
-    posts, slats, roofs = [i for i in of('timber', 'cylinder') if abs(i['h'] - 6.6) < 0.1], [i for i in of('timber', 'box') if abs(i['h'] - 1.0) < 0.01 and i['y'] < 5], of('thatch', 'prism')
+    posts, slats, roofs = [i for i in of('timber', 'cylinder') if abs(i['h'] - 6.6) < 0.1], [i for i in of('timber', 'box') if abs(i['h'] - 1.0) < 0.01 and i['y'] < 5], [i for i in of('bamboo', 'box') if abs(i['h'] - 0.14) < 0.01]
     for q, d in enumerate(decks):
         P, R = [i for i in posts if near(i, d, 0.02)], [i for i in slats if near(i, d, 0.05)]
         roof = min(roofs, key=lambda i: math.hypot(i['x'] - d['x'], i['z'] - d['z']))
         done |= {id(i) for i in (d, roof, *P, *R)}
         lookout(m, d, P, R, roof, round(rnd(d['x'], d['z']), 3))
-    for q, i in enumerate(i for i in of('viewing_glass') if abs(i['h'] - 1.5) < 0.01):
-        s = round(rnd(i['x'], i['z'], 3), 3)
-        glazing(m, i, s, PENS[(q * 3 + sum(map(ord, plan))) % len(PENS)])
+    pens = data.get('pens', [])
+    lodger = lambda i: min(pens, key=lambda p: math.hypot(p[0] - i['x'], p[2] - i['z']))[7]
+    for i in (i for i in of('viewing_glass') if abs(i['h'] - 2.65) < 0.01):
+        glazing(m, i, round(rnd(i['x'], i['z'], 3), 3), lodger(i))
         done.add(id(i))
-        back = min(of(ROCK, 'dome'), key=lambda o: math.hypot(o['x'] - i['x'], o['z'] - i['z']), default=None)
-        if back:
-            cx, cz = (i['x'] * 0.45 + back['x'] * 0.55, i['z']) if i['w'] < i['d'] else (i['x'], i['z'] * 0.45 + back['z'] * 0.55)
-            u = min(5.0, max(i['w'], i['d']) / 2 - 1.5) * (1 if s > 0.5 else -1)
-            inhabit(m, *((cx - 1, cx + 1, cz + u - 1, cz + u + 1) if i['w'] < i['d'] else (cx + u - 1, cx + u + 1, cz - 1, cz + 1)), s)
+    for p in pens:
+        inhabit(m, p, round(rnd(p[0], p[2], 4), 3))
+    for i in of('bamboo'):
+        if id(i) in done:
+            continue
+        if i['shape'] == 'cylinder':
+            cane(m, (i['x'], 0, i['z']), (i['x'], i['y'] + i['h'] / 2, i['z']), i['w'] * 0.8, seed=i['x'])
+        else:
+            banner(m, i, lodger(i), round(rnd(i['x'], i['z']), 3))
     for q, i in enumerate(of(ROCK)):
         if id(i) in done:
             continue
@@ -948,6 +1134,9 @@ def block(data, name=None, props=True, floor=True, far=False, detail=True, lean=
             r = next(q for q in of('thatch', 'prism') if q['w'] > 15)
             w.gable(m, r['w'], r['d'], r['h'], (r['x'], r['y'] - r['h'] / 2, r['z']), r['yaw'], 0.31, COGON, (1.0, 0.93, 0.80), end=COGON, end_tint=(0.7, 0.62, 0.5), wall=0.2)
     solid = [i for i in items if i['shape'] == 'box' and i['material'] in (ROCK, 'plaster') and i['y'] < 3] + [dict(i, w=2 * i['w'], d=2 * i['w']) for i in of(ROCK, 'dome')]
+    for x, _, z, nx, nz, wide, free, *_ in pens:
+        r, o = free + 2.6, 0.15
+        solid.append(dict(x=x + nx * (r / 2 - o), z=z + nz * (r / 2 - o), w=r if nx else wide, d=r if nz else wide))
     growth(m, half, soil, solid, seed, (120 if plan != 'landmark' else 130) if data['role'] != 'edge' else 60)
     for l in lights(data):
         lamp(m, l, 0.25 if l['y'] < 3.1 else 0.0)

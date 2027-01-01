@@ -178,6 +178,8 @@ async function wreck(name) {
 }
 
 const SIDES = ['N', 'E', 'S', 'W'];
+/** Pens, nozzles and falls stand in the plan alone. */
+const zoo = id === 'manila_zoo' ? Object.fromEntries(JSON.parse(readFileSync(path.join(kit, 'blockout', 'modules.json'), 'utf8')).modules.map((m) => [m.name, m])) : null;
 const data = { modules: {}, pieces: {}, props: {}, vehicles: (stage.vehicles ?? []).map((v) => v.name) };
 for (const m of ONLY ? [] : stage.modules) {
   const { solids, marks, tanks = [] } = await take(m.file, m.name, m.role === 'edge' ? [1, 2] : [0, 1, 2]);
@@ -192,7 +194,9 @@ for (const m of ONLY ? [] : stage.modules) {
     role: m.role, sides: SIDES.map((s) => m.sockets[s]), weight: m.often.weight ?? 1, solids: shapes,
     hooks: marks.HOOK ?? [], perches, covers: marks.COVER ?? [], spawns: marks.SPAWN ?? [], lights: marks.LIGHT ?? [],
     props: m.props, vehicles: (m.vehicles ?? []).map(([kind, x, z, yaw, y = 0]) => [kind, x, y, z, yaw]),
-  };  if (id === 'ocean_park') {
+  };
+  if (zoo) for (const k of ['pens', 'jets', 'falls']) if (zoo[m.name]?.[k]) data.modules[m.name][k] = zoo[m.name][k];
+  if (id === 'ocean_park') {
     // The great tank stands in two halves, left and right of its tunnel.
     data.modules[m.name].tanks = [...tanks, ...(m.role === 'landmark' ? [[-9.4, 0, -12.2, 13.2, 7.6, 12.2, 0, 0, 1], [18.8, 0, -12.2, 23, 7.6, 12.2, 0, 0, 1]] : [])];
   }
@@ -241,7 +245,7 @@ const SMOOTH = { abo: /^volcanic_ash$/, laot: /^water$/, palawan: /^(coral_sand|
 if (SMOOTH) {
   await MeshoptSimplifier.ready;
   /** Rock cut by the weather keeps more of its shape. */
-  const ROCK = { palawan: /^karst_limestone$/ }[id];
+  const ROCK = { palawan: /^karst_limestone$/, manila_zoo: /^rockwork$/ }[id];
   for (const mesh of out.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
     const c = p.getAttribute('COLOR_0');
     const rock = ROCK?.test(p.getMaterial().getName());
@@ -254,7 +258,7 @@ if (SMOOTH) {
     }
     if (!drift && !rock) continue;
     const index = p.getIndices();
-    const [few] = MeshoptSimplifier.simplify(Uint32Array.from(index.getArray()), Float32Array.from(p.getAttribute('POSITION').getArray()), 3, Math.floor(index.getCount() * (rock ? 0.5 : 0.25) / 3) * 3, rock ? 0.06 : 0.035, ['LockBorder', 'ErrorAbsolute']);
+    const [few] = MeshoptSimplifier.simplify(Uint32Array.from(index.getArray()), Float32Array.from(p.getAttribute('POSITION').getArray()), 3, Math.floor(index.getCount() * (rock ? 0.5 : 0.25) / 3) * 3, rock ? (id === 'palawan' ? 0.06 : 0.03) : 0.035, ['LockBorder', 'ErrorAbsolute']);
     index.setArray(few);
   }
 }

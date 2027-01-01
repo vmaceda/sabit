@@ -41,7 +41,7 @@ class Mall(Place):
     ground, kerb, mast = 'terrazzo', 'terrazzo', 'steel'
     wall = 'mall_wall'
     glass = 'shop_glass'
-    posts = False                                           # posts under the outer edge of the galleries
+    posts = True                                            # posts under the outer edge of the galleries
 
     @property
     def top(s):
@@ -177,7 +177,7 @@ class Mall(Place):
 
 
 class Megamall(Mall):
-    name, title, posts = 'megamall', 'Megamall', True
+    name, title = 'megamall', 'Megamall'
     colors = dict(terrazzo='#c9c6bf', mall_wall='#dcdad4', shop_glass='#6f8a94', glass_roof='#bcd3dc', steel='#8b9298', gallery='#b9b6ae', rail_glass='#8fb0b8', sign='#3f6f9c', ice='#d6ebf2', planter='#6e7b5a', stripe='#aeb4b8')
     footprint = dict(kiosk=[2.4, 1.2, 1.4], marble_bench=[2.4, 1.05, 0.9], planter_box=[2.2, 1.1, 1.0], sale_bin=[1.6, 1.0, 1.2], mannequin_group=[1.4, 1.9, 0.8], perfume_case=[1.2, 1.4, 0.6], arcade_cabinet=[0.8, 1.8, 0.9], popcorn_cart=[1.2, 1.7, 0.8],
                      sale_banner=[2.4, 3.0, 0.1], hanging_sign=[2.0, 0.8, 0.2])
@@ -302,7 +302,9 @@ class Glorietta(Mall):
             b.tree(x, z, 6.0, palm=True)
 
     def landmark(s, b):
+        b.cut = (s.storey, -11.6, -10.0)                        # where the escalator lands
         s.atrium(b)
+        b.box('gallery', -22.1, -20.1, s.storey - 0.3, s.storey, -11.6, -9.98)
         cx = 2.0
         b.post('stage', cx, 0, 4.2, 0, 0.8, n=16)
         for k in (1, 2):                                        # ring galleries, open to the walks on four sides
@@ -317,7 +319,8 @@ class Glorietta(Mall):
             b.post('steel', cx + math.sin(a) * 8.8, math.cos(a) * 8.8, 0.28, 0, 2 * s.storey - 0.3, solid='metal')
         for f in (-1, 1):                                       # joins the rings to the side galleries
             z0, z1 = sorted((f * 9.0, f * 10.5))
-            b.box('gallery', cx - 1.5, cx + 1.5, s.storey - 0.3, s.storey, z0, z1)
+            for k in (1, 2):
+                b.box('gallery', cx - 1.5, cx + 1.5, k * s.storey - 0.3, k * s.storey, z0, z1)
         b.put('dome', 'dome', cx, s.top + 2.3, 0, 8.0, 3.0, 8.0, solid=None)
         for x, z in ((-3, 5.2), (7, -5.2), (7.4, 4.4), (-3.4, -4.4), (-12.4, 5.6), (-18.6, 5.4), (13.2, -4.8), (18.3, 7.0)):
             b.prop('wood_bench_planter', x, z, PI / 2 if abs(x) > 16 else b.rng.uniform(0, PI), True)
@@ -524,7 +527,7 @@ class BGC(Place):
 class Zoo(Place):
     name, title, wall = 'manila_zoo', 'Manila Zoo', 'rockwork'
     ground, kerb, setback = 'zoo_path', 'zoo_soil', 1.2
-    colors = dict(zoo_path='#a5957c', zoo_soil='#6f5d43', rockwork='#8d8473', mesh_steel='#6f7a70', viewing_glass='#7fa6a4', timber='#7a5b3c', thatch='#a08a5a', lagoon='#4f7f72', bark='#5e4b38', leaf='#3f7a35', leaf_dark='#2f5f2c', sign='#3f7a4c', plaster='#d3c6a5')
+    colors = dict(zoo_path='#a5957c', zoo_soil='#6f5d43', rockwork='#8d8473', mesh_steel='#6f7a70', viewing_glass='#7fa6a4', bamboo='#b79a5c', statue='#77736c', timber='#7a5b3c', thatch='#a08a5a', lagoon='#4f7f72', bark='#5e4b38', leaf='#3f7a35', leaf_dark='#2f5f2c', sign='#3f7a4c', plaster='#d3c6a5')
     footprint = dict(rock=[2.0, 1.3, 1.6], log_bench=[2.4, 1.05, 0.8], concrete_planter=[2.4, 1.1, 1.0], feed_crates=[1.4, 1.4, 1.2], ticket_box=[1.2, 2.0, 1.2], drink_cooler=[1.0, 1.2, 0.8], info_board=[1.6, 1.8, 0.2], glass_terrarium=[1.4, 1.5, 0.6],
                      fern_clump=[1.2, 0.9, 1.2], hanging_vine=[2.0, 3.0, 0.4])
     vehicle_size = dict(tram_cart=[1.6, 2.1, 4.6], food_truck=[2.1, 2.8, 5.4])
@@ -532,41 +535,60 @@ class Zoo(Place):
     titles = {'landmark': 'Lagoon with an island and a bridge', 'straight-a': 'Path between open enclosures', 'straight-b': 'Path by the big cat rocks', 'corner-a': 'Corner under a fig tree', 'corner-b': 'Corner with a viewing deck', 'tee-a': 'Tee', 'tee-b': 'Tee at the plains', 'crossing-a': 'Crossing', 'crossing-b': 'Crossing with a signpost',
               'dense-a': 'Reptile house', 'dense-b': 'Butterfly garden under a net', 'dense-c': 'Botanical walks', 'plaza': 'Dancing fountain', 'high': 'Treetop deck walk', 'base': 'Keeper yard', 'edge': 'Outer wall and trees', 'edge-corner': 'Wall corner'}
 
-    def pen(s, b, p):
-        """An empty enclosure: low wall, glass, rocks at the back, a deck above the front."""
+    # Who lives where, in turn; the second number is how wide a pen it needs.
+    KINDS = (('tiger', 5), ('zebra', 7), ('crocodile', 7), ('lion', 5), ('deer', 4), ('ostrich', 5), ('macaque', 4), ('white_tiger', 5), ('capybara', 4), ('peacock', 4))
+    waiting = []
+
+    def lodger(s, wide):
+        if not s.waiting:
+            s.waiting.extend(s.KINDS)
+        k = next((q for q, (_, w) in enumerate(s.waiting) if w <= wide), None)
+        return s.waiting.pop(k)[0] if k is not None else 'peacock'
+
+    def pen(s, b, p, deck=True):
+        """An enclosure: made rock on three sides, clear glass to the path, and over some fronts a slim viewing deck under bamboo."""
         x0, x1, z0, z1, f = p
         t = 0.35
-        for r in ((x0, x1, z0, z0 + t), (x0, x1, z1 - t, z1), (x0, x0 + t, z0, z1), (x1 - t, x1, z0, z1)):
-            b.box('rockwork', r[0], r[1], 0, 1.1, r[2], r[3])
-        slab(b, p, 'viewing_glass', 1.1, 2.6, 0.08, 'glass', off=-0.22)
-        fx, fz, dx, dz = front(p, -1.4)
+        for r, side in (((x0, x1, z0, z0 + t), 'N'), ((x0, x1, z1 - t, z1), 'S'), ((x0, x0 + t, z0, z1), 'W'), ((x1 - t, x1, z0, z1), 'E')):
+            b.box('rockwork', r[0], r[1], 0, 0.35 if side == f else 3.0, r[2], r[3])
+        slab(b, p, 'viewing_glass', 0.35, 3.0, 0.08, 'glass', off=-0.22)
+        gx, gz, dx, dz = front(p, -0.22)
         L = (z1 - z0) if dx else (x1 - x0)
-        w, d = (2.4, L) if dx else (L, 2.4)
-        b.box('timber', fx - w / 2, fx + w / 2, 3.3, 3.5, fz - d / 2, fz + d / 2, solid='wood')     # the deck
-        n = max(1, round((L - 0.5) / 4.2))                      # a post every four metres, or the deck would sag
-        for q in range(n + 1):
-            t = (L / 2 - 0.25) * (2 * q / n - 1)
+        deep = (x1 - x0) if dx else (z1 - z0)
+        q = min(1.9, deep * 0.2) if deep > 5.5 else 0
+        b.d.setdefault('pens', []).append([round(v, 2) for v in (gx, 0.15, gz, -dx, -dz, L - 0.7, deep - 0.6 - (2.35 * q + 0.35 if q else 0.3))] + [s.lodger(L), max(1, round((L - 0.5) / 4.2)) if deck else 0])      # last: the bays between the columns of the deck
+        if deck:
+            fx, fz, _, _ = front(p, -1.4)
+            w, d = (2.4, L) if dx else (L, 2.4)
+            b.box('timber', fx - w / 2, fx + w / 2, 3.3, 3.5, fz - d / 2, fz + d / 2)            # the deck
+            n = max(1, round((L - 0.5) / 4.2))                  # a post every four metres, or the deck would sag
+            for k in range(n + 1):
+                u = (L / 2 - 0.25) * (2 * k / n - 1)
+                for e in (-1, 1):
+                    b.post('timber', fx + (e * 0.95 if dx else u), fz + (u if dx else e * 0.95), 0.14, 0, 6.6)
+            b.box('bamboo', fx - w / 2, fx + w / 2, 6.60, 6.74, fz - d / 2, fz + d / 2, solid='wood')
+            for e in (-1, 1):                                   # rails at the back and at both ends; the front is open to land on
+                if dx:
+                    b.box('timber', fx - w / 2, fx + w / 2, 3.5, 4.5, fz + e * (d / 2 - 0.05) - 0.04, fz + e * (d / 2 - 0.05) + 0.04, solid='wood')
+                else:
+                    b.box('timber', fx + e * (w / 2 - 0.05) - 0.04, fx + e * (w / 2 - 0.05) + 0.04, 3.5, 4.5, fz - d / 2, fz + d / 2, solid='wood')
+            bx, bz = fx - dx * (w / 2 - 0.05), fz - dz * (d / 2 - 0.05)
+            b.box('timber', bx - (0.04 if dx else w / 2), bx + (0.04 if dx else w / 2), 3.5, 4.5, bz - (d / 2 if dx else 0.04), bz + (d / 2 if dx else 0.04), solid='wood')
+            b.perch(fx, 3.5, fz)
+        else:                                                   # two tall poles carry a banner, and the hook
+            hx, hz, _, _ = front(p, 0.12)
             for e in (-1, 1):
-                b.post('timber', fx + (e * 0.95 if dx else t), fz + (t if dx else e * 0.95), 0.14, 0, 6.6, solid='wood')
-        b.roof('thatch', fx - w / 2, fx + w / 2, 6.6, fz - d / 2, fz + d / 2, 1.1, 'z' if dx else 'x', over=0.0, solid='wood')
-        for n in (0, 1):                                        # rails at the back and at both ends; the front is open to land on
-            e = -1 if n else 1
-            if dx:
-                b.box('timber', fx - w / 2, fx + w / 2, 3.5, 4.5, fz + e * (d / 2 - 0.05) - 0.04, fz + e * (d / 2 - 0.05) + 0.04, solid='wood')
-            else:
-                b.box('timber', fx + e * (w / 2 - 0.05) - 0.04, fx + e * (w / 2 - 0.05) + 0.04, 3.5, 4.5, fz - d / 2, fz + d / 2, solid='wood')
-        bx, bz = fx - dx * (w / 2 - 0.05), fz - dz * (d / 2 - 0.05)
-        b.box('timber', bx - (0.04 if dx else w / 2), bx + (0.04 if dx else w / 2), 3.5, 4.5, bz - (d / 2 if dx else 0.04), bz + (d / 2 if dx else 0.04), solid='wood')
-        b.perch(fx, 3.5, fz)
+                b.post('bamboo', hx + (0 if dx else e * 1.5), hz + (e * 1.5 if dx else 0), 0.09, 0, 6.9, solid='wood')
+            a, c = (0.08, 1.7) if dx else (1.7, 0.08)
+            b.box('bamboo', hx - a, hx + a, 6.52, 6.68, hz - c, hz + c, solid='wood')
         gx, gz, _, _ = front(p, 0.25)
         b.hook(gx, 6.5, gz)
-        deep = (x1 - x0) if dx else (z1 - z0)
-        if deep > 5.5:
-            q = min(2.6, deep * 0.28)
-            cx, cz = (x0 + x1) / 2 - dx * deep * 0.22, (z0 + z1) / 2 - dz * deep * 0.22
-            b.put('dome', 'rockwork', cx, 0, cz, q, b.rng.uniform(2.6, 4.4), q)
+        if q:
+            back = deep / 2 - 0.35 - q
+            cx, cz = (x0 + x1) / 2 - dx * back, (z0 + z1) / 2 - dz * back
+            b.put('dome', 'rockwork', cx, 0, cz, q, b.rng.uniform(2.6, 4.2), q)
             ends = b.rng.choice((-1, 1)) * (L / 2 - 1.3)
-            b.tree(cx + (0 if dx else ends), cz + (ends if dx else 0), b.rng.uniform(6.5, 9), 2.0, leaf=b.rng.choice(('leaf', 'leaf_dark')))
+            b.tree(cx + (0 if dx else ends), cz + (ends if dx else 0), b.rng.uniform(7.5, 10), 2.9, leaf=b.rng.choice(('leaf', 'leaf', 'leaf_dark')))
 
     def house(s, b, p):
         x0, x1, z0, z1, f = p
@@ -580,7 +602,8 @@ class Zoo(Place):
             if b.d['role'] in ('dense', 'base', 'edge') or min(p[1] - p[0], p[3] - p[2]) < 4:
                 s.house(b, p)
             else:
-                s.pen(b, p)
+                s.pen(b, p, deck=(n + b.d.setdefault('turn', 0)) % 2 == 0)
+        b.d['turn'] = b.d.get('turn', 0) + 1
 
     def shelter(s, b):
         b.box('timber', -9.5, 9.5, 3.4, 3.6, -10.5, -3.6, solid='wood')
@@ -613,9 +636,13 @@ class Zoo(Place):
         super().high(b, 6.9, 'timber')
 
     def middle(s, b):
-        b.post('rockwork', 0, 0, 3.0, 0, 0.5, n=16)
-        b.post('lagoon', 0, 0, 2.6, 0.5, 0.56, n=16, solid=None)
-        b.put('dome', 'rockwork', 0, 0.5, 0, 1.1, 2.4, 1.1)
+        b.post('rockwork', 0, 0, 3.4, 0, 0.5, n=18)
+        b.post('lagoon', 0, 0, 3.0, 0.5, 0.56, n=18, solid=None)
+        J = b.d.setdefault('jets', [])
+        for r, n, lean, high, part in ((2.5, 16, -0.34, 2.6, 0), (1.45, 10, -0.10, 4.2, 1), (0.0, 1, 0.0, 7.0, 2)):
+            for q in range(n):                                  # two rings that bow to the middle, and the tall one
+                a = 2 * PI * q / n
+                J.append([round(v, 3) for v in (math.sin(a) * r, 0.5, math.cos(a) * r, math.sin(a) * lean, math.cos(a) * lean, high)] + [part, round(q / n, 3)])
         for x, z in ((-8.6, -9), (8.6, 10)):
             b.tree(x, z, 8.0, 2.6)
             b.hook(x + (1.0 if x < 0 else -1.0), 7.0, z)
@@ -641,6 +668,23 @@ class Zoo(Place):
         b.post('rockwork', cx, 0, 4.4, -1.5, 0.1, 4.0, n=14)
         b.tree(cx, 0, 10.5, 4.0)
         b.put('dome', 'rockwork', cx + 1.6, 0.0, 1.8, 1.5, 2.0, 1.5)
+        b.box('rockwork', 10.9, 12.5, -1.6, 2.9, 2.4, 7.4)      # the falls
+        b.d['falls'] = [[10.84, 2.72, 4.9, -1, 0, 3.4, 3.25]]
+        J = b.d.setdefault('jets', [])
+        for e in (-1, 1):                                       # the dancing water, on both sides of the bridge
+            for q in range(9):
+                J.append([round(-6.6 + q * 1.5, 2), -0.55, e * 8.2, 0, 0, 5.2, 3, round(q / 9, 3)])
+            for q in range(7):
+                J.append([round(-6.2 + q * 0.62 * 1.2, 2), -0.55, e * (4.9 + 0.34 * abs(q - 3)), 0, round(-0.22 * e, 2), 3.0, 4, round(q / 7, 3)])
+        # the way in: a tall front of bamboo over the road, and the elephant beside it
+        for x0, x1 in ((-23.0, -21.6), (-10.4, -9.0)):
+            b.box('bamboo', x0, x1, 0, 8.6, -15.3, -14.1, solid='wood')
+        b.box('bamboo', -21.6, -10.4, 5.4, 8.6, -15.1, -14.3, solid='wood')
+        for x in (-19.2, -12.8):
+            b.hook(x, 5.35, -13.95)
+            b.hook(x, 5.35, -15.45)
+        b.box('statue', -13.4, -11.0, 0, 0.9, -11.9, -7.9)
+        b.box('statue', -12.85, -11.55, 0.9, 3.2, -11.3, -8.9)
         for x0, x1 in ((-9.4, -2.0), (6.0, 13.4)):              # the bridge in two halves
             b.box('timber', x0, x1, -0.1, 0.1, -1.4, 1.4, solid='wood')
             for z in (-1.35, 1.35):
@@ -654,7 +698,7 @@ class Zoo(Place):
             b.hook(cx + math.sin(a) * 3.2, 8.6, math.cos(a) * 3.2)
         s.fill(b, (-32, -23.2, -16, 16, 'E'))
         s.fill(b, (19.6, 32, -16, 16, 'W'))
-        for x, z in ((-12.0, -8), (-20.0, 9), (-11.8, 13.4)):
+        for x, z in ((-20.6, -4.5), (-20.0, 9), (-11.8, 13.4)):
             b.prop('log_bench', x, z, 1.5, True)
 
 

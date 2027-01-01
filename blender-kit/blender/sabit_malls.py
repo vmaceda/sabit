@@ -167,7 +167,7 @@ def unit(P, m, x0, x1, y0, n, ground, S):
     kind, rect = S.get('force') or rooms[(S['count'] * 5 + S['first']) % len(rooms)]        # every kind once before any comes again
     pier = min(0.42, wide * 0.07)
     a, b = x0 + pier, x1 - pier
-    deep = 1.15 if ground else 0.75
+    deep = 0.06 if kind == 'shut' else 1.15 if ground else 0.75             # a shutter is right at the front
     # pilasters, and the wall between the openings
     for u0, u1 in ((x0, a), (b, x1)):
         if L < 2:
@@ -207,6 +207,14 @@ def unit(P, m, x0, x1, y0, n, ground, S):
     # glass, bars, doors
     if kind != 'shut':
         quad(m, GLASS, a, b, y0 + 0.1, top, 0.0, (0.75, 0.86, 0.86))
+        for h in (1.02, 1.42):                                               # the stripes that keep people from walking into it
+            quad(m, PAINT, a, b, y0 + h, y0 + h + 0.05, 0.006, WHITE * 0.9)
+        if L == 2:
+            k = max(2, round((b - a) / 1.9))
+            for i in range(k + 1):
+                u = a + 0.04 + (b - a - 0.08) * i / k
+                quad(m, METAL, u - 0.04, u + 0.04, y0, top, 0.03, S['bar'])
+            quad(m, METAL, a, b, y0, y0 + 0.12, 0.03, S['bar'])
         if L < 2:
             c = S['bar']
             block3(m, METAL, a, b, y0, y0 + 0.1, -0.03, 0.05, c, skip=('-z', '-y', '-x', '+x'))
@@ -217,7 +225,7 @@ def unit(P, m, x0, x1, y0, n, ground, S):
                 k = max(1, round((cuts[q + 1] - cuts[q]) / 1.9)) if q != 1 or door is None else 2
                 for i in range(k + 1):
                     u = cuts[q] + (cuts[q + 1] - cuts[q]) * i / k
-                    block3(m, METAL, u - 0.022, u + 0.022, y0 + 0.1, top - 0.06, -0.02, 0.045, c, skip=('-z', '-y', '+y'))
+                    block3(m, METAL, u - 0.035, u + 0.035, y0 + 0.1, top - 0.06, -0.02, 0.055, c, skip=('-z', '-y', '+y'))
             if door is not None:
                 block3(m, METAL, door - 0.95, door + 0.95, y0 + 2.2, y0 + 2.26, -0.02, 0.05, c, skip=('-z', '-x', '+x'))
                 if L == 0:
@@ -303,6 +311,19 @@ def flank(P, m, b, face, S, seed):
     m.pop()
 
 
+def bare(m, b, face, S):
+    """A wall on the border of a block: plain, nothing that sticks out far."""
+    y0, y1, w = b['y'] - b['h'] / 2, b['y'] + b['h'] / 2, face.w
+    m.push(*face.world(0, 0, 0), face.yaw)
+    quad(m, S['side'], -w / 2, w / 2, y0, y1, 0.0, S['side_tint'])
+    if coarse(m) < 2 and y1 > 3:
+        quad(m, S['skirt'], -w / 2, w / 2, y0, y0 + 0.16, 0.006, S['skirt_tint'])
+        for f in range(1, S['floors'] + 1):
+            if f * S['storey'] < y1 - 0.2:
+                quad(m, PAINT, -w / 2, w / 2, f * S['storey'] - 0.3, f * S['storey'], 0.006, S['edge'])
+    m.pop()
+
+
 def walls(P, m, items, limit, S, seed):
     W = [i for i in items if i['material'] == S['wall'] and i['shape'] == 'box' and not abs(i['rx']) > 0.01]
     G = [i for i in items if i['material'] == S.get('glass', 'shop_glass')]
@@ -317,6 +338,8 @@ def walls(P, m, items, limit, S, seed):
             hit = [g for g in G if abs(g['x'] - face.at[0]) * abs(nx) + abs(g['z'] - face.at[2]) * abs(nz) < 0.12 and abs((g['x'] - b['x']) * nz + (g['z'] - b['z']) * nx) < 0.3 and (g['w'] < 0.1) == bool(nx)]
             ys = (b['y'], min(y1 - 0.3, 1.0), y1 - 0.6)
             if not any(face.open(x, y) for x in np.linspace(-face.w / 2 + 0.1, face.w / 2 - 0.1, 7) for y in ys):
+                if abs(face.at[0]) * abs(nx) > limit[0] - 0.3 or abs(face.at[2]) * abs(nz) > limit[1] - 0.3:
+                    bare(m, b, face, S)                                      # the next block may be open there: it stops you, so it shows
                 continue
             if hit:
                 front(P, m, b, face, S, seed + n * 3 + k, hit)
@@ -359,6 +382,10 @@ def slab(P, m, i, S, W):
     for k in range(4):
         f = sd.Face(i, k, P._limit, others)
         c = [u for u in np.linspace(-f.w / 2 + 0.05, f.w / 2 - 0.05, 9) if f.open(u, i['y'], 0.06)]
+        if not c and (abs(f.at[0]) * abs(f.n[0]) > P._limit[0] - 0.3 or abs(f.at[2]) * abs(f.n[1]) > P._limit[1] - 0.3):
+            m.push(*f.world(0, 0, 0), f.yaw)                                 # its end on the border, for where the next block has none
+            quad(m, PAINT, -f.w / 2, f.w / 2, y0, y1, 0.0, S['edge'])
+            m.pop()
         if not c:
             continue
         step = (f.w - 0.1) / 8

@@ -23,6 +23,10 @@ interface ModuleData {
   vehicles: [string, number, number, number, number][];
   /** Tanks of water: two corners, the way the pane looks (x and z), and 1 for one that stands free. */
   tanks?: number[][];
+  /** A zoo's pens, nozzles and falls, as `Kit` reads them. */
+  pens?: (number | string)[][];
+  jets?: number[][];
+  falls?: number[][];
 }
 
 /** What `blender-kit/blender/pack_stage.mjs` writes for a location built in Blender. */
@@ -181,6 +185,9 @@ function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
       }
     }
     for (const t of m.tanks ?? []) k.tank(t);
+    for (const p of m.pens ?? []) k.pen(p);
+    for (const j of m.jets ?? []) k.jet(j);
+    for (const f of m.falls ?? []) k.fall(f);
     for (const h of m.hooks) k.hook(...h);
     for (const p of m.perches) k.perch(...p);
     for (const [x, , z] of m.covers) k.cover(x, z);

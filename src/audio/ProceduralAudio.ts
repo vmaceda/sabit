@@ -115,6 +115,9 @@ export class ProceduralAudio {
   /** How hard the wind blows, 0..1. */
   gale = 0;
   private ambDrizzle!: GainNode;
+  private waters!: GainNode;
+  /** Fountains and falls where the listener stands, 0..1. */
+  water = 0;
   private readonly sampleLoops = new Map<string, SampleLoop>();
   private pitch = 1;
   private depth = 0;
@@ -237,6 +240,7 @@ export class ProceduralAudio {
     this.ambTraffic.gain.value = 0.5;
     this.ambDrizzle = loop('highpass', 5200, 0.4, this.ambience).gain;
     this.ambDrizzle.gain.value = 0.035;
+    this.waters = loop('bandpass', 1250, 0.45, this.sfx).gain;
     this.bank.load(ctx);
   }
 
@@ -271,6 +275,7 @@ export class ProceduralAudio {
     // Exponential sweep: the ear hears frequency in octaves.
     this.deaf = Math.max(0, this.deaf - dt / 2.8);
     this.lowpass.frequency.setTargetAtTime(20000 * Math.pow(620 / 20000, Math.max(s.focusDepth, this.deaf)), t, 0.03);
+    this.waters.gain.setTargetAtTime(s.playing ? 0.16 * this.water : 0, t, 0.25);
     const rush = s.playing ? clamp((s.speed - 7) / 36, 0, 1) : 0;
     const wLight = this.ensureLoop('wind_light', this.sfx);
     const wMed = this.ensureLoop('wind_medium', this.sfx);

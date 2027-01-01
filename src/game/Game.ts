@@ -1,4 +1,4 @@
-import { type Material, Mesh, type Object3D, type Texture, Vector3 } from 'three';
+import { Color, type Material, Mesh, type Object3D, type Texture, Vector3 } from 'three';
 import { BOT_NAMES, type BotKind, BotManager, type Down, LOST, PROTECTION } from '../ai/BotManager';
 import { BotModel } from '../ai/BotModel';
 import { CommentatorSystem, type Cue } from '../audio/CommentatorSystem';
@@ -30,7 +30,9 @@ import { Cables } from '../world/Cables';
 import { Replay } from './Replay';
 import { type Cut, type Play, SPAN, Tape, rate } from './Tape';
 import { Demolition, pickTarget } from './Demolition';
+import { Animals } from '../world/Animals';
 import { Aquariums, type Swimmer } from '../world/Aquariums';
+import { Fountains } from '../world/Fountains';
 import { Flood } from '../world/Flood';
 import { Mains } from '../world/Mains';
 import { Rain, Roofs } from '../world/Rain';
@@ -102,6 +104,9 @@ export class Game {
   readonly weather = new Weather();
   private readonly flood = new Flood();
   private readonly aquariums: Aquariums;
+  /** Only in the zoo. */
+  private animals: Animals | null = null;
+  private fountains: Fountains | null = null;
   private readonly mains = new Mains();
   private readonly roofs: Roofs;
   private readonly rain: Rain;
@@ -334,6 +339,14 @@ export class Game {
     this.dress();
     this.structures.enter(district.group, district.frames, district.overhang, plan?.location.masonry.rubble, !plan?.location.masonry.rock);
     this.aquariums.enter(district.tanks ?? []);
+    if (district.zoo) {
+      const { pens, jets, falls } = district.zoo;
+      const detail = this.settings.preset.detail;
+      this.animals = new Animals(pens, detail);
+      this.fountains = new Fountains(jets, falls, detail);
+      this.fountains.lit(new Color(district.look.sun.color).multiplyScalar(0.16 * district.look.sun.power));
+      engine.scene.add(this.animals.group, this.fountains.group);
+    }
     engine.registerScene();
     engine.setLook(district.look);
     wear(place?.outfit ?? null);
@@ -367,6 +380,11 @@ export class Game {
     };
     engine.forgetMaterial(...this.aquariums.materials.slice(2));
     this.aquariums.leave();
+    if (this.animals) engine.forgetMaterial(...this.animals.materials);
+    this.animals?.dispose();
+    this.fountains?.dispose();
+    this.animals = this.fountains = null;
+    this.audio.water = 0;
     this.structures.leave();
     this.cables.leave();
     district.group.traverse(collect);
@@ -926,6 +944,11 @@ export class Game {
     }
     this.district.update?.(engine.camera.position, scoped, sim);
     this.aquariums.render(sim);
+    this.animals?.update(engine.camera.position, sim);
+    if (this.fountains) {
+      this.fountains.update(sim);
+      this.audio.water = this.fountains.near(engine.camera.position);
+    }
     if (!again) this.projectiles.render(sim);
     this.rockets.render();
     this.structures.render();
@@ -1399,7 +1422,7 @@ export class Game {
   private wire(): void {
     const { events, audio, hud, fx, input, player, commentator } = this;
 
-    events.on('weaponFired', ({ weapon }) => { audio.gun(weapon, null); player.protect = 0; this.firedAt = this.tape.t; });
+    events.on('weaponFired', ({ weapon }) => { audio.gun(weapon, null); this.animals?.alarm(this.player.position, 26); player.protect = 0; this.firedAt = this.tape.t; });
     events.on('botDamaged', ({ position, amount, headshot, killed }) => {
       hud.damageNumber(position, amount, headshot);
       hud.hitMarker(headshot, killed);
@@ -1552,6 +1575,7 @@ export class Game {
     this.rockets.onBurst = (at, by, hit) => {
       // First of all, so the chunks fly with the blast.
       const wet = this.aquariums.rocket(at, hit ?? null, by);
+      this.animals?.alarm(at, 60);
       if (!wet && hit) this.breach(hit, by);
       this.cables.snap(at, 4);
       if (hit) this.fires.clearAround(hit.point, 1.8);
