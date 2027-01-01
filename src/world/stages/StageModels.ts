@@ -260,7 +260,7 @@ const INDOORS = { fade: 0.35, stain: 0.12, grain: 0.35 };
 const COUNTRY = { stain: 0 };
 const WEAR: Record<string, Wear> = {
   terrazzo: INDOORS, terrazzo_brown: INDOORS, marble_inlay: INDOORS, ceiling_grid: INDOORS, wood_veneer: INDOORS, timber_slat: INDOORS, barcode_panel: INDOORS, tile_orange: INDOORS,
-  aquarium_floor: INDOORS, aquarium_wall: INDOORS, curtain_glass: { fade: 0.2, stain: 0.15, grain: 0 }, globe_steel: { fade: 0.4, stain: 0.3, grain: 0.3 }, gate_paint: { fade: 0.6, stain: 0.5 },
+  aquarium_floor: INDOORS, porcelain: { fade: 0.15, stain: 0.04, grain: 0.15 }, facade_panel: { fade: 0.4, stain: 0.25, grain: 0.3 }, aquarium_wall: INDOORS, curtain_glass: { fade: 0.2, stain: 0.15, grain: 0 }, globe_steel: { fade: 0.4, stain: 0.3, grain: 0.3 }, gate_paint: { fade: 0.6, stain: 0.5 },
   karst_limestone: COUNTRY, coral_sand: COUNTRY, volcanic_ash: COUNTRY, trodden_earth: COUNTRY, jungle_litter: COUNTRY, lava_rock: COUNTRY, rampart_grass: COUNTRY, promenade_lawn: COUNTRY,
   green_wall: COUNTRY, bark_giant: COUNTRY, balete_root: COUNTRY, rockwork: COUNTRY, tarp_blue: { stain: 0.4 }, sail_striped: { stain: 0.3 }, capiz_shell: { fade: 0.5, stain: 0.5 },
 };
@@ -269,7 +269,7 @@ const UP = new Vector3(0, 1, 0);
 const PLAIN = 'plain';
 const SPECIAL = /^(glow|glow_red|lit|mall_shops|fish|tank_water|glass|lava|water|leaf_cards|rice_seedling|laundry|sign_board|shop_front|window_wall|car_glass|chrome)$/;
 /** Hall floors run on from block to block however those are turned, so their pattern is laid out by where a point is. Metres one picture covers. */
-const SPREAD: Record<string, number> = { terrazzo: 3, terrazzo_brown: 3, marble_inlay: 4, bay_paver: 3, aquarium_floor: 4, zoo_path: 3, jungle_litter: 2 };
+const SPREAD: Record<string, number> = { terrazzo: 3, terrazzo_brown: 3, marble_inlay: 4, bay_paver: 2, porcelain: 3.2, aquarium_floor: 4, zoo_path: 3, jungle_litter: 2 };
 const spread = (tile: number) => (shader: { vertexShader: string }): void => {
   shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
     if (abs((mat3(modelMatrix) * normal).y) > 0.5) {

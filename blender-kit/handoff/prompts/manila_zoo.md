@@ -4,7 +4,7 @@ Paste everything below the line into a new conversation opened in the `sabit` fo
 
 ---
 
-Build the SABIT stage **Manila Zoo**: an old zoo made new: empty rock enclosures, viewing decks, a lagoon and a botanical garden.
+Build the SABIT stage **Manila Zoo**: an old zoo made new: glass-fronted rock enclosures with animals, viewing decks, a lagoon with fountains and a botanical garden.
 
 Read these first, in this order, and tell me in five lines what you understood:
 
@@ -26,7 +26,7 @@ Then make the branch `gemini/manila_zoo` from `origin/main`.
 - The reptile house (`dense-a`) is dark, with rows of lit, empty glass cases. The butterfly garden (`dense-b`) has a high net over it and flowers.
 - Show that everybody left in a hurry: open gates, a dropped balloon, a feeding bucket, a tram cart standing across the path.
 - Aim: You should smell the place: wet leaves, algae and hot concrete, with light in spots on the path.
-- Avoid: No animals in the pens, none hurt and none lying about. Birds only, high in the trees. No real zoo name or logo, and no picture of a known animal of that zoo.
+- Avoid: Animals walk, rest and graze behind the glass and run from gunfire: none is hurt and none lies about. No logo of the real zoo. The elephant is a statue at the entrance, not a likeness of a known animal.
 
 ## Steps
 

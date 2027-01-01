@@ -275,7 +275,7 @@ def levels(name, build, limit, parent):
     setattr(P, NAMES[1], plain)
     out = []
     try:
-        for n, share in enumerate(getattr(P, 'SHARE', SHARE)):
+        for n, share in enumerate(SHARE if name == 'skyline' else getattr(P, 'SHARE', SHARE)):      # the far city is always seen at its middle level
             Lod.level, Lod.limit = n, limit if n == 0 else int(out[0] * share)
             si.roof = flat_roof if n == 2 else keep[2]
             r = build(f'{name}_LOD{n}', n)
@@ -551,7 +551,7 @@ def skyline(far, folder):
                     m.box(si.TOWER, i['w'] + 0.3, i['h'] / rows * 0.45, i['d'] + 0.3, np.array(at) + (0, y, 0), R, np.array([0.05, 0.065, 0.08]) + lit * np.array([0.5, 0.33, 0.16]), skip=('-y', '+y'))
         r = m.objects(n)
         return r
-    tris = levels('skyline', build, 12000, root)
+    tris = levels('skyline', build, 17000, root)
     for o in [o for o in root.children if '_LOD' in o.name]:
         join(o)
     return dict(triangles=tris, collision=0, bytes=save(os.path.join(folder, 'skyline.glb'), ''))
@@ -601,7 +601,7 @@ def textures(folder):
             continue
         side = (512, 512) if s in getattr(P, 'SMALL', ()) else (1024, 1024)
         full = 2048 if s in getattr(P, 'LARGE', ()) else 1024                                    # a sheet of lettering keeps its colours sharp
-        src = os.path.join(HERE, '..', 'textures', s, s)
+        src = os.path.join(HERE, '..', 'textures', *[getattr(P, 'STAND_IN', {}).get(s, s)] * 2)               # a place may lay another picture on a set
         out = os.path.join(folder, 'textures', s)
         base = Image.open(f'{src}_basecolor.{"png" if s in CARDS else "jpg"}')
         alpha = base.getchannel('A') if base.mode == 'RGBA' else None

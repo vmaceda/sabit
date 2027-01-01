@@ -29,7 +29,7 @@ METAL, PAINT, CLOTH, DARK, RUBBER, GLOW, WATER, LEAF = 'metal', 'paint', 'cloth'
 CHROME, GLASS, SHOPS = 'chrome', 'glass', 'mall_shops'
 SETS = {'terrazzo': 3.0, 'barcode_panel': 4.0, 'ice_rink': 4.0, 'ceiling_grid': 2.4, 'terrazzo_brown': 3.0, 'tile_orange': 1.2, 'ramp_concrete': 4.0, 'wood_veneer': 2.4,
         'marble_inlay': 4.0, 'timber_slat': 2.0, 'green_wall': 2.0, 'plaster_sand': 3.0, 'bay_paver': 3.0, 'shop_glass': 4.0, 'globe_steel': 2.0, 'stucco_cream': 3.0, 'narra_wood': 2.0, LEAF: 1.0,
-        'city_asphalt': 4.0, 'granite_paver': 3.0, 'curtain_glass': 7.8, 'mural_paint': 8.0, 'promenade_lawn': 2.0,
+        'facade_panel': 6.0, 'porcelain': 3.2, 'vigan_brick': 2.0, 'city_asphalt': 4.0, 'granite_paver': 3.0, 'curtain_glass': 7.8, 'mural_paint': 8.0, 'promenade_lawn': 2.0,
         'aquarium_wall': 3.0, 'aquarium_floor': 4.0, 'rockwork': 4.0, 'coral_sand': 4.0}      # office floors are 3.9 m, the picture of the glass has 3
 STEEL = np.array((0.42, 0.43, 0.44))
 WHITE = np.array((0.78, 0.77, 0.74))
@@ -280,7 +280,11 @@ def front(P, m, b, face, S, seed, glasses):
 def flank(P, m, b, face, S, seed):
     """A wall without shops: the end of a row, a partition, a column."""
     wide, y0, y1 = face.w, b['y'] - b['h'] / 2, b['y'] + b['h'] / 2
-    mid = face.world(0, 0, 0.3)
+    if S.get('flank') and wide > 3 and y1 > 3:
+        m.push(*face.world(0, 0, 0), face.yaw)
+        S['flank'](m, wide, y0, y1, S, seed, face)
+        m.pop()
+        return
     m.push(*face.world(0, 0, 0), face.yaw)
     L = coarse(m)
     side, tint = S['side'], S['side_tint']
@@ -327,8 +331,12 @@ def bare(m, b, face, S):
 def walls(P, m, items, limit, S, seed):
     W = [i for i in items if i['material'] == S['wall'] and i['shape'] == 'box' and not abs(i['rx']) > 0.01]
     G = [i for i in items if i['material'] == S.get('glass', 'shop_glass')]
+    plain = {k: S[k] for k in S}
     for n, b in enumerate(W):
         y1 = b['y'] + b['h'] / 2
+        if 'paint' in S:                                                     # every building its own colours
+            S.update({k: v for k, v in plain.items() if k != 'count'})
+            S.update(S['paint'](b, seed + n))
         if b['h'] < 0.6:                                                     # a floor between columns
             slab(P, m, b, S, W)
             continue
@@ -350,6 +358,8 @@ def walls(P, m, items, limit, S, seed):
             flat(m, S['top'], x0, x1, z0, z1, y1, S['top_tint'])
             if y1 > 6 and coarse(m) < 2:
                 rooftop(m, x0, x1, z0, z1, y1, seed + n, W, S)
+    if 'paint' in S:
+        S.update({k: v for k, v in plain.items() if k != 'count'})
     return W
 
 
@@ -661,10 +671,10 @@ def block(P, data, name=None, props=True, floor_=True, far=False, detail=True, l
     for i in of('rail_glass'):
         if abs(i['rx']) < 0.01:
             rail(m, i, S)
-    if S['roofed']:
+    if S['roofed'] and plan not in S.get('open', ()):
         (S.get('ceiling') or (coffers if S.get('coffers') else skylight))(P, m, W, half, S)
     for i in of('canopy'):
-        canopy(m, i, S)
+        S.get('awning', canopy)(m, i, S)
     for i in of('steel'):
         if abs(i['rx']) > 0.1 and 1.2 < i['w'] < 1.6:
             escalator(m, i, S)
@@ -678,8 +688,8 @@ def block(P, data, name=None, props=True, floor_=True, far=False, detail=True, l
         sign_ring(P, m, ring, S)
     for i in of('bark'):
         x, z = [math.copysign(min(abs(i[k]), half[n] - 0.45), i[k]) for n, k in ((0, 'x'), (1, 'z'))]
-        w.palm(m, x, z, i['h'], round(rnd(i['x'], i['z']), 3))
-        if coarse(m) < 2:
+        S.get('palm', w.palm)(m, x, z, i['h'], round(rnd(i['x'], i['z']), 3))
+        if coarse(m) < 2 and not any(abs(q['x'] - x) < q['w'] / 2 and abs(q['z'] - z) < q['d'] / 2 for q in items if q['material'] == 'bed'):
             m.lathe(S['pier'], [(0.75, 0), (0.75, 0.42), (0.66, 0.42), (0.66, 0.36), (0, 0.36)], (24, 12)[coarse(m)], (x, 0, z), tint=S['pier_tint'], caps=(False, False))
     root = m.objects(name)
     root['triangles'] = m.triangles()
@@ -729,6 +739,15 @@ def city(m, k, seed=23, near=80, bay=False, grow=1.0, light=0.14):
             at = np.array([math.sin(a) * reach, h / 2 - 0.3, math.cos(a) * reach])
             if bay and at[2] > -30:
                 continue
+            if (i * 7 + ring) % 5 < 2:                                       # flats of today: white ribs, dark bays, a coloured crown
+                c = np.array([0.20, 0.22, 0.25]) * (0.8 + 0.5 * lit[0])
+                n = (6, 4, 0)[k]
+                for q in range(n + 1 if n else 0):
+                    u = (q / n - 0.5) * 0.86
+                    wide = wd * (0.10 if q % 2 else 0.05)
+                    m.box(si.TOWER, wide, h + 1.0, d + 0.9, at + (u * wd, 0.5, 0), I3, np.array([0.62, 0.62, 0.61]), skip=('-y',))
+                    m.box(si.TOWER, wd + 0.9, h + 1.0, d * (0.10 if q % 2 else 0.05), at + (0, 0.5, u * d), I3, np.array([0.60, 0.60, 0.59]), skip=('-y',))
+                m.box(si.TOWER, wd + 1.4, 1.2, d + 1.4, at + (0, h / 2 + 1.2, 0), I3, (lin('#b03a32'), lin('#2f8fa8'), np.array([0.55, 0.55, 0.53]))[i % 3] * 0.8)
             m.box(si.TOWER, wd, h, d, at, I3, c, skip=('-y',))
             if k < 2:
                 rows = max(1, min(22, int(h / (3.6 if k == 0 else 7.2))))

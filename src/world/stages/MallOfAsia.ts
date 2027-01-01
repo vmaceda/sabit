@@ -5,15 +5,15 @@ import data from './data/mall_of_asia.json' with { type: 'json' };
 const LOOKS: Look[] = [
   {
     id: 'bay_sunset', name: 'Bay sunset',
-    sun: { direction: towards(275, 9), color: '#ff9a55', power: 3.9 },
+    sun: { direction: towards(262, 17), color: '#ffc58c', power: 4.3 },
     sky: {
-      zenith: [0.12, 0.17, 0.36], mid: [0.42, 0.33, 0.4], low: [1.25, 0.62, 0.32], far: [0.46, 0.36, 0.44], glow: [1.1, 0.5, 0.2],
-      cloudLit: [1.2, 0.66, 0.44], cloudDark: [0.3, 0.22, 0.3], cover: 0.4, volume: true,
+      zenith: [0.15, 0.25, 0.46], mid: [0.36, 0.42, 0.55], low: [1.1, 0.78, 0.46], far: [0.5, 0.48, 0.52], glow: [1.1, 0.62, 0.26],
+      cloudLit: [1.1, 0.84, 0.62], cloudDark: [0.3, 0.32, 0.4], cover: 0.42, volume: true,
     },
-    fill: { sky: '#b9b4dd', ground: '#8c7262', power: 1.05 },
-    air: { density: 0.006, ambient: [0.32, 0.24, 0.24], sun: 2.2, far: '#c99a86', farDensity: 0.0014 },
-    wet: 0.15, environment: 0.9, lamps: 0.55, waves: 1.2,
-    grade: { gain: [1.05, 1, 0.95], lift: [-0.002, 0.001, 0.006], saturation: 1.1, contrast: 1.06 },
+    fill: { sky: '#bccbe4', ground: '#8f8071', power: 1.15 },
+    air: { density: 0.0032, ambient: [0.3, 0.29, 0.31], sun: 1.3, far: '#c3b1a2', farDensity: 0.0011 },
+    wet: 0.12, environment: 0.95, lamps: 0.5, waves: 1.2,
+    grade: { gain: [1.02, 1, 0.98], lift: [-0.002, 0, 0.003], saturation: 1.08, contrast: 1.08 },
   },
   {
     id: 'neon_night', name: 'Neon night after rain',

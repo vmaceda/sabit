@@ -20,7 +20,8 @@ Then make the branch `gemini/mall_of_asia` from `origin/main`.
 ## Art direction
 
 - Two floors, open to the sky. The gallery on the first floor is the high road: keep it clear and joined from block to block.
-- The globe is a steel lattice ball 10 m across on three rings of steps. Its lamps make slow bands of plain colour, with no map, text or picture of a brand. Players walk on the steel ring around its middle.
+- The globe is a steel ball 12 m across on three rings of steps, blue with pale land and a net of small lamps. Players walk on the steel ring around its middle.
+- Behind it stands a front 64 m long that bows forward: pale panels in level courses, a dark band above with a sweeping lower edge, a deep canopy with timber under it. An open blue steel drum and a covered blue footbridge stand beside it. The walks are yellow, terracotta, sky blue and pale grey, with date palms in beds.
 - The wheel in `plaza` stands still. Each hanging cabin with a hook point must carry a swing.
 - Palms lean a little, all the same way, from the bay wind.
 - `edge` looks out over the sea wall to open water, the sun, and far ships. Use `sk.flood()` for the bay with the values under `water` in `looks.json`. There is no beach.
@@ -34,7 +35,7 @@ Then make the branch `gemini/mall_of_asia` from `origin/main`.
 
 ### 1. Textures
 
-Write `blender-kit/blender/generate_mall_of_asia_textures.py` in the style of `generate_intramuros_textures.py`, using the helpers in `generate_textures.py` (`spectral`, `worley`, `erosion`, `ramp`, `save`). Make `bay_paver`, `shop_glass`, `globe_steel`, `stucco_cream` from the `textures` list in the brief: 2048 x 2048, with the tile size, relief, colours and roughness given there. Let one height field drive colour and roughness too.
+Write `blender-kit/blender/generate_mall_of_asia_textures.py` in the style of `generate_intramuros_textures.py`, using the helpers in `generate_textures.py` (`spectral`, `worley`, `erosion`, `ramp`, `save`). Make `bay_paver`, `facade_panel`, `shop_glass`, `globe_steel`, `stucco_cream` from the `textures` list in the brief: 2048 x 2048, with the tile size, relief, colours and roughness given there. Let one height field drive colour and roughness too.
 
 For each set also make `blender-kit/textures/boards/<name>_board.jpg`: the texture repeated 3 x 3, a lit render on a slab, and the separate maps, labelled.
 

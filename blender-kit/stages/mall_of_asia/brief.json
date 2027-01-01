@@ -17,7 +17,18 @@
   "planter": "#8d8577",
   "bark": "#6b5844",
   "leaf": "#4c7f3a",
-  "canopy": "#e8e6df"
+  "canopy": "#e8e6df",
+  "facade": "#d6d4cb",
+  "deck": "#c9c7c0",
+  "bed": "#a59c8c",
+  "globe_step": "#c8c4ba",
+  "globe_post": "#6a6e74",
+  "globe_ring": "#9aa0a6",
+  "lattice": "#2fa3cf",
+  "bridge": "#c9c7c0",
+  "bridge_side": "#5fb3d8",
+  "bridge_roof": "#e6e6e2",
+  "bridge_post": "#2fa3cf"
  },
  "avoid": "No real mall, shop or sponsor names or logos anywhere, the globe included. No copy of the real mall's sign.",
  "modules": [
@@ -41,7 +52,7 @@
     "path",
     "wall"
    ],
-   "hooks": 22,
+   "hooks": 38,
    "max_triangles": 50000
   },
   {
@@ -450,16 +461,31 @@
  "textures": [
   {
    "name": "bay_paver",
-   "tile_m": 3.0,
-   "height_m": 0.012,
-   "what": "Large sand-coloured pavers in three tones with a wave pattern in darker stone, chewing gum spots, salt bloom, sand in the joints",
+   "tile_m": 2.0,
+   "height_m": 0.006,
+   "what": "Clay-grey paving bricks of 10 x 20 cm in herringbone, worn paler where people walk, gum spots, earth in the joints",
    "colors": [
-    "#b7ac9a",
-    "#8c8170",
-    "#d6ccb8"
+    "#6f6863",
+    "#7d746c",
+    "#857468"
    ],
    "roughness": [
-    0.55,
+    0.5,
+    0.9
+   ]
+  },
+  {
+   "name": "facade_panel",
+   "tile_m": 6.0,
+   "height_m": 0.01,
+   "what": "Pale precast panels of 3 x 0.75 m in level courses with open joints and faint runs of rain",
+   "colors": [
+    "#d6d4cb",
+    "#c3c1b8",
+    "#e4e2da"
+   ],
+   "roughness": [
+    0.5,
     0.85
    ]
   },

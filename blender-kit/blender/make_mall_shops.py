@@ -42,7 +42,7 @@ STYLE = {
     'mall_of_asia': dict(wall='#e6e1d6', back='#b9d0d2', wood='#c29a68', accent='#e08a3a', floor='#cfc4ae', lamp=(1.0, 0.92, 0.80), old=0),
     'bgc': dict(wall='#d9d7d1', back='#b9bcbc', wood='#a87a4c', accent='#2f6f78', floor='#b9b5ac', lamp=(1.0, 0.90, 0.76), old=0),
     'ocean_park': dict(wall='#26323c', back='#22485c', wood='#8a6a48', accent='#2f8aa8', floor='#3a444c', lamp=(0.8, 0.93, 1.0), old=0),
-    'ali_mall': dict(wall='#cdb994', back='#a8824f', wood='#6b4424', accent='#c8602a', floor='#9a7a55', lamp=(1.0, 0.95, 0.80), old=1),
+    'ali_mall': dict(wall='#e2dccf', back='#c2a884', wood='#94683f', accent='#c8602a', floor='#cfc4ae', lamp=(1.0, 0.95, 0.80), old=1),
 }
 
 

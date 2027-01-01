@@ -167,7 +167,8 @@ test('what is solid leans the way it is drawn: stairs, bridges, steps', () => {
       assert.ok(near.some((r) => at(r[8], r[9], r[10]).every((axis, k) => Math.abs(axis.reduce((a, v, i) => a + v * want[k][i], 0)) > 0.99)), `${id} ${m.name} at ${[s.x, s.y, s.z]}`);
     }
   }
-  assert.ok(seen > 300, `${seen} leaning pieces compared`);
+  // Enough to show that the comparison still finds its pieces (the old round ramp of Ali Mall alone had 80).
+  assert.ok(seen > 250, `${seen} leaning pieces compared`);
 });
 
 test('an escalator has sides, and the rink has nothing but ice on it', () => {

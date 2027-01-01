@@ -4,7 +4,7 @@
     python blender/generate_mall_textures.py --boards [set ...]
 
 Megamall: terrazzo, barcode_panel, ice_rink, ceiling_grid. Ali Mall: terrazzo_brown, tile_orange, ramp_concrete, wood_veneer.
-Glorietta: marble_inlay, timber_slat, green_wall, plaster_sand. Mall of Asia: bay_paver, shop_glass, globe_steel, stucco_cream.
+Glorietta: marble_inlay, timber_slat, green_wall, plaster_sand. Mall of Asia: bay_paver, facade_panel, porcelain, shop_glass, globe_steel, stucco_cream.
 """
 import math
 import os
@@ -394,31 +394,66 @@ def plaster_sand(out):
 
 # ------------------------------------------------------------------ Mall of Asia
 def bay_paver(out):
-    tile(3.0)
-    n = 5
-    row = (yy * n).astype(int) % n
-    sh = (row % 2) * 0.5
-    u = (xx * n + sh) % n
+    """Dark clay-grey bricks of 10 x 20 cm laid in herringbone."""
+    tile(2.0)
+    n = 20
+    u, v = xx * n, yy * n
+    i, j = u.astype(int) % n, v.astype(int) % n
+    s = (i - j) % 4                                              # 0, 1: the halves of a lying brick; 3, 2: of a standing one
+    lie = s < 2
+    bi, bj = np.where(s == 1, i - 1, i) % n, np.where(s == 2, j - 1, j) % n
+    a = np.where(lie, (u % 1 + (s == 1)) / 2, u % 1)
+    b = np.where(lie, v % 1, (v % 1 + (s == 2)) / 2)
+    e = np.minimum(np.minimum(a, 1 - a) * np.where(lie, 2, 1), np.minimum(b, 1 - b) * np.where(lie, 1, 2)) * 0.1        # metres to the edge
+    r = np.random.default_rng(841).random((n, n, 4)).astype(F)[bj, bi]
+    fine, mid, big = spectral(843, 0.8, 100, 1000), spectral(844, 1.8, 6, 200), spectral(842, 2.2, 1, 8)
+    joint = smooth(0.0042, 0.0022, e + (fine - 0.5) * 0.002)
+    tone = np.array([hexc('#6f6863'), hexc('#7d746c'), hexc('#625d5b'), hexc('#857468'), hexc('#74655c')], F)[(r[..., 0] * 5).astype(int)]
+    col = tone * (0.66 + 0.24 * fine + 0.26 * mid + 0.12 * r[..., 1])[..., None]
+    d, k = worley(845, 50)
+    gum = smooth(0.07, 0.05, d[..., 0] + 0.03 * mid) * (np.random.default_rng(846).random(50)[k] > 0.66)
+    col = mix(col, np.ones_like(col) * hexc('#3a3633'), gum * 0.5)
+    col = mix(col, col * np.array([1.12, 1.08, 1.0], F) * 1.12, smooth(0.5, 0.8, big) * 0.6)
+    col = mix(col, np.ones_like(col) * hexc('#55493c') * (0.5 + 0.5 * fine)[..., None], joint)
+    edge = smooth(0.0, 0.007, e)
+    h = 0.006 * edge * (1 - joint) + 0.0010 * fine + 0.0012 * mid + 0.0014 * r[..., 2] + 0.0006 * gum
+    save(out, 'bay_paver', h, col, np.clip(0.66 + 0.16 * fine - 0.14 * gum + 0.08 * joint - 0.08 * r[..., 3], 0.42, 0.93), ZERO, 'Clay-grey paving bricks of 10 x 20 cm in herringbone, worn paler where people walk, gum spots, earth in the joints.', 1.0)
+
+
+def facade_panel(out):
+    """Long precast panels in level courses, as on a great curved front."""
+    tile(6.0)
+    rows, n = 8, 2
+    row = (yy * rows).astype(int) % rows
+    u = (xx * n + (row % 2) * 0.5 + 0.13 * (row % 3)) % n
     k = u.astype(int) % n
-    r = np.random.default_rng(841).random((n, n, 4)).astype(F)[row, k]
-    a, b = u % 1, (yy * n) % 1
-    e = np.minimum(np.minimum(a, 1 - a), np.minimum(b, 1 - b)) * 0.6
-    joint = smooth(0.0045, 0.0028, e + (spectral(842, 1.8, 10, 300) - 0.5) * 0.002)
-    tone = np.array([hexc('#b9ad9a'), hexc('#cbbfa9'), hexc('#a59a86')], F)[(r[..., 0] * 3).astype(int)]
-    wave = np.abs(((yy + 0.075 * np.sin(2 * np.pi * xx)) * 1 + 0.15) % 1 - 0.5)
-    dark = smooth(0.062, 0.056, wave)
-    tone = mix(tone, np.ones_like(tone) * hexc('#6f6557') * (0.85 + 0.3 * r[..., 1])[..., None], dark)
-    fine, mid = spectral(843, 0.8, 100, 1000), spectral(844, 1.8, 6, 200)
-    col = tone * (0.82 + 0.2 * fine + 0.16 * mid)[..., None]
-    d, i = worley(845, 60)
-    gum = smooth(0.10, 0.07, d[..., 0] + 0.03 * mid) * (np.random.default_rng(846).random(60)[i] > 0.62)
-    salt = smooth(0.62, 0.85, spectral(847, 2.0, 2, 80))
-    col = mix(col, np.ones_like(col) * hexc('#4c463e'), gum * 0.6)
-    col = mix(col, np.ones_like(col) * hexc('#ded8cc'), salt * 0.25)
-    col = mix(col, np.ones_like(col) * hexc('#a08f72') * (0.6 + 0.5 * fine)[..., None], joint)
-    edge = smooth(0.0, 0.012, e)
-    h = 0.006 * edge * (1 - joint) + 0.0012 * fine + 0.0015 * mid + 0.0018 * r[..., 2] + 0.0008 * gum
-    save(out, 'bay_paver', h, col, np.clip(0.66 + 0.14 * fine - 0.15 * gum + 0.05 * joint, 0.45, 0.92), ZERO, 'Pavers of 60 cm in three sand tones, a wave of darker stone across them, gum spots, salt bloom, sand in the joints.', 1.0)
+    r = np.random.default_rng(861).random((rows, n, 4)).astype(F)[row, k]
+    a, b = u % 1, (yy * rows) % 1
+    e = np.minimum(np.minimum(a, 1 - a) * 3.0, np.minimum(b, 1 - b) * 0.75)
+    joint = smooth(0.011, 0.007, e)
+    fine, mid, big = spectral(862, 0.9, 90, 1000), spectral(863, 1.8, 5, 120), spectral(864, 2.3, 1, 9)
+    run = np.exp(-b * 3.2) * smooth(0.52, 0.86, spectral(865, 1.5, 8, 600, (1, 14)))
+    col = ramp(np.clip(0.34 + 0.26 * mid + 0.22 * fine + 0.2 * big, 0, 1), (0, '#c3c1b8'), (0.5, '#d6d4cb'), (1, '#e4e2da'))
+    col = col * (0.965 + 0.05 * r[..., 0])[..., None] * (1 + (r[..., 1:] - 0.5) * 0.008)
+    col = mix(col, np.ones_like(col) * hexc('#8c887d'), np.clip(run * 0.30, 0, 1))
+    col = mix(col, np.ones_like(col) * hexc('#4d4b47'), joint * 0.85)
+    h = -0.010 * joint + 0.0007 * fine + 0.0008 * mid + 0.0012 * r[..., 2] * (1 - joint)
+    save(out, 'facade_panel', h, col, np.clip(0.60 + 0.14 * fine + 0.06 * mid - 0.05 * run, 0.4, 0.9), ZERO, 'Pale precast panels of 3 x 0.75 m in level courses with open joints, faint runs of rain, each panel a shade of its own.', 1.0)
+
+
+def porcelain(out):
+    """Big polished cream tiles with hair joints, as on the floors of today's malls."""
+    tile(3.2)
+    n = 4
+    r = field(n, 881)
+    fine, mid, big = spectral(882, 1.0, 60, 900), spectral(883, 2.0, 3, 60), spectral(884, 2.4, 1, 10)
+    j = np.maximum(line(xx, n, 0.0011), line(yy, n, 0.0011))
+    vein = np.exp(-np.abs(spectral(885, 2.2, 2, 40) - 0.5 + 0.06 * (r[..., 0] - 0.5)) * 46) * smooth(0.45, 0.8, big + 0.2 * r[..., 1])
+    col = ramp(np.clip(0.36 + 0.3 * mid + 0.16 * fine + 0.1 * (r[..., 2] - 0.5), 0, 1), (0, '#cfc4ae'), (0.5, '#ddd4c1'), (1, '#e9e2d3'))
+    col = mix(col, np.ones_like(col) * hexc('#b9a98c'), vein * 0.14)
+    wear = scratches(886, 260, 0.05, 1.0, 1.2, (0.2, 0.7))
+    col = mix(col, np.ones_like(col) * hexc('#877c68'), np.clip(j * 0.8 + 0.06 * wear, 0, 1))
+    save(out, 'porcelain', -0.0012 * j + 0.00015 * mid, col, np.clip(0.13 + 0.05 * fine + 0.06 * mid + 0.10 * wear + 0.35 * j, 0.1, 0.6), ZERO, 'Polished cream porcelain tiles of 80 cm with hair joints, soft veins, fine scratches of a million soles.', 0.6)
 
 
 def shop_glass(out):
@@ -471,7 +506,7 @@ def stucco_cream(out):
     save(out, 'stucco_cream', 0.0012 * n + 0.0009 * fine - 0.004 * joint + 0.0006 * patch, col, np.clip(0.78 + 0.1 * fine - 0.05 * run, 0, 0.93), ZERO, 'Smooth cream render with joints every 1.5 m, rain streaks below them and patches of repair.', 0.8)
 
 
-SETS = [terrazzo, barcode_panel, ice_rink, ceiling_grid, terrazzo_brown, tile_orange, ramp_concrete, wood_veneer, marble_inlay, timber_slat, green_wall, plaster_sand, bay_paver, shop_glass, globe_steel, stucco_cream]
+SETS = [terrazzo, barcode_panel, ice_rink, ceiling_grid, terrazzo_brown, tile_orange, ramp_concrete, wood_veneer, marble_inlay, timber_slat, green_wall, plaster_sand, bay_paver, facade_panel, porcelain, shop_glass, globe_steel, stucco_cream]
 if __name__ == '__main__' and sys.argv[1:2] == ['--boards']:
     gw.boards(sys.argv[2:] or [f.__name__ for f in SETS])
 elif __name__ == '__main__':

@@ -5,7 +5,20 @@
  "module_file": "stages/ali_mall/blockout/modules.json",
  "look_file": "stages/ali_mall/looks.json",
  "palette": {
-  "terrazzo_brown": "#a3866a",
+  "porcelain": "#ddd4c1",
+  "asphalt": "#4c4c4e",
+  "front": "#d6cfca",
+  "front_cap": "#dedbd4",
+  "front_wing": "#e8e6e0",
+  "terrace": "#7f8a98",
+  "terrace_wall": "#8a4a34",
+  "wedge": "#e6e3dc",
+  "front_post": "#8b9298",
+  "stage": "#b9a58c",
+  "light_ring": "#e8e6e0",
+  "pole": "#8d8a82",
+  "bark": "#8a847a",
+  "leaf": "#4c7f3a",
   "mall_wall": "#c9b593",
   "shop_glass": "#6b7a78",
   "glass_roof": "#b9c4ba",
@@ -15,13 +28,13 @@
   "sign": "#c0502e",
   "ramp": "#9a948a",
   "planter": "#6e7b5a",
-  "tile_orange": "#c8743a"
+  "terrazzo_brown": "#a3866a"
  },
  "avoid": "No boxer, no portrait, no real name on a sign. The glass picture shows only a pair of boxing gloves. No real shop, film or band names.",
  "modules": [
   {
    "name": "landmark",
-   "title": "Spiral car ramp round an open core",
+   "title": "The street corner: pale wall, neon, terrace and palms",
    "role": "landmark",
    "size_m": [
     64,
@@ -39,7 +52,7 @@
     "path",
     "wall"
    ],
-   "hooks": 24,
+   "hooks": 26,
    "max_triangles": 50000
   },
   {
@@ -447,40 +460,55 @@
  ],
  "textures": [
   {
-   "name": "terrazzo_brown",
-   "tile_m": 3.0,
-   "height_m": 0.002,
-   "what": "Old terrazzo in brown and cream squares with wide zinc strips, cracked corners, dark wax in the joints, repairs that do not match",
+   "name": "porcelain",
+   "tile_m": 3.2,
+   "height_m": 0.001,
+   "what": "Polished cream porcelain tiles of 80 cm with hair joints, soft veins, fine scratches",
    "colors": [
-    "#a3866a",
-    "#6e5540",
-    "#cbb596"
+    "#ddd4c1",
+    "#cfc4ae",
+    "#e9e2d3"
    ],
    "roughness": [
-    0.2,
-    0.55
+    0.1,
+    0.4
    ]
   },
   {
-   "name": "tile_orange",
-   "tile_m": 1.2,
-   "height_m": 0.008,
-   "what": "Glazed 10 cm wall tiles in burnt orange, two shades, crackle, some chipped to red clay, grey grout",
+   "name": "facade_panel",
+   "tile_m": 6.0,
+   "height_m": 0.01,
+   "what": "Pale panels in level courses with open joints and faint runs of rain",
    "colors": [
-    "#c8743a",
-    "#8f4c22",
-    "#e0a06a"
+    "#d6d4cb",
+    "#c3c1b8",
+    "#e4e2da"
    ],
    "roughness": [
-    0.12,
-    0.35
+    0.5,
+    0.85
+   ]
+  },
+  {
+   "name": "vigan_brick",
+   "tile_m": 2.0,
+   "height_m": 0.01,
+   "what": "Red brown brick with pale mortar",
+   "colors": [
+    "#8a4a34",
+    "#6e3828",
+    "#a8644a"
+   ],
+   "roughness": [
+    0.6,
+    0.9
    ]
   },
   {
    "name": "ramp_concrete",
    "tile_m": 4.0,
    "height_m": 0.012,
-   "what": "Car park ramp: ribbed concrete across the slope, black tyre bands, oil spots, yellow edge line worn away",
+   "what": "Street concrete: ribbed, tyre marks, oil spots",
    "colors": [
     "#9a948a",
     "#5f5b54",
@@ -489,21 +517,6 @@
    "roughness": [
     0.6,
     0.9
-   ]
-  },
-  {
-   "name": "wood_veneer",
-   "tile_m": 2.4,
-   "height_m": 0.002,
-   "what": "Seventies wall panels in walnut veneer 60 cm wide with a black joint, edges lifting, sticker marks",
-   "colors": [
-    "#7a5436",
-    "#4c3220",
-    "#a37a54"
-   ],
-   "roughness": [
-    0.35,
-    0.65
    ]
   }
  ],
@@ -522,7 +535,7 @@
  "explosions": [
   {
    "target": "old_sedan",
-   "different": "Rolls burning down the ramp, tiles pop off the walls"
+   "different": "Rolls burning over the crossing, tiles pop off the walls"
   },
   {
    "target": "food_cart",

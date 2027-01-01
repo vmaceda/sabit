@@ -5,15 +5,15 @@ import data from './data/ali_mall.json' with { type: 'json' };
 const LOOKS: Look[] = [
   {
     id: 'rainy_noon', name: 'Rainy noon',
-    sun: { direction: towards(235, 48), color: '#dfe6ee', power: 1.0, hidden: true },
+    sun: { direction: towards(235, 48), color: '#e6eaf0', power: 1.2, hidden: true },
     sky: {
       zenith: [0.2, 0.23, 0.27], mid: [0.33, 0.365, 0.4], low: [0.46, 0.5, 0.53], far: [0.38, 0.42, 0.45], glow: [0.05, 0.06, 0.07],
       cloudLit: [0.52, 0.56, 0.6], cloudDark: [0.17, 0.19, 0.22], cover: 0.95, volume: false,
     },
-    fill: { sky: '#d9dfe6', ground: '#a38e74', power: 1.3 },
-    air: { density: 0.0045, ambient: [0.3, 0.31, 0.32], sun: 0.5, far: '#8f989e', farDensity: 0.003 },
-    wet: 0, environment: 0.8, polish: 0.3, drumming: 0.55, lamps: 0.7,
-    grade: { gain: [1.03, 1, 0.95], lift: [0.001, 0.001, 0.002], saturation: 1.02, contrast: 1.08 },
+    fill: { sky: '#cfd9e6', ground: '#a89a88', power: 1.0 },
+    air: { density: 0.003, ambient: [0.24, 0.25, 0.27], sun: 0.5, far: '#8f989e', farDensity: 0.003 },
+    wet: 0, environment: 0.8, polish: 0.34, drumming: 0.3, lamps: 0.7,
+    grade: { gain: [1.03, 1, 0.95], lift: [0.001, 0.001, 0.002], saturation: 1.14, contrast: 1.14 },
   },
   {
     id: 'power_cut', name: 'Power cut',

@@ -20,7 +20,7 @@ const RECIPES: Record<string, Recipe> = {
   laot: { damp: 0.3, dirt: 0.12, weeds: 0, leaves: 0, litter: 0.04, pots: 0.12, bags: 0.03, blossom: 0, cables: 0, washing: 0.3, pails: 0.35 },
   palawan: { damp: 0.35, dirt: 0.06, weeds: 0.25, leaves: 0.35, litter: 0, pots: 0, bags: 0, blossom: 0.05, cables: 0, washing: 0.1, pails: 0.08 },
   megamall: { damp: 0, dirt: 0, weeds: 0, leaves: 0, litter: 0.05, pots: 0.15, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },
-  ali_mall: { damp: 0.25, dirt: 0.2, weeds: 0, leaves: 0, litter: 0.3, pots: 0.15, bags: 0.08, blossom: 0, cables: 0, washing: 0, pails: 0.12 },
+  ali_mall: { damp: 0, dirt: 0, weeds: 0, leaves: 0, litter: 0.3, pots: 0.15, bags: 0.08, blossom: 0, cables: 0, washing: 0, pails: 0.06 },
   glorietta: { damp: 0, dirt: 0, weeds: 0, leaves: 0, litter: 0.05, pots: 0.15, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },
   treetops: { damp: 0.5, dirt: 0.1, weeds: 0.12, leaves: 0.7, litter: 0, pots: 0, bags: 0, blossom: 0.08, cables: 0, washing: 0.03, pails: 0.08 },
   bgc: { damp: 0.1, dirt: 0.05, weeds: 0, leaves: 0.3, litter: 0.08, pots: 0.2, bags: 0, blossom: 0, cables: 0, washing: 0, pails: 0 },

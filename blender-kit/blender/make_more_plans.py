@@ -216,7 +216,7 @@ class Megamall(Mall):
 class MallOfAsia(Mall):
     name, title, floors, roofed = 'mall_of_asia', 'Mall of Asia', 2, False
     ground, kerb = 'bay_paver', 'bay_paver'
-    colors = dict(bay_paver='#b7ac9a', mall_wall='#e3ddd0', shop_glass='#5f8290', steel='#8b9298', gallery='#c9c0b0', rail_glass='#8fb0b8', sign='#d9803a', globe='#3f78b0', bay_water='#2f6f86', planter='#8d8577', bark='#6b5844', leaf='#4c7f3a', canopy='#e8e6df')
+    colors = dict(bay_paver='#b7ac9a', mall_wall='#e3ddd0', shop_glass='#5f8290', steel='#8b9298', gallery='#c9c0b0', rail_glass='#8fb0b8', sign='#d9803a', globe='#3f78b0', bay_water='#2f6f86', planter='#8d8577', bark='#6b5844', leaf='#4c7f3a', canopy='#e8e6df', facade='#d6d4cb', deck='#c9c7c0', bed='#a59c8c', globe_step='#c8c4ba', globe_post='#6a6e74', globe_ring='#9aa0a6', lattice='#2fa3cf', bridge='#c9c7c0', bridge_side='#5fb3d8', bridge_roof='#e6e6e2', bridge_post='#2fa3cf')
     footprint = dict(seawall_block=[2.4, 1.1, 0.8], planter_box=[2.2, 1.1, 1.0], food_stall=[2.2, 1.3, 1.4], stone_bench=[2.4, 1.0, 0.8], cafe_set=[1.4, 1.0, 1.4], parasol=[2.2, 2.4, 2.2], balloon_cart=[1.0, 1.8, 0.8], ice_box=[1.1, 1.0, 0.7],
                      light_garland=[6.0, 0.5, 0.2], palm_pot=[1.2, 2.6, 1.2])
     vehicle_size = dict(jeepney=[2.0, 2.6, 6.0], food_truck=[2.1, 2.8, 5.4])
@@ -257,31 +257,87 @@ class MallOfAsia(Mall):
         for k in range(int(w // 1.6)):
             b.put('dome', 'planter', b.rng.uniform(-w + 1, w - 1), -1.9, b.rng.uniform(-2.6, -0.6), b.rng.uniform(0.6, 0.95), 0.9, 1, solid=None)
 
+    def start(s, b, name):
+        """Date palms and shade trees in beds down the middle of the walks."""
+        super().start(b, name)
+        if name in ('straight-a', 'straight-b', 'crossing-a', 'crossing-b'):
+            for x, z in ((3.1, -3.6), (-3.1, 3.6)) if name[0] == 's' else ((3.9, -3.9), (-3.9, 3.9)):
+                b.box('bed', x - 1.0, x + 1.0, 0, 0.55, z - 1.8, z + 1.8) if name[0] == 's' else b.box('bed', x - 1.1, x + 1.1, 0, 0.55, z - 1.1, z + 1.1)
+                if name in ('straight-a', 'crossing-b'):
+                    b.tree(x, z, 5.6, palm=True)
+                else:
+                    b.tree(x, z, 5.2, 1.6)
+
+    @staticmethod
+    def bow(x):
+        """How far forward the great front stands."""
+        return -12.2 - 3.1 * (x / 32) ** 2
+
     def landmark(s, b):
+        """The forecourt: the long curved front with its deck, the globe on its steps, the blue tower, the footbridge."""
         b.box(s.ground, -32, 32, -0.12, 0, -16, 16)
-        cx = 2.0
+        gates, ends = ((-24.2, -7.8), (13.8, 18.2)), (-24.2, 20.4)
+        cuts = sorted({round(-32 + 1.6 * i, 2) for i in range(41)} | {g for p in gates for g in p} | set(ends))
+        for x0, x1 in zip(cuts, cuts[1:]):
+            q = (x0 + x1) / 2
+            z = s.bow(q)
+            b.box('facade', x0, x1, 9.0, 16.0, -16, z)
+            if ends[0] < q < ends[1] and not any(g[0] < q < g[1] for g in gates):
+                b.box('facade', x0, x1, 0, 9.0, -16, z)
+        b.box('deck', -22, 18.2, 4.05, 4.5, -16, -9.4)              # its canopy is a terrace that joins the galleries
+        b.box('rail_glass', -22, 18.2, 4.5, 5.55, -9.5, -9.44, solid='glass')
+        for x in (-20, -12, -4, 4, 12, 17):
+            b.hook(x, 8.8, s.bow(x) + 0.5)
+            b.hook(x, 15.4, s.bow(x) + 0.5)
+        for x in (-5.5, 11.5):
+            b.perch(x, 4.5, -10.4)
+            b.perch(x, 16.0, -14.5)
+        cx, cz = 2.0, 2.0
         for r, h in ((8.4, 0.35), (7.2, 0.7), (6.0, 1.05)):     # steps up to it
-            b.post('planter', cx, 0, r, 0, h, n=16)
-        b.post('steel', cx, 0, 1.2, 1.05, 3.2, 0.9, solid='metal')
-        y, r = 8.0, 5.0
-        b.put('leaves', 'globe', cx, y, 0, r, r, r, solid=None)
+            b.post('globe_step', cx, cz, r, 0, h, n=16)
+        y, r = 9.6, 6.0
+        b.post('globe_post', cx, cz, 1.5, 1.05, y - r + 0.5, 1.2, solid='metal')
+        b.put('leaves', 'globe', cx, y, cz, r, r, r, solid=None)
         for k in range(-3, 4):                                  # what stops you: a stack of discs
-            q = math.sqrt(max(0.1, r * r - (k * 1.35) ** 2))
-            b.d['solids'].append(dict(round=True, x=cx, y=y + k * 1.35, z=0, hx=q, hy=0.67, hz=q, yaw=0., rx=0., rz=0., surface='metal'))
-        ring(b, 'steel', cx, 0, 5.4, 6.3, y - 0.15, y + 0.15, 16, 'metal')
+            h = r * 0.27
+            q = math.sqrt(max(0.1, r * r - (k * h) ** 2))
+            b.d['solids'].append(dict(round=True, x=cx, y=y + k * h, z=cz, hx=q, hy=h / 2, hz=q, yaw=0., rx=0., rz=0., surface='metal'))
+        ring(b, 'globe_ring', cx, cz, 6.4, 7.4, y - 0.15, y + 0.15, 16, 'metal')
         for i in range(6):
             a = i / 6 * 2 * PI
-            b.hook(cx + math.sin(a) * 6.5, y - 0.2, math.cos(a) * 6.5)
-        b.perch(cx + 5.85, y + 0.15, 0)
-        b.perch(cx - 5.85, y + 0.15, 0)
-        for r in ((-32, -24.2, -16, 16, 'E'), (20.4, 32, -16, 16, 'W')):
-            s.fill(b, r)
-        for x, z in ((-7, -12), (11, -12), (-7, 12), (11, 12)):
-            b.tree(x, z, 6.5, palm=True)
-            b.prop('planter_box', x * 0.8, z * 0.75, 0, True)
-        for x, z in ((-12.8, -4.6), (-18.6, -5.4), (13.4, 4.8), (18.3, -6.0), (18.3, 6.6)):
+            b.hook(cx + math.sin(a) * 7.6, y - 0.2, cz + math.cos(a) * 7.6)
+        b.perch(cx + 6.9, y + 0.15, cz)
+        b.perch(cx - 6.9, y + 0.15, cz)
+        b.cut = (s.storey, -16.0, -9.4)
+        for q in ((-32, -24.2, -16, 16, 'E'), (20.4, 32, -16, 16, 'W')):
+            s.fill(b, q)
+        tx, tz = 26.4, 5.6                                       # the open blue tower over the east row
+        for i in range(10):
+            a = i / 10 * 2 * PI
+            b.post('lattice', tx + math.sin(a) * 4.6, tz + math.cos(a) * 4.6, 0.24, 9.0, 21.0, solid='metal')
+        for h in (12.0, 15.0, 18.0, 21.0):
+            ring(b, 'lattice', tx, tz, 4.3, 4.9, h - 0.55, h, 10, 'metal')
+        for q in ((21.4, 14.6, 5.6), (21.4, 17.6, 5.6)):
+            b.hook(*q)
+        b.box('bridge', -22, 18.2, 4.2, 4.5, 12.4, 14.8)          # the covered footbridge from gallery to gallery
+        for x0, x1 in ((-10, -7.8), (13.8, 18.2)):
+            b.box('bridge', x0, x1, 4.2, 4.5, 14.8, 16)
+        b.box('bridge_side', -22, 18.2, 4.5, 5.6, 12.4, 12.48, solid='glass')
+        for x0, x1 in ((-22, -10), (-7.8, 13.8)):
+            b.box('bridge_side', x0, x1, 4.5, 5.6, 14.72, 14.8, solid='glass')
+        b.box('bridge_roof', -22, 18.2, 7.3, 7.5, 12.2, 15.0, solid='metal')
+        for x in (-6.0, 2.0, 10.0):
+            for z in (12.65, 14.55):
+                b.post('bridge_post', x, z, 0.22, 0, 7.3, solid='metal')
+        for x in (-16, -2, 6, 14):
+            b.hook(x, 7.2, 12.0)
+            b.perch(x, 4.5, 13.6)
+        for x, z, h in ((-5.2, -7.7, 6.0), (9.6, -7.7, 6.4), (-8.6, 8.6, 6.2), (-10.0, -2.4, 5.6), (12.4, 9.0, 5.8)):
+            b.box('bed', x - 1.1, x + 1.1, 0, 0.55, z - 1.1, z + 1.1)
+            b.tree(x, z, h, palm=True)
+        for x, z in ((-12.8, 3.6), (-18.6, -5.4), (18.3, -6.0), (18.3, 6.6)):
             b.prop('stone_bench', x, z, PI / 2 if abs(x) > 16 else 0.3, True)
-        b.car('jeepney', -20.5, 8, 0.05)
+        b.car('jeepney', -20.3, 6.5, 0.05)
 
 
 class Glorietta(Mall):
@@ -329,39 +385,72 @@ class Glorietta(Mall):
 
 class AliMall(Mall):
     name, title, floors, storey = 'ali_mall', 'Ali Mall', 3, 4.0
-    ground, kerb = 'terrazzo_brown', 'terrazzo_brown'
-    colors = dict(terrazzo_brown='#a3866a', mall_wall='#c9b593', shop_glass='#6b7a78', glass_roof='#b9c4ba', steel='#7c7468', gallery='#a8977c', rail_glass='#8a6a4a', sign='#c0502e', ramp='#9a948a', planter='#6e7b5a', tile_orange='#c8743a')
+    ground, kerb = 'porcelain', 'porcelain'
+    colors = dict(porcelain='#ddd4c1', asphalt='#4c4c4e', front='#d6cfca', front_cap='#dedbd4', front_wing='#e8e6e0', terrace='#7f8a98', terrace_wall='#8a4a34', wedge='#e6e3dc', front_post='#8b9298', stage='#b9a58c', light_ring='#e8e6e0', pole='#8d8a82', bark='#8a847a', leaf='#4c7f3a',  mall_wall='#c9b593', shop_glass='#6b7a78', glass_roof='#b9c4ba', steel='#7c7468', gallery='#a8977c', rail_glass='#8a6a4a', sign='#c0502e', ramp='#9a948a', planter='#6e7b5a', terrazzo_brown='#a3866a')
     footprint = dict(kiosk=[2.4, 1.2, 1.4], concrete_planter=[2.4, 1.1, 1.0], ticket_booth=[1.6, 1.5, 1.2], concrete_block=[2.4, 1.1, 0.7], phone_booth=[0.9, 2.1, 0.9], arcade_cabinet=[0.8, 1.8, 0.9], record_bin=[1.4, 1.0, 0.7], shoe_rack=[1.6, 1.6, 0.4],
                      neon_sign=[1.8, 0.8, 0.2], wire_tangle=[8.0, 0.8, 0.5])
     vehicle_size = dict(old_sedan=[1.8, 1.4, 4.4], food_cart=[1.6, 1.9, 1.1])
     cars, cover, small = ('old_sedan', 'food_cart'), ('kiosk', 'concrete_planter', 'ticket_booth', 'concrete_block'), ('phone_booth', 'arcade_cabinet', 'record_bin', 'shoe_rack')
-    titles = {'landmark': 'Spiral car ramp round an open core', 'straight-a': 'Arcade of shoe shops', 'straight-b': 'Arcade with a food row', 'corner-a': 'Tiled corner', 'corner-b': 'Corner with a barber', 'tee-a': 'Tee', 'tee-b': 'Tee with a ticket hall', 'crossing-a': 'Crossing', 'crossing-b': 'Crossing with a neon mast',
+    titles = {'landmark': 'The street corner: pale wall, neon, terrace and palms', 'straight-a': 'Arcade of shoe shops', 'straight-b': 'Arcade with a food row', 'corner-a': 'Tiled corner', 'corner-b': 'Corner with a barber', 'tee-a': 'Tee', 'tee-b': 'Tee with a ticket hall', 'crossing-a': 'Crossing', 'crossing-b': 'Crossing with a neon mast',
               'dense-a': 'Passage under the cinema', 'dense-b': 'Repair stalls', 'dense-c': 'Four back corridors', 'plaza': 'Events atrium with the glass picture', 'high': 'Closed footbridge', 'base': 'Car park bay', 'edge': 'Outer shops', 'edge-corner': 'Corner shop'}
 
     def middle(s, b):
-        super().middle(b)
+        """The events atrium: a low round stage under the big skylight, and the glass picture on the wall."""
+        b.post('stage', 0, 0, 3.2, 0, 0.35, n=18)
+        b.post('stage', 0, 0, 2.6, 0.35, 0.6, n=18)
+        for a in range(4):
+            b.hook(math.sin(a * PI / 2) * 2.7, 9.6, math.cos(a * PI / 2) * 2.7)
+        ring(b, 'light_ring', 0, 0, 2.2, 2.7, 9.7, 10.0, 12, 'metal')
         b.box('sign', -7.2, -6.9, 0.8, 6.2, -9.5, -4.5, solid='glass')          # the glass picture: two boxing gloves
 
     def landmark(s, b):
-        s.atrium(b)
-        cx, r0, r1, n = 2.0, 4.4, 8.2, 16
-        r = (r0 + r1) / 2
-        for i in range(int(n * 2.5)):                           # two and a half turns, one floor each
-            a, y = PI + (i + 0.5) / n * 2 * PI, s.storey * (i + 0.5) / n
-            b.put('box', 'ramp', cx + math.sin(a) * r, y - 0.15, math.cos(a) * r, r1 - r0, 0.3, 2 * r1 * math.tan(PI / n), yaw=a + PI / 2, rx=-math.atan2(s.storey / n, 2 * PI * r / n))
-            b.put('box', 'tile_orange', cx + math.sin(a) * (r1 - 0.1), y + 0.4, math.cos(a) * (r1 - 0.1), 0.18, 0.8, 2 * r1 * math.tan(PI / n), yaw=a + PI / 2, rx=-math.atan2(s.storey / n, 2 * PI * r / n))
-        for i in range(8):
-            a = i / 8 * 2 * PI
-            b.post('mall_wall', cx + math.sin(a) * 4.1, math.cos(a) * 4.1, 0.26, 0, s.top + 1.6)
-        for k in (1.55, 2.55):
-            for a in (0.8, 2.4, 4.0, 5.6):
-                b.hook(cx + math.sin(a) * 8.6, s.storey * k, math.cos(a) * 8.6)
-        b.car('old_sedan', -12.2, 12.4, 0.05)
-        b.prop('concrete_planter', cx, 0, 0, True)
-        for x, z in ((-11.8, 4.8), (-18.4, -5.4), (18.3, 6.4)):
-            b.prop('concrete_planter', x, z, PI / 2 if abs(x) > 16 else b.rng.uniform(0, PI), True)
-        for x, z in ((-8.0, 9), (12.2, -9)):
-            b.prop('kiosk', x, z, 0.3, True)
+        """The street corner in front: the tall pale wall with its neon, the white wedge over a terrace, the crossing, palms and wires."""
+        b.box('asphalt', -32, 32, -0.12, 0, -16, 16)
+        gates = ((-24.2, -7.8), (13.8, 18.2))
+        cuts = (-24.2, -7.8, 13.8, 18.2, 20.4)
+        for x0, x1 in zip(cuts, cuts[1:]):
+            if (x0, x1) not in gates:
+                b.box('front', x0, x1, 0, 7.8, -16, -12.4)
+        b.box('front', -24.2, 20.4, 7.8, 17.0, -16, -12.4)
+        b.box('front_cap', -7.8, 13.8, 4.5, 5.1, -12.4, -9.9)        # the canopy over the glass doors
+        b.box('front_wing', -24.2, 20.4, 17.0, 17.4, -16, -9.6)      # the roof that leans out
+        for x in (-20, -12, -2, 8, 17):
+            b.hook(x, 7.4 if x in (-20, -12, 17) else 5.3, -11.9 if x in (-20, -12, 17) else -9.7)
+            b.hook(x, 16.6, -10.2)
+        b.perch(-4.0, 5.1, -10.8)
+        b.perch(10.0, 5.1, -10.8)
+        b.box('terrace', -7.0, 13.0, 0, 1.2, 9.6, 16)               # the other corner: terrace, brick, and the white wedge above
+        for k in range(3):
+            b.box('terrace', -8.2 + 0.4 * k, -7.8 + 0.4 * k, 0, 0.3 * (k + 1), 10.0, 13.2)
+        b.box('terrace_wall', -7.0, 13.0, 1.2, 5.2, 14.4, 16)
+        b.box('wedge', -8.4, 13.4, 5.2, 7.8, 8.6, 16)
+        b.box('rail_glass', -6.9, 12.9, 1.2, 2.25, 9.66, 9.72, solid='glass')
+        for x in (-6.4, 0.0, 6.4, 12.4):
+            b.post('front_post', x, 10.4, 0.2, 1.2, 5.2, solid='metal')
+        for x in (-5, 3, 11):
+            b.hook(x, 5.1, 8.3)
+            b.hook(x, 7.7, 8.3)
+            b.perch(x, 7.8, 11)
+        for r in ((-32, -24.2, -16, 16, 'E'), (20.4, 32, -16, 16, 'W')):
+            for p in strips(r, 8.0, b.rng):
+                s.shop(b, p)
+                s.stand(b, p, p[3] == 16)
+            for k in range(1, s.floors):
+                for q in (-8, 8):
+                    b.hook(-21.8 if r[4] == 'E' else 18.0, k * s.storey - 0.4, q)
+        for x, z in ((-8.8, -8.6), (-1.6, -8.6), (5.8, -8.6), (13.0, -8.6), (-9.4, 7.4), (14.4, 7.6)):
+            b.tree(x, z, 7.4, palm=True)
+        for x, z in ((-6.9, -7.0), (12.0, -7.0)):
+            b.post('pole', x, z, 0.2, 0, 9.0, solid='wood')
+            b.hook(x + 0.5, 8.7, z)
+        b.car('old_sedan', 3.0, -3.0, PI / 2 + 0.04)
+        b.car('old_sedan', -12.6, 2.6, 0.06)
+        b.car('food_cart', 12.0, 6.6, 0.4)
+        for x, z in ((-2.0, 6.6), (6.0, 6.4)):
+            b.prop('concrete_planter', x, z, 0.02, True)
+        b.prop('concrete_block', -18.4, -5.4, 1.5, True)
+        b.prop('concrete_block', 9.0, -3.4, 0.1, True)
+        b.prop('phone_booth', 19.2, -9.6, PI / 2, True)
 
 
 class OceanPark(Mall):
@@ -527,7 +616,7 @@ class BGC(Place):
 class Zoo(Place):
     name, title, wall = 'manila_zoo', 'Manila Zoo', 'rockwork'
     ground, kerb, setback = 'zoo_path', 'zoo_soil', 1.2
-    colors = dict(zoo_path='#a5957c', zoo_soil='#6f5d43', rockwork='#8d8473', mesh_steel='#6f7a70', viewing_glass='#7fa6a4', bamboo='#b79a5c', statue='#77736c', timber='#7a5b3c', thatch='#a08a5a', lagoon='#4f7f72', bark='#5e4b38', leaf='#3f7a35', leaf_dark='#2f5f2c', sign='#3f7a4c', plaster='#d3c6a5')
+    colors = dict(zoo_path='#a5957c', zoo_soil='#6f5d43', rockwork='#8d8473', mesh_steel='#6f7a70', viewing_glass='#7fa6a4', bamboo='#b79a5c', statue='#77736c', canopy='#e6e4de', fork='#8a6a48', crown='#b79a5c', timber='#7a5b3c', thatch='#a08a5a', lagoon='#4f7f72', bark='#5e4b38', leaf='#3f7a35', leaf_dark='#2f5f2c', sign='#3f7a4c', plaster='#d3c6a5')
     footprint = dict(rock=[2.0, 1.3, 1.6], log_bench=[2.4, 1.05, 0.8], concrete_planter=[2.4, 1.1, 1.0], feed_crates=[1.4, 1.4, 1.2], ticket_box=[1.2, 2.0, 1.2], drink_cooler=[1.0, 1.2, 0.8], info_board=[1.6, 1.8, 0.2], glass_terrarium=[1.4, 1.5, 0.6],
                      fern_clump=[1.2, 0.9, 1.2], hanging_vine=[2.0, 3.0, 0.4])
     vehicle_size = dict(tram_cart=[1.6, 2.1, 4.6], food_truck=[2.1, 2.8, 5.4])
@@ -676,15 +765,21 @@ class Zoo(Place):
                 J.append([round(-6.6 + q * 1.5, 2), -0.55, e * 8.2, 0, 0, 5.2, 3, round(q / 9, 3)])
             for q in range(7):
                 J.append([round(-6.2 + q * 0.62 * 1.2, 2), -0.55, e * (4.9 + 0.34 * abs(q - 3)), 0, round(-0.22 * e, 2), 3.0, 4, round(q / 7, 3)])
-        # the way in: a tall front of bamboo over the road, and the elephant beside it
-        for x0, x1 in ((-23.0, -21.6), (-10.4, -9.0)):
-            b.box('bamboo', x0, x1, 0, 8.6, -15.3, -14.1, solid='wood')
-        b.box('bamboo', -21.6, -10.4, 5.4, 8.6, -15.1, -14.3, solid='wood')
+        # the way in: a round white roof with a hole in it, on four columns that fork like trees, a crown of bamboo on top, and the elephant before it
+        ex, ez = -16.0, -10.4
+        for x0, x1, z0, z1 in ((-3.3, 3.3, -5.2, -2.0), (-3.3, 3.3, 2.0, 5.2), (-5.2, -2.0, -2.0, 2.0), (2.0, 5.2, -2.0, 2.0)):
+            b.box('canopy', ex + x0, ex + x1, 5.5, 5.95, ez + z0, ez + z1)
+        for x in (-1, 1):
+            for z in (-1, 1):
+                b.post('fork', ex + x * 3.7, ez + z * 2.5, 0.3, 0, 5.5, solid='wood')
+        for k in range(10):
+            t = 2 * PI * (k + 0.5) / 10
+            b.post('crown', ex + math.sin(t) * 3.1, ez + math.cos(t) * 3.1, 0.3, 5.95, 8.4, solid='wood')
         for x in (-19.2, -12.8):
-            b.hook(x, 5.35, -13.95)
-            b.hook(x, 5.35, -15.45)
-        b.box('statue', -13.4, -11.0, 0, 0.9, -11.9, -7.9)
-        b.box('statue', -12.85, -11.55, 0.9, 3.2, -11.3, -8.9)
+            b.hook(x, 5.4, ez + 5.5)
+            b.hook(x, 5.4, ez - 5.3)
+        b.box('statue', -13.6, -11.0, 0, 0.9, 3.6, 7.8)
+        b.box('statue', -12.95, -11.65, 0.9, 3.2, 4.3, 6.7)
         for x0, x1 in ((-9.4, -2.0), (6.0, 13.4)):              # the bridge in two halves
             b.box('timber', x0, x1, -0.1, 0.1, -1.4, 1.4, solid='wood')
             for z in (-1.35, 1.35):

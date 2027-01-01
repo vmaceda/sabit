@@ -4,7 +4,7 @@ Paste everything below the line into a new conversation opened in the `sabit` fo
 
 ---
 
-Build the SABIT stage **Ali Mall**: the oldest mall in the country in 1970s brown and orange, wound around a spiral car ramp.
+Build the SABIT stage **Ali Mall**: the oldest mall in the country, done over in white and cream, with its street corner in front: pale wall, neon, palms and wires.
 
 Read these first, in this order, and tell me in five lines what you understood:
 
@@ -19,12 +19,11 @@ Then make the branch `gemini/ali_mall` from `origin/main`.
 
 ## Art direction
 
-- The spiral ramp is the landmark: two and a half turns round an open core, with a tiled outer wall. Players run up it, swing across the core and drop down it. Each turn must meet its gallery without a step.
-- Build the seventies, forty years later: brown terrazzo, orange tiles, walnut panels, rounded corners, low ceilings with round lamps, and cheap repairs from every decade since.
-- Signs are painted glass and neon. In the power cut only red exit lamps, a few torches left on the floor and the flicker of one neon sign are lit.
+- The street corner is the landmark: a tall pale wall with a round window, a slot and a long arc edged in neon, a roof that leans out with blue light under it, and across the street a white wedge over a brick terrace. Zebra crossings, royal palms, a tangle of wires.
+- Inside it is the mall of today: cream porcelain, white floors with glass rails, white ceilings with a long skylight, brick at the foot of the walls.
 - The glass picture in `plaza` is a leaded window 5 m wide, showing red boxing gloves on a hook. Light behind it throws colour on the floor.
 - Shops: shoe repair, barber, records, uniforms, keys, noodles, pawn counter. All names invented.
-- Aim: Looking down the core of the ramp you should see three turns, wet tyre marks and a lamp swinging at the bottom.
+- Aim: From the terrace you should see the whole lit front across the wet crossing.
 - Avoid: No boxer, no portrait, no real name on a sign. The glass picture shows only a pair of boxing gloves. No real shop, film or band names.
 
 ## Steps
@@ -33,7 +32,7 @@ Then make the branch `gemini/ali_mall` from `origin/main`.
 
 ### 1. Textures
 
-Write `blender-kit/blender/generate_ali_mall_textures.py` in the style of `generate_intramuros_textures.py`, using the helpers in `generate_textures.py` (`spectral`, `worley`, `erosion`, `ramp`, `save`). Make `terrazzo_brown`, `tile_orange`, `ramp_concrete`, `wood_veneer` from the `textures` list in the brief: 2048 x 2048, with the tile size, relief, colours and roughness given there. Let one height field drive colour and roughness too.
+Write `blender-kit/blender/generate_ali_mall_textures.py` in the style of `generate_intramuros_textures.py`, using the helpers in `generate_textures.py` (`spectral`, `worley`, `erosion`, `ramp`, `save`). Make `porcelain`, `facade_panel`, `vigan_brick`, `ramp_concrete` from the `textures` list in the brief: 2048 x 2048, with the tile size, relief, colours and roughness given there. Let one height field drive colour and roughness too.
 
 For each set also make `blender-kit/textures/boards/<name>_board.jpg`: the texture repeated 3 x 3, a lit render on a slab, and the separate maps, labelled.
 
