@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
+import type { Stuff } from '../weapons/Cover';
 import type { SurfaceKind } from './EventBus';
 
 /** Collision memberships. */
@@ -18,9 +19,9 @@ export const groups = (member: number, filter: number): number => ((member << 16
 export const SOLID = Layer.STATIC | Layer.PROP;
 
 export type ColliderTag =
-  | { type: 'static'; surface: SurfaceKind }
+  | { type: 'static'; surface: SurfaceKind; stuff?: Stuff }
   | { type: 'prop'; surface: SurfaceKind; propId: number }
-  | { type: 'vehicle'; surface: SurfaceKind; vehicleId: number }
+  | { type: 'vehicle'; surface: SurfaceKind; stuff?: Stuff; vehicleId: number }
   | { type: 'bot'; botId: number; head: boolean }
   | { type: 'player' };
 
@@ -36,6 +37,7 @@ const DEFAULT_TAG: ColliderTag = { type: 'static', surface: 'concrete' };
 
 /** Something of the map that does not move, as it was put there. */
 export interface StaticBox {
+  stuff?: Stuff;
   collider: RAPIER.Collider;
   center: Vector3;
   half: Vector3;
@@ -102,6 +104,27 @@ export class Physics {
     this.tags.set(c.handle, { type: 'static', surface });
     this.statics.set(c.handle, { collider: c, center: new Vector3(x, y, z), half: new Vector3(radius, height / 2, radius), rotation: { x: 0, y: 0, z: 0, w: 1 }, surface, round: true });
     return c;
+  }
+
+  /** Says what a wall is made of, where its surface does not. */
+  mark(c: RAPIER.Collider, stuff: Stuff | undefined): RAPIER.Collider {
+    const tag = this.tags.get(c.handle);
+    const box = this.statics.get(c.handle);
+    if (stuff && tag?.type === 'static') tag.stuff = stuff;
+    if (stuff && box) box.stuff = stuff;
+    return c;
+  }
+
+  /** Where a ray that entered a shape comes out again, or null if that is further than `reach`. */
+  exit(handle: number, entry: Vector3, dir: Vector3, reach: number): { point: Vector3; normal: Vector3; depth: number } | null {
+    const c = this.world.getCollider(handle);
+    if (!c) return null;
+    // Looking back from the far side. Every shape in the map is convex.
+    const from = entry.clone().addScaledVector(dir, reach);
+    const hit = c.castRayAndGetNormal(new RAPIER.Ray(from, { x: -dir.x, y: -dir.y, z: -dir.z }), reach + 0.05, true);
+    if (!hit || hit.timeOfImpact <= 0) return null;
+    const depth = Math.max(0, reach - hit.timeOfImpact);
+    return { point: entry.clone().addScaledVector(dir, depth), normal: new Vector3(hit.normal.x, hit.normal.y, hit.normal.z), depth };
   }
 
   /** Takes the whole map away: ground, props and vehicles. */

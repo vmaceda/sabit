@@ -1,3 +1,4 @@
+import { type Stuff, propStuff } from '../../weapons/Cover.ts';
 import type { SurfaceKind } from '../../core/EventBus';
 import type { Look } from '../Look.ts';
 import { type Layout, type ModuleSpec, type Sides, type Socket, centre } from './Grid.ts';
@@ -117,7 +118,8 @@ const RAIL = 0.5;
 /** The slope of an escalator, among the solids of a mall. */
 const escalator = (surface: string, hx: number, hz: number, rx: number): boolean => surface === 'metal' && Math.abs(hx - 0.7) < 0.01 && hz > 4 && Math.abs(rx) > 0.4 && Math.abs(rx) < 0.6;
 
-function solids(k: Kit, rows: readonly SolidRow[], at: { x: number; y: number; z: number; yaw: number } = { x: 0, y: 0, z: 0, yaw: 0 }): void {
+function solids(k: Kit, rows: readonly SolidRow[], at: { x: number; y: number; z: number; yaw: number } = { x: 0, y: 0, z: 0, yaw: 0 }, stuff?: Stuff): void {
+  const first = k.solids.length;
   const c = Math.cos(at.yaw);
   const s = Math.sin(at.yaw);
   for (const [surface, round, x, y, z, hx, hy, hz, yaw, rx, rz] of rows) {
@@ -133,6 +135,7 @@ function solids(k: Kit, rows: readonly SolidRow[], at: { x: number; y: number; z
       }
     }
   }
+  if (stuff) for (const s of k.solids.slice(first)) s.stuff = stuff;
 }
 
 /** The parts of a block without a floor, as few upright boxes as it takes. */
@@ -201,7 +204,7 @@ function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
       else if (p.does === 'breaks') k.prop(id, x, y, z, yaw, false);
       else {
         k.model(id, x, y, z, yaw);
-        solids(k, p.solids, { x, y, z, yaw });
+        solids(k, p.solids, { x, y, z, yaw }, propStuff(id));
       }
       if (p.does === 'light') k.light(x, y + p.size[1] - 0.35, z, '#ffb868', 24, 11);
     }
@@ -253,7 +256,7 @@ function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
   for (const s of stacks) {
     if (dry.includes(s)) continue;
     k.model(s.kind, s.x, s.y, s.z, s.yaw);
-    solids(k, (data.props[s.kind] as StageData['props'][string]).solids, s);
+    solids(k, (data.props[s.kind] as StageData['props'][string]).solids, s, propStuff(s.kind));
   }
 }
 

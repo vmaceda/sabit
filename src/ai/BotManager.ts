@@ -8,7 +8,7 @@ import type { Death } from '../fx/Gore';
 import type { PlayerController } from '../player/PlayerController';
 import { PLAYER } from '../game/Match';
 import type { Projectiles } from '../weapons/Projectiles';
-import type { WeaponId } from '../weapons/WeaponDefs';
+import { WEAPONS, type WeaponId } from '../weapons/WeaponDefs';
 import type { CoverSpot, District } from '../world/ManilaDistrictBuilder';
 import { TUMBLE_TIME, type Tumble } from './BotGait';
 import { BotModel, RagdollPool, type TeamLook, badgeMaterial } from './BotModel';
@@ -714,7 +714,7 @@ export class BotManager {
     const dir = jitterDirection(target.clone().sub(origin).normalize(), spread);
     this.projectiles.fire({
       origin, direction: dir, speed, damage: dmg, owner: b.seat, side: b.side, weapon: b.weapon, headMultiplier: 1, falloffStart: 60, falloffPerMetre: 0.05,
-      impulse: b.kind === 'marksman' ? 16 : 6, propDamage: b.kind === 'marksman' ? 90 : 12, penetration: 0,
+      impulse: b.kind === 'marksman' ? 16 : 6, propDamage: b.kind === 'marksman' ? 90 : 12, penetration: 0, punch: WEAPONS[b.weapon].punch,
       color: b.kind === 'marksman' ? '#ff4030' : b.kind === 'raider' ? '#5fe6ff' : '#ff9d3c', width: b.kind === 'marksman' ? 0.05 : 0.026,
     });
     this.fx.muzzle(origin, dir, b.kind === 'marksman' ? 1.8 : 0.8);

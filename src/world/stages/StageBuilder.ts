@@ -60,9 +60,10 @@ export class StageBuilder {
     const { physics, destruction } = this;
     this.table = { ...this.table, ...stageMaterials(this.mats, models?.pictures) };
     for (const s of kit.solids) {
-      if (s.cone) physics.addStaticCone(s.x, s.y, s.z, s.hx, s.hy * 2, s.surface);
-      else if (s.round) physics.addStaticCylinder(s.x, s.y, s.z, s.hx, s.hy * 2, s.surface);
-      else physics.addStaticBox(s, { x: s.hx, y: s.hy, z: s.hz }, s.surface, turn(s));
+      const made = s.cone ? physics.addStaticCone(s.x, s.y, s.z, s.hx, s.hy * 2, s.surface)
+        : s.round ? physics.addStaticCylinder(s.x, s.y, s.z, s.hx, s.hy * 2, s.surface)
+        : physics.addStaticBox(s, { x: s.hx, y: s.hy, z: s.hz }, s.surface, turn(s));
+      physics.mark(made, s.stuff);
     }
     this.bounds(plan.location.limit);
     for (const i of kit.items) this.draw(i);

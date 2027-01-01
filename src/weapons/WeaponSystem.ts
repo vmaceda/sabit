@@ -336,7 +336,7 @@ export class WeaponSystem {
     if (d.id === 'rpg') { this.launch(dir, muzzle); return; }
     this.projectiles.fire({
       origin: player.eyePosition, direction: dir, speed: d.projectileSpeed, damage: d.damage, owner: PLAYER, side: 0, weapon: d.id, headMultiplier: d.headMultiplier,
-      falloffStart: d.falloffStart, falloffPerMetre: d.falloffPerMetre, impulse: d.impulse, propDamage: d.propDamage, penetration: d.penetration,
+      falloffStart: d.falloffStart, falloffPerMetre: d.falloffPerMetre, impulse: d.impulse, propDamage: d.propDamage, penetration: d.penetration, punch: d.punch,
       color: d.tracer, width: d.id === 'summit' ? 0.035 : 0.017, visualFrom: muzzle,
     });
     const power = d.id === 'summit' ? 2.2 : d.id === 'volk' ? 0.8 : 1;

@@ -370,7 +370,7 @@ export class Structures {
         s.center.copy(c);
         s.half.copy(g);
       } else {
-        const made = this.physics.addStaticBox(c, g, s.surface, s.rotation);
+        const made = this.physics.mark(this.physics.addStaticBox(c, g, s.surface, s.rotation), s.stuff);
         this.added.push(made);
         if (i !== undefined) this.owner.set(made.handle, i);
       }
@@ -1031,7 +1031,7 @@ export class Structures {
     }
     this.cut.clear();
     const again = new Map<StaticBox, RAPIER.Collider>();
-    for (const s of this.lost.splice(0)) again.set(s, s.round ? this.physics.addStaticCylinder(s.center.x, s.center.y, s.center.z, s.half.x, s.half.y * 2, s.surface) : this.physics.addStaticBox(s.center, s.half, s.surface, s.rotation));
+    for (const s of this.lost.splice(0)) again.set(s, this.physics.mark(s.round ? this.physics.addStaticCylinder(s.center.x, s.center.y, s.center.z, s.half.x, s.half.y * 2, s.surface) : this.physics.addStaticBox(s.center, s.half, s.surface, s.rotation), s.stuff));
     this.log = [];
     for (const [s, c] of again) {
       const i = this.owner.get(s.collider.handle);

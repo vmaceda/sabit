@@ -1,3 +1,4 @@
+import type { Stuff } from '../../weapons/Cover';
 import { shuffle } from './Grid.ts';
 import type { SurfaceKind } from '../../core/EventBus';
 
@@ -21,6 +22,8 @@ export interface Item {
 }
 
 export interface Solid {
+  /** What it is made of, where `surface` does not say it. */
+  stuff?: Stuff;
   round: boolean;
   /** Round, and running to a point at the top: thatch. */
   cone?: boolean;

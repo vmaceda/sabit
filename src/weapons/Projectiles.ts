@@ -4,10 +4,13 @@ import {
 import { Layer, type Physics, type RayHit, SOLID } from '../core/Physics';
 import type { DestructionSystem } from '../world/DestructionSystem';
 import type { Effects } from '../fx/Effects';
+import { bite, stuffOf, toll } from './Cover';
 import type { WeaponId } from './WeaponDefs';
 import type { Bullet, Tape } from '../game/Tape';
 
 const MAX = 160;
+/** Nothing gets through more than this many metres of anything. */
+const REACH = 12;
 
 export interface ShotSpec {
   origin: Vector3;
@@ -24,7 +27,10 @@ export interface ShotSpec {
   falloffPerMetre: number;
   impulse: number;
   propDamage: number;
+  /** Bodies it may pass through. */
   penetration: number;
+  /** How much cover it goes through. See Cover.ts. */
+  punch: number;
   color: string;
   width: number;
   /** Where the tracer should appear to start (the muzzle), if not the true origin. */
@@ -36,6 +42,10 @@ interface Shot extends ShotSpec {
   vel: Vector3;
   travelled: number;
   ignore: Set<number>;
+  /** What is left of its punch. */
+  left: number;
+  /** Props (from 0) and vehicles (below 0) it has been through: they are hit once, however many shapes they have. */
+  met: Set<number>;
   throughCover: boolean;
   offset: Vector3;
   whizzed: boolean;
@@ -118,7 +128,7 @@ export class Projectiles {
     if (this.shots.length >= MAX) this.shots.shift();
     const rgb = new Color(s.color);
     this.shots.push({
-      ...s, pos: s.origin.clone(), vel: s.direction.clone().multiplyScalar(s.speed), travelled: 0, ignore: new Set(), throughCover: false,
+      ...s, pos: s.origin.clone(), vel: s.direction.clone().multiplyScalar(s.speed), travelled: 0, ignore: new Set(), left: s.punch, met: new Set(), throughCover: false,
       offset: s.visualFrom ? s.visualFrom.clone().sub(s.origin) : new Vector3(), whizzed: false, rgb, taped: this.tape?.bullet(s.owner, s.visualFrom ?? s.origin, rgb, s.width) ?? null,
     });
   }
@@ -149,7 +159,7 @@ export class Projectiles {
           this.onWhiz?.(s.pos.clone().addScaledVector(dir, along));
         }
       }
-      for (let guard = 0; guard < 6 && remaining > 0; guard++) {
+      for (let guard = 0; guard < 12 && remaining > 0; guard++) {
         const hit = this.physics.raycast(s.pos, dir, remaining, mask, s.ignore);
         if (!hit) {
           s.pos.addScaledVector(dir, remaining);
@@ -201,7 +211,7 @@ export class Projectiles {
   /** Returns true if the round carries on. */
   private resolve(s: Shot, hit: RayHit, dir: Vector3): boolean {
     const drop = Math.max(0, s.travelled - s.falloffStart) * s.falloffPerMetre;
-    const damage = Math.max(s.damage * 0.35, s.damage - drop);
+    const damage = Math.max(s.damage * 0.35, s.damage - drop) * bite(s.left, s.punch);
     const info: ShotHit = { shot: s, hit, damage, throughCover: s.throughCover };
     switch (hit.tag.type) {
       case 'bot':
@@ -218,31 +228,46 @@ export class Projectiles {
         this.onPlayerHit?.(info);
         return false;
       case 'prop': {
+        if (s.met.has(hit.tag.propId)) return this.through(s, hit, dir);
+        s.met.add(hit.tag.propId);
         const broke = this.destruction.damage(hit.tag.propId, s.propDamage, dir.clone().multiplyScalar(s.impulse), hit.point, s.owner);
         this.fx.impact(hit.point, hit.normal, hit.tag.surface, broke ? 1.4 : 1, hit.handle);
         const vehicle = this.destruction.props[hit.tag.propId]?.vehicle;
         if (vehicle !== undefined) this.onVehicleHit?.(info, vehicle, damage);
         this.onSurface?.(info);
-        // Glass never stops a round; anything else needs penetration to spare.
-        if (hit.tag.surface === 'glass' && broke) { s.throughCover = true; return true; }
-        if (s.penetration > 0) {
-          s.penetration--;
-          s.damage *= 0.93;
-          s.throughCover = true;
-          return true;
-        }
-        return false;
+        // What flies to pieces does not hold a round back for long.
+        return this.through(s, hit, dir, broke ? 0.35 : 1);
       }
       case 'vehicle':
+        if (s.met.has(-1 - hit.tag.vehicleId)) return this.through(s, hit, dir);
+        s.met.add(-1 - hit.tag.vehicleId);
         this.fx.impact(hit.point, hit.normal, 'metal', s.weapon === 'summit' ? 2 : 1, hit.handle);
         this.onVehicleHit?.(info, hit.tag.vehicleId, damage);
         this.onSurface?.(info);
-        return false;
+        return this.through(s, hit, dir);
       default:
         if (this.special?.(hit, dir, damage)) return false;
+        // Walls overlap: coming out of one inside the next leaves no mark.
+        if (hit.normal.lengthSq() < 0.5) return this.through(s, hit, dir);
         this.fx.impact(hit.point, hit.normal, hit.tag.surface, s.weapon === 'summit' ? 2 : 1, hit.handle);
         this.onSurface?.(info);
-        return false;
+        return this.through(s, hit, dir);
     }
+  }
+
+  /** Whether a round comes out on the far side of what it hit. What it is made of and how thick it is there decide, and both cost it damage. */
+  private through(s: Shot, hit: RayHit, dir: Vector3, share = 1): boolean {
+    const { tag } = hit;
+    if (s.left <= 0 || tag.type === 'bot' || tag.type === 'player') return false;
+    const out = this.physics.exit(hit.handle, hit.point, dir, REACH);
+    if (!out) return false;
+    const stuff = stuffOf(tag);
+    const cost = toll(stuff, out.depth) * share;
+    if (cost >= s.left) { s.left = 0; return false; }
+    s.left -= cost;
+    // A pane is no cover.
+    if (stuff !== 'glass') s.throughCover = true;
+    this.fx.impact(out.point, out.normal, tag.surface, 0.7, hit.handle);
+    return true;
   }
 }

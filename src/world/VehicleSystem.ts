@@ -1,3 +1,4 @@
+import { propStuff } from '../weapons/Cover';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Group, type Material, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Physics } from '../core/Physics';
@@ -159,7 +160,7 @@ export class VehicleSystem {
       ...s, remains, id: this.list.length, rules: RULES[s.kind], hp: RULES[s.kind].hp, alive: true, wreck, skin, matrix, inverse: matrix.clone().invert(), burnt: 0, emit: 0, by: PLAYER,
     };
     this.list.push(v);
-    for (const c of s.colliders) this.physics.tags.set(c.handle, { type: 'vehicle', surface: v.rules.surface ?? 'metal', vehicleId: v.id });
+    for (const c of s.colliders) this.physics.tags.set(c.handle, { type: 'vehicle', surface: v.rules.surface ?? 'metal', stuff: v.kind === 'timber_stack' ? 'wood' : propStuff(v.kind), vehicleId: v.id });
     for (const p of s.panels) {
       const prop = this.destruction.props[p];
       if (prop) prop.vehicle = v.id;
