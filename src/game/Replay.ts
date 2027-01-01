@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry, Color, Group, Line, LineBasicMaterial, type PerspectiveCamera, Vector3 } from 'three';
 import { BotModel, type RagdollPool } from '../ai/BotModel';
-import { Layer, type Physics } from '../core/Physics';
+import { Layer, type Physics, SOLID } from '../core/Physics';
 import { clamp, damp, smoothstep } from '../core/math';
 import type { Effects } from '../fx/Effects';
 import type { Projectiles } from '../weapons/Projectiles';
 import type { Rockets } from '../weapons/Rockets';
+import { WeaponModelFactory } from '../weapons/WeaponModelFactory';
 import type { Structures } from '../world/Structures';
 import { type Act, type Cut, type Flight, type Frame } from './Tape';
 import { PLAYER, TEAMS } from './Match';
@@ -26,11 +27,19 @@ export class Replay {
   private readonly ghosts = new Map<BotModel, BotModel>();
   private you: BotModel | null = null;
   private down = false;
+  /** Has the player been seen alive yet? */
+  private up = false;
   private readonly lines: Line[];
   private readonly eye = new Vector3();
   private readonly look = new Vector3();
   private view = '';
+  /** In the wide view a place; around somebody, how far off him. */
   private stand: Vector3 | null = null;
+  private stoodAt = 0;
+  /** Whom the camera goes with, and where he was in the last picture. */
+  private readonly anchor = new Vector3();
+  private side = 1;
+  private clock = 0;
   private turn = 0;
   private readonly flown = new Map<Flight, Vector3>();
 
@@ -55,7 +64,8 @@ export class Replay {
     this.view = '';
     this.turn = 0;
     this.stand = null;
-    this.down = false;
+    this.down = this.up = false;
+    this.clock = 0;
     const { structures, camera } = this.stage;
     if (cut.falls.length) structures.rewind(cut.falls);
     this.acts = [...cut.acts, ...cut.falls.map((f) => ({ t: f.t, run: () => structures.fell(f.building, f.by) }))].sort((a, b) => a.t - b.t);
@@ -68,6 +78,7 @@ export class Replay {
       }
     }
     this.you = new BotModel('raider', teams ? TEAMS[0] : undefined);
+    this.you.giveLauncher();
     this.group.add(this.you.root);
     camera.fov = 58;
     camera.updateProjectionMatrix();
@@ -92,8 +103,13 @@ export class Replay {
     const { cut } = this;
     if (!cut) return false;
     this.jumped = false;
-    this.rate = damp(this.rate, this.pace(cut), 9, dt);
+    this.clock += dt;
+    this.rate = damp(this.rate, this.pace(cut), 11, dt);
+    const was = this.t;
     this.t += dt * this.rate;
+    // However few pictures a second there are, the shot and the hit each get one.
+    const c = this.chased(cut);
+    for (const mark of c ? [c.t0, c.t1] : [cut.play.t]) if (was < mark && this.t > mark) { this.t = mark; break; }
     while (this.acts[0] && this.acts[0].t <= this.t) (this.acts.shift() as Act).run();
     this.pose(cut, dt * this.rate);
     this.fly(cut);
@@ -125,14 +141,16 @@ export class Replay {
     const c = this.chased(cut);
     // A flight takes about as long to watch however short it was.
     if (c && this.t >= c.t0 && this.t < c.t1) return clamp((c.t1 - c.t0) / (play.how === 'rocket' ? 1.7 : 1), 0.03, 0.6);
-    if (rel < -0.4) return 1;
-    return rel < 0.45 ? 0.24 : play.how === 'rocket' ? 0.9 : 0.6;
+    if (this.t < (c ? c.t0 : play.t) - 0.3) return 1;
+    return rel < 0.5 ? 0.22 : play.how === 'rocket' ? 0.8 : 0.5;
   }
 
   // ------------------------------------------------------------------ people
 
   private pose(cut: Cut, dt: number): void {
-    const i = Math.max(1, cut.frames.findIndex((f) => f.t > this.t));
+    const next = cut.frames.findIndex((f) => f.t > this.t);
+    // Past the last picture everybody stays as he is in it.
+    const i = next < 0 ? cut.frames.length : Math.max(1, next);
     const [a, b] = [cut.frames[i - 1], cut.frames[i] ?? cut.frames[i - 1]] as [Frame | undefined, Frame | undefined];
     if (!a || !b) return;
     const k = clamp((this.t - a.t) / Math.max(1e-3, b.t - a.t), 0, 1);
@@ -148,17 +166,26 @@ export class Replay {
     const { you } = this;
     if (!you || this.down) return;
     const me = a.me;
+    you.root.visible = me.alive;
+    // He was down before this began.
+    if (!me.alive && !this.up) return;
+    this.up = true;
     if (!me.alive) {
+      you.root.visible = true;
       // The body is let go where it was hit.
       this.down = true;
       for (const l of this.lines) l.visible = false;
-      const push = cut.play.victim ? new Vector3() : cut.play.where.clone().sub(this.look).setY(0).normalize().multiplyScalar(2);
+      const from = this.middle(cut.play.killer);
+      const push = cut.play.victim || !from ? new Vector3() : cut.play.where.clone().sub(from).setY(0).normalize().multiplyScalar(3);
       ragdolls.spawn(you, me.vel.clone(), push, 'torso', cut.play.how === 'rocket' && !cut.play.victim ? 'pieces' : 'whole', me.at.clone().setY(me.at.y + 1.1));
       you.root.removeFromParent();
       return;
     }
     you.root.position.lerpVectors(me.at, b.me.at, k);
     you.root.rotation.y = me.yaw;
+    const tube = me.weapon === 'rpg';
+    you.shoulder(tube, true);
+    if (!tube) you.weapon.geometry = WeaponModelFactory.botWeapon(me.weapon);
     const [s, c] = [Math.sin(me.yaw), Math.cos(me.yaw)];
     const v = me.vel;
     const reeling = me.lines.some(Boolean);
@@ -205,8 +232,13 @@ export class Replay {
     const { camera } = this.stage;
     const { play } = cut;
     const chase = this.chased(cut);
-    const victim = this.middle(play.victim) ?? play.where;
-    const killer = play.by === PLAYER ? this.you && !this.down ? this.you.root.position.clone().setY(this.you.root.position.y + 1.1) : null : this.middle(play.killer);
+    const you = this.you?.root.visible ? this.you : null;
+    // Once he is down, his parts lie about in the world by themselves.
+    const body = this.down ? this.you?.nodes.torso : null;
+    const mine = play.victim === null && play.by !== PLAYER ? (body?.parent ? body.position.clone().setY(body.position.y + 0.25) : you && !this.down ? you.root.position.clone().setY(you.root.position.y + 1.2) : null) : null;
+    const victim = this.middle(play.victim) ?? mine ?? play.where;
+    const killer = play.by === PLAYER ? you && !this.down ? you.root.position.clone().setY(you.root.position.y + 1.1) : null : this.middle(play.killer);
+    const at = new Vector3();
     let view = 'round';
     const eye = new Vector3();
     const look = new Vector3();
@@ -220,36 +252,63 @@ export class Replay {
       } else look.copy(play.where);
     } else if (chase && this.t >= chase.t0 && this.t < chase.t1) {
       view = 'chase';
-      const at = chase.at(this.t);
+      at.copy(chase.at(this.t));
       const side = new Vector3().crossVectors(chase.dir, UP).normalize();
-      const back = play.how === 'rocket' ? 2.6 : 1.9;
-      eye.copy(at).addScaledVector(chase.dir, -back).addScaledVector(side, back * 0.24).setY(at.y + back * 0.2);
+      // Close behind at first, or whoever fired would be in the way.
+      const back = Math.min(play.how === 'rocket' ? 2.6 : 1.9, 0.35 + at.distanceTo(chase.at(chase.t0)));
+      eye.copy(at).addScaledVector(chase.dir, -back).addScaledVector(side, 0.12 + back * 0.2).setY(at.y + 0.08 + back * 0.17);
       look.copy(at).addScaledVector(chase.dir, 6);
-    } else if (killer && chase && this.t < chase.t0) {
+    } else if (killer && killer.distanceTo(victim) > 3 && this.t < (chase ? chase.t0 : play.t - 0.25)) {
       view = 'behind';
-      const to = victim.clone().sub(killer).setY(0).normalize();
-      const side = new Vector3().crossVectors(to, UP).normalize();
-      eye.copy(this.clear(killer.clone().setY(killer.y + 0.5), killer.clone().addScaledVector(to, -2.5).addScaledVector(side, 0.95).setY(killer.y + 0.8)));
-      look.copy(killer).addScaledVector(side, 0.35).lerp(victim, 0.55);
+      at.copy(killer).setY(killer.y + 0.5);
+      const to = victim.clone().sub(killer);
+      // Straight up or down there is no behind.
+      to.setY(clamp(to.y, -1.2 * Math.hypot(to.x, to.z), 1.2 * Math.hypot(to.x, to.z))).normalize();
+      const across = new Vector3().crossVectors(to, UP).normalize();
+      const place = (side: number): Vector3 => killer.clone().addScaledVector(to, -2.6).addScaledVector(across, 0.95 * side).setY(killer.y - to.y * 2.6 + 0.75);
+      if (this.view !== view) {
+        const room = (side: number): number => {
+          const want = place(side);
+          const from = this.clear(at, want);
+          const way = victim.clone().sub(from);
+          const far = way.length();
+          const wall = this.stage.physics.raycast(from, way.divideScalar(far), far - 0.5, Layer.STATIC);
+          return from.distanceTo(at) + (wall ? 0 : 2);
+        };
+        this.side = room(-1) > room(1) + 0.3 ? -1 : 1;
+      }
+      eye.copy(place(this.side));
+      look.copy(killer).addScaledVector(across, 0.55 * this.side).addScaledVector(to, 7).setY(killer.y + 0.35 + to.y * 7);
     }
     if (view === 'round' || (view === 'wide' && !this.stand)) {
       view = 'round';
-      this.turn += dt * 0.28;
+      at.copy(victim);
       look.copy(victim);
-      const from = chase ? chase.dir.clone().negate() : killer && killer.distanceTo(victim) > 1 ? killer.clone().sub(victim).normalize() : new Vector3(0.6, 0, 0.8);
-      const r = play.how === 'rocket' ? 14 : 3.6;
-      if (!this.stand || this.view !== 'round') this.stand = this.around(look, Math.atan2(from.z, from.x), r);
-      const off = this.stand.clone().sub(look).applyAxisAngle(UP, this.turn);
-      eye.copy(this.clear(look, look.clone().add(off)));
+      const pick = (): void => {
+        const from = chase ? chase.dir.clone().negate() : killer && killer.distanceTo(victim) > 1 ? killer.clone().sub(victim).normalize() : new Vector3(0.6, 0, 0.8);
+        this.stand = this.around(look, Math.atan2(from.z, from.x), play.how === 'rocket' ? 14 : 3.6).sub(look);
+        this.turn = 0;
+        this.stoodAt = this.clock;
+      };
+      if (!this.stand || this.view !== 'round') pick();
+      const off = (): Vector3 => (this.stand as Vector3).clone().applyAxisAngle(UP, this.turn);
+      this.turn += dt * 0.28;
+      // He has gone round a corner: look from somewhere else.
+      if (this.clock - this.stoodAt > 0.7 && this.clear(at, at.clone().add(off())).distanceTo(at) < 1.5) { pick(); this.view = ''; }
+      eye.copy(look).add(off());
     }
-    const jump = view !== this.view;
+    const moved = at.clone().sub(this.anchor);
+    const jump = view !== this.view || moved.length() > 5;
     this.view = view;
+    this.anchor.copy(at);
     if (jump) { this.eye.copy(eye); this.look.copy(look); this.jumped = true; } else {
-      const k = 1 - Math.exp(-(view === 'chase' ? 60 : 7) * dt);
+      // The camera goes along with whom it shows; only the rest is eased.
+      if (view === 'behind' || view === 'round') { this.eye.add(moved); this.look.add(moved); }
+      const k = view === 'chase' ? 1 : 1 - Math.exp(-7 * dt);
       this.eye.lerp(eye, k);
       this.look.lerp(look, k);
     }
-    camera.position.copy(this.eye);
+    camera.position.copy(view === 'wide' ? this.eye : this.clear(at, this.eye));
     camera.up.copy(UP);
     camera.lookAt(this.look);
     camera.updateMatrixWorld();
@@ -264,8 +323,9 @@ export class Replay {
   private clear(look: Vector3, want: Vector3): Vector3 {
     const way = want.clone().sub(look);
     const d = way.length();
-    const hit = this.stage.physics.raycast(look, way.divideScalar(d), d + 0.3, Layer.STATIC);
-    return hit ? look.clone().addScaledVector(way, Math.max(0.4, hit.distance - 0.3)) : want;
+    if (d < 1e-3) return want;
+    const hit = this.stage.physics.raycast(look, way.divideScalar(d), d + 0.3, SOLID);
+    return hit ? look.clone().addScaledVector(way, Math.min(d, Math.max(0.25, hit.distance - 0.3))) : want;
   }
 
   /** The place around somebody, at `r`, with the most room, preferably from where the shot came. */

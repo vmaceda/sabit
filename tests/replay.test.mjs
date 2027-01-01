@@ -84,3 +84,24 @@ test('spectacular beats plain', () => {
   assert.ok(of({ how: 'fall' }) > of({ how: 'rocket' }) && of({ how: 'rocket' }) > of({ headshot: true, distance: 60 }) - 1);
   assert.ok(of({ airborne: true }) > of({}) && of({ streak: 2 }) > of({ streak: 1 }));
 });
+
+test('a cut starts only once the one it is about is back in the match', () => {
+  const t = fresh();
+  const killer = {};
+  const film = (seconds, cast, mine = me) => { for (let i = 0; i < seconds * 60; i++) { t.tick(1 / 60); if (t.due) t.shoot({ cast, me: mine }); } };
+  film(5, new Map());
+  const came = t.t;
+  film(1.2, new Map([[killer, {}]]));
+  t.note(play({ killer, victim: killer }));
+  film(2, new Map([[killer, {}]]));
+  assert.ok(Math.abs(t.cut(t.last).from - came) < 0.06);
+
+  // The player: down until a second ago, then back somewhere else.
+  film(4, new Map(), { ...me, alive: false });
+  const back = t.t;
+  film(1, new Map(), { ...me, at: new Vector3(40, 0, 0) });
+  t.note(play({ by: -1, victim: killer }));
+  t.last.victim = null;
+  film(2, new Map(), { ...me, at: new Vector3(40, 0, 0) });
+  assert.ok(Math.abs(t.cut(t.last).from - back) < 0.06);
+});

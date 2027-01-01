@@ -124,6 +124,8 @@ export class Game {
   private closing = '';
   private crushing = false;
   private skipped = false;
+  /** Whether a pad's A was down already. */
+  private held = true;
   private shownAt = 0;
   private firedAt = -9;
   private lastFeat = -9;
@@ -562,7 +564,8 @@ export class Game {
   /** Somebody went down: is it worth showing again? */
   private remember(k: { by: number; victim: number | null; model: BotModel | null; where: Vector3; weapon: KillInfo['weapon']; headshot: boolean; fall?: boolean; text?: string }): void {
     const { tape, player } = this;
-    if (k.by === k.victim || !tape.on) return;
+    // What happens after the last kill is not the last kill.
+    if (k.by === k.victim || !tape.on || this.match?.over) return;
     const mine = k.by === PLAYER;
     const killer = mine ? null : this.bots.modelOf(k.by);
     const from = mine ? player.position : killer?.root.position ?? k.where;
@@ -592,6 +595,7 @@ export class Game {
     this.closing = title;
     this.state = 'replay';
     this.skipped = false;
+    this.held = true;
     this.shownAt = performance.now();
     this.player.protect = Infinity;
     this.focus.stop();
@@ -615,11 +619,13 @@ export class Game {
 
   private playBack(dt: number, sim: number): void {
     const { replay, engine } = this;
-    const pad = navigator.getGamepads?.().some((p) => p?.buttons[0]?.pressed);
+    const down = !!navigator.getGamepads?.().some((p) => p?.buttons[0]?.pressed);
+    const pad = down && !this.held;
+    this.held = down;
     const on = replay.update(dt);
     this.bots.render(sim, 1);
     if (replay.jumped) engine.cut();
-    if (on && !this.skipped && !(pad && performance.now() - this.shownAt > 700)) return;
+    if (on && !this.skipped && !(pad && performance.now() - this.shownAt > 1000)) return;
     replay.stop();
     this.card.hidden = true;
     this.pickups.group.visible = true;
@@ -1721,7 +1727,7 @@ export class Game {
       if (this.state === 'playing') e.preventDefault();
     });
     // Whoever was still shooting when the match ended does not mean to skip it.
-    const skip = (): void => { if (this.state === 'replay' && performance.now() - this.shownAt > 700) this.skipped = true; };
+    const skip = (e: Event): void => { if (this.state === 'replay' && !(e as KeyboardEvent).repeat && performance.now() - this.shownAt > 1000) this.skipped = true; };
     addEventListener('keydown', skip);
     addEventListener('pointerdown', skip);
     addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); hud.showFps = !hud.showFps; } });

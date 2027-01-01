@@ -1,6 +1,7 @@
 import { type BufferGeometry, Color, Vector3 } from 'three';
 import type { BotModel } from '../ai/BotModel';
 import type { WeaponId } from '../weapons/WeaponDefs';
+import { PLAYER } from './Match';
 
 /** Seconds that are kept, and pictures a second. */
 const KEEP = 10;
@@ -37,7 +38,7 @@ export function rate(k: { how: Play['how']; headshot: boolean; distance: number;
 }
 
 /** Seconds before and after a play that belong to it. */
-export const SPAN: Record<Play['how'], [number, number]> = { shot: [2.6, 1.2], rocket: [3.4, 1.6], other: [2.4, 1.3], fall: [3.2, 4.4] };
+export const SPAN: Record<Play['how'], [number, number]> = { shot: [2, 1.3], rocket: [2.8, 1.6], other: [2, 1.3], fall: [3.2, 4.4] };
 
 /** Remembers the last seconds of a match, and the best thing that happened in it. */
 export class Tape {
@@ -130,11 +131,27 @@ export class Tape {
     this.waiting.push(this.last);
   }
 
+  /** From when on those in a play were there without a break: nobody is shown before he came back into the match. */
+  private since(play: Play): number {
+    const me = play.by === PLAYER || (!play.victim && play.how !== 'fall');
+    let next: Frame | null = null;
+    for (let i = this.frames.length - 1; i >= 0; i--) {
+      const f = this.frames[i] as Frame;
+      if (f.t > play.t) continue;
+      const gone = (play.killer && !f.cast.has(play.killer)) || (play.victim && !f.cast.has(play.victim));
+      // At the very moment of the kill he may be down already.
+      const away = me && ((!f.me.alive && f.t < play.t - 0.1) || (next && f.me.at.distanceTo(next.me.at) > 5));
+      if (gone || away) return next?.t ?? 0;
+      next = f;
+    }
+    return 0;
+  }
+
   /** The seconds around a play, as far as they are still there. */
   cut(play: Play): Cut {
     const [before, after] = SPAN[play.how];
     const fall = play.how === 'fall' ? this.falls.find((f) => f.t <= play.t + 0.1 && f.t > play.t - 6) : undefined;
-    const from = Math.max((fall ? fall.t : play.t) - (fall ? 1.8 : before), this.frames[0]?.t ?? 0);
+    const from = Math.max((fall ? fall.t : play.t) - (fall ? 1.8 : before), this.frames[0]?.t ?? 0, fall ? 0 : Math.min(this.since(play), play.t - 0.6));
     const to = Math.min(play.t + (fall ? Math.max(1.2, after - (play.t - fall.t)) : after), this.t);
     return {
       play, from, to,
