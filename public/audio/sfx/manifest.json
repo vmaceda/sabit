@@ -831,5 +831,82 @@
   "power_back": [
     "power_back_1.ogg",
     "power_back_2.ogg"
+  ],
+  "tank_burst_large": [
+    "tank_burst_large_1.ogg",
+    "tank_burst_large_2.ogg"
+  ],
+  "tank_burst_small": [
+    "tank_burst_small_1.ogg",
+    "tank_burst_small_2.ogg",
+    "tank_burst_small_3.ogg"
+  ],
+  "tank_leak": [
+    "tank_leak_1.ogg",
+    "tank_leak_2.ogg",
+    "tank_leak_3.ogg",
+    "tank_leak_4.ogg"
+  ],
+  "water_drip": [
+    "water_drip_1.ogg",
+    "water_drip_2.ogg",
+    "water_drip_3.ogg",
+    "water_drip_4.ogg",
+    "water_drip_5.ogg",
+    "water_drip_6.ogg"
+  ],
+  "shark_snap": [
+    "shark_snap_1.ogg",
+    "shark_snap_2.ogg",
+    "shark_snap_3.ogg"
+  ],
+  "shark_bite": [
+    "shark_bite_1.ogg",
+    "shark_bite_2.ogg",
+    "shark_bite_3.ogg"
+  ],
+  "animal_tiger": [
+    "animal_tiger_1.ogg",
+    "animal_tiger_2.ogg",
+    "animal_tiger_3.ogg"
+  ],
+  "animal_lion": [
+    "animal_lion_1.ogg",
+    "animal_lion_2.ogg",
+    "animal_lion_3.ogg"
+  ],
+  "animal_zebra": [
+    "animal_zebra_1.ogg",
+    "animal_zebra_2.ogg",
+    "animal_zebra_3.ogg"
+  ],
+  "animal_deer": [
+    "animal_deer_1.ogg",
+    "animal_deer_2.ogg",
+    "animal_deer_3.ogg"
+  ],
+  "animal_capybara": [
+    "animal_capybara_1.ogg",
+    "animal_capybara_2.ogg",
+    "animal_capybara_3.ogg"
+  ],
+  "animal_macaque": [
+    "animal_macaque_1.ogg",
+    "animal_macaque_2.ogg",
+    "animal_macaque_3.ogg",
+    "animal_macaque_4.ogg"
+  ],
+  "animal_ostrich": [
+    "animal_ostrich_1.ogg",
+    "animal_ostrich_2.ogg"
+  ],
+  "animal_peacock": [
+    "animal_peacock_1.ogg",
+    "animal_peacock_2.ogg",
+    "animal_peacock_3.ogg"
+  ],
+  "animal_crocodile": [
+    "animal_crocodile_1.ogg",
+    "animal_crocodile_2.ogg"
   ]
 }

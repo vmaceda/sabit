@@ -315,9 +315,20 @@ test('player and enemy taunts use pre-generated audio bank with clean player pla
   assert.match(commSrc, /this\.stopVoiceEl\(\)/, 'interrupting enemy chatter must stop active voice element');
   assert.match(botSrc, /reason:\s*'taunt'/, 'BotManager must emit periodic enemy auto-taunt botAlert');
   assert.match(botSrc, /b\.side !== 0 && b\.target === this\.you/, 'auto-taunt must only trigger from enemy bots targeting the player');
-  assert.equal(Object.keys(tauntManifest).length, 61, 'taunt manifest must contain 61 entries');
-  for (let i = 14; i <= 23; i++) {
+  assert.equal(Object.keys(tauntManifest).length, 73, 'taunt manifest must contain 73 entries');
+  for (let i = 14; i <= 35; i++) {
     assert.ok(`enemy_taunt_${i}` in tauntManifest, `taunt manifest must contain enemy_taunt_${i}`);
+  }
+});
+
+test('every delivered recording is in the list the game reads, and every listed file is there', () => {
+  const audio = path.join(root, 'public', 'audio');
+  const list = (folder) => JSON.parse(fs.readFileSync(path.join(audio, folder, 'manifest.json'), 'utf8'));
+  for (const q of JSON.parse(fs.readFileSync(path.join(root, 'blender-kit', 'handoff', 'missing_audio', 'voices.json'), 'utf8'))) {
+    if (fs.existsSync(path.join(audio, q.folder, q.file))) assert.equal(list(q.folder)[q.id.split('/')[1]], q.file, `${q.id} is recorded but not listed`);
+  }
+  for (const folder of ['announcer', 'announcer/siren', 'announcer/titan', 'taunts', 'sfx']) {
+    for (const f of Object.values(list(folder)).flat()) assert.ok(fs.statSync(path.join(audio, folder, f)).size > 500, `${folder}/${f} is empty`);
   }
 });
 

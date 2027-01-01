@@ -210,5 +210,14 @@
   "victory_4": "announcer_victory_5.ogg",
   "defeat_4": "announcer_defeat_5.ogg",
   "teamWipe_2": "announcer_team_wipe_3.ogg",
-  "savedMate_2": "announcer_saved_mate_3.ogg"
+  "savedMate_2": "announcer_saved_mate_3.ogg",
+  "sharks_0": "announcer_sharks_1.ogg",
+  "sharks_1": "announcer_sharks_2.ogg",
+  "tankBurst_0": "announcer_tank_burst_1.ogg",
+  "tankBurst_1": "announcer_tank_burst_2.ogg",
+  "buildingDown_0": "announcer_building_down_1.ogg",
+  "buildingDown_1": "announcer_building_down_2.ogg",
+  "swim_0": "announcer_swim_1.ogg",
+  "swim_1": "announcer_swim_2.ogg",
+  "stage_ali_mall_1": "announcer_stage_ali_mall_3.ogg"
 }
