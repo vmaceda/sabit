@@ -42,7 +42,7 @@ const LINES = {
     'Straight off the zip line! Aerial ace!',
     'Shot at highway speed! In this city? Unheard of!',
     'Airborne! What a flying kill!',
-    'Airborne kill! Gravity must be taking the day off.',
+    'Oh, airborne kill! Gravity must be taking the day off.',
   ],
   time: [
     'Time bent, target spent!',
