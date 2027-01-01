@@ -27,7 +27,7 @@ lin = si.lin
 I3 = np.eye(3)
 METAL, PAINT, CLOTH, DARK, RUBBER, GLOW, WATER, LEAF = 'metal', 'paint', 'cloth', 'dark', 'rubber', 'lit', 'water', 'leaf_cards'      # 'lit' shines in the colour of its corners
 CHROME, GLASS, SHOPS = 'chrome', 'glass', 'mall_shops'
-SETS = {'terrazzo': 3.0, 'barcode_panel': 4.0, 'ice_rink': 4.0, 'ceiling_grid': 2.4, 'terrazzo_brown': 3.0, 'tile_orange': 1.2, 'ramp_concrete': 4.0, 'wood_veneer': 2.4,
+SETS = {'terrazzo': 3.0, 'barcode_panel': 6.0, 'ice_rink': 4.0, 'ceiling_grid': 2.4, 'terrazzo_brown': 3.0, 'tile_orange': 1.2, 'ramp_concrete': 4.0, 'wood_veneer': 2.4,
         'marble_inlay': 4.0, 'timber_slat': 2.0, 'green_wall': 2.0, 'plaster_sand': 3.0, 'bay_paver': 3.0, 'shop_glass': 4.0, 'globe_steel': 2.0, 'stucco_cream': 3.0, 'narra_wood': 2.0, LEAF: 1.0,
         'facade_panel': 6.0, 'porcelain': 3.2, 'vigan_brick': 2.0, 'city_asphalt': 4.0, 'granite_paver': 3.0, 'curtain_glass': 7.8, 'mural_paint': 8.0, 'promenade_lawn': 2.0,
         'aquarium_wall': 3.0, 'aquarium_floor': 4.0, 'rockwork': 4.0, 'coral_sand': 4.0}      # office floors are 3.9 m, the picture of the glass has 3
@@ -433,6 +433,13 @@ def rail(m, i, S):
             for q in range(k + 1):
                 u = -n / 2 + 0.03 + (n - 0.06) * q / k
                 block3(m, METAL, u - 0.02, u + 0.02, y0, y1, -0.014, 0.014, S['bar'], skip=('-y', '+y'))
+            if 'fins' in S and y0 > 1:                                         # upright blades in front, no two gaps alike
+                u, q = -n / 2 + 0.25, 0
+                while u < n / 2 - 0.2:
+                    r_ = rnd(q, i['x'], i['z'])
+                    h = 0.10 + 0.16 * (r_ > 0.55)
+                    block3(m, PAINT, u, min(n / 2, u + h), y0 - 0.5, y1 + 0.03, -0.15, 0.15, S['fins'], skip=())
+                    u, q = u + h + (0.55, 0.85, 1.25)[int(r_ * 29) % 3], q + 1
         else:
             m.box(METAL, n, 0.05, 0.05, (0, y1, 0), tint=STEEL)
     else:

@@ -178,14 +178,86 @@ class Mall(Place):
 
 class Megamall(Mall):
     name, title = 'megamall', 'Megamall'
-    colors = dict(terrazzo='#c9c6bf', mall_wall='#dcdad4', shop_glass='#6f8a94', glass_roof='#bcd3dc', steel='#8b9298', gallery='#b9b6ae', rail_glass='#8fb0b8', sign='#3f6f9c', ice='#d6ebf2', planter='#6e7b5a', stripe='#aeb4b8')
+    ground, kerb = 'porcelain', 'porcelain'
+    colors = dict(porcelain='#d8d0c2', pavement='#8f8f8c', lift='#2c5f9a', counter='#9aa0a6', ring_sign='#4a4e54', asphalt='#4c4c4e', front_glass='#33424f', front_wall='#9a9fa4', front_deck='#d8d8d4', front_canopy='#b8bec2', front_step='#8f8f8c', front_post='#8b9298', annex='#23272e', portal='#b03030', bark='#6b5844', leaf='#4c7f3a', terrazzo='#c9c6bf', mall_wall='#dcdad4', shop_glass='#6f8a94', glass_roof='#bcd3dc', steel='#8b9298', gallery='#b9b6ae', rail_glass='#8fb0b8', sign='#3f6f9c', ice='#d6ebf2', planter='#6e7b5a', stripe='#aeb4b8')
     footprint = dict(kiosk=[2.4, 1.2, 1.4], marble_bench=[2.4, 1.05, 0.9], planter_box=[2.2, 1.1, 1.0], sale_bin=[1.6, 1.0, 1.2], mannequin_group=[1.4, 1.9, 0.8], perfume_case=[1.2, 1.4, 0.6], arcade_cabinet=[0.8, 1.8, 0.9], popcorn_cart=[1.2, 1.7, 0.8],
-                     sale_banner=[2.4, 3.0, 0.1], hanging_sign=[2.0, 0.8, 0.2])
+                     road_barrier=[2.0, 1.0, 0.5], sale_banner=[2.4, 3.0, 0.1], hanging_sign=[2.0, 0.8, 0.2])
     vehicle_size = dict(display_car=[1.9, 1.5, 4.4], food_cart=[1.6, 1.9, 1.1])
     cars, cover, small = ('display_car', 'food_cart'), ('kiosk', 'marble_bench', 'planter_box', 'sale_bin'), ('mannequin_group', 'perfume_case', 'arcade_cabinet', 'popcorn_cart')
-    titles = {'landmark': 'Ice rink under three galleries', 'straight-a': 'Fashion hall', 'straight-b': 'Hall with a restaurant bridge', 'corner-a': 'Corner atrium', 'corner-b': 'Corner with a book shop', 'tee-a': 'Tee with an escalator well', 'tee-b': 'Tee at the cinema stairs',
-              'crossing-a': 'Main crossing', 'crossing-b': 'Crossing with a tall banner', 'dense-a': 'Cinema lobby and corridor', 'dense-b': 'Bowling lanes and arcade', 'dense-c': 'Service corridors', 'plaza': 'Activity court', 'high': 'Glass bridges', 'base': 'Loading dock',
+    titles = {'landmark': 'Ice rink under a dark ceiling of light strips', 'straight-a': 'Fashion hall', 'straight-b': 'The avenue in front: glass front, tilted canopy, striped metal wall', 'corner-a': 'Corner atrium', 'corner-b': 'Corner with a book shop', 'tee-a': 'Tee with an escalator well', 'tee-b': 'Tee with the blue lift tower',
+              'crossing-a': 'Main crossing', 'crossing-b': 'Crossing with a tall banner', 'dense-a': 'Cinema lobby and corridor', 'dense-b': 'Bowling lanes and arcade', 'dense-c': 'Service corridors', 'plaza': 'Court round the blue lift tower', 'high': 'Glass bridges', 'base': 'Loading dock',
               'edge': 'Outer shops', 'edge-corner': 'Corner shop'}
+
+    def floor(s, b, sides):
+        if b.d['name'] != 'straight-b':
+            return super().floor(b, sides)
+        b.box('asphalt', -4.2, 4.5, -0.3, -0.1, -16, 16)         # the road lies a hand below the halls, the walks stand above it
+        b.box('pavement', -16, -3.9, -0.12, 0.06, -16, 16)
+        b.box('pavement', 4.2, 16, -0.12, 0.06, -16, 16)
+
+    def start(s, b, name):
+        if name != 'straight-b':
+            super().start(b, name)
+
+    def fill(s, b, rect):
+        if b.d['name'] != 'straight-b':
+            super().fill(b, rect)
+
+    def dress(s, b, sides):
+        if b.d['name'] == 'straight-b':
+            return s.avenue(b)
+        super().dress(b, sides)
+        if b.d['name'] == 'tee-b':
+            s.lift(b, -4.72, 3.0)
+
+    def lift(s, b, x, z):
+        """The blue lift tower that goes up through the galleries."""
+        b.box('lift', x - 1.2, x + 1.2, 0, 14.6, z - 1.2, z + 1.2, solid='metal')
+
+    def middle(s, b):
+        s.lift(b, 0, 0)
+        for a in range(4):
+            for y in (4.1, 8.6):
+                b.hook(math.sin(a * PI / 2) * 1.5, y, math.cos(a * PI / 2) * 1.5)
+
+    def avenue(s, b):
+        """In front of the mall, open to the sky: dark glass with a tilted canopy, the wall of striped metal that bends away, the office block across the road, and a glazed end over the way into each hall."""
+        b.box('front_glass', 8.2, 16, 0, 17, -16, 3, solid='metal')
+        for x, z0, z1 in ((8.2, 3, 8.5), (8.6, 8.5, 12.5), (9.1, 12.5, 16)):
+            b.box('front_wall', x, 16, 0, 17, z0, z1, solid='metal')
+        b.box('front_deck', 6.0, 9.4, 4.2, 4.5, -16, 16)
+        b.box('front_deck', -8.4, -6.0, 4.2, 4.5, -16, 16)
+        for x in (-6.1, 6.1):
+            b.box('rail_glass', x - 0.03, x + 0.03, 4.5, 5.55, -16, 16, solid='glass')
+            for z in (-12, -4, 4, 12):
+                b.post('front_post', x * 1.03, z, 0.15, 0, 4.2, solid='metal')
+                b.hook(x * 0.95, 4.1, z)
+            for z in (-9, 8):
+                b.perch(x * 1.15, 4.5, z)
+        b.box('front_canopy', 4.4, 8.2, 8.75, 9.1, -14.4, 3, solid='metal')
+        for z in (-12, -6, 0):
+            b.hook(4.2, 8.7, z)
+        b.perch(5.6, 9.1, -6)
+        for k in range(3):
+            b.box('front_step', 6.5 + 0.55 * k, 9.2, 0, 0.3 * (k + 1), 4.6, 11.6)
+        for z0, z1, y in ((-16, -2.2, 0), (2.2, 16, 0), (-2.2, 2.2, 4.2)):
+            b.box('annex', -16, -8.2, y, 17, z0, z1)
+        for z0, z1 in ((-16, -15.2), (15.2, 16)):
+            b.box('portal', -8.2, 8.2, 12.6, 17, z0, z1, solid='metal')
+            for x in (-8.2, 6.0):
+                b.box('portal', x, x + 2.2, 8.7, 12.6, z0, z1, solid='glass')
+            for x in (-4, 0, 4):
+                b.hook(x, 12.5, z0 - 0.2 if z0 > 0 else z1 + 0.2)
+        for z in (-9, 9):
+            b.hook(-7.9, 13.0, z)
+            b.hook(7.9, 15.0, z)
+        for z in (-12.6, -6.4, 6.4, 12.6):
+            b.tree(-4.7, z, 6.6)
+        b.car('display_car', -2.6, -9.4, 0.04, -0.1)
+        for x, z in ((3.5, -11.2), (3.5, -8.9), (3.4, 6.6), (3.5, 8.9), (-3.3, 9.6)):
+            b.prop('road_barrier', x, z, PI / 2 + b.rng.uniform(-0.08, 0.08), True, -0.1)
+        for z in (-3.0, 3.4):
+            b.prop('planter_box', 5.0, z, PI / 2, True, 0.06)
 
     def landmark(s, b):
         s.atrium(b)
@@ -207,9 +279,11 @@ class Megamall(Mall):
                     continue
                 b.put('box', 'rail_glass', cx + r * math.sin(a), 0.55, cz + r * math.cos(a), 2 * r * math.tan(PI / 20) + 0.02, 1.1, 0.16, yaw=a, **board)
         for x in (-4, 2, 8):
-            b.hook(x, s.top + 1.5, 0)
-        for x, z in ((-21.4, 5.5), (-21.4, -5.5)):
-            b.prop('planter_box', x, z, PI / 2 if abs(x) > 16 else b.rng.uniform(0, PI), True)
+            b.hook(x, s.top + 0.8, 0)
+        b.post('counter', -22.5, -4.4, 1.1, 0, 1.08, n=16, solid='metal')       # where you hire your skates, and the round sign over it
+        b.post('ring_sign', -22.5, -4.4, 1.5, 2.9, 3.9, n=16, solid='metal')
+        b.d['covers'].append(dict(x=-22.5, y=0., z=-4.4))
+        b.prop('marble_bench', -21.4, 5.5, PI / 2, True)
         b.car('display_car', -19.4, 13.3, 0.1)
 
 
@@ -1056,7 +1130,7 @@ def decor(plan, P):
         free = lambda x, z, a: not any(abs(x - i['x']) < i['w'] / 2 + a and abs(z - i['z']) < i['d'] / 2 + 0.3 for i in S)
         for z in (-12, 4) if high != 'holiday_lights' else (-12, -4, 4, 12):
             for x in (0,) if high != 'holiday_lights' else (-3, 3):
-                if free(x, z, 1.3) and not (m['role'] == 'landmark' and P.name in ('ali_mall', 'glorietta', 'ocean_park')) and not (P.name == 'ocean_park' and m['name'] in ('plaza', 'crossing-a')):
+                if free(x, z, 1.3) and not (P.name == 'megamall' and m['name'] in ('straight-b', 'plaza')) and not (m['role'] == 'landmark' and P.name in ('ali_mall', 'glorietta', 'ocean_park')) and not (P.name == 'ocean_park' and m['name'] in ('plaza', 'crossing-a')):
                     add(high, x, lid - 1.0, z)
         if m['role'] == 'landmark' and high == 'sale_banner':
             for x in (-6, 10):

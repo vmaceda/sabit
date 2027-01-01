@@ -960,7 +960,7 @@ def check(plan):
                         if hit:
                             say(f'way blocked at {round(p, 1)}, {round(q, 1)}')
                             break
-                    if not any(inside(s, p, -0.05, q) or inside(s, p, 0.1, q) or inside(s, p, 0.3, q) for s in m['solids']):
+                    if not any(inside(s, p, -0.05, q) or inside(s, p, -0.12, q) or inside(s, p, 0.1, q) or inside(s, p, 0.3, q) for s in m['solids']):      # a road may lie a hand below the walks
                         say(f'no floor at {round(p, 1)}, {round(q, 1)}')
                     for v in m['props'] + m['vehicles']:
                         w, _, d = {**plan['footprint'], **plan['vehicle_size']}[v.get('id') or v['kind']]

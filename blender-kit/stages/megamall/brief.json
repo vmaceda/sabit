@@ -5,6 +5,22 @@
  "module_file": "stages/megamall/blockout/modules.json",
  "look_file": "stages/megamall/looks.json",
  "palette": {
+  "porcelain": "#d8d0c2",
+  "pavement": "#8f8f8c",
+  "lift": "#2c5f9a",
+  "counter": "#9aa0a6",
+  "ring_sign": "#4a4e54",
+  "asphalt": "#4c4c4e",
+  "front_glass": "#33424f",
+  "front_wall": "#9a9fa4",
+  "front_deck": "#d8d8d4",
+  "front_canopy": "#b8bec2",
+  "front_step": "#8f8f8c",
+  "front_post": "#8b9298",
+  "annex": "#23272e",
+  "portal": "#b03030",
+  "bark": "#6b5844",
+  "leaf": "#4c7f3a",
   "terrazzo": "#c9c6bf",
   "mall_wall": "#dcdad4",
   "shop_glass": "#6f8a94",
@@ -21,7 +37,7 @@
  "modules": [
   {
    "name": "landmark",
-   "title": "Ice rink under three galleries",
+   "title": "Ice rink under a dark ceiling of light strips",
    "role": "landmark",
    "size_m": [
     64,
@@ -80,7 +96,7 @@
   },
   {
    "name": "straight-b",
-   "title": "Hall with a restaurant bridge",
+   "title": "The avenue in front: glass front, tilted canopy, striped metal wall",
    "role": "road",
    "size_m": [
     32,
@@ -93,7 +109,7 @@
     "path"
    ],
    "second_half_openings": null,
-   "hooks": 20,
+   "hooks": 21,
    "max_triangles": 25000
   },
   {
@@ -152,7 +168,7 @@
   },
   {
    "name": "tee-b",
-   "title": "Tee at the cinema stairs",
+   "title": "Tee with the blue lift tower",
    "role": "road",
    "size_m": [
     32,
@@ -165,7 +181,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 14,
+   "hooks": 12,
    "max_triangles": 25000
   },
   {
@@ -260,7 +276,7 @@
   },
   {
    "name": "plaza",
-   "title": "Activity court",
+   "title": "Court round the blue lift tower",
    "role": "plaza",
    "size_m": [
     32,
@@ -273,7 +289,7 @@
     "wall"
    ],
    "second_half_openings": null,
-   "hooks": 15,
+   "hooks": 20,
    "max_triangles": 25000
   },
   {
@@ -403,6 +419,16 @@
    "max_triangles": 3000
   },
   {
+   "name": "road_barrier",
+   "size_m_w_h_d": [
+    2.0,
+    1.0,
+    0.5
+   ],
+   "use": "hanging or plant",
+   "max_triangles": 3000
+  },
+  {
    "name": "sale_banner",
    "size_m_w_h_d": [
     2.4,
@@ -447,32 +473,32 @@
  ],
  "textures": [
   {
-   "name": "terrazzo",
-   "tile_m": 3.0,
-   "height_m": 0.002,
-   "what": "Polished pale terrazzo with grey and gold chips, brass strips every 1.5 m, scuffs and wheel marks, wax shine worn in the middle",
+   "name": "porcelain",
+   "tile_m": 3.2,
+   "height_m": 0.001,
+   "what": "Large polished porcelain tiles, warm pale beige, thin joints, soft cloudy veins",
    "colors": [
-    "#c9c6bf",
-    "#9a968c",
-    "#e2dfd8"
+    "#ddd6c6",
+    "#cbc2b0",
+    "#ece6d8"
    ],
    "roughness": [
-    0.12,
-    0.4
+    0.08,
+    0.3
    ]
   },
   {
    "name": "barcode_panel",
-   "tile_m": 4.0,
+   "tile_m": 6.0,
    "height_m": 0.03,
-   "what": "White and silver metal panels in vertical stripes of uneven width, screw heads, grey water marks below the joints",
+   "what": "Perforated metal panels in vertical stripes of uneven width, mid grey, dark grey and pale silver, hairline joints, faint water marks",
    "colors": [
-    "#dcdad4",
-    "#aeb4b8",
-    "#f0efec"
+    "#8d9296",
+    "#6a7076",
+    "#c6c9ca"
    ],
    "roughness": [
-    0.25,
+    0.3,
     0.6
    ]
   },
@@ -492,18 +518,18 @@
    ]
   },
   {
-   "name": "ceiling_grid",
-   "tile_m": 2.4,
+   "name": "curtain_glass",
+   "tile_m": 7.8,
    "height_m": 0.02,
-   "what": "White ceiling tiles in a metal grid, some with lamps, some with vents, a few stained or missing",
+   "what": "Dark blue office glass in a silver grid, blinds half down in some bays",
    "colors": [
-    "#dedcd6",
-    "#b5b2aa",
-    "#efeeea"
+    "#2f5468",
+    "#24404f",
+    "#9fb4bc"
    ],
    "roughness": [
-    0.75,
-    0.92
+    0.05,
+    0.3
    ]
   }
  ],

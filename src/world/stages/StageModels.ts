@@ -359,7 +359,8 @@ export class ModelPainter {
         m.userData.shaderPatch = this.ripples(look.waves ?? 1);
         return m;
       }
-      return weather(m, { grain: 0.7 });
+      // Under a mall's roof no rain runs down the plaster.
+      return weather(m, look.polish && name === 'paint' ? { fade: 0.2, stain: 0.06, grain: 0.35 } : { grain: 0.7 });
     }
     const orm = picture('orm');
     const m = new MeshStandardMaterial({ map, normalMap: picture('normal'), roughnessMap: orm, metalnessMap: orm, roughness: orm ? 1 : 0.6, metalness: orm ? 1 : 0, vertexColors: true });

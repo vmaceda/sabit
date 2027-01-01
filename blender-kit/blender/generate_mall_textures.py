@@ -124,11 +124,11 @@ def terrazzo_brown(out):
 
 
 def barcode_panel(out):
-    tile(4.0)
+    tile(6.0)
     r = np.random.default_rng(721)
     cuts, x = [0.0], 0.0
     while x < 0.97:
-        x += r.choice([0.018, 0.03, 0.05, 0.08, 0.12, 0.17])
+        x += r.choice([0.012, 0.02, 0.03, 0.045, 0.06, 0.085])
         cuts.append(min(x, 1.0))
     cuts[-1] = 1.0
     k = np.clip(np.searchsorted(np.array(cuts), xx[0], side='right') - 1, 0, len(cuts) - 2)
@@ -144,17 +144,21 @@ def barcode_panel(out):
     cross = line((yy + 0.5 * T[..., 2]) % 1, 1, 0.0012)
     j = np.maximum(joint, cross)
     brush = spectral(722, 1.2, 40, 1000, (1, 24))
-    col = mix(np.ones((N, N, 3), F) * hexc('#e6e4de'), np.ones((N, N, 3), F) * hexc('#a3a9ae') * (0.85 + 0.25 * brush)[..., None], silver)
+    pale, dark = hexc('#c4c8ca'), hexc('#70767b')
+    col = mix(np.ones((N, N, 3), F) * pale, np.ones((N, N, 3), F) * hexc('#90959a'), silver)
+    col = mix(col, np.ones((N, N, 3), F) * dark, (T[..., 0] > 0.86).astype(F)) * (0.92 + 0.14 * brush)[..., None]
+    dots = smooth(0.30, 0.22, np.hypot((xx * 240) % 1 - 0.5, (yy * 240) % 1 - 0.5)) * silver                # fine holes punched in the grey ones
+    col = col * (1 - 0.16 * dots)[..., None]
     v = (yy + 0.5 * T[..., 2]) % 1
     run = np.exp(-v * 9) * smooth(0.5, 0.85, spectral(723, 1.6, 6, 400, (1, 14)))
-    col = mix(col, np.ones_like(col) * hexc('#7c7a72'), np.clip(run * 0.6 + 0.10 * spectral(724, 2.2, 1, 20), 0, 1))
+    col = mix(col, np.ones_like(col) * hexc('#7c7a72'), np.clip(run * 0.25 + 0.06 * spectral(724, 2.2, 1, 20), 0, 1))
     u = np.minimum(np.abs(xx - lo[None] - 0.008), np.abs(hi[None] - xx - 0.008))
     w = np.minimum(np.abs(((yy * 8) % 1) - 0.5) / 8, 1)
     screw = smooth(0.0022, 0.0015, np.hypot(u, w)) * (hi - lo > 0.04)[None]
     col = mix(col, np.ones_like(col) * hexc('#55585a'), np.clip(j * 0.9 + screw * 0.6, 0, 1))
     h = raised * (1 - 0.3 * j) - 0.012 * j - 0.0015 * screw + 0.0006 * spectral(725, 2.4, 1, 10)
     rough = mix(np.ones((N, N, 1), F) * 0.42, np.ones((N, N, 1), F) * 0.27, silver)[..., 0] + 0.1 * brush * silver + 0.2 * run
-    save(out, 'barcode_panel', h, col, np.clip(rough, 0.2, 0.7), silver * 0.75 * (1 - run * 0.5), 'White and silver metal panels in upright stripes of uneven width, with screw heads and grey water marks. The pattern is our own.', 0.8)
+    save(out, 'barcode_panel', h, col, np.clip(rough, 0.2, 0.7), silver * 0.75 * (1 - run * 0.5), 'Grey, dark and pale silver metal panels in upright stripes of uneven width, finely punched, with faint water marks. The pattern is our own.', 0.8)
 
 
 def ice_rink(out):

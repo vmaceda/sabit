@@ -4,7 +4,7 @@ Paste everything below the line into a new conversation opened in the `sabit` fo
 
 ---
 
-Build the SABIT stage **Megamall**: a huge indoor mall with an ice rink under three floors of galleries.
+Build the SABIT stage **Megamall**: a huge mall on the avenue: striped grey metal and dark glass outside, long halls of white galleries inside, an ice rink at its heart.
 
 Read these first, in this order, and tell me in five lines what you understood:
 
@@ -19,12 +19,12 @@ Then make the branch `gemini/megamall` from `origin/main`.
 
 ## Art direction
 
-- Three floors of shops, each with a glass front, a lit sign band and a gallery with a glass rail. The galleries join from block to block: no steps, no gaps.
-- The rink is real ice: scratched, wet at the edges, with a low board. It mirrors the galleries above it.
-- Light comes in layers: daylight through the roof, a line of lamps under each gallery, and shop windows. At closing time only every third lamp is on and shutters are half down.
+- Three floors of shops along halls 16 m wide. White plaster, pale beige porcelain, a deep skylight down the middle, round lamps in rows.
+- The gallery rails are glass with upright white fins of uneven width in front, like a bar code. A blue lift tower goes up through the galleries.
+- The rink is real ice: scratched, wet at the edges, with a low board and glass. Its ceiling is black, hung with light strips at odd angles, and the ice mirrors them. No plants on it.
+- The avenue in front is open to the sky: a dark glass front with a tilted canopy and blue letters on the roof, a tall wall of striped grey metal that bends away, orange road barriers, rain trees.
 - Escalators have steps and rubber handrails, but stand still. The plan has a slope there: keep it as the walking surface under the steps.
 - Shops need depth: at least 2 m of room behind the glass with shelves, racks and a counter, and goods with invented labels.
-- Add what makes a mall lived in: wet floor stands, sale banners, a lost balloon under the roof, cleaning carts.
 - Aim: From the top gallery you should see the rink three floors down, with the light of the roof lying on it.
 - Avoid: No real mall, shop, film or sponsor names or logos. The stripes on the front are your own pattern.
 
@@ -34,7 +34,7 @@ Then make the branch `gemini/megamall` from `origin/main`.
 
 ### 1. Textures
 
-Write `blender-kit/blender/generate_megamall_textures.py` in the style of `generate_intramuros_textures.py`, using the helpers in `generate_textures.py` (`spectral`, `worley`, `erosion`, `ramp`, `save`). Make `terrazzo`, `barcode_panel`, `ice_rink`, `ceiling_grid` from the `textures` list in the brief: 2048 x 2048, with the tile size, relief, colours and roughness given there. Let one height field drive colour and roughness too.
+Write `blender-kit/blender/generate_megamall_textures.py` in the style of `generate_intramuros_textures.py`, using the helpers in `generate_textures.py` (`spectral`, `worley`, `erosion`, `ramp`, `save`). Make `porcelain`, `barcode_panel`, `ice_rink`, `curtain_glass` from the `textures` list in the brief: 2048 x 2048, with the tile size, relief, colours and roughness given there. Let one height field drive colour and roughness too.
 
 For each set also make `blender-kit/textures/boards/<name>_board.jpg`: the texture repeated 3 x 3, a lit render on a slab, and the separate maps, labelled.
 
