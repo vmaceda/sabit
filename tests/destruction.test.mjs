@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { build } from 'esbuild';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** These classes use the parts of TypeScript that Node does not take by itself. */
 const load = async (file) => {
@@ -11,7 +11,7 @@ const load = async (file) => {
   mkdirSync(dir, { recursive: true });
   const path = `${dir}${file.replace(/\W+/g, '_')}_${process.pid}.mjs`;
   writeFileSync(path, out.outputFiles[0].text);
-  try { return await import(path); } finally { rmSync(path); }
+  try { return await import(pathToFileURL(path).href); } finally { rmSync(path); }
 };
 const { Fires, MAX_FIRES, APART, heat } = await load('../src/world/Fires.ts');
 const { Cables } = await load('../src/world/Cables.ts');
