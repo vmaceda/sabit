@@ -1,0 +1,4 @@
+[["open",0.35,3,"fly",2.0],["swing",1.95,2.25,"chain",0.1],["focus",0.0,4,"bullet",0.35],["tower",0.45,4,"tower",0.15],
+["sharks",0.1,1.25,"",0],["sharks",4.05,1.5,"shark",0.0],
+["swing2b",3.5,0.75,"p_binondo",0.03],["tour_palawan",0.9,0.75,"p_palawan",0.03],["tour_mall_of_asia",0.1,0.75,"p_mall_of_asia",0.03],["tour_terraces",0.0,0.75,"p_terraces",0.03],["tour_megamall",0.5,0.75,"p_megamall",0.03],["tour_treetops",0.15,0.75,"p_treetops",0.03],["tour_manila_zoo",0.55,0.75,"p_manila_zoo",0.03],["tour_intramuros",0.5,0.75,"p_intramuros",0.03],["tour_laot",0.0,0.75,"p_laot",0.03],["tour_abo",0.3,0.75,"p_abo",0.03],
+["storm",1.4,1.5,"storm",0.05],["final",0.0,6.5,"final",0.0],["END",0,2.5,"end",0.1]]
