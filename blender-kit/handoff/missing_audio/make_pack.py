@@ -11,7 +11,7 @@ AUDIO = os.path.join(ROOT, 'public', 'audio')
 STYLE = 'Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.'
 
 # Which Voicebox profile speaks. The ids and folders keep the names the game knows.
-PROFILE = {'titan': 'Fighting Announcer', 'siren': 'Unreal Voice', 'A': 'Ghost Face', 'B': 'Dwarf Voice'}
+PROFILE = {'stadium': 'Unreal Voice', 'titan': 'Fighting Announcer', 'siren': 'Unreal Voice', 'A': 'Ghost Face', 'B': 'Dwarf Voice'}
 
 # cue: (when it plays, how to say it, longest in seconds)
 STADIUM = {
@@ -95,7 +95,7 @@ def voices():
         for i, t in enumerate(words(src, 'LINES', cue)):
             if f'{cue}_{i}' not in have:
                 n = 3 if cue == 'stage_ali_mall' else i + 1          # 1 and 2 are older lines
-                out.append(dict(id=f'stadium/{cue}_{i}', voice='SABIT Announcer', folder='announcer', file=f'announcer_{snake(cue)}_{n}.ogg', when=when, how=how, most_seconds=most, text=t))
+                out.append(dict(id=f'stadium/{cue}_{i}', voice=PROFILE['stadium'], folder='announcer', file=f'announcer_{snake(cue)}_{n}.ogg', when=when, how=how, most_seconds=most, text=t))
     have = load(AUDIO, 'taunts', 'manifest.json')
     for i, t in enumerate(words(src, 'ENEMY_TAUNTS', 'taunt')):
         if f'enemy_taunt_{i}' not in have:

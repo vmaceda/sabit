@@ -37,17 +37,16 @@ Read `blender-kit/handoff/missing_audio/LISTS.md` first. `voices.json` and `soun
 
 Call `voicebox_health` first. If a speech model is missing, download it if you can.
 
-All five are profiles in Voicebox. Find each one by its name, and use that profile for every line under it in the list.
+All four are profiles in Voicebox. Find each one by its name, and use that profile for every line under it in the list.
 
 | Voice in the list | Lines | How it should sound |
 | --- | --- | --- |
-| `SABIT Announcer` | ids starting with `stadium/` | Excited stadium commentator, quick, a smile in it. |
 | `Fighting Announcer` | ids starting with `titan/` | Slow, heavy, final. Never rushed. |
-| `Unreal Voice` | ids starting with `siren/` | Cold, precise, in command. |
+| `Unreal Voice` | ids starting with `stadium/` and `siren/` | Cold, precise, in command. The `stadium/` lines are livelier: follow "How to say it" in the list. |
 | `Ghost Face` | the enemy lines listed under it | Close, mocking, enjoying the hunt. |
 | `Dwarf Voice` | the enemy lines listed under it | Rough, loud, gruff. |
 
-The words `titan` and `siren` in ids, folders and file names are only labels the game uses. Do not use the old profiles `SABIT Titan` and `SABIT Siren`, and do not rename anything.
+The words `stadium`, `titan` and `siren` in ids, folders and file names are only labels the game uses. Do not use the old profiles `SABIT Announcer`, `SABIT Titan` and `SABIT Siren`, and do not rename anything.
 
 If a profile is missing under that name, take the one whose name is closest and say so. If there is none, design an original voice with `voicebox_design_voice` from the last column. If a profile was cloned from a real person or from a film or game recording, do not use it: design an original voice in that style instead, and say so.
 

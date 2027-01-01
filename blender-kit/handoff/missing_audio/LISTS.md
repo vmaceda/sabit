@@ -4,7 +4,7 @@
 
 ## Spoken lines
 
-### SABIT Announcer
+### Unreal Voice
 
 | Id | When it plays | Line | How to say it | At most |
 | --- | --- | --- | --- | --- |
@@ -17,6 +17,14 @@
 | `stadium/buildingDown_1` | You bring a building down | One less building on the skyline! Run! | Full roar | 4.0 s |
 | `stadium/swim_0` | You are pulled out of the water | Out of the water! This is not a beach holiday! | Amused, shaking his head | 4.0 s |
 | `stadium/swim_1` | You are pulled out of the water | Wet boots, warm gun. Back in the fight! | Amused, shaking his head | 4.0 s |
+| `siren/multi_0` | Four or more kills quickly | Slaughter! | The biggest line of all: long vowels. AGAIN: The long vowel was swallowed, so speak it very clearly | 3.4 s |
+| `siren/sharks_0` | A shark tank breaks and the sharks are out | Sharks. Feed them. | Delighted, slow | 3.4 s |
+| `siren/tankBurst_0` | An aquarium bursts | The sea is free. | Flat fact | 2.0 s |
+| `siren/buildingDown_0` | You bring a building down | It falls. All of it. | Full weight | 3.4 s |
+| `siren/swim_0` | You are pulled out of the water | The water does not want you. | Disappointed | 3.4 s |
+| `siren/demoHeld_1` | Time runs out and it stands | The wall holds. | Respect. AGAIN: Heard as "The war hates", so speak it very clearly | 3.4 s |
+| `siren/victory_0` | You win | Victory. | Full weight. AGAIN: The middle of the word was lost, so speak it very clearly | 3.4 s |
+| `siren/died_1` | You fall | Pathetic. | Without pity. AGAIN: Heard as "Has started", so speak it very clearly | 2.0 s |
 
 ### Ghost Face
 
@@ -48,19 +56,6 @@
 | `titan/tankBurst_0` | An aquarium bursts | The sea is free. | Flat fact | 2.0 s |
 | `titan/buildingDown_0` | You bring a building down | It falls. All of it. | Full weight | 3.4 s |
 | `titan/swim_0` | You are pulled out of the water | The water does not want you. | Disappointed | 3.4 s |
-
-### Unreal Voice
-
-| Id | When it plays | Line | How to say it | At most |
-| --- | --- | --- | --- | --- |
-| `siren/multi_0` | Four or more kills quickly | Slaughter! | The biggest line of all: long vowels. AGAIN: The long vowel was swallowed, so speak it very clearly | 3.4 s |
-| `siren/sharks_0` | A shark tank breaks and the sharks are out | Sharks. Feed them. | Delighted, slow | 3.4 s |
-| `siren/tankBurst_0` | An aquarium bursts | The sea is free. | Flat fact | 2.0 s |
-| `siren/buildingDown_0` | You bring a building down | It falls. All of it. | Full weight | 3.4 s |
-| `siren/swim_0` | You are pulled out of the water | The water does not want you. | Disappointed | 3.4 s |
-| `siren/demoHeld_1` | Time runs out and it stands | The wall holds. | Respect. AGAIN: Heard as "The war hates", so speak it very clearly | 3.4 s |
-| `siren/victory_0` | You win | Victory. | Full weight. AGAIN: The middle of the word was lost, so speak it very clearly | 3.4 s |
-| `siren/died_1` | You fall | Pathetic. | Without pity. AGAIN: Heard as "Has started", so speak it very clearly | 2.0 s |
 
 ## Sounds
 

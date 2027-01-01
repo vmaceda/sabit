@@ -1,7 +1,7 @@
 [
  {
   "id": "stadium/stage_ali_mall_1",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_stage_ali_mall_3.ogg",
   "when": "The Ali Mall stage appears",
@@ -11,7 +11,7 @@
  },
  {
   "id": "stadium/sharks_0",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_sharks_1.ogg",
   "when": "A shark tank breaks and the sharks are out",
@@ -21,7 +21,7 @@
  },
  {
   "id": "stadium/sharks_1",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_sharks_2.ogg",
   "when": "A shark tank breaks and the sharks are out",
@@ -31,7 +31,7 @@
  },
  {
   "id": "stadium/tankBurst_0",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_tank_burst_1.ogg",
   "when": "An aquarium bursts near you",
@@ -41,7 +41,7 @@
  },
  {
   "id": "stadium/tankBurst_1",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_tank_burst_2.ogg",
   "when": "An aquarium bursts near you",
@@ -51,7 +51,7 @@
  },
  {
   "id": "stadium/buildingDown_0",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_building_down_1.ogg",
   "when": "You bring a building down",
@@ -61,7 +61,7 @@
  },
  {
   "id": "stadium/buildingDown_1",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_building_down_2.ogg",
   "when": "You bring a building down",
@@ -71,7 +71,7 @@
  },
  {
   "id": "stadium/swim_0",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_swim_1.ogg",
   "when": "You are pulled out of the water",
@@ -81,7 +81,7 @@
  },
  {
   "id": "stadium/swim_1",
-  "voice": "SABIT Announcer",
+  "voice": "Unreal Voice",
   "folder": "announcer",
   "file": "announcer_swim_2.ogg",
   "when": "You are pulled out of the water",
