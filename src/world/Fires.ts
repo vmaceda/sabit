@@ -78,6 +78,11 @@ export class Fires {
     this.drop((p) => [p.x, p.y, p.z].every((v, k) => v > (min[k] as number) - 0.4 && v < (max[k] as number) + 0.4));
   }
 
+  /** Puts out what has lost the thing it burnt on. */
+  prune(): void {
+    this.drop((p) => { const f = this.list.find((o) => o.at === p) as Fire; return !this.physics.raycast(f.at.clone().addScaledVector(f.normal, 0.1), f.normal.clone().negate(), 0.5, Layer.STATIC | Layer.PROP); });
+  }
+
   clearAround(at: Vector3, r: number): void { this.drop((p) => p.distanceTo(at) < r); }
 
   private drop(where: (p: Vector3) => boolean): void {

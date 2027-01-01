@@ -10,6 +10,7 @@ import type { Danger, Peephole } from '../ai/BotManager';
 import type { Effects } from '../fx/Effects';
 import { type Block, type Building, findBuildings } from './Buildings';
 import { BOXES, type CarveBox, MAX_BITES, addBite, addFallen, carveMap, clearCarving, liningPatch } from './Carve';
+import { type Hanging, type Solid, findHanging } from './Hanging';
 import type { DestructionSystem } from './DestructionSystem';
 import { boxPoly, polyCentroid, polysToGeometry, voronoi } from './Fracture';
 import type { MaterialLibrary } from './MaterialLibrary';
@@ -43,6 +44,8 @@ interface Falling {
   t: number;
   time: number;
   height: number;
+  /** Works out meanwhile what else comes down with it. */
+  search: { meshes: Mesh[]; solids: StaticBox[]; run: Generator<void, Hanging>; found: Hanging | null };
   parts: { mesh: Mesh; lag: number; lean: [number, number] }[];
   mound: Mesh;
   moundTop: number;
@@ -105,6 +108,12 @@ export class Structures {
   /** Told when a building starts to go, with the hits that were taken out of it. */
   onFall: ((building: number, by: number, bites: { at: Vector3; normal: Vector3 }[]) => void) | null = null;
   private log: { building: number; at: Vector3; normal: Vector3 }[] = [];
+  /** Corners of the map's triangles that were taken out of it, to put back. */
+  private blanked: { index: BufferAttribute; t: number; was: [number, number, number] }[] = [];
+  /** What has been cut out of the map so far. */
+  private cuts: { min: readonly number[]; max: readonly number[] }[] = [];
+  /** Milliseconds a step may look for loose parts. */
+  static readonly LOOK = 5;
   /** Holes made so far. A rocket into one of them counts, but does not dig on until it comes out at the back. */
   private holes: { at: Vector3; r: number; normal: Vector3 }[] = [];
   /** Buildings that are falling, or so far gone that it is wise to leave. Kept until something changes. */
@@ -509,6 +518,7 @@ export class Structures {
     const under = this.physics.raycast(mid.clone().setY(c.y - h.y - 0.05), new Vector3(0, -1, 0), 60, Layer.STATIC);
     const parts = this.takeOut({ ...box, core: box }, max[1]);
     addFallen(min, max);
+    this.cuts.push(box);
     this.shed.push(box);
     this.openBox(s, mid, new Vector3((max[0] - min[0]) / 2 + 0.01, 3, (max[2] - min[2]) / 2 + 0.01));
     // It folds down along the wall, hanging on by its steel for a moment.
@@ -655,7 +665,7 @@ export class Structures {
       stones.push(this.stone(new Vector3(x, this.heapHeight(b, height, x, z) + Math.max(0, min[1]), z), rand(0.35, 1) ** 1.5 * 2.3, 0.6, true));
     }
     const time = Math.sqrt((2 * (height + 4)) / FALL) + 0.45;
-    this.falling.push({ building: b, t: -WARN, time, height, parts: [], mound, moundTop: top, stones, by, gone: false, crushed: false, settled: false, puff: 0 });
+    this.falling.push({ building: b, search: this.search(b), t: -WARN, time, height, parts: [], mound, moundTop: top, stones, by, gone: false, crushed: false, settled: false, puff: 0 });
     this.fx.sift(min, max, 26);
     this.onCue?.('groan', new Vector3((min[0] + max[0]) / 2, height / 2, (min[2] + max[2]) / 2), 1);
   }
@@ -707,8 +717,16 @@ export class Structures {
   private letGo(f: Falling): void {
     const b = f.building;
     f.gone = true;
-    f.parts = this.takeOut(b, f.height);
+    const found = this.look(f.search, Infinity);
+    const extra = new Map(f.search.meshes.map((m, k) => [m, found?.triangles[k] ?? []]));
+    f.parts = this.takeOut(b, f.height, extra);
+    for (const [m, list] of extra) this.blank(m.geometry as BufferGeometry, list);
     addFallen(b.min, b.max);
+    this.cuts.push({ min: b.min, max: b.max });
+    for (const k of found?.solids ?? []) {
+      const s = f.search.solids[k] as StaticBox;
+      if (this.physics.statics.has(s.collider.handle)) this.remove(s);
+    }
     if (this.walled) this.partyWalls(b);
     const i = this.buildings.indexOf(b);
     for (const s of [...this.physics.statics.values()]) {
@@ -722,14 +740,9 @@ export class Structures {
     this.fx.sift(b.core.min, b.core.max, 30);
   }
 
-  /** Every triangle of the map that belongs to the building, in four stacks that go down on their own. They share the corners with the map, so this costs next to no memory. */
-  private takeOut(b: Pick<Building, 'min' | 'max' | 'core'>, height: number): Falling['parts'] {
-    const parts: Falling['parts'] = [];
-    const { min, max } = b;
-    const [mx, mz] = [(b.core.min[0] + b.core.max[0]) / 2, (b.core.min[2] + b.core.max[2]) / 2];
+  /** Everything of the map that can be cut and comes within `room` of a box. */
+  private meshesIn(min: readonly number[], max: readonly number[], room = 0): Mesh[] {
     const meshes: Mesh[] = [];
-    // Balconies that came off before are not up there any more.
-    const gone = this.shed.filter((s) => s !== b);
     this.map?.updateMatrixWorld();
     this.map?.traverseVisible((o) => {
       if (!(o instanceof Mesh) || o instanceof InstancedMesh || Array.isArray(o.material)) return;
@@ -739,9 +752,75 @@ export class Structures {
       const g = o.geometry as BufferGeometry;
       if (!g.boundingBox) g.computeBoundingBox();
       const box = g.boundingBox;
-      if (!box || box.min.x > max[0] || box.max.x < min[0] || box.min.y > max[1] || box.max.y < min[1] || box.min.z > max[2] || box.max.z < min[2]) return;
+      if (!box || box.min.x > (max[0] as number) + room || box.max.x < (min[0] as number) - room || box.min.y > (max[1] as number) + room * 4 || box.max.y < (min[1] as number) || box.min.z > (max[2] as number) + room || box.max.z < (min[2] as number) - room) return;
       meshes.push(o);
     });
+    return meshes;
+  }
+
+  /** Starts to look for what would be left in the air without this building. */
+  private search(b: Building): Falling['search'] {
+    const i = this.buildings.indexOf(b);
+    const meshes = this.meshesIn(b.min, b.max, 7);
+    const solids = [...this.physics.statics.values()].filter((s) => this.owner.get(s.collider.handle) !== i);
+    const turn = new Quaternion();
+    const p = new Vector3();
+    const run = findHanging(
+      meshes.map((m) => {
+        const g = m.geometry as BufferGeometry;
+        const { array, itemSize, count } = g.getAttribute('position') as BufferAttribute;
+        return { array, stride: itemSize, index: g.index?.array ?? null, count: g.index?.count ?? count };
+      }), b, this.cuts,
+      solids.map((s): Solid => {
+        const e = extent(s);
+        const { center: c, half: h } = s;
+        const other = this.owner.get(s.collider.handle);
+        const min = [c.x - e.x, c.y - e.y, c.z - e.z];
+        const max = [c.x + e.x, c.y + e.y, c.z + e.z];
+        return {
+          min, max,
+          stands: (other !== undefined && (this.hits[other] as number) < (this.buildings[other] as Building).limit) || (min[1] as number) < 0.5 || [0, 2].some((k) => (min[k] as number) < (b.min[k] as number) - 7 || (max[k] as number) > (b.max[k] as number) + 7),
+          near: (x, y, z) => {
+            p.set(x, y, z).sub(c).applyQuaternion(turn.copy(s.rotation as Quaternion).invert());
+            return Math.abs(p.x) < h.x + 0.1 && Math.abs(p.y) < h.y + 0.1 && Math.abs(p.z) < h.z + 0.1;
+          },
+        };
+      }),
+    );
+    return { meshes, solids, run, found: null };
+  }
+
+  /** Goes on looking for so many milliseconds. */
+  private look(s: Falling['search'], time: number): Hanging | null {
+    const end = performance.now() + time;
+    while (!s.found && performance.now() < end) {
+      const step = s.run.next();
+      if (step.done) s.found = step.value;
+    }
+    return s.found;
+  }
+
+  /** Takes single triangles out of the map. */
+  private blank(g: BufferGeometry, list: readonly number[]): void {
+    if (!list.length) return;
+    if (!g.index) g.setIndex(new BufferAttribute(Uint32Array.from({ length: g.getAttribute('position').count }, (_, k) => k), 1));
+    const index = g.index as BufferAttribute;
+    for (const t of list) {
+      const was: [number, number, number] = [index.array[t] as number, index.array[t + 1] as number, index.array[t + 2] as number];
+      this.blanked.push({ index, t, was });
+      index.array.set([was[0], was[0], was[0]], t);
+    }
+    index.needsUpdate = true;
+  }
+
+  /** Every triangle of the map that belongs to the building, in four stacks that go down on their own. They share the corners with the map, so this costs next to no memory. */
+  private takeOut(b: Pick<Building, 'min' | 'max' | 'core'>, height: number, extra = new Map<Mesh, number[]>()): Falling['parts'] {
+    const parts: Falling['parts'] = [];
+    const { min, max } = b;
+    const [mx, mz] = [(b.core.min[0] + b.core.max[0]) / 2, (b.core.min[2] + b.core.max[2]) / 2];
+    // Balconies that came off before are not up there any more.
+    const gone = this.shed.filter((s) => s !== b);
+    const meshes = new Set([...this.meshesIn(min, max), ...[...extra.keys()].filter((m) => extra.get(m)?.length)]);
     const lags = [0, 1, 2, 3].map(() => ({ lag: rand(0, 0.38), lean: [rand(-0.05, 0.05), rand(-0.05, 0.05)] as [number, number] }));
     for (const mesh of meshes) {
       const g = mesh.geometry as BufferGeometry;
@@ -750,14 +829,16 @@ export class Structures {
       const index = g.index?.array;
       const total = index ? index.length : p.count;
       const lists: number[][] = [[], [], [], []];
+      const more = new Set(extra.get(mesh));
       for (let t = 0; t < total; t += 3) {
         const [i0, i1, i2] = index ? [index[t] as number, index[t + 1] as number, index[t + 2] as number] : [t, t + 1, t + 2];
         const x = ((array[i0 * itemSize] as number) + (array[i1 * itemSize] as number) + (array[i2 * itemSize] as number)) / 3;
-        if (x < min[0] || x > max[0]) continue;
+        const also = more.size > 0 && more.has(t);
+        if (!also && (x < min[0] || x > max[0])) continue;
         const z = ((array[i0 * itemSize + 2] as number) + (array[i1 * itemSize + 2] as number) + (array[i2 * itemSize + 2] as number)) / 3;
-        if (z < min[2] || z > max[2]) continue;
+        if (!also && (z < min[2] || z > max[2])) continue;
         const y = ((array[i0 * itemSize + 1] as number) + (array[i1 * itemSize + 1] as number) + (array[i2 * itemSize + 1] as number)) / 3;
-        if (y < min[1] || y > max[1]) continue;
+        if (!also && (y < min[1] || y > max[1])) continue;
         if (gone.some((s) => x > s.min[0] && x < s.max[0] && y > s.min[1] && y < s.max[1] && z > s.min[2] && z < s.max[2])) continue;
         lists[(x > mx ? 1 : 0) + (z > mz ? 2 : 0)]?.push(i0, i1, i2);
       }
@@ -832,6 +913,7 @@ export class Structures {
     for (const f of this.falling) {
       f.t += dt;
       if (f.t < 0) {
+        this.look(f.search, Structures.LOOK);
         f.puff += dt * 26;
         for (; f.puff > 1; f.puff--) this.fx.sift(f.building.core.min, f.building.core.max, 1);
         continue;
@@ -933,6 +1015,8 @@ export class Structures {
     this.onReset?.();
     for (const h of this.heaps.splice(0)) { h.removeFromParent(); (h.geometry as BufferGeometry).dispose(); }
     clearCarving();
+    this.cuts = [];
+    for (const { index, t, was } of this.blanked.splice(0).reverse()) { index.array.set(was, t); index.needsUpdate = true; }
     this.holes = [];
     this.lining.count = this.rods.count = this.rodNext = 0;
     this.stones.forEach((s, i) => { s.count = 0; this.stoneNext[i] = 0; });

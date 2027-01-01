@@ -1564,6 +1564,7 @@ export class Game {
     };
     this.structures.onGone = (b, top) => {
       this.fires.clearBox(b.min, b.max);
+      this.fires.prune();
       this.cables.drop(b.min, b.max);
       this.fires.start(new Vector3((b.min[0] + b.max[0]) / 2, top + 3, (b.min[2] + b.max[2]) / 2), 3, 14, PLAYER);
       const inside = (p: Vector3): boolean => [p.x, p.y, p.z].every((v, k) => v > (b.min[k] as number) - 0.5 && v < (b.max[k] as number) + 0.5);
