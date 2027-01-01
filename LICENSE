@@ -1,0 +1,38 @@
+SABIT — Proprietary Paid Source Code License
+
+Copyright (c) 2027 Victor Maceda (vmaceda). All Rights Reserved.
+
+This repository, including all source code, scripts, 3D models, textures,
+audio files, and documentation (collectively, the "Software"), is the
+proprietary property of Victor Maceda ("Licensor").
+
+1. Paid License Required
+   No right or license is granted—whether by implication, estoppel, or
+   otherwise—to use, copy, modify, merge, publish, distribute, sublicense,
+   deploy, host, or sell the Software or any derivative works, in whole or
+   in part, for personal, educational, internal, or commercial purposes,
+   unless you have purchased and hold a valid, written paid license
+   agreement signed by the Licensor.
+
+2. Viewing & Playing
+   Public visibility of this repository on GitHub or access to the official
+   hosted build at https://vmaceda.github.io/sabit/ does not grant any
+   license to reuse, fork for redistribution, or commercialize the Software.
+
+3. Obtaining a Paid License
+   To purchase a commercial or source-code license, contact Victor Maceda:
+   - GitHub: https://github.com/vmaceda
+   - Email: vmaceda@users.noreply.github.com
+
+4. Third-Party Dependencies
+   Third-party libraries and packages installed via package managers (such as
+   Three.js and Rapier) remain subject to their respective open-source
+   licenses.
+
+5. Disclaimer of Warranty & Limitation of Liability
+   UNLESS OTHERWISE AGREED IN A SEPARATE WRITTEN LICENSE AGREEMENT, THE
+   SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+   THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING
+   FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE.

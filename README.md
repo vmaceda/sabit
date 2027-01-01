@@ -141,3 +141,9 @@ Voices use the browser's speech engine, so they vary by device. Subtitles always
 ## Blender kit
 
 [`blender-kit/`](blender-kit/) holds character sheets, PBR textures, depth maps, parallax plates and a Blender script in the look of the game, with prompts for Gemini and Blender MCP, plus a guide to all the sound effects. The game loads nothing from that folder. It uses lighter copies in `src/assets/`: the hook, launcher and grenades with their finishes baked to textures, the train cars, wrecks, ropes, burnt ground and the simulated explosions.
+
+## License
+
+Copyright © 2027 Victor Maceda (`vmaceda`). All Rights Reserved.
+
+Using, copying, modifying, distributing, or deploying the source code or assets requires purchasing a paid license. See [`LICENSE`](LICENSE) for full terms and licensing contact details.
