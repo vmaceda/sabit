@@ -4,7 +4,7 @@
 
 ## Spoken lines
 
-### Unreal Voice
+### Main Announcer
 
 | Id | When it plays | Line | How to say it | At most |
 | --- | --- | --- | --- | --- |
@@ -26,7 +26,7 @@
 | `siren/victory_0` | You win | Victory. | Full weight. AGAIN: The middle of the word was lost, so speak it very clearly | 3.4 s |
 | `siren/died_1` | You fall | Pathetic. | Without pity. AGAIN: Heard as "Has started", so speak it very clearly | 2.0 s |
 
-### Ghost Face
+### SABIT Stalker
 
 | Id | When it plays | Line | How to say it | At most |
 | --- | --- | --- | --- | --- |

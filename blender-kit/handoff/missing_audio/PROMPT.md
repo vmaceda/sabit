@@ -42,15 +42,15 @@ All four are profiles in Voicebox. Find each one by its name, and use that profi
 | Voice in the list | Lines | How it should sound |
 | --- | --- | --- |
 | `Fighting Announcer` | ids starting with `titan/` | Slow, heavy, final. Never rushed. |
-| `Unreal Voice` | ids starting with `stadium/` and `siren/` | Cold, precise, in command. The `stadium/` lines are livelier: follow "How to say it" in the list. |
-| `Ghost Face` | the enemy lines listed under it | Close, mocking, enjoying the hunt. |
+| `Main Announcer` | ids starting with `stadium/` and `siren/` | Cold, precise, in command. The `stadium/` lines are livelier: follow "How to say it" in the list. |
+| `SABIT Stalker` | the enemy lines listed under it | Close, mocking, enjoying the hunt. |
 | `Dwarf Voice` | the enemy lines listed under it | Rough, loud, gruff. |
 
 The words `stadium`, `titan` and `siren` in ids, folders and file names are only labels the game uses. Do not use the old profiles `SABIT Announcer`, `SABIT Titan` and `SABIT Siren`, and do not rename anything.
 
 If a profile is missing under that name, take the one whose name is closest and say so. If there is none, design an original voice with `voicebox_design_voice` from the last column. If a profile was cloned from a real person or from a film or game recording, do not use it: design an original voice in that style instead, and say so.
 
-1. Record every line **dry**: no echo, no reverb, no effects. `finish.py` adds the deep layers and the hall to Fighting Announcer and Unreal Voice, and the game adds the radio sound to the enemies.
+1. Record every line **dry**: no echo, no reverb, no effects. `finish.py` adds the deep layers and the hall to Fighting Announcer and Main Announcer, and the game adds the radio sound to the enemies.
 2. Two takes of each line, three for the lines marked AGAIN. Choose by listening. If you cannot hear, choose by `voicebox_transcribe` (every word right) and length, and say that you did not listen.
 3. Lines marked AGAIN replace recordings in which a word was hard to understand. Every sound of the word must be clear: "Slaughter", "Pathetic", "The wall holds", "Victory".
 4. Ali Mall is said *AH-lee mall*. If the engine gets a word wrong, change the spelling you send, not the list.

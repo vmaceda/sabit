@@ -259,7 +259,7 @@ export class PlayerController {
       if (!this.sliding) this.accelerate(max, 11, dt);
       v.y = 0;
     } else {
-      // Quake-style air control: a low wish-speed cap with high acceleration lets strafing redirect momentum.
+      // Classic arena air control: a low wish-speed cap with high acceleration lets strafing redirect momentum.
       const h = Math.hypot(v.x, v.z);
       this.accelerate(h > max ? 2.4 : max * 0.9, h > max ? 16 : 3.2, dt);
       v.y -= GRAVITY * (zipping ? 0.5 : 1) * dt;
