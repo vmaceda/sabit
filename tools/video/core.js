@@ -23,7 +23,8 @@
  R.begin=async()=>{R.t=0;R.base=real();R.on=true;const c=R.ctx;const p=c.suspend(0);R.done=c.startRendering();await p;sabit.engine.last=performance.now()};
  R.step=async(dt)=>{for(const [id,x] of [...R.timers])if(x.at<=(R.t+dt)*1000){R.timers.delete(id)
    ;x.f()}
-  const c=R.ctx;const p=c.suspend(R.t+dt);c.go();await p;R.t+=dt;
+  // Sound moves in blocks of 128 samples; a step shorter than that waits for the next.
+  const c=R.ctx,block=x=>Math.ceil(x*375-1e-6);if(block(R.t+dt)>block(R.t)){const p=c.suspend(R.t+dt);c.go();await p}R.t+=dt;
   sabit.engine.tick(performance.now());if(R.wait?.length){await Promise.all(R.wait);R.wait=[]}
   for(const a of document.getAnimations()){const k=a.currentTime??0;if(a.playState==='running')a.pause();a.k??=0;a.k+=dt*1000;const e=a.effect?.getComputedTiming().endTime??0;if(a.k>=e&&Number.isFinite(e))a.finish();else a.currentTime=a.k}};
  R.wav=async()=>{const c=R.ctx;const end=Math.ceil(R.t*48000);c.go();const b=await R.done;const L=b.getChannelData(0),Q=b.getChannelData(1);const o=new Int16Array(end*2);for(let i=0;i<end;i++){o[i*2]=Math.max(-1,Math.min(1,L[i]))*32767;o[i*2+1]=Math.max(-1,Math.min(1,Q[i]))*32767}let s='';const u=new Uint8Array(o.buffer);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};

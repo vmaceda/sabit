@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from scipy.ndimage import maximum_filter1d,uniform_filter1d,minimum_filter1d
 from scipy.signal import butter,sosfilt
 HERE=os.path.dirname(os.path.abspath(__file__));os.chdir(os.environ.get('OUT',HERE+'/out'));DRAFT='draft' in sys.argv
-FPS=30;SR=48000;W,H=(640,360) if DRAFT else (1920,1080);MUS=HERE+'/../../public/audio/'
+FPS=int(os.environ.get('FPS',30));SR=48000;W,H=(640,360) if DRAFT else (int(os.environ.get('W',1920)),int(os.environ.get('H',1080)));MUS=HERE+'/../../public/audio/'
 P=json.load(open(HERE+'/trailer.json'))
 # sections: start second, seconds in a bar, then [clip, second in the clip, bars, title, title from, title for]
 plan=[]
@@ -27,10 +27,10 @@ for i,(c,s,a,n,cap) in enumerate(plan):
     if fx:f+=f',fade=t={fx[0]}:st={0 if fx[0]=="in" else d-fx[1]}:d={fx[1]}:c={fx[2] if len(fx)>2 else "black"}'
     f+='[v0]';last='v0'
     for k,(name,st,dur) in enumerate([cap[j:j+3] for j in range(0,len(cap),3)]):
-        inp+=['-loop','1','-framerate','30','-t',str(d+1),'-i',f'cap/{name}.png'];en=min(st+dur,d+9 if st+dur>=d-.05 else 99)
+        inp+=['-loop','1','-framerate',str(FPS),'-t',str(d+1),'-i',f'cap/{name}.png'];en=min(st+dur,d+9 if st+dur>=d-.05 else 99)
         low=name not in P['centre']
         f+=f";[{k+1}:v]scale={W}:{H},format=rgba,fade=t=in:st={st}:d=0.14:alpha=1,fade=t=out:st={en-.18}:d=0.18:alpha=1[c{k}];[{last}][c{k}]overlay=x='{f'-90*pow(max(0,1-(t-{st})/0.25),3)' if low else 0}':y=0:enable='between(t,{st},{en})'[v{k+1}]";last=f'v{k+1}'
-    jobs.append(['ffmpeg','-y','-v','error',*inp,'-filter_complex',f,'-map',f'[{last}]','-frames:v',str(n),'-r','30','-c:v','libx264','-crf','16','-preset','veryfast','-pix_fmt','yuv420p',f'cut/{i:03d}.mp4'])
+    jobs.append(['ffmpeg','-y','-v','error',*inp,'-filter_complex',f,'-map',f'[{last}]','-frames:v',str(n),'-r',str(FPS),'-c:v','libx264','-crf','16','-preset','veryfast','-pix_fmt','yuv420p',f'cut/{i:03d}.mp4'])
 with ThreadPoolExecutor(2) as ex:
     for j,r in zip(jobs,ex.map(lambda j:subprocess.run(j,capture_output=True,text=True),jobs)):
         if r.returncode:print(j[-1],r.stderr[-500:]);raise SystemExit(1)

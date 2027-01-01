@@ -1,0 +1,10 @@
+// Films every line of trailer_shots.txt that is not there yet: node film_all.cjs [parallel] [scene ...]
+// Env: as film.cjs. Starts the game by itself when it is not running. Naming scenes films those again.
+const fs=require('fs'),path=require('path'),http=require('http');const {spawn}=require('child_process');
+const OUT=process.env.OUT??path.join(__dirname,'out'),URL_=process.env.URL??'http://localhost:5173/';fs.mkdirSync(OUT,{recursive:true});
+const only=process.argv.slice(3),at=Math.max(1,+(process.argv[2]??1));
+const shots=fs.readFileSync(path.join(__dirname,'trailer_shots.txt'),'utf8').split(/\r?\n/).filter(Boolean).map(l=>l.trim().split(/\s+/)).filter(s=>only.length?only.includes(s[0]):!fs.existsSync(path.join(OUT,s[0]+'.wav')));
+const up=()=>new Promise(r=>http.get(URL_,x=>{x.resume();r(true)}).on('error',()=>r(false)));
+const film=([name,from,to])=>new Promise(r=>{const log=path.join(OUT,name+'.log'),f=fs.openSync(log,'w');const t=Date.now();spawn(process.execPath,[path.join(__dirname,'film.cjs'),name,'rec',from,to],{stdio:['ignore',f,f],env:{...process.env,OUT,URL:URL_,SCENES:process.env.SCENES??path.join(__dirname,'trailer.cjs')}}).on('close',code=>{fs.closeSync(f);const s=fs.readFileSync(log,'utf8');const ok=code===0&&/^DONE/m.test(s);console.log(ok?'ok    ':'FAILED',name,Math.round((Date.now()-t)/1000)+'s',(s.match(/DRAWN BY .*/)??[''])[0],ok?'':s.trim().split('\n').slice(-3).join(' | '));r(ok)})});
+(async()=>{let game=null;if(!await up()){const vite=path.join(__dirname,'../../node_modules/vite/bin/vite.js');game=spawn(process.execPath,[vite,'--port','5173','--strictPort'],{cwd:path.join(__dirname,'../..'),stdio:'ignore'});for(let i=0;i<60&&!await up();i++)await new Promise(r=>setTimeout(r,500));if(!await up()){console.log('The game did not start: run npm install first');process.exit(1)}}
+console.log(shots.length,'scenes to film,',at,'at a time');let bad=0;const next=async()=>{for(let s;(s=shots.shift());)if(!await film(s))bad++};await Promise.all(Array.from({length:at},next));game?.kill();console.log(bad?bad+' failed: run this again':'ALL FILMED');process.exit(bad?1:0)})();

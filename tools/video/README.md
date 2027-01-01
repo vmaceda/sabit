@@ -20,7 +20,7 @@ python tools/video/edit.py                     # out/sabit_gameplay.mp4
 
 `HOOK=0 node film.cjs sharks rec 1.2 7.9` is how the shark scene of the gameplay video was filmed; `swing2` was filmed with the tag `b`.
 
-Size, speed and quality: `W=3840 H=2160 FPS=60 QUALITY=ultra`. With a graphics card, take `--use-angle=swiftshader --enable-unsafe-swiftshader` out of the browser's arguments in `film.cjs`, or it draws on the processor.
+Size, speed and quality: `W=3840 H=2160 FPS=60 QUALITY=ultra`. `GPU=1` uses the graphics card and opens a browser window; without it the processor draws.
 
 A free camera: set `window.CAM=(t,dt,camera)=>{ camera.position.set(...); camera.lookAt(...); return 35 }` in a scene. It returns the field of view, and hides the weapon; hide the HUD with the scene's `css`.
 
@@ -31,8 +31,10 @@ Two runs with the same seed can differ a little. Look at every clip before using
 `trailer.cjs` holds its scenes, `hero.js` the outside view of the player, the cameras and slow motion (`window.RATE=t=>0.2` slows the game while the camera keeps its speed), `trailer_shots.txt` what to film (scene, from, to), `trailer.json` the cut in bars of the music.
 
 ```
-W=1920 H=1080 SCENES=tools/video/trailer.cjs node tools/video/film.cjs dawn rec 0 11     # and so on for each line
+W=1920 H=1080 node tools/video/film_all.cjs 2     # two at a time; films what is missing, name scenes to film them again
 W=1920 node tools/video/trailer_titles.cjs
 python tools/video/trailer_edit.py draft      # out/draft.mp4, small and quick
 python tools/video/trailer_edit.py            # out/sabit_trailer.mp4
 ```
+
+Film and edit with the same `W`, `H` and `FPS`. To get them wrong is the usual reason for a clip that is too short.
