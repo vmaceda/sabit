@@ -832,6 +832,49 @@ export class ProceduralAudio {
     }
   }
 
+  /** A tank lets go: the crack, the fall of glass, then the roar of `volume` cubic metres. */
+  tankBurst(at: Vector3, volume: number): void {
+    const out = this.spot(at, 130);
+    if (!out) return;
+    const k = clamp(Math.log10(Math.max(10, volume)) / 3.6, 0.3, 1);
+    this.tone(70, 0.5, { to: 28, gain: 1.2 * k, out });
+    this.burst(out, 'highpass', 3000, 0.6, 0.7, 1);
+    for (let i = 0; i < 16; i++) this.tone(rand(1900, 7200), rand(0.05, 0.25), { gain: 0.08, delay: rand(0.05, 1.3), out });
+    const long = 2 + 7 * k * k;
+    this.burst(out, 'lowpass', 900, 0.5, long, 1.5 * k, { to: 110, attack: 0.25 });
+    this.burst(out, 'bandpass', 1700, 0.4, long * 0.7, 0.55 * k, { to: 420, attack: 0.35 });
+  }
+
+  /** A hole in a tank: a tick and a hiss. */
+  leak(at: Vector3): void {
+    const out = this.spot(at, 45);
+    if (!out) return;
+    this.tone(rand(2600, 3600), 0.06, { gain: 0.14, out });
+    this.burst(out, 'bandpass', 3200, 0.9, 0.8, 0.3, { to: 1900, attack: 0.02 });
+  }
+
+  /** Water falls on a floor. */
+  drip(at: Vector3): void {
+    const out = this.spot(at, 22);
+    if (!out) return;
+    this.burst(out, 'bandpass', rand(1100, 2000), 0.7, 0.36, 0.13, { to: rand(700, 1300), attack: 0.1 });
+    this.tone(rand(700, 1700), 0.03, { to: rand(1300, 2600), gain: 0.02, out });
+  }
+
+  /** Jaws. With somebody in them or without. */
+  jaws(at: Vector3, caught: boolean): void {
+    const out = this.spot(at, 60);
+    if (!out) return;
+    if (!caught) {
+      this.burst(out, 'lowpass', 420, 0.8, 0.3, 0.8, { to: 120, attack: 0.03 });
+      this.burst(out, 'bandpass', 900, 0.6, 0.35, 0.3, { to: 2000, attack: 0.05 });
+      return;
+    }
+    this.tone(120, 0.18, { to: 42, gain: 1, out });
+    for (let i = 0; i < 5; i++) this.burst(out, 'bandpass', rand(700, 2300), 3, 0.05, 0.7, { delay: i * 0.035 });
+    this.burst(out, 'lowpass', 900, 1.2, 0.25, 0.8, { to: 200, delay: 0.05 });
+  }
+
   /** Somebody goes into the canal. */
   splash(at: Vector3): void {
     const out = this.spot(at, 60);

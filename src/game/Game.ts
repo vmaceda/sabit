@@ -30,6 +30,7 @@ import { Cables } from '../world/Cables';
 import { Replay } from './Replay';
 import { type Cut, type Play, SPAN, Tape, rate } from './Tape';
 import { Demolition, pickTarget } from './Demolition';
+import { Aquariums, type Swimmer } from '../world/Aquariums';
 import { Flood } from '../world/Flood';
 import { Mains } from '../world/Mains';
 import { Rain, Roofs } from '../world/Rain';
@@ -100,6 +101,7 @@ export class Game {
   readonly fires: Fires;
   readonly weather = new Weather();
   private readonly flood = new Flood();
+  private readonly aquariums: Aquariums;
   private readonly mains = new Mains();
   private readonly roofs: Roofs;
   private readonly rain: Rain;
@@ -190,6 +192,7 @@ export class Game {
     this.fx.registerMaterial = (m) => this.engine.registerMaterial(m);
     this.projectiles = new Projectiles(physics, this.destruction, this.fx);
     this.rockets = new Rockets(physics, this.fx);
+    this.aquariums = new Aquariums(physics, this.fx);
     this.structures = new Structures(physics, this.destruction, this.fx, mats);
     this.cables = new Cables(physics);
     this.fires = new Fires(physics);
@@ -238,7 +241,7 @@ export class Game {
     }
     this.card = el('div', 'replay', { parent: ui, attrs: { hidden: '' } }, el('div', 'band', {}, this.told.title, this.told.what), el('div', 'band', {}, el('span'), this.told.skip));
     this.replay = new Replay({ physics, fx: this.fx, projectiles: this.projectiles, rockets: this.rockets, structures: this.structures, ragdolls: this.bots.ragdolls, camera: this.engine.camera });
-    this.engine.scene.add(this.replay.group);
+    this.engine.scene.add(this.replay.group, this.aquariums.group);
     this.record();
     this.wire();
     this.applySettings();
@@ -330,6 +333,7 @@ export class Game {
     engine.scene.add(district.group);
     this.dress();
     this.structures.enter(district.group, district.frames, district.overhang, plan?.location.masonry.rubble, !plan?.location.masonry.rock);
+    this.aquariums.enter(district.tanks ?? []);
     engine.registerScene();
     engine.setLook(district.look);
     wear(place?.outfit ?? null);
@@ -361,6 +365,8 @@ export class Game {
       (o.geometry as Mesh['geometry']).dispose();
       for (const m of Array.isArray(o.material) ? (o.material as Material[]) : [o.material as Material]) if (!shared.has(m)) own.add(m);
     };
+    engine.forgetMaterial(...this.aquariums.materials.slice(2));
+    this.aquariums.leave();
     this.structures.leave();
     this.cables.leave();
     district.group.traverse(collect);
@@ -390,6 +396,7 @@ export class Game {
     this.mode = mode;
     this.music.playGame();
     this.clearField();
+    this.aquariums.reset();
     this.structures.reset();
     this.cables.reset();
     this.calm();
@@ -698,6 +705,7 @@ export class Game {
   /** The map is made whole, everybody goes to the other end, and the others get to try. */
   private swapSides(m: Demolition): void {
     this.clearField();
+    this.aquariums.reset();
     this.structures.reset();
     this.cables.reset();
     this.destruction.restoreAll();
@@ -782,6 +790,7 @@ export class Game {
     this.destruction.fixedUpdate(world);
     this.vehicles.fixedUpdate(world);
     this.grenades.fixedUpdate(world);
+    this.aquariums.fixedUpdate(world);
     this.physics.step(world);
     if (this.state === 'playing') this.director(world, dt);
   }
@@ -800,7 +809,35 @@ export class Game {
     if (player.alive && player.airborne) player.velocity.addScaledVector(gust, 0.42 * dt);
     const level = flood.mesh.visible ? flood.level : -99;
     this.bots.water = level;
-    player.wade = player.position.y < level - 0.1 ? 0.72 : 1;
+    player.wade = player.position.y < level - 0.1 ? 0.72 : 1 - 0.55 * this.drift(player.position);
+  }
+
+  /** How much of a hold loose water has on somebody there. */
+  private drift(p: Vector3): number {
+    const a = this.aquariums;
+    return a.flooding ? clamp((a.surge.at(p.x, p.z).depth - Math.max(0, p.y) - 0.1) / 0.9, 0, 1) : 0;
+  }
+
+  /** Everybody the water of a burst tank can reach. */
+  private swimmers(): Swimmer[] {
+    const { player } = this;
+    const out: Swimmer[] = [...this.bots.afoot()].map((b) => ({ id: b.seat, side: b.side, pos: b.pos, vel: b.vel, alive: true, safe: b.safe }));
+    out.push({ id: PLAYER, side: 0, pos: player.position, vel: player.velocity, alive: player.alive, safe: player.protect > 0 });
+    return out;
+  }
+
+  /** The water or what came with it hurts somebody. It counts for whoever broke the tank, unless it is one of their own. */
+  private drowned(who: Swimmer, amount: number, by: number, weapon: 'shark' | 'flood', at: Vector3, dir: Vector3): void {
+    const { player, match } = this;
+    if (who.id === PLAYER) {
+      this.attacker = { id: match && by !== PLAYER ? by : PLAYER, weapon };
+      player.hurt(amount, at.clone().sub(dir), weapon === 'shark' ? 'a great white shark' : 'the flood');
+      return;
+    }
+    const bot = [...this.bots.afoot()].find((b) => b.seat === who.id);
+    if (!bot) return;
+    const own = match ? by !== who.id && match.friends(by, who.id) : false;
+    this.bots.damage(bot.id, amount, { headshot: false, at, dir, weapon, throughCover: false, force: weapon === 'shark' ? 7 : 2, by: own ? who.id : by });
   }
 
   /** Puts the weather on screen. Costs nothing in fair weather. */
@@ -888,6 +925,7 @@ export class Game {
       for (const m of t.meshes) m.visible = near;
     }
     this.district.update?.(engine.camera.position, scoped, sim);
+    this.aquariums.render(sim);
     if (!again) this.projectiles.render(sim);
     this.rockets.render();
     this.structures.render();
@@ -1163,7 +1201,7 @@ export class Game {
   }
 
   private how(weapon: KillInfo['weapon'], headshot: boolean): string {
-    return weapon === 'melee' ? 'struck down' : weapon === 'explosion' ? 'blew up' : `${WEAPONS[weapon].name}${headshot ? ', headshot' : ''}`;
+    return weapon === 'melee' ? 'struck down' : weapon === 'shark' ? 'fed to a great white' : weapon === 'flood' ? 'washed away' : weapon === 'explosion' ? 'blew up' : `${WEAPONS[weapon].name}${headshot ? ', headshot' : ''}`;
   }
 
   private scoreAttack(world: number, real: number): void {
@@ -1428,6 +1466,28 @@ export class Game {
       player.hurt(h.damage, h.shot.origin, this.match ? this.match.get(h.shot.owner).name : `a ${BOT_NAMES[kind]}`);
       if (player.alive && Math.random() < 0.3) events.emit('botAlert', { reason: 'hit', kind, position: h.shot.origin });
     };
+    const tanks = this.aquariums;
+    tanks.swimmers = () => this.swimmers();
+    this.bots.current = (p) => this.drift(p);
+    this.projectiles.special = (hit, dir, damage) => tanks.shot(hit, dir, damage);
+    tanks.onLeak = (at) => audio.leak(at);
+    tanks.onDrip = (at) => audio.drip(at);
+    tanks.onSnap = (at) => audio.jaws(at, false);
+    tanks.onSharkHit = (at, dir) => fx.gore.wound(at, dir, 40, false);
+    tanks.onBatter = (who, amount, by) => this.drowned(who, amount, by, 'flood', who.pos.clone().setY(who.pos.y + 1), who.vel.clone().setY(0.2).normalize());
+    tanks.onBite = (who, at, dir, by) => {
+      audio.jaws(at, true);
+      for (let i = 0; i < 3; i++) fx.gore.wound(at, dir.clone().add(new Vector3(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5)).normalize(), 130, false);
+      if (player.position.distanceTo(at) < 12) player.addShake(0.35);
+      this.drowned(who, 999, by, 'shark', at, dir);
+    };
+    tanks.onBurst = (at, volume, _by, sharks) => {
+      audio.tankBurst(at, volume);
+      const far = player.position.distanceTo(at);
+      if (far < 60) player.addShake(clamp((volume / 1500) * (1 - far / 60) + 0.1, 0, 0.7));
+      if (sharks) hud.announce('SHARKS ON THE LOOSE!');
+      else if (far < 40) hud.announce('TANK BURST!');
+    };
     this.projectiles.onWhiz = (at) => audio.whiz(at);
     this.projectiles.onSurface = (h) => {
       const tag = h.hit.tag;
@@ -1491,10 +1551,11 @@ export class Game {
     this.rockets.onLight = (at) => audio.rocketFlight(at);
     this.rockets.onBurst = (at, by, hit) => {
       // First of all, so the chunks fly with the blast.
-      if (hit) this.breach(hit, by);
+      const wet = this.aquariums.rocket(at, hit ?? null, by);
+      if (!wet && hit) this.breach(hit, by);
       this.cables.snap(at, 4);
       if (hit) this.fires.clearAround(hit.point, 1.8);
-      this.fires.start(at, Math.random() < 0.6 ? 2 : 1, 5, by);
+      if (!wet) this.fires.start(at, Math.random() < 0.6 ? 2 : 1, 5, by);
       this.destruction.blast(at, ROCKET.radius, ROCKET.damage * 1.5, by);
       this.vehicles.blast(at, ROCKET.radius, ROCKET.damage, by);
       this.shock('rocket', at, ROCKET.radius, ROCKET.damage, by === PLAYER ? 'your own rocket' : this.match ? `${this.match.get(by).name}'s rocket` : `a ${BOT_NAMES.enforcer}'s rocket`, by);

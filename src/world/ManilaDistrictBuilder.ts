@@ -1,3 +1,4 @@
+import type { PlacedTank } from './stages/Kit';
 import {
   BoxGeometry, BufferAttribute, CatmullRomCurve3, Color, CylinderGeometry, Euler, Group, Matrix4, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, PointLight, Quaternion, SphereGeometry, TubeGeometry, Vector3,
@@ -62,6 +63,8 @@ export interface District {
   wires?: Wire[];
   /** Called before every frame, by districts with something to do then. */
   update?: (eye: Vector3, zoomed: boolean, dt: number) => void;
+  /** Tanks of water that can leak and burst. */
+  tanks?: PlacedTank[];
   /** Where each team comes in at the start of a match. */
   bases?: [Vector3[], Vector3[]];
 }

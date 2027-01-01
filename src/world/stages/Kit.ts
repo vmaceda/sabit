@@ -48,6 +48,8 @@ export type ModelVehicle = 'tour_van' | 'delivery_truck' | 'delivery_trike' | 'c
 /** Middle and half sizes of an upright box in which there is no ground. */
 export interface Gap { x: number; z: number; hx: number; hz: number }
 export interface PlacedModel extends Point { name: string; yaw: number }
+/** A tank of water: its corners, the way its pane looks, and whether it is a great one that stands free. */
+export interface PlacedTank { min: Point; max: Point; nx: number; nz: number; great: boolean }
 export interface PlacedProp extends Point { id: string; yaw: number; cover: boolean }
 export interface PlacedVehicle extends Point { kind: 'jeepney' | 'tricycle' | ModelVehicle; yaw: number; style: number }
 export interface PlacedSign extends Point { lines: string[]; sub?: string; w: number; h: number; yaw: number; bg: string; fg: string }
@@ -72,6 +74,7 @@ export class Kit {
   /** Finished models, by the name they have in the location's file. */
   readonly models: PlacedModel[] = [];
   readonly holes: Gap[] = [];
+  readonly tanks: PlacedTank[] = [];
   readonly signs: PlacedSign[] = [];
   readonly wires: PlacedWire[] = [];
   readonly lights: (Point & { color: string; power: number; reach: number })[] = [];
@@ -165,6 +168,15 @@ export class Kit {
 
   model(name: string, x = 0, y = 0, z = 0, yaw = 0): void {
     this.models.push({ name, ...this.point(x, y, z), yaw: tidy(this.yaw + yaw) });
+  }
+
+  tank([x0, y0, z0, x1, y1, z1, nx, nz, great]: readonly number[]): void {
+    const [a, b] = [this.point(x0 as number, y0 as number, z0 as number), this.point(x1 as number, y1 as number, z1 as number)];
+    const [o, n] = [this.point(0, 0, 0), this.point(nx as number, 0, nz as number)];
+    this.tanks.push({
+      min: { x: Math.min(a.x, b.x), y: a.y, z: Math.min(a.z, b.z) }, max: { x: Math.max(a.x, b.x), y: b.y, z: Math.max(a.z, b.z) },
+      nx: Math.round(n.x - o.x), nz: Math.round(n.z - o.z), great: !!great,
+    });
   }
 
   /** An upright round solid, given by its middle. */

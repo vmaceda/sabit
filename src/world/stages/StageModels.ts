@@ -1,3 +1,4 @@
+import { drains } from './Drain';
 import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Group, type InterleavedBufferAttribute, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Points, RepeatWrapping,
   SRGBColorSpace, ShaderMaterial, type Texture, TextureLoader, Vector3, ShaderChunk,
@@ -299,6 +300,10 @@ export class ModelPainter {
     const names = new Set<string>();
     for (const levels of pack.models.values()) for (const l of levels) for (const p of l ?? []) names.add(p.material);
     this.materials = Object.fromEntries([...names].map((n) => [n, this.material(n, look)]));
+    if (names.has('tank_water')) {
+      const kinds = { fish: 'wet', tank_water: 'wet', glass: 'pane', mall_shops: 'room', lit: 'room' } as const;
+      for (const [n, kind] of Object.entries(kinds)) if (this.materials[n]) drains(this.materials[n] as Material, kind);
+    }
     if (detail < 1) {
       this.materials[PLAIN] = weather(new MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true }), { grain: 0 });
       this.keepsOwn = (look.lamps ?? 0) > 0 ? /^(narra_wood|capiz_shell)$/ : /^$/;

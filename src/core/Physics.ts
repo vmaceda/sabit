@@ -121,6 +121,9 @@ export class Physics {
     this.world.removeCollider(c, false);
   }
 
+  /** The engine itself, for shapes of one's own. */
+  readonly rapier = RAPIER;
+
   raycast(origin: Vector3, dir: Vector3, maxDistance: number, mask: number, excludeHandles?: ReadonlySet<number>): RayHit | null {
     const r = this.ray;
     r.origin.x = origin.x; r.origin.y = origin.y; r.origin.z = origin.z;

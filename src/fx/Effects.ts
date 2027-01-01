@@ -195,7 +195,7 @@ interface Flash {
 const C = {
   spark: new Color(6, 3, 1), hot: new Color(9, 6, 2.5), dust: new Color(0.42, 0.38, 0.34), dark: new Color(0.2, 0.19, 0.19), glass: new Color(1.3, 1.9, 1.9),
   wood: new Color(0.42, 0.29, 0.16), blood: new Color(0.5, 0.02, 0.02), energy: new Color(0.6, 3.6, 5), steam: new Color(0.75, 0.74, 0.76), fire: new Color(7, 2.4, 0.5),
-  water: new Color(0.65, 0.7, 0.78), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), arc: new Color(7, 10, 18), leaf: new Color(0.1, 0.13, 0.05), scrap: new Color(0.4, 0.38, 0.33), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
+  water: new Color(0.65, 0.7, 0.78), foam: new Color(0.78, 0.88, 0.93), pane: new Color(0.55, 0.85, 0.95), soot: new Color(0.055, 0.047, 0.042), dirt: new Color(0.3, 0.26, 0.22), flame: new Color(5.5, 1.7, 0.32), arc: new Color(7, 10, 18), leaf: new Color(0.1, 0.13, 0.05), scrap: new Color(0.4, 0.38, 0.33), white: new Color(14, 13, 11), screen: new Color(0.46, 0.17, 0.06),
   /** Burnt propellant: blue-grey while it is thick, paler as it thins. */
   powder: new Color(0.4, 0.43, 0.49), haze: new Color(0.62, 0.63, 0.66),
 };
@@ -542,6 +542,31 @@ export class Effects {
     const vel = wind.clone().multiplyScalar(rand(0.7, 1.25)).add(new Vector3(rand(-1, 1), rand(-0.8, 1.2), rand(-1, 1)));
     if (Math.random() < 0.5) this.particles.add({ pos: from, vel, color: Math.random() < 0.6 ? C.leaf : C.scrap, size: rand(0.03, 0.075), life: rand(1, 2), gravity: 0.7, stretch: 0.012 });
     else this.particles.add({ pos: from, vel, color: C.water, size: rand(0.5, 1.4), grow: 0.8, life: rand(0.6, 1.2), alpha: 0.07 * strength });
+  }
+
+  /** A pane flies apart. */
+  shards(from: Vector3[], dir: Vector3): void {
+    for (const at of from) for (let i = 0; i < 3; i++) this.particles.add({ pos: at.clone(), vel: dir.clone().multiplyScalar(rand(1, 9)).add(new Vector3(rand(-2.5, 2.5), rand(-1, 4), rand(-2.5, 2.5))), color: C.pane, size: rand(0.03, 0.14), life: rand(0.8, 1.7), gravity: 11, glow: 0.25, alpha: 0.85, stretch: 0.008 });
+  }
+
+  /** White water out of a broken tank. */
+  deluge(from: Vector3[], dir: Vector3, speed: number): void {
+    for (const at of from) {
+      this.particles.add({ pos: at.clone(), vel: dir.clone().multiplyScalar(speed * rand(0.5, 1.1)).add(new Vector3(rand(-1.5, 1.5), rand(-0.5, 2), rand(-1.5, 1.5))), color: C.foam, size: rand(0.25, 0.6), grow: rand(0.6, 1.5), life: rand(0.6, 1.2), gravity: 7, drag: 0.5, alpha: 0.4 });
+      for (let i = 0; i < 4; i++) this.particles.add({ pos: at.clone(), vel: dir.clone().multiplyScalar(speed * rand(0.4, 1.5)).add(new Vector3(rand(-2.5, 2.5), rand(-0.5, 3.5), rand(-2.5, 2.5))), color: C.foam, size: rand(0.03, 0.09), life: rand(0.5, 1.2), gravity: 10, alpha: 0.75, stretch: 0.03 });
+    }
+  }
+
+  /** Takes cracks out of the air where their pane is gone. */
+  uncrack(at: Vector3, reach: number): void {
+    const m = new Matrix4();
+    for (let i = 0; i < MAX_CRACKS; i++) {
+      this.cracks.getMatrixAt(i, m);
+      const e = m.elements;
+      if (e[0] === 0 && e[1] === 0 && e[2] === 0) continue;
+      if (Math.hypot((e[12] as number) - at.x, (e[14] as number) - at.z) < reach) this.cracks.setMatrixAt(i, m.makeScale(0, 0, 0));
+    }
+    this.cracks.instanceMatrix.needsUpdate = true;
   }
 
   /** Feet or a body throw water up. */

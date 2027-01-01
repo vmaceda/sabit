@@ -21,6 +21,8 @@ interface ModuleData {
   lights: [number, number, number, Triple, number, number][];
   props: [string, number, number, number, number][];
   vehicles: [string, number, number, number, number][];
+  /** Tanks of water: two corners, the way the pane looks (x and z), and 1 for one that stands free. */
+  tanks?: number[][];
 }
 
 /** What `blender-kit/blender/pack_stage.mjs` writes for a location built in Blender. */
@@ -178,6 +180,7 @@ function assemble(k: Kit, layout: Layout, o: PremadeOptions): void {
         if (m.role !== 'landmark' && wide > 3.4 && long > 8.4) moorings.push({ kind: o.gaps.boats[0] as PlacedVehicle['kind'], ...k.point(h.x, o.gaps.sea, h.z), yaw: (h.w > h.d ? Math.PI / 2 : 0) + k.heading });
       }
     }
+    for (const t of m.tanks ?? []) k.tank(t);
     for (const h of m.hooks) k.hook(...h);
     for (const p of m.perches) k.perch(...p);
     for (const [x, , z] of m.covers) k.cover(x, z);

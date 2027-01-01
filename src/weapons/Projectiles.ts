@@ -63,6 +63,8 @@ export class Projectiles {
   sideOf: (botId: number) => number = () => 1;
   onWhiz: ((at: Vector3) => void) | null = null;
   onSurface: ((h: ShotHit) => void) | null = null;
+  /** Takes a hit on the map that is more than a hit on a wall. */
+  special: ((hit: RayHit, dir: Vector3, damage: number) => boolean) | null = null;
   readonly listener = new Vector3();
   tape: Tape | null = null;
   private shots: Shot[] = [];
@@ -237,6 +239,7 @@ export class Projectiles {
         this.onSurface?.(info);
         return false;
       default:
+        if (this.special?.(hit, dir, damage)) return false;
         this.fx.impact(hit.point, hit.normal, hit.tag.surface, s.weapon === 'summit' ? 2 : 1, hit.handle);
         this.onSurface?.(info);
         return false;

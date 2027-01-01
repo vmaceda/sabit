@@ -10,7 +10,7 @@ export interface KillInfo {
   kind: BotKind;
   position: Vector3;
   headshot: boolean;
-  weapon: WeaponId | 'melee' | 'explosion';
+  weapon: WeaponId | 'melee' | 'explosion' | 'shark' | 'flood';
   /** Projectile penetrated destructible cover, or the kill came from an exploding prop. */
   throughCover: boolean;
 }

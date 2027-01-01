@@ -514,6 +514,14 @@ export class BotManager {
     }
   }
 
+  /** Everybody the water can carry and a shark can reach. */
+  *afoot(): Generator<{ id: number; seat: number; side: number; pos: Vector3; vel: Vector3; safe: boolean }> {
+    for (const b of this.bots) yield { id: b.id, seat: b.seat, side: b.side, pos: b.pos, vel: b.vel, safe: b.protect > 0 };
+  }
+
+  /** How hard running water has a walker: 0 stands, 1 is carried. */
+  current: ((p: Vector3) => number) | null = null;
+
   /** Blood flies from `at`: whoever stands near with nothing in between gets it. */
   splatter(at: Vector3, reach: number, most = 1): void {
     for (const b of this.bots) {
@@ -976,10 +984,13 @@ export class BotManager {
       if (d < 1.5 && d > 0.01) { wishX += (dx / d) * 0.6; wishZ += (dz / d) * 0.6; }
     }
     const speed = (5.4 + this.difficulty * 0.12) * (b.flee > 0 ? 1.4 : 1);
-    b.vel.x = damp(b.vel.x, wishX * speed * (b.pos.y < this.water - 0.08 ? 0.72 : 1), 9, dt);
-    b.vel.z = damp(b.vel.z, wishZ * speed * (b.pos.y < this.water - 0.08 ? 0.72 : 1), 9, dt);
-    b.vel.y = b.body.grounded ? -2 : b.vel.y - 20 * dt;
-    if (!b.crouched) {
+    const swept = this.current?.(b.pos) ?? 0;
+    // Off its feet it can do little about where it goes.
+    const foot = 9 * (1 - 0.94 * swept);
+    b.vel.x = damp(b.vel.x, wishX * speed * (b.pos.y < this.water - 0.08 ? 0.72 : 1), foot, dt);
+    b.vel.z = damp(b.vel.z, wishZ * speed * (b.pos.y < this.water - 0.08 ? 0.72 : 1), foot, dt);
+    b.vel.y = b.body.grounded && !(swept > 0.9 && b.vel.y > 0) ? -2 : b.vel.y - 20 * dt;
+    if (!b.crouched || swept > 0.3) {
       const before = b.pos.clone();
       b.body.move(b.pos, b.vel, dt);
       const wanted = Math.hypot(wishX, wishZ) > 0.3;

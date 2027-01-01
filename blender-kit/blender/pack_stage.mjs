@@ -67,6 +67,7 @@ async function take(file, name, levels) {
     else if (kind === 'VEHICLE') (data.marks.VEHICLE ??= []).push([node.getExtras().kind, ...t, heading(node.getRotation())]);
     else if (/_LOD\d$/.test(n) && levels.includes(+n.at(-1))) {
       const mesh = node.getMesh();
+      if (id === 'ocean_park' && n.endsWith('_LOD1')) data.tanks = windows(mesh);
       const map = copyToDocument(out, doc, [mesh]);
       const copy = map.get(mesh);
       for (const p of copy.listPrimitives()) {
@@ -79,6 +80,23 @@ async function take(file, name, levels) {
     }
   }
   return data;
+}
+
+/** The panes of the tanks in the walls: lowest and highest corner, then the way they look, and 0. A pane is one rectangle, so each of its triangles spans all of it. */
+function windows(mesh) {
+  const out = new Map();
+  for (const p of mesh.listPrimitives()) {
+    if (p.getMaterial().getName() !== 'glass') continue;
+    const [at, face, index] = [p.getAttribute('POSITION'), p.getAttribute('NORMAL'), p.getIndices()];
+    for (let i = 0; i < index.getCount(); i += 3) {
+      const v = [0, 1, 2].map((k) => at.getElement(index.getScalar(i + k), []));
+      const [lo, hi] = [Math.min, Math.max].map((f) => [0, 1, 2].map((a) => r3(f(...v.map((q) => q[a])))));
+      if (Math.abs(hi[1] - lo[1] - 2.95) > 0.02 || Math.max(hi[0] - lo[0], hi[2] - lo[2]) < 1.5 || Math.min(hi[0] - lo[0], hi[2] - lo[2]) > 0.01) continue;
+      const n = face.getElement(index.getScalar(i), []);
+      out.set([...lo, ...hi].join(), [...lo, ...hi, Math.round(n[0]), Math.round(n[2]), 0]);
+    }
+  }
+  return [...out.values()];
 }
 
 /** A pitched roof is two slabs over a core, not a box people could stand on in mid-air. Its ridge runs along the box's own x. */
@@ -162,7 +180,7 @@ async function wreck(name) {
 const SIDES = ['N', 'E', 'S', 'W'];
 const data = { modules: {}, pieces: {}, props: {}, vehicles: (stage.vehicles ?? []).map((v) => v.name) };
 for (const m of ONLY ? [] : stage.modules) {
-  const { solids, marks } = await take(m.file, m.name, m.role === 'edge' ? [1, 2] : [0, 1, 2]);
+  const { solids, marks, tanks = [] } = await take(m.file, m.name, m.role === 'edge' ? [1, 2] : [0, 1, 2]);
   const perches = marks.PERCH ?? [];
   const { rows, perches: ridges } = gabled(m.name, solids, marks, id === 'laot' && m.role !== 'edge');
   if (m.role !== 'edge' && m.role !== 'base') perches.push(...ridges);
@@ -174,7 +192,11 @@ for (const m of ONLY ? [] : stage.modules) {
     role: m.role, sides: SIDES.map((s) => m.sockets[s]), weight: m.often.weight ?? 1, solids: shapes,
     hooks: marks.HOOK ?? [], perches, covers: marks.COVER ?? [], spawns: marks.SPAWN ?? [], lights: marks.LIGHT ?? [],
     props: m.props, vehicles: (m.vehicles ?? []).map(([kind, x, z, yaw, y = 0]) => [kind, x, y, z, yaw]),
-  };
+  };  if (id === 'ocean_park') {
+    // The great tank stands in two halves, left and right of its tunnel.
+    data.modules[m.name].tanks = [...tanks, ...(m.role === 'landmark' ? [[-9.4, 0, -12.2, 13.2, 7.6, 12.2, 0, 0, 1], [18.8, 0, -12.2, 23, 7.6, 12.2, 0, 0, 1]] : [])];
+  }
+
 }
 for (const p of ONLY ? [] : stage.pieces) data.pieces[p.name] = (await take(p.file, p.name, p.name === 'skyline' ? [1] : [0, 1])).solids;
 for (const p of stage.props) {
