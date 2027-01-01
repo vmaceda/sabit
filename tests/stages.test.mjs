@@ -171,7 +171,7 @@ test('what is solid leans the way it is drawn: stairs, bridges, steps', () => {
 });
 
 test('an escalator has sides, and the rink has nothing but ice on it', () => {
-  const { kit } = plan(LOCATIONS.megamall, 1);
+  const { kit } = plan('megamall', 1);
   const slopes = kit.solids.filter((s) => s.surface === 'metal' && Math.abs(s.hx - 0.7) < 0.01 && Math.abs(s.rx) > 0.4);
   const sides = kit.solids.filter((s) => s.surface === 'glass' && Math.abs(s.hx - 0.04) < 0.001 && Math.abs(s.rx) > 0.4);
   assert.ok(slopes.length > 3);
