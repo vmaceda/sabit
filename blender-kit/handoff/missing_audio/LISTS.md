@@ -4,7 +4,7 @@
 
 ## Spoken lines
 
-### Stadium
+### SABIT Announcer
 
 | Id | When it plays | Line | How to say it | At most |
 | --- | --- | --- | --- | --- |
@@ -18,7 +18,7 @@
 | `stadium/swim_0` | You are pulled out of the water | Out of the water! This is not a beach holiday! | Amused, shaking his head | 4.0 s |
 | `stadium/swim_1` | You are pulled out of the water | Wet boots, warm gun. Back in the fight! | Amused, shaking his head | 4.0 s |
 
-### Enemy a
+### Ghost Face
 
 | Id | When it plays | Line | How to say it | At most |
 | --- | --- | --- | --- | --- |
@@ -29,7 +29,7 @@
 | `enemy/enemy_taunt_32` | An enemy shouts at you over the radio | Cut the cable! Watch them drop! | Rough and fast, out of breath, in the middle of a fight | 3.5 s |
 | `enemy/enemy_taunt_34` | An enemy shouts at you over the radio | I saw your boots! Bad place to hide! | Rough and fast, out of breath, in the middle of a fight | 3.5 s |
 
-### Enemy b
+### Dwarf Voice
 
 | Id | When it plays | Line | How to say it | At most |
 | --- | --- | --- | --- | --- |
@@ -40,7 +40,7 @@
 | `enemy/enemy_taunt_33` | An enemy shouts at you over the radio | You are loud, you are slow, and you are next! | Rough and fast, out of breath, in the middle of a fight | 3.5 s |
 | `enemy/enemy_taunt_35` | An enemy shouts at you over the radio | Go on, peek again! I dare you! | Rough and fast, out of breath, in the middle of a fight | 3.5 s |
 
-### Titan
+### Fighting Announcer
 
 | Id | When it plays | Line | How to say it | At most |
 | --- | --- | --- | --- | --- |
@@ -49,7 +49,7 @@
 | `titan/buildingDown_0` | You bring a building down | It falls. All of it. | Full weight | 3.4 s |
 | `titan/swim_0` | You are pulled out of the water | The water does not want you. | Disappointed | 3.4 s |
 
-### Siren
+### Unreal Voice
 
 | Id | When it plays | Line | How to say it | At most |
 | --- | --- | --- | --- | --- |

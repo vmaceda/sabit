@@ -28,7 +28,7 @@ Read `blender-kit/handoff/missing_audio/LISTS.md` first. `voices.json` and `soun
 ## Rules
 
 - Work on the branch `gemini/missing-audio`, made from `origin/main`. Change only `blender-kit/handoff/missing_audio/takes.json` and what `finish.py make` writes in `public/audio/`. Do not edit a manifest by hand, do not rename a file, do not touch the game code. Do not commit the `wav` folder.
-- **Never clone or imitate a real person, a known voice actor, or a character from a film, a series or another game.** No politicians, no celebrities, no film villains, not even as a joke, and no voice profile made from such a recording. An earlier batch of enemy taunts could not be used because of this. Every voice here is invented.
+- **Never clone or imitate a real person, a known voice actor, or a character from a film, a series or another game.** No politicians, no celebrities, no copied film villains, not even as a joke, and no voice profile made from such a recording. An earlier batch of enemy taunts could not be used because of this. Every voice here is invented.
 - Do not use recordings, samples or music that belong to somebody else.
 - Say each line exactly as written. Add no words, music, crowd, echo or radio noise. Keep `personality` off, or Voicebox rewrites the text.
 - If one of the two servers is missing, do the other half completely and say so.
@@ -37,15 +37,21 @@ Read `blender-kit/handoff/missing_audio/LISTS.md` first. `voices.json` and `soun
 
 Call `voicebox_health` first. If a speech model is missing, download it if you can.
 
-| Voice in the list | Which voice to use |
-| --- | --- |
-| `stadium` | The profile `SABIT Announcer` that made the last announcer lines. If it is gone, make it again with step 1 of `blender-kit/handoff/prompts/announcer_voices.md`: its reference is the game's own artificial recordings. An excited stadium commentator in his forties, light Filipino accent, bright, quick, a smile in it. |
-| `titan` | The profile `SABIT Titan`. If it is gone, design it with `voicebox_design_voice`: "A huge, ancient fighting-pit master. Very deep, slow chest voice, gravel at the edges, every consonant like a door closing. No accent from anywhere real. Never shouts." |
-| `siren` | The profile `SABIT Siren`. If it is gone, design it: "The machine that runs the arena, and enjoys it. A cold, low, precise woman, perfectly even, with a smile you only hear on the last word. No accent from anywhere real. Never shouts." |
-| `enemy A` | Design a new one, `SABIT Enemy A`: "A street fighter in his thirties, hoarse and fast, light Filipino accent, out of breath, shouting over gunfire." |
-| `enemy B` | Design a new one, `SABIT Enemy B`: "A heavy, slower fighter in his forties, dark rough voice, light Filipino accent, mocking, shouting through a helmet." |
+All five are profiles in Voicebox. Find each one by its name, and use that profile for every line under it in the list.
 
-1. Record every line **dry**: no echo, no reverb, no effects. `finish.py` adds the deep layers and the hall of Titan and Siren, and the game adds the radio sound to the enemies.
+| Voice in the list | Lines | How it should sound |
+| --- | --- | --- |
+| `SABIT Announcer` | ids starting with `stadium/` | Excited stadium commentator, quick, a smile in it. |
+| `Fighting Announcer` | ids starting with `titan/` | Slow, heavy, final. Never rushed. |
+| `Unreal Voice` | ids starting with `siren/` | Cold, precise, in command. |
+| `Ghost Face` | the enemy lines listed under it | Close, mocking, enjoying the hunt. |
+| `Dwarf Voice` | the enemy lines listed under it | Rough, loud, gruff. |
+
+The words `titan` and `siren` in ids, folders and file names are only labels the game uses. Do not use the old profiles `SABIT Titan` and `SABIT Siren`, and do not rename anything.
+
+If a profile is missing under that name, take the one whose name is closest and say so. If there is none, design an original voice with `voicebox_design_voice` from the last column. If a profile was cloned from a real person or from a film or game recording, do not use it: design an original voice in that style instead, and say so.
+
+1. Record every line **dry**: no echo, no reverb, no effects. `finish.py` adds the deep layers and the hall to Fighting Announcer and Unreal Voice, and the game adds the radio sound to the enemies.
 2. Two takes of each line, three for the lines marked AGAIN. Choose by listening. If you cannot hear, choose by `voicebox_transcribe` (every word right) and length, and say that you did not listen.
 3. Lines marked AGAIN replace recordings in which a word was hard to understand. Every sound of the word must be clear: "Slaughter", "Pathetic", "The wall holds", "Victory".
 4. Ali Mall is said *AH-lee mall*. If the engine gets a word wrong, change the spelling you send, not the list.

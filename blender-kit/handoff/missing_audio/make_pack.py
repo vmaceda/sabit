@@ -10,6 +10,9 @@ ROOT = os.path.join(HERE, '..', '..', '..')
 AUDIO = os.path.join(ROOT, 'public', 'audio')
 STYLE = 'Realistic modern shooter sound design. Dry and close unless stated, no music, no voices, no reverb tail beyond what is described. 48 kHz, 24-bit WAV, mono for one-shots, stereo for loops. No silence before the sound starts. Peak at -3 dBFS.'
 
+# Which Voicebox profile speaks. The ids and folders keep the names the game knows.
+PROFILE = {'titan': 'Fighting Announcer', 'siren': 'Unreal Voice', 'A': 'Ghost Face', 'B': 'Dwarf Voice'}
+
 # cue: (when it plays, how to say it, longest in seconds)
 STADIUM = {
     'stage_ali_mall': ('The Ali Mall stage appears', 'Old boxing ring announcer, long vowels', 6.0),
@@ -92,18 +95,18 @@ def voices():
         for i, t in enumerate(words(src, 'LINES', cue)):
             if f'{cue}_{i}' not in have:
                 n = 3 if cue == 'stage_ali_mall' else i + 1          # 1 and 2 are older lines
-                out.append(dict(id=f'stadium/{cue}_{i}', voice='stadium', folder='announcer', file=f'announcer_{snake(cue)}_{n}.ogg', when=when, how=how, most_seconds=most, text=t))
+                out.append(dict(id=f'stadium/{cue}_{i}', voice='SABIT Announcer', folder='announcer', file=f'announcer_{snake(cue)}_{n}.ogg', when=when, how=how, most_seconds=most, text=t))
     have = load(AUDIO, 'taunts', 'manifest.json')
     for i, t in enumerate(words(src, 'ENEMY_TAUNTS', 'taunt')):
         if f'enemy_taunt_{i}' not in have:
-            out.append(dict(id=f'enemy/enemy_taunt_{i}', voice=f'enemy {"AB"[i % 2]}', folder='taunts', file=f'taunt_enemy_taunt_{i + 1}.ogg', when=ENEMY[0], how=ENEMY[1], most_seconds=ENEMY[2], text=t))
+            out.append(dict(id=f'enemy/enemy_taunt_{i}', voice=PROFILE['AB'[i % 2]], folder='taunts', file=f'taunt_enemy_taunt_{i + 1}.ogg', when=ENEMY[0], how=ENEMY[1], most_seconds=ENEMY[2], text=t))
     done = load(HERE, 'takes.json') if os.path.exists(os.path.join(HERE, 'takes.json')) else {}
     for who in ('titan', 'siren'):
         have = load(AUDIO, 'announcer', who, 'manifest.json')
         for q in load(HERE, '..', 'voices', 'arena', 'lines.json'):
             again = who == 'siren' and q['id'] in AGAIN and f'siren/{q["id"]}' not in done
             if q['id'] not in have or again:
-                out.append(dict(id=f'{who}/{q["id"]}', voice=who, folder=f'announcer/{who}', file=q['file'], when=q['when'], how=q['how'] + (f'. AGAIN: {AGAIN[q["id"]]}, so speak it very clearly' if again else ''), most_seconds=q['most_seconds'], text=q['text']))
+                out.append(dict(id=f'{who}/{q["id"]}', voice=PROFILE[who], folder=f'announcer/{who}', file=q['file'], when=q['when'], how=q['how'] + (f'. AGAIN: {AGAIN[q["id"]]}, so speak it very clearly' if again else ''), most_seconds=q['most_seconds'], text=q['text']))
     return out
 
 
@@ -118,7 +121,7 @@ if __name__ == '__main__':
     json.dump(dict(style=STYLE, sounds=s), open(os.path.join(HERE, 'sounds.json'), 'w', encoding='utf8'), indent=1, ensure_ascii=False)
     md = [f'# What is still to be recorded\n\n{len(v)} spoken lines and {len(s)} sounds ({sum(q["takes"] for q in s)} files with all the takes). `voices.json` and `sounds.json` hold the same lists. Change `make_pack.py`, not this file.\n\n## Spoken lines\n']
     for who in dict.fromkeys(q['voice'] for q in v):
-        md.append(f'\n### {who.capitalize()}\n\n| Id | When it plays | Line | How to say it | At most |\n| --- | --- | --- | --- | --- |\n')
+        md.append(f'\n### {who}\n\n| Id | When it plays | Line | How to say it | At most |\n| --- | --- | --- | --- | --- |\n')
         md += [f'| `{q["id"]}` | {q["when"]} | {q["text"]} | {q["how"]} | {q["most_seconds"]} s |\n' for q in v if q['voice'] == who]
     md.append('\n## Sounds\n\nStyle for all of them: ' + STYLE + '\n')
     for g in dict.fromkeys(q['group'] for q in s):

@@ -1,7 +1,7 @@
 [
  {
   "id": "stadium/stage_ali_mall_1",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_stage_ali_mall_3.ogg",
   "when": "The Ali Mall stage appears",
@@ -11,7 +11,7 @@
  },
  {
   "id": "stadium/sharks_0",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_sharks_1.ogg",
   "when": "A shark tank breaks and the sharks are out",
@@ -21,7 +21,7 @@
  },
  {
   "id": "stadium/sharks_1",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_sharks_2.ogg",
   "when": "A shark tank breaks and the sharks are out",
@@ -31,7 +31,7 @@
  },
  {
   "id": "stadium/tankBurst_0",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_tank_burst_1.ogg",
   "when": "An aquarium bursts near you",
@@ -41,7 +41,7 @@
  },
  {
   "id": "stadium/tankBurst_1",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_tank_burst_2.ogg",
   "when": "An aquarium bursts near you",
@@ -51,7 +51,7 @@
  },
  {
   "id": "stadium/buildingDown_0",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_building_down_1.ogg",
   "when": "You bring a building down",
@@ -61,7 +61,7 @@
  },
  {
   "id": "stadium/buildingDown_1",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_building_down_2.ogg",
   "when": "You bring a building down",
@@ -71,7 +71,7 @@
  },
  {
   "id": "stadium/swim_0",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_swim_1.ogg",
   "when": "You are pulled out of the water",
@@ -81,7 +81,7 @@
  },
  {
   "id": "stadium/swim_1",
-  "voice": "stadium",
+  "voice": "SABIT Announcer",
   "folder": "announcer",
   "file": "announcer_swim_2.ogg",
   "when": "You are pulled out of the water",
@@ -91,7 +91,7 @@
  },
  {
   "id": "enemy/enemy_taunt_24",
-  "voice": "enemy A",
+  "voice": "Ghost Face",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_25.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -101,7 +101,7 @@
  },
  {
   "id": "enemy/enemy_taunt_25",
-  "voice": "enemy B",
+  "voice": "Dwarf Voice",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_26.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -111,7 +111,7 @@
  },
  {
   "id": "enemy/enemy_taunt_26",
-  "voice": "enemy A",
+  "voice": "Ghost Face",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_27.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -121,7 +121,7 @@
  },
  {
   "id": "enemy/enemy_taunt_27",
-  "voice": "enemy B",
+  "voice": "Dwarf Voice",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_28.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -131,7 +131,7 @@
  },
  {
   "id": "enemy/enemy_taunt_28",
-  "voice": "enemy A",
+  "voice": "Ghost Face",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_29.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -141,7 +141,7 @@
  },
  {
   "id": "enemy/enemy_taunt_29",
-  "voice": "enemy B",
+  "voice": "Dwarf Voice",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_30.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -151,7 +151,7 @@
  },
  {
   "id": "enemy/enemy_taunt_30",
-  "voice": "enemy A",
+  "voice": "Ghost Face",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_31.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -161,7 +161,7 @@
  },
  {
   "id": "enemy/enemy_taunt_31",
-  "voice": "enemy B",
+  "voice": "Dwarf Voice",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_32.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -171,7 +171,7 @@
  },
  {
   "id": "enemy/enemy_taunt_32",
-  "voice": "enemy A",
+  "voice": "Ghost Face",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_33.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -181,7 +181,7 @@
  },
  {
   "id": "enemy/enemy_taunt_33",
-  "voice": "enemy B",
+  "voice": "Dwarf Voice",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_34.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -191,7 +191,7 @@
  },
  {
   "id": "enemy/enemy_taunt_34",
-  "voice": "enemy A",
+  "voice": "Ghost Face",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_35.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -201,7 +201,7 @@
  },
  {
   "id": "enemy/enemy_taunt_35",
-  "voice": "enemy B",
+  "voice": "Dwarf Voice",
   "folder": "taunts",
   "file": "taunt_enemy_taunt_36.ogg",
   "when": "An enemy shouts at you over the radio",
@@ -211,7 +211,7 @@
  },
  {
   "id": "titan/sharks_0",
-  "voice": "titan",
+  "voice": "Fighting Announcer",
   "folder": "announcer/titan",
   "file": "sharks_1.ogg",
   "when": "A shark tank breaks and the sharks are out",
@@ -221,7 +221,7 @@
  },
  {
   "id": "titan/tankBurst_0",
-  "voice": "titan",
+  "voice": "Fighting Announcer",
   "folder": "announcer/titan",
   "file": "tank_burst_1.ogg",
   "when": "An aquarium bursts",
@@ -231,7 +231,7 @@
  },
  {
   "id": "titan/buildingDown_0",
-  "voice": "titan",
+  "voice": "Fighting Announcer",
   "folder": "announcer/titan",
   "file": "building_down_1.ogg",
   "when": "You bring a building down",
@@ -241,7 +241,7 @@
  },
  {
   "id": "titan/swim_0",
-  "voice": "titan",
+  "voice": "Fighting Announcer",
   "folder": "announcer/titan",
   "file": "swim_1.ogg",
   "when": "You are pulled out of the water",
@@ -251,7 +251,7 @@
  },
  {
   "id": "siren/multi_0",
-  "voice": "siren",
+  "voice": "Unreal Voice",
   "folder": "announcer/siren",
   "file": "multi_1.ogg",
   "when": "Four or more kills quickly",
@@ -261,7 +261,7 @@
  },
  {
   "id": "siren/sharks_0",
-  "voice": "siren",
+  "voice": "Unreal Voice",
   "folder": "announcer/siren",
   "file": "sharks_1.ogg",
   "when": "A shark tank breaks and the sharks are out",
@@ -271,7 +271,7 @@
  },
  {
   "id": "siren/tankBurst_0",
-  "voice": "siren",
+  "voice": "Unreal Voice",
   "folder": "announcer/siren",
   "file": "tank_burst_1.ogg",
   "when": "An aquarium bursts",
@@ -281,7 +281,7 @@
  },
  {
   "id": "siren/buildingDown_0",
-  "voice": "siren",
+  "voice": "Unreal Voice",
   "folder": "announcer/siren",
   "file": "building_down_1.ogg",
   "when": "You bring a building down",
@@ -291,7 +291,7 @@
  },
  {
   "id": "siren/swim_0",
-  "voice": "siren",
+  "voice": "Unreal Voice",
   "folder": "announcer/siren",
   "file": "swim_1.ogg",
   "when": "You are pulled out of the water",
@@ -301,7 +301,7 @@
  },
  {
   "id": "siren/demoHeld_1",
-  "voice": "siren",
+  "voice": "Unreal Voice",
   "folder": "announcer/siren",
   "file": "demo_held_2.ogg",
   "when": "Time runs out and it stands",
@@ -311,7 +311,7 @@
  },
  {
   "id": "siren/victory_0",
-  "voice": "siren",
+  "voice": "Unreal Voice",
   "folder": "announcer/siren",
   "file": "victory_1.ogg",
   "when": "You win",
@@ -321,7 +321,7 @@
  },
  {
   "id": "siren/died_1",
-  "voice": "siren",
+  "voice": "Unreal Voice",
   "folder": "announcer/siren",
   "file": "died_2.ogg",
   "when": "You fall",

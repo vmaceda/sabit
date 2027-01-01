@@ -52,7 +52,7 @@ test('everything in the pack of missing audio is played by the game as soon as i
     assert.ok(audio.includes(`'${k}'`) || (family && audio.includes(`\`${family}_\${`)), k);
   }
   for (const q of pack('voices')) {
-    const words = q.voice === 'titan' || q.voice === 'siren' ? table : main;
+    const words = /^(titan|siren)\//.test(q.id) ? table : main;
     assert.ok(words.includes(`'${q.text.replace(/'/g, "\\'")}'`), q.text);
   }
 });

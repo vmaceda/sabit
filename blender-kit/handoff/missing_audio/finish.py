@@ -59,8 +59,9 @@ def voice(q, take):
         print('TOO LONG', q['id'], f'{len(a) / RATE:.1f} s, at most {q["most_seconds"]} s')
     k = RATE // 200
     a[:k] *= np.linspace(0, 1, k)
-    if q['voice'] in HALL:
-        a = HALL[q['voice']](a)[:len(a) + int(TAIL * RATE)]
+    who = q['id'].split('/')[0]
+    if who in HALL:
+        a = HALL[who](a)[:len(a) + int(TAIL * RATE)]
         k = RATE // 4
     a[-k:] *= np.linspace(1, 0, k)
     for _ in range(3):
@@ -127,7 +128,7 @@ def check(lines, sounds):
             wrong = ['missing: run make']
         else:
             a, rate = sf.read(path, always_2d=True)
-            a, echo = a[:, 0], TAIL if q['voice'] in HALL else 0
+            a, echo = a[:, 0], TAIL if q['id'].split('/')[0] in HALL else 0
             s, loud, top = len(a) / rate, loudness(a), 20 * np.log10(np.abs(a).max() + 1e-9)
             if s > q['most_seconds'] + echo + 0.2:
                 wrong.append(f'{s:.1f} s, at most {q["most_seconds"] + echo:.1f} s')
