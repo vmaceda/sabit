@@ -5,7 +5,7 @@ from scipy.ndimage import maximum_filter1d,uniform_filter1d,minimum_filter1d
 from scipy.signal import butter,sosfilt
 HERE=os.path.dirname(os.path.abspath(__file__));os.chdir(os.environ.get('OUT',HERE+'/out'));DRAFT='draft' in sys.argv
 FPS=int(os.environ.get('FPS',30));SR=48000;W,H=(640,360) if DRAFT else (int(os.environ.get('W',1920)),int(os.environ.get('H',1080)));MUS=HERE+'/../../public/audio/'
-P=json.load(open(HERE+'/trailer.json'))
+P=json.load(open(os.environ.get('CUT',HERE+'/trailer.json')))
 # sections: start second, seconds in a bar, then [clip, second in the clip, bars, title, title from, title for]
 plan=[]
 for s in P['sections']:
