@@ -1,714 +1,115 @@
 {
-"sections": [
-{
-"at": 0.083,
-"bar": 1.395349,
-"cut": [
-[
-"BLACK",
-0.0,
-0.7
-],
-[
-"drone_manila",
-0.0,
-2.5,
-"engine",
-0.6,
-2.6
-],
-[
-"dawn",
-0.37,
-7.3
-],
-[
-"chase1",
-0.0,
-3.0,
-"logo",
-0.05,
-2.9
-],
-[
-"open",
-0.0,
-3.5,
-"fly",
-0.35,
-1.9
-],
-[
-"chaseN",
-0.0,
-2.0
-],
-[
-"chase2",
-0.0,
-2.5
-],
-[
-"chase3",
-0.0,
-1.5
-],
-[
-"chaseT",
-1.95,
-2.0
-],
-[
-"chaseL",
-0.0,
-2.0
-],
-[
-"chaseP",
-0.0,
-2.0
-],
-[
-"orbit",
-0.0,
-5.0
-],
-[
-"r1",
-0.0,
-1.75,
-"guns",
-0.1,
-2.0
-],
-[
-"ak2",
-0.0,
-2.25,
-"g_ar",
-0.0,
-1.8
-],
-[
-"r2",
-0.0,
-1.75
-],
-[
-"volk",
-0.0,
-2.25,
-"g_volk",
-0.0,
-1.8
-],
-[
-"r3",
-0.0,
-2.25
-],
-[
-"summit2",
-0.0,
-1.75,
-"g_summit",
-0.0,
-1.6
-],
-[
-"summit",
-0.0,
-1.5
-],
-[
-"r4",
-0.0,
-1.75
-],
-[
-"kestrel",
-0.0,
-2.75,
-"g_kestrel",
-0.0,
-1.8
-],
-[
-"swing",
-0.0,
-3.0
-],
-[
-"r5",
-0.0,
-2.75,
-"g_rpg",
-0.1,
-1.8
-],
-[
-"tower",
-0.0,
-1.75
-],
-[
-"freeze",
-0.0,
-6.0,
-"time",
-1.2,
-2.4
-],
-[
-"stop",
-0.0,
-1.5
-],
-[
-"focus",
-0.0,
-5.0
-],
-[
-"frag",
-0.45,
-3.5,
-"smash",
-0.5,
-1.9
-],
-[
-"drone_palawan",
-2.9,
-1.5
-],
-[
-"tower",
-3.2,
-4.0
-],
-[
-"towerOut",
-0.9,
-4.0
-],
-[
-"tower",
-7.1,
-2.0
-],
-[
-"swing2",
-0.0,
-1.5
-],
-[
-"drone_abo",
-2.6,
-1.5
-],
-[
-"drone_mall_of_asia",
-2.2,
-2.0
-]
-]
-},
-{
-"at": 128.455,
-"bar": 1,
-"cut": [
-[
-"glass",
-0.0,
-8.0,
-"ocean_park",
-1.0,
-2.4
-],
-[
-"under",
-0.0,
-8.6
-],
-[
-"sharks",
-0.35,
-1.345
-]
-]
-},
-{
-"at": 146.4,
-"bar": 1.428571,
-"cut": [
-[
-"burst",
-0.2,
-5.5,
-"sharks",
-1.6,
-2.2
-],
-[
-"sharks",
-2.9,
-3.516
-]
-]
-},
-{
-"at": 159.28,
-"bar": 1.6,
-"cut": [
-[
-"drone_binondo",
-0.0,
-2.5,
-"lands",
-0.25,
-2.4
-],
-[
-"swing2",
-0.0,
-1.5,
-"binondo",
-0.0,
-2.0
-],
-[
-"drone_intramuros",
-1.2,
-2.0,
-"intramuros",
-0.0,
-2.0
-],
-[
-"tour_intramuros",
-0.0,
-1.0
-],
-[
-"drone_vigan",
-1.0,
-2.0,
-"vigan",
-0.0,
-2.0
-],
-[
-"drone_palawan",
-0.0,
-2.0,
-"palawan",
-0.0,
-2.0
-],
-[
-"tour_palawan",
-0.0,
-1.0
-],
-[
-"drone_divisoria",
-1.5,
-2.0,
-"divisoria",
-0.0,
-2.0
-],
-[
-"drone_terraces",
-1.0,
-2.0,
-"terraces",
-0.0,
-2.0
-],
-[
-"tour_terraces",
-0.0,
-1.0
-],
-[
-"drone_mall_of_asia",
-0.0,
-1.5,
-"mall_of_asia",
-0.0,
-2.0
-],
-[
-"tour_mall_of_asia",
-0.0,
-1.0
-],
-[
-"drone_treetops",
-0.5,
-1.5,
-"treetops",
-0.0,
-2.0
-],
-[
-"tour_treetops",
-0.0,
-1.0
-],
-[
-"drone_manila_zoo",
-0.5,
-1.5,
-"manila_zoo",
-0.0,
-2.0
-],
-[
-"zoo",
-0.0,
-3.0
-],
-[
-"drone_laot",
-1.0,
-1.5,
-"laot",
-0.0,
-2.0
-],
-[
-"tour_laot",
-0.0,
-1.0
-],
-[
-"drone_megamall",
-1.0,
-2.0,
-"megamall",
-0.0,
-2.0
-],
-[
-"tour_megamall",
-0.0,
-1.0
-],
-[
-"drone_abo",
-0.0,
-1.5,
-"abo",
-0.0,
-2.0
-],
-[
-"tour_abo",
-0.0,
-1.0
-],
-[
-"drone_glorietta",
-1.0,
-2.0,
-"glorietta",
-0.0,
-2.0
-],
-[
-"drone_ali_mall",
-0.0,
-2.0,
-"ali_mall",
-0.0,
-2.0
-],
-[
-"drone_bgc",
-1.0,
-2.5,
-"bgc",
-0.0,
-2.0
-],
-[
-"stormDrone",
-0.0,
-4.0,
-"storm",
-0.5,
-2.4
-],
-[
-"stormRun",
-0.0,
-4.0
-],
-[
-"storm",
-0.0,
-4.0
-],
-[
-"BLACK",
-0.0,
-1.5,
-"out",
-0.15,
-2.1
-],
-[
-"dark",
-0.1,
-5.0
-],
-[
-"BLACK",
-0.0,
-0.5
-],
-[
-"ak2",
-1.2,
-0.5
-],
-[
-"volk",
-1.8,
-0.5
-],
-[
-"kestrel",
-0.8,
-0.5
-],
-[
-"swing",
-1.5,
-0.5
-],
-[
-"focus",
-1.5,
-0.5
-],
-[
-"stop",
-0.8,
-0.5
-],
-[
-"tour_palawan",
-0.6,
-0.5
-],
-[
-"frag",
-0.5,
-0.5
-],
-[
-"burst",
-1.5,
-0.5
-],
-[
-"tour_abo",
-0.5,
-0.5
-],
-[
-"chaseT",
-2.5,
-0.5
-],
-[
-"tower",
-5.2,
-0.5
-],
-[
-"stormRun",
-3.0,
-0.5
-],
-[
-"dark",
-3.0,
-0.5
-],
-[
-"tour_megamall",
-0.8,
-0.5
-],
-[
-"orbit",
-3.0,
-0.5
-],
-[
-"summit2",
-1.2,
-0.5
-],
-[
-"under",
-8.0,
-0.5
-],
-[
-"final",
-0.0,
-8.0,
-"last",
-0.3,
-1.8
-],
-[
-"sunset",
-0,
-2.25
-],
-[
-"sunset",
-6.9,
-5.75,
-"end",
-0.5,
-99
-],
-[
-"BLACK",
-0.0,
-1.0
-],
-[
-"sharks",
-4.3,
-1.2
-],
-[
-"BLACK",
-0.0,
-0.7
-]
-]
-}
-],
-"centre": [
-"fly",
-"guns",
-"time",
-"smash",
-"sharks",
-"lands",
-"storm",
-"out",
-"last",
-"logo",
-"end"
-],
-"music": [
-{
-"file": "MainMenu.mp3",
-"from": 0,
-"to": 129.6,
-"shift": 0,
-"out": 1.6
-},
-{
-"file": "game-4.mp3",
-"from": 134,
-"to": 160.2,
-"shift": 3.88,
-"in": 3,
-"out": 1.2
-},
-{
-"file": "game-3.mp3",
-"from": 159.2,
-"to": 298,
-"shift": -121.64,
-"in": 0.05,
-"out": 0.4
-}
-],
-"volume": [
-[
-0,
-1
-],
-[
-268.5,
-1
-],
-[
-269.7,
-0.1
-],
-[
-275,
-0.1
-],
-[
-275.6,
-1
-],
-[
-300,
-1
-]
-],
-"boom": [
-11.25,
-100.54,
-146.4,
-159.28,
-224.88,
-255.28,
-295.4
-],
-"riser": [
-[
-11.25,
-3
-],
-[
-100.54,
-3.4
-],
-[
-146.4,
-3.5
-],
-[
-255.28,
-3
-]
-],
-"heart": [
-[
-270,
-275,
-0.9
-]
-],
-"fade": {
-"1": [
-"in",
-0.9
-],
-"34": [
-"out",
-0.7
-],
-"35": [
-"in",
-0.8
-]
-}
+  "sections": [
+    {
+      "at": 0.0,
+      "bar": 1.395349,
+      "cut": [
+        ["BLACK", 0.0, 0.3],
+        ["drone_manila", 0.0, 1.8, "engine", 0.3, 2.0],
+        ["dawn", 0.37, 6.8],
+        ["chase1", 0.0, 2.2, "logo", 0.05, 2.5],
+        ["chaseT", 0.0, 2.0, "fly", 0.2, 2.0],
+        ["chaseL", 0.0, 1.8],
+        ["chaseP", 0.0, 1.8],
+        ["orbit", 0.0, 2.0]
+      ]
+    },
+    {
+      "at": 26.1,
+      "bar": 1.333333,
+      "cut": [
+        ["r1", 0.0, 1.3, "guns", 0.05, 1.6],
+        ["ak2", 0.0, 1.6, "g_ar", 0.0, 1.6],
+        ["r2", 0.0, 1.1],
+        ["volk", 0.0, 1.6, "g_volk", 0.0, 1.6],
+        ["r3", 0.0, 1.1],
+        ["summit2", 0.0, 1.6, "g_summit", 0.0, 1.6],
+        ["r4", 0.0, 1.1],
+        ["kestrel", 0.0, 1.9, "g_kestrel", 0.0, 1.8],
+        ["r5", 0.0, 1.3],
+        ["swing", 0.0, 1.8],
+        ["focus", 0.0, 3.0, "time", 0.1, 2.2],
+        ["stop", 0.0, 1.8],
+        ["freeze", 0.0, 2.5]
+      ]
+    },
+    {
+      "at": 55.9,
+      "bar": 1.333333,
+      "cut": [
+        ["tower", 0.0, 4.8, "smash", 0.2, 2.4],
+        ["towerOut", 2.0, 3.4],
+        ["frag", 0.5, 3.2],
+        ["glass", 0.0, 2.4],
+        ["burst", 0.5, 3.6, "sharks", 0.4, 2.6],
+        ["sharks", 1.5, 3.4],
+        ["under", 0.5, 2.4],
+        ["zoo", 0.2, 1.6],
+        ["zoo", 2.8, 1.5],
+        ["drone_ali_mall", 2.0, 1.8, "lands", 0.1, 2.2],
+        ["drone_glorietta", 1.0, 1.5],
+        ["drone_megamall", 1.5, 1.5],
+        ["drone_bgc", 0.5, 1.5],
+        ["drone_binondo", 0.5, 1.5],
+        ["drone_vigan", 0.5, 1.5],
+        ["drone_laot", 1.0, 1.5]
+      ]
+    },
+    {
+      "at": 105.5,
+      "bar": 1.333333,
+      "cut": [
+        ["stormDrone", 0.5, 2.6, "storm", 0.1, 2.2],
+        ["stormRun", 0.5, 3.0],
+        ["dark", 1.0, 3.6, "out", 0.1, 2.2],
+        ["summit", 0.0, 1.8],
+        ["final", 0.0, 8.2, "last", 0.2, 2.2, "end", 5.8, 3.0],
+        ["BLACK", 0.0, 1.0]
+      ]
+    }
+  ],
+  "centre": ["fly", "guns", "time", "smash", "sharks", "lands", "storm", "out", "last", "logo", "end"],
+  "fade": {
+    "0": ["in", 0.3],
+    "42": ["out", 0.8]
+  },
+  "gain": {
+    "drone_manila": 0.35,
+    "drone_ali_mall": 0.6,
+    "drone_glorietta": 0.35,
+    "drone_megamall": 0.35,
+    "drone_bgc": 0.35,
+    "drone_binondo": 0.35,
+    "drone_vigan": 0.35,
+    "drone_laot": 0.45,
+    "zoo": 0.4,
+    "glass": 0.35,
+    "under": 0.35,
+    "stormDrone": 0.45
+  },
+  "mute_intro": [
+    "drone_manila", "drone_ali_mall", "drone_glorietta", "drone_megamall",
+    "drone_bgc", "drone_binondo", "drone_vigan", "drone_laot",
+    "chase1", "chaseT", "chaseL", "chaseP", "orbit",
+    "stormDrone", "zoo", "glass", "under", "sharks", "burst"
+  ],
+  "music": [
+    {"file": "MainMenu.mp3", "from": 0.0, "to": 26.5, "shift": 0.0, "out": 1.0},
+    {"file": "game-4.mp3", "from": 25.8, "to": 56.2, "shift": -22.0, "in": 0.6, "out": 0.8},
+    {"file": "game-3.mp3", "from": 55.6, "to": 133.5, "shift": -18.0, "in": 0.5, "out": 1.2}
+  ],
+  "volume": [[0, 1.0], [116.0, 1.0], [117.5, 0.25], [122.0, 0.25], [123.5, 1.0], [134.0, 1.0]],
+  "boom": [9.9, 26.1, 55.9, 62.3, 73.2, 105.5, 127.0],
+  "riser": [[9.9, 2.4], [26.1, 2.0], [55.9, 2.5], [73.2, 2.0], [105.5, 2.2]],
+  "whoosh": [13.0, 15.8, 18.2, 20.6, 23.0, 41.2, 43.6, 92.2, 94.2, 96.2, 98.2, 100.2, 102.2],
+  "heart": [[117.8, 121.8, 0.85]],
+  "voice": [
+    {"at": 7.6, "file": "announcer/titan/match_start_1.ogg", "gain": 1.15},
+    {"at": 31.8, "file": "announcer/titan/multi_1.ogg", "gain": 1.15},
+    {"at": 47.0, "file": "announcer/titan/time_1.ogg", "gain": 1.15},
+    {"at": 62.6, "file": "announcer/titan/building_down_1.ogg", "gain": 1.15},
+    {"at": 74.0, "file": "announcer/titan/sharks_1.ogg", "gain": 1.15},
+    {"at": 112.5, "file": "announcer/titan/brownout_1.ogg", "gain": 1.15},
+    {"at": 129.0, "file": "announcer/titan/victory_1.ogg", "gain": 1.2}
+  ]
 }
