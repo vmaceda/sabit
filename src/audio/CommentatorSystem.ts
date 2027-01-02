@@ -1,3 +1,4 @@
+import { soundUrl } from './SoundPack';
 import type { EventBus } from '../core/EventBus';
 import type { SettingsManager } from '../core/SettingsManager';
 import { pick } from '../core/math';
@@ -348,7 +349,13 @@ export class CommentatorSystem {
       : undefined;
     if (clip) {
       const src = `./audio/${line.who === 'announcer' ? 'announcer' : 'taunts'}/${clip}`;
-      this.playVoiceClip(src, volume, estimate, token, line, done);
+      const url = soundUrl(src);
+      if (typeof url === 'string') this.playVoiceClip(url, volume, estimate, token, line, done);
+      else {
+        // Still on its way: skip the line rather than hold up the ones behind it.
+        const late = setTimeout(done, 3000);
+        void url.then((u) => { clearTimeout(late); if (token === this.token) this.playVoiceClip(u, volume, estimate, token, line, done); });
+      }
       return;
     }
 
@@ -442,6 +449,9 @@ export class CommentatorSystem {
     this.manifest = announcer;
     this.tauntManifest = taunts;
     Object.assign(this.arena, { titan, siren });
+    // Where the voices come in packs, have them here before the first line.
+    for (const folder of ['announcer', 'taunts']) void soundUrl(`./audio/${folder}/`);
+    if (this.settings.values.announcer !== 'stadium') void soundUrl(`./audio/announcer/${this.settings.values.announcer}/`);
   }
 
   private async fetchManifest(url: string): Promise<Record<string, string>> {

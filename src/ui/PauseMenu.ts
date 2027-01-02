@@ -205,7 +205,8 @@ export class PauseMenu {
     this.button(list, 'Settings', '', () => this.go('settings'));
     this.button(list, 'Controls', '', () => this.go('controls'));
     this.button(list, 'Restart match', '', () => this.actions.restart());
-    if (stage) this.copyLink(list, stage.link);
+    // On itch.io the game sits in a frame whose own address is no use to anybody else.
+    if (stage && import.meta.env.MODE !== 'itch') this.copyLink(list, stage.link);
     this.button(list, 'Quit to title', '', () => this.actions.quit());
   }
 

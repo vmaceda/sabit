@@ -19,6 +19,10 @@ Then open the address Vite prints. For a static build, `npm run build` type-chec
 
 `.github/workflows/pages.yml` builds the game and serves it on GitHub Pages after every push to `main`. In a fork, turn it on once under **Settings > Pages > Source: GitHub Actions**.
 
+## Releases
+
+`.github/workflows/release.yml` turns every push to `main` into a numbered [release](https://github.com/vmaceda/sabit/releases) (v1.0.1, v1.0.2 and so on) with a zip ready for itch.io. To start a new series, change `version` in `package.json`: 1.1.0 gives v1.1.1 next. The store page's text, pictures and settings are in [`itch/`](itch/).
+
 ## Modes
 
 - **Wave Survival**: endless waves, one life.

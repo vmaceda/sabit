@@ -1,0 +1,32 @@
+name: Release
+
+# Every push to main becomes a numbered release (v1.0.1, v1.0.2, ...) with a zip ready for itch.io.
+# The first two numbers come from package.json. Change them there and the last one starts again at 1.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['blender-kit/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Publish the next release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/release/publish.sh

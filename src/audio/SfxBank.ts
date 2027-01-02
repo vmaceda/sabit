@@ -1,3 +1,5 @@
+import { soundUrl } from './SoundPack';
+
 const MANIFEST_URL = './audio/sfx/manifest.json';
 const BASE_URL = './audio/sfx/';
 
@@ -116,7 +118,7 @@ export class SfxBank {
 
   private async loadOne(ctx: AudioContext, key: string, file: string): Promise<void> {
     try {
-      const res = await fetch(`${BASE_URL}${file}`);
+      const res = await fetch(await soundUrl(`${BASE_URL}${file}`));
       if (!res.ok) return;
       const data = await res.arrayBuffer();
       const buf = await ctx.decodeAudioData(data);
