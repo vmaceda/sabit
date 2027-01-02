@@ -64,7 +64,6 @@
         ["stormDrone", 0.5, 2.6, "storm", 0.1, 2.2],
         ["stormRun", 0.5, 3.0],
         ["dark", 1.0, 3.6, "out", 0.1, 2.2],
-        ["summit", 0.0, 1.8],
         ["final", 0.0, 8.2, "last", 0.2, 2.2, "end", 5.8, 3.0],
         ["BLACK", 0.0, 1.0]
       ]
@@ -73,7 +72,7 @@
   "centre": ["fly", "guns", "time", "smash", "sharks", "lands", "storm", "out", "last", "logo", "end"],
   "fade": {
     "0": ["in", 0.3],
-    "44": ["out", 0.8]
+    "43": ["out", 0.8]
   },
   "gain": {
     "drone_manila": 0.35,
@@ -101,13 +100,13 @@
   "music": [
     {"file": "MainMenu.mp3", "from": 0.0, "to": 26.5, "shift": 0.0, "out": 1.0},
     {"file": "game-4.mp3", "from": 25.8, "to": 56.2, "shift": -22.0, "in": 0.6, "out": 0.8},
-    {"file": "game-3.mp3", "from": 55.6, "to": 137.5, "shift": -18.0, "in": 0.5, "out": 1.2}
+    {"file": "game-3.mp3", "from": 55.6, "to": 135.0, "shift": -18.0, "in": 0.5, "out": 1.2}
   ],
-  "volume": [[0, 1.0], [119.7, 1.0], [121.2, 0.25], [125.7, 0.25], [127.2, 1.0], [138.0, 1.0]],
-  "boom": [9.9, 26.1, 55.9, 62.3, 73.2, 109.2, 130.7],
+  "volume": [[0, 1.0], [119.7, 1.0], [120.8, 0.3], [123.5, 0.3], [124.8, 1.0], [135.0, 1.0]],
+  "boom": [9.9, 26.1, 55.9, 62.3, 73.2, 109.2, 128.3],
   "riser": [[9.9, 2.4], [26.1, 2.0], [55.9, 2.5], [73.2, 2.0], [109.2, 2.2]],
   "whoosh": [13.0, 15.8, 18.2, 20.6, 23.0, 41.2, 43.6, 92.2, 94.2, 96.2, 98.2, 100.2, 102.2, 104.2, 106.2],
-  "heart": [[121.5, 125.5, 0.85]],
+  "heart": [[120.8, 123.3, 0.85]],
   "voice": [
     {"at": 7.6, "file": "announcer/titan/match_start_1.ogg", "gain": 1.15},
     {"at": 31.8, "file": "announcer/titan/multi_1.ogg", "gain": 1.15},
@@ -115,6 +114,6 @@
     {"at": 62.6, "file": "announcer/titan/building_down_1.ogg", "gain": 1.15},
     {"at": 74.0, "file": "announcer/titan/sharks_1.ogg", "gain": 1.15},
     {"at": 116.2, "file": "announcer/titan/brownout_1.ogg", "gain": 1.15},
-    {"at": 132.7, "file": "announcer/titan/victory_1.ogg", "gain": 1.2}
+    {"at": 130.3, "file": "announcer/titan/victory_1.ogg", "gain": 1.2}
   ]
 }
